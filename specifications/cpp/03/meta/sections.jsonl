@@ -40,9 +40,9 @@
 {"order":40,"section":"2.13.1","title":"Integer literals","anchor":"lex.icon","kind":"clause","normative":true,"status":"triaged"}
 {"order":41,"section":"2.13.2","title":"Character literals","anchor":"lex.ccon","kind":"clause","normative":true,"status":"triaged"}
 {"order":42,"section":"2.13.3","title":"Floating literals","anchor":"lex.fcon","kind":"clause","normative":true,"status":"triaged"}
-{"order":43,"section":"2.13.4","title":"String literals","anchor":"lex.string","kind":"clause","normative":true,"status":"in-progress"}
-{"order":44,"section":"2.13.5","title":"Boolean literals","anchor":"lex.bool","kind":"clause","normative":true,"status":"untriaged"}
-{"order":45,"section":"3","title":"Basic concepts","anchor":"basic","kind":"clause","normative":true,"status":"untriaged"}
+{"order":43,"section":"2.13.4","title":"String literals","anchor":"lex.string","kind":"clause","normative":true,"status":"triaged"}
+{"order":44,"section":"2.13.5","title":"Boolean literals","anchor":"lex.bool","kind":"clause","normative":true,"status":"triaged"}
+{"order":45,"section":"3","title":"Basic concepts","anchor":"basic","kind":"clause","normative":true,"status":"in-progress"}
 {"order":46,"section":"3.1","title":"Declarations and definitions","anchor":"basic.def","kind":"clause","normative":true,"status":"untriaged"}
 {"order":47,"section":"3.2","title":"One definition rule","anchor":"basic.def.odr","kind":"clause","normative":true,"status":"untriaged"}
 {"order":48,"section":"3.3","title":"Declarative regions and scopes","anchor":"basic.scope","kind":"clause","normative":true,"status":"untriaged"}
