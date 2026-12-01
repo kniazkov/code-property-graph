@@ -16,7 +16,7 @@ The plan covers documentation work only. Parser implementation is out of scope.
 
 - Source: the supplied N1638 working draft (11 April 2004), treated as a fixed
   snapshot.
-- Structural size: 873 numbered sections plus 5 annexes.
+- Structural size: 870 numbered sections plus 5 annexes (875 inventory rows).
 - Planning assumption: 8,000–12,000 atomic statements. This estimate will be
   replaced by measured data after the pilot.
 - The source files must not be redistributed with the published corpus. Keep
@@ -216,8 +216,11 @@ Test naming convention: `t_<clause>_<paragraph>_<sequence>`, for example
 
 ```text
 /
+  README.md
   C++03_PLAN.md
-  SESSION_LOG.md
+  LICENSE.md
+  LICENSES/
+    CC-BY-4.0.txt
   statements/
     5.7-5.md
     ...
@@ -226,7 +229,9 @@ Test naming convention: `t_<clause>_<paragraph>_<sequence>`, for example
       t_5_7_5_001.cpp
       ...
   meta/
+    sections.jsonl        # one row per numbered section and annex
     paragraphs.jsonl      # one row per paragraph, internal
+    glossary.md           # frozen terminology
     coverage.md           # generated coverage report
     review-log.md         # technical and legal sign-offs
   tools/
@@ -241,6 +246,12 @@ The manifest is internal metadata. Statement files remain clean and contain only
 the paragraph locator and links to other statements.
 
 ## 11. Manifest and coverage tracking
+
+`meta/sections.jsonl` has one record per numbered section and annex:
+
+```json
+{"order":1,"section":"1","title":"General","anchor":"intro","kind":"clause","normative":true,"status":"untriaged"}
+```
 
 `meta/paragraphs.jsonl` has one record per paragraph:
 
@@ -257,8 +268,8 @@ or `excluded` with a reason (`note`, `example`, `informative`, `duplicate`,
 
 Coverage report requirements:
 
-- Every numbered section has at least one manifest row.
-- Every paragraph is triaged.
+- Every numbered section and annex has a row in `meta/sections.jsonl`.
+- Every paragraph is triaged in `meta/paragraphs.jsonl`.
 - Every normative paragraph is either published or explicitly excluded.
 - Every published statement has at least one passing test.
 - No test references a missing statement.
@@ -300,7 +311,7 @@ The section counts below come from the supplied document structure.
 |---|---|---:|---|
 | 0 | Infrastructure and pilot | 20 statements | Template frozen; velocity measured |
 | 1 | Foundations, clauses 1–4 | 95 | All paragraphs triaged; pilot classes represented |
-| 2 | Core language I, clauses 5–9 | 106 | Expressions, statements, declarations, classes covered |
+| 2 | Core language I, clauses 5–9 | 103 | Expressions, statements, declarations, classes covered |
 | 3 | Core language II, clauses 10–16 | 129 | Templates, exceptions, preprocessing covered |
 | 4 | Library foundations, clauses 17–20 | 155 | Library conventions and utilities covered |
 | 5 | Library components, clauses 21–27 | 388 | Containers, algorithms, numerics, I/O covered |
@@ -418,7 +429,7 @@ item must be checked before the corpus is considered complete.
 - [x] Complete the first legal review.
 - [x] Freeze the statement template, including `Related statements`.
 - [x] Freeze the terminology glossary and the classification table.
-- [ ] Create the manifest with one row for every numbered section and annex.
+- [x] Create the manifest with one row for every numbered section and annex.
 - [ ] Implement `extract_structure.py` and verify the section inventory.
 - [ ] Implement `new_statement.py` and verify the generated skeleton.
 - [ ] Implement `check_statement.py`, `check_similarity.py`, and
@@ -465,7 +476,7 @@ item must be checked before the corpus is considered complete.
 
 ### 18.4 Final release
 
-- [ ] All 873 numbered sections and 5 annexes are triaged.
+- [ ] All 870 numbered sections and 5 annexes are triaged.
 - [ ] Every normative paragraph is covered by at least one published statement.
 - [ ] Every published statement has at least one passing test or a documented
       non-executable case.
