@@ -1,28 +1,28 @@
-{"order":1,"section":"1","title":"General","anchor":"intro","kind":"clause","normative":true,"status":"untriaged"}
-{"order":2,"section":"1.1","title":"Scope","anchor":"intro.scope","kind":"clause","normative":true,"status":"untriaged"}
-{"order":3,"section":"1.2","title":"Normative references","anchor":"intro.refs","kind":"clause","normative":true,"status":"untriaged"}
-{"order":4,"section":"1.3","title":"Definitions","anchor":"intro.defs","kind":"clause","normative":true,"status":"untriaged"}
-{"order":5,"section":"1.3.1","title":"argument","anchor":"defns.argument","kind":"clause","normative":true,"status":"untriaged"}
-{"order":6,"section":"1.3.2","title":"diagnostic message","anchor":"defns.diagnostic","kind":"clause","normative":true,"status":"untriaged"}
-{"order":7,"section":"1.3.3","title":"dynamic type","anchor":"defns.dynamic.type","kind":"clause","normative":true,"status":"untriaged"}
-{"order":8,"section":"1.3.4","title":"ill-formed program","anchor":"defns.ill.formed","kind":"clause","normative":true,"status":"untriaged"}
-{"order":9,"section":"1.3.5","title":"implementation-defined behavior","anchor":"defns.impl.defined","kind":"clause","normative":true,"status":"untriaged"}
-{"order":10,"section":"1.3.6","title":"implementation limits","anchor":"defns.impl.limits","kind":"clause","normative":true,"status":"untriaged"}
-{"order":11,"section":"1.3.7","title":"locale-specific behavior","anchor":"defns.locale.specific","kind":"clause","normative":true,"status":"untriaged"}
-{"order":12,"section":"1.3.8","title":"multibyte character","anchor":"defns.multibyte","kind":"clause","normative":true,"status":"untriaged"}
-{"order":13,"section":"1.3.9","title":"parameter","anchor":"defns.parameter","kind":"clause","normative":true,"status":"untriaged"}
-{"order":14,"section":"1.3.10","title":"signature","anchor":"defns.signature","kind":"clause","normative":true,"status":"untriaged"}
-{"order":15,"section":"1.3.11","title":"static type","anchor":"defns.static.type","kind":"clause","normative":true,"status":"untriaged"}
-{"order":16,"section":"1.3.12","title":"undefined behavior","anchor":"defns.undefined","kind":"clause","normative":true,"status":"untriaged"}
-{"order":17,"section":"1.3.13","title":"unspecified behavior","anchor":"defns.unspecified","kind":"clause","normative":true,"status":"untriaged"}
-{"order":18,"section":"1.3.14","title":"well-formed program","anchor":"defns.well.formed","kind":"clause","normative":true,"status":"untriaged"}
-{"order":19,"section":"1.4","title":"Implementation compliance","anchor":"intro.compliance","kind":"clause","normative":true,"status":"untriaged"}
-{"order":20,"section":"1.5","title":"Structure of this International Standard","anchor":"intro.structure","kind":"clause","normative":true,"status":"untriaged"}
-{"order":21,"section":"1.6","title":"Syntax notation","anchor":"syntax","kind":"clause","normative":true,"status":"untriaged"}
-{"order":22,"section":"1.7","title":"The C++ memory model","anchor":"intro.memory","kind":"clause","normative":true,"status":"untriaged"}
-{"order":23,"section":"1.8","title":"The C++ object model","anchor":"intro.object","kind":"clause","normative":true,"status":"untriaged"}
-{"order":24,"section":"1.9","title":"Program execution","anchor":"intro.execution","kind":"clause","normative":true,"status":"untriaged"}
-{"order":25,"section":"1.10","title":"Acknowledgments","anchor":"intro.ack","kind":"clause","normative":true,"status":"untriaged"}
+{"order":1,"section":"1","title":"General","anchor":"intro","kind":"clause","normative":true,"status":"triaged"}
+{"order":2,"section":"1.1","title":"Scope","anchor":"intro.scope","kind":"clause","normative":true,"status":"triaged"}
+{"order":3,"section":"1.2","title":"Normative references","anchor":"intro.refs","kind":"clause","normative":true,"status":"triaged"}
+{"order":4,"section":"1.3","title":"Definitions","anchor":"intro.defs","kind":"clause","normative":true,"status":"triaged"}
+{"order":5,"section":"1.3.1","title":"argument","anchor":"defns.argument","kind":"clause","normative":true,"status":"triaged"}
+{"order":6,"section":"1.3.2","title":"diagnostic message","anchor":"defns.diagnostic","kind":"clause","normative":true,"status":"triaged"}
+{"order":7,"section":"1.3.3","title":"dynamic type","anchor":"defns.dynamic.type","kind":"clause","normative":true,"status":"triaged"}
+{"order":8,"section":"1.3.4","title":"ill-formed program","anchor":"defns.ill.formed","kind":"clause","normative":true,"status":"triaged"}
+{"order":9,"section":"1.3.5","title":"implementation-defined behavior","anchor":"defns.impl.defined","kind":"clause","normative":true,"status":"triaged"}
+{"order":10,"section":"1.3.6","title":"implementation limits","anchor":"defns.impl.limits","kind":"clause","normative":true,"status":"triaged"}
+{"order":11,"section":"1.3.7","title":"locale-specific behavior","anchor":"defns.locale.specific","kind":"clause","normative":true,"status":"triaged"}
+{"order":12,"section":"1.3.8","title":"multibyte character","anchor":"defns.multibyte","kind":"clause","normative":true,"status":"triaged"}
+{"order":13,"section":"1.3.9","title":"parameter","anchor":"defns.parameter","kind":"clause","normative":true,"status":"triaged"}
+{"order":14,"section":"1.3.10","title":"signature","anchor":"defns.signature","kind":"clause","normative":true,"status":"triaged"}
+{"order":15,"section":"1.3.11","title":"static type","anchor":"defns.static.type","kind":"clause","normative":true,"status":"triaged"}
+{"order":16,"section":"1.3.12","title":"undefined behavior","anchor":"defns.undefined","kind":"clause","normative":true,"status":"triaged"}
+{"order":17,"section":"1.3.13","title":"unspecified behavior","anchor":"defns.unspecified","kind":"clause","normative":true,"status":"triaged"}
+{"order":18,"section":"1.3.14","title":"well-formed program","anchor":"defns.well.formed","kind":"clause","normative":true,"status":"triaged"}
+{"order":19,"section":"1.4","title":"Implementation compliance","anchor":"intro.compliance","kind":"clause","normative":true,"status":"triaged"}
+{"order":20,"section":"1.5","title":"Structure of this International Standard","anchor":"intro.structure","kind":"clause","normative":true,"status":"triaged"}
+{"order":21,"section":"1.6","title":"Syntax notation","anchor":"syntax","kind":"clause","normative":true,"status":"triaged"}
+{"order":22,"section":"1.7","title":"The C++ memory model","anchor":"intro.memory","kind":"clause","normative":true,"status":"triaged"}
+{"order":23,"section":"1.8","title":"The C++ object model","anchor":"intro.object","kind":"clause","normative":true,"status":"triaged"}
+{"order":24,"section":"1.9","title":"Program execution","anchor":"intro.execution","kind":"clause","normative":true,"status":"triaged"}
+{"order":25,"section":"1.10","title":"Acknowledgments","anchor":"intro.ack","kind":"clause","normative":true,"status":"triaged"}
 {"order":26,"section":"2","title":"Lexical conventions","anchor":"lex","kind":"clause","normative":true,"status":"untriaged"}
 {"order":27,"section":"2.1","title":"Phases of translation","anchor":"lex.phases","kind":"clause","normative":true,"status":"untriaged"}
 {"order":28,"section":"2.2","title":"Character sets","anchor":"lex.charset","kind":"clause","normative":true,"status":"untriaged"}

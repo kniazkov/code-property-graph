@@ -90,6 +90,19 @@ def render(rows: list[dict]) -> str:
     )
 
 
+def preserve_statuses(rows: list[dict], path: Path) -> None:
+    if not path.exists():
+        return
+    statuses = {}
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        statuses[row["section"]] = row.get("status", "untriaged")
+    for row in rows:
+        row["status"] = statuses.get(row["section"], "untriaged")
+
+
 def main() -> int:
     default_output = Path(__file__).resolve().parent.parent / "meta" / "sections.jsonl"
 
@@ -111,6 +124,7 @@ def main() -> int:
 
     text = args.source.read_text(encoding="utf-8-sig", errors="replace")
     rows = extract(text)
+    preserve_statuses(rows, args.output)
     actual = render(rows)
 
     if args.check:
