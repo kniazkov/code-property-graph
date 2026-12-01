@@ -406,8 +406,8 @@ item must be checked before the corpus is considered complete.
 
 ### 18.1 Preparation
 
-- [ ] Pin the source snapshot and record its checksum internally.
-- [ ] Store the source outside the public repository or in an ignored directory.
+- [x] Pin the source snapshot and record its checksum internally.
+- [x] Store the source outside the public repository or in an ignored directory.
 - [ ] Choose licenses for statements and tests; complete the first legal review.
 - [ ] Freeze the statement template, including `Related statements`.
 - [ ] Freeze the terminology glossary and the classification table.
