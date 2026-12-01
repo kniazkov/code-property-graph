@@ -80,6 +80,9 @@ These constraints are mandatory for every published statement.
 
 ## 6. Statement template
 
+Template version: **1.0**, frozen on 2026-12-01. Any change to the template
+requires a new version and a review of the affected statements.
+
 Every statement file follows this shape:
 
 ```markdown
@@ -410,7 +413,7 @@ item must be checked before the corpus is considered complete.
 - [x] Store the source outside the public repository or in an ignored directory.
 - [x] Choose licenses for statements and tests.
 - [ ] Complete the first legal review.
-- [ ] Freeze the statement template, including `Related statements`.
+- [x] Freeze the statement template, including `Related statements`.
 - [ ] Freeze the terminology glossary and the classification table.
 - [ ] Create the manifest with one row for every numbered section and annex.
 - [ ] Implement `extract_structure.py` and verify the section inventory.

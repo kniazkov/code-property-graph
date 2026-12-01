@@ -7,6 +7,15 @@
 - Decision owner: project owner
 - Status: recorded
 
+## 2026-12-01 — Statement template v1.0 frozen
+
+- Template: section 6 of `C++03_PLAN.md`
+- Includes: `Locator`, `Paraphrased statement`, `Normalized rules`, `Example`,
+  `Test vectors`, `Notes for parser and tests`, `Related statements`
+- Status: frozen
+- Change policy: a template change requires a new version and review of the
+  affected statements
+
 ## First legal review
 
 - Status: **pending**
