@@ -27,11 +27,11 @@
 {"order":27,"section":"2.1","title":"Phases of translation","anchor":"lex.phases","kind":"clause","normative":true,"status":"triaged"}
 {"order":28,"section":"2.2","title":"Character sets","anchor":"lex.charset","kind":"clause","normative":true,"status":"triaged"}
 {"order":29,"section":"2.3","title":"Trigraph sequences","anchor":"lex.trigraph","kind":"clause","normative":true,"status":"triaged"}
-{"order":30,"section":"2.4","title":"Preprocessing tokens","anchor":"lex.pptoken","kind":"clause","normative":true,"status":"in-progress"}
-{"order":31,"section":"2.5","title":"Alternative tokens","anchor":"lex.digraph","kind":"clause","normative":true,"status":"untriaged"}
-{"order":32,"section":"2.6","title":"Tokens","anchor":"lex.token","kind":"clause","normative":true,"status":"untriaged"}
-{"order":33,"section":"2.7","title":"Comments","anchor":"lex.comment","kind":"clause","normative":true,"status":"untriaged"}
-{"order":34,"section":"2.8","title":"Header names","anchor":"lex.header","kind":"clause","normative":true,"status":"untriaged"}
+{"order":30,"section":"2.4","title":"Preprocessing tokens","anchor":"lex.pptoken","kind":"clause","normative":true,"status":"triaged"}
+{"order":31,"section":"2.5","title":"Alternative tokens","anchor":"lex.digraph","kind":"clause","normative":true,"status":"triaged"}
+{"order":32,"section":"2.6","title":"Tokens","anchor":"lex.token","kind":"clause","normative":true,"status":"triaged"}
+{"order":33,"section":"2.7","title":"Comments","anchor":"lex.comment","kind":"clause","normative":true,"status":"triaged"}
+{"order":34,"section":"2.8","title":"Header names","anchor":"lex.header","kind":"clause","normative":true,"status":"triaged"}
 {"order":35,"section":"2.9","title":"Preprocessing numbers","anchor":"lex.ppnumber","kind":"clause","normative":true,"status":"untriaged"}
 {"order":36,"section":"2.10","title":"Identifiers","anchor":"lex.name","kind":"clause","normative":true,"status":"untriaged"}
 {"order":37,"section":"2.11","title":"Keywords","anchor":"lex.key","kind":"clause","normative":true,"status":"untriaged"}
