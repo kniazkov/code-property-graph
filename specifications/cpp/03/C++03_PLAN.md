@@ -439,7 +439,7 @@ item must be checked before the corpus is considered complete.
 - [x] Implement `check_statement.py`, `check_similarity.py`, and
       `check_coverage.py`.
 - [x] Configure all CI gates from section 12.
-- [ ] Run the 20-statement pilot and record measured velocity.
+- [x] Run the 20-statement pilot and record measured velocity.
 
 ### 18.2 Per paragraph
 

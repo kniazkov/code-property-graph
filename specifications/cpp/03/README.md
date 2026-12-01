@@ -15,8 +15,8 @@ C++03 specification and the plan that governs their production.
 
 ## Status
 
-The corpus is under construction. The pilot statement is
-`statements/5.7-5.md`.
+The corpus is under construction. The 20-statement pilot is complete; see
+[`meta/pilot-report.md`](meta/pilot-report.md).
 
 ## Source and licensing
 

@@ -8,7 +8,9 @@ import re
 import sys
 from pathlib import Path
 
-PARAGRAPH_RE = re.compile(r"^[0-9A-E]+(?:\.[0-9]+)*/[0-9]+$")
+PARAGRAPH_RE = re.compile(
+    r"^[0-9A-E]+(?:\.[0-9]+)*/[0-9]+(?:\.[0-9]+)*$"
+)
 
 TEMPLATE = """# {title}
 

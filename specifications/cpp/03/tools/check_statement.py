@@ -18,7 +18,9 @@ REQUIRED_SECTIONS = [
     "Related statements",
 ]
 
-LOCATOR_RE = re.compile(r"^Paragraph \*\*([0-9A-E]+(?:\.[0-9]+)*/[0-9]+)\*\*\.$")
+LOCATOR_RE = re.compile(
+    r"^Paragraph \*\*([0-9A-E]+(?:\.[0-9]+)*/[0-9]+(?:\.[0-9]+)*)\*\*\.$"
+)
 LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
 FORBIDDEN_LINK_SUFFIXES = (".txt", ".html", ".pdf")
 

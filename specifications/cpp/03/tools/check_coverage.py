@@ -9,7 +9,9 @@ import re
 import sys
 from pathlib import Path
 
-LOCATOR_RE = re.compile(r"^Paragraph \*\*([0-9A-E]+(?:\.[0-9]+)*/[0-9]+)\*\*\.$")
+LOCATOR_RE = re.compile(
+    r"^Paragraph \*\*([0-9A-E]+(?:\.[0-9]+)*/[0-9]+(?:\.[0-9]+)*)\*\*\.$"
+)
 PUBLISHED_STATUSES = {"published", "tested"}
 
 
