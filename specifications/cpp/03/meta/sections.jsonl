@@ -32,12 +32,12 @@
 {"order":32,"section":"2.6","title":"Tokens","anchor":"lex.token","kind":"clause","normative":true,"status":"triaged"}
 {"order":33,"section":"2.7","title":"Comments","anchor":"lex.comment","kind":"clause","normative":true,"status":"triaged"}
 {"order":34,"section":"2.8","title":"Header names","anchor":"lex.header","kind":"clause","normative":true,"status":"triaged"}
-{"order":35,"section":"2.9","title":"Preprocessing numbers","anchor":"lex.ppnumber","kind":"clause","normative":true,"status":"untriaged"}
-{"order":36,"section":"2.10","title":"Identifiers","anchor":"lex.name","kind":"clause","normative":true,"status":"untriaged"}
-{"order":37,"section":"2.11","title":"Keywords","anchor":"lex.key","kind":"clause","normative":true,"status":"untriaged"}
-{"order":38,"section":"2.12","title":"Operators and punctuators","anchor":"lex.operators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":39,"section":"2.13","title":"Literals","anchor":"lex.literal","kind":"clause","normative":true,"status":"untriaged"}
-{"order":40,"section":"2.13.1","title":"Integer literals","anchor":"lex.icon","kind":"clause","normative":true,"status":"untriaged"}
+{"order":35,"section":"2.9","title":"Preprocessing numbers","anchor":"lex.ppnumber","kind":"clause","normative":true,"status":"triaged"}
+{"order":36,"section":"2.10","title":"Identifiers","anchor":"lex.name","kind":"clause","normative":true,"status":"triaged"}
+{"order":37,"section":"2.11","title":"Keywords","anchor":"lex.key","kind":"clause","normative":true,"status":"triaged"}
+{"order":38,"section":"2.12","title":"Operators and punctuators","anchor":"lex.operators","kind":"clause","normative":true,"status":"triaged"}
+{"order":39,"section":"2.13","title":"Literals","anchor":"lex.literal","kind":"clause","normative":true,"status":"triaged"}
+{"order":40,"section":"2.13.1","title":"Integer literals","anchor":"lex.icon","kind":"clause","normative":true,"status":"in-progress"}
 {"order":41,"section":"2.13.2","title":"Character literals","anchor":"lex.ccon","kind":"clause","normative":true,"status":"untriaged"}
 {"order":42,"section":"2.13.3","title":"Floating literals","anchor":"lex.fcon","kind":"clause","normative":true,"status":"untriaged"}
 {"order":43,"section":"2.13.4","title":"String literals","anchor":"lex.string","kind":"clause","normative":true,"status":"untriaged"}

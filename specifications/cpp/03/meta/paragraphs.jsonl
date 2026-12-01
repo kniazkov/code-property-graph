@@ -99,3 +99,13 @@
 {"paragraph":"2.8/2","class":"undefined","status":"published","file":"statements/2.8-2.md","related":["2.8/1"],"tests":["t_2_8_2_001"],"review":"technical","similarity":"pass"}
 {"paragraph":"2.4/4","class":"example","status":"excluded","reason":"example","file":null,"related":[],"tests":[],"review":"technical","similarity":"n/a"}
 {"paragraph":"2.4/5","class":"example","status":"excluded","reason":"example","file":null,"related":[],"tests":[],"review":"technical","similarity":"n/a"}
+{"paragraph":"2.9/1","class":"syntax","status":"published","file":"statements/2.9-1.md","related":["2.9/2"],"tests":["t_2_9_1_001"],"review":"technical","similarity":"pass"}
+{"paragraph":"2.9/2","class":"syntax","status":"published","file":"statements/2.9-2.md","related":["2.9/1"],"tests":["t_2_9_2_001"],"review":"technical","similarity":"pass"}
+{"paragraph":"2.10/1","class":"syntax","status":"published","file":"statements/2.10-1.md","related":["2.10/2"],"tests":["t_2_10_1_001"],"review":"technical","similarity":"pass"}
+{"paragraph":"2.10/2","class":"behavior","status":"published","file":"statements/2.10-2.md","related":["2.10/1"],"tests":["t_2_10_2_001"],"review":"technical","similarity":"pass"}
+{"paragraph":"2.11/1","class":"syntax","status":"published","file":"statements/2.11-1.md","related":["2.11/2"],"tests":["t_2_11_1_001","t_2_11_1_002"],"review":"technical","similarity":"pass"}
+{"paragraph":"2.11/2","class":"syntax","status":"published","file":"statements/2.11-2.md","related":["2.11/1"],"tests":["t_2_11_2_001","t_2_11_2_002"],"review":"technical","similarity":"pass"}
+{"paragraph":"2.12/1","class":"syntax","status":"published","file":"statements/2.12-1.md","related":["2.5/2"],"tests":["t_2_12_1_001"],"review":"technical","similarity":"pass"}
+{"paragraph":"2.13/1","class":"syntax","status":"published","file":"statements/2.13-1.md","related":["2.13.1/1"],"tests":["t_2_13_1_001"],"review":"technical","similarity":"pass"}
+{"paragraph":"2.13.1/1","class":"syntax","status":"published","file":"statements/2.13.1-1.md","related":["2.13.1/2"],"tests":["t_2_13_1_1_001"],"review":"technical","similarity":"pass"}
+{"paragraph":"2.13.1/2","class":"behavior","status":"published","file":"statements/2.13.1-2.md","related":["2.13.1/1"],"tests":["t_2_13_1_2_001"],"review":"technical","similarity":"pass"}
