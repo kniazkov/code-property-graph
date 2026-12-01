@@ -129,3 +129,13 @@
 {"paragraph":"3/7","class":"definition","status":"published","file":"statements/3-7.md","related":["3/6"],"tests":["t_3_7_001"],"review":"technical","similarity":"pass"}
 {"paragraph":"3/1","class":"note","status":"excluded","reason":"note","file":null,"related":[],"tests":[],"review":"technical","similarity":"n/a"}
 {"paragraph":"3/2","class":"note","status":"excluded","reason":"note","file":null,"related":[],"tests":[],"review":"technical","similarity":"n/a"}
+{"paragraph":"3/8","class":"behavior","status":"published","file":"statements/3-8.md","related":["3.2/3"],"tests":["t_3_8_001"],"review":"technical","similarity":"pass"}
+{"paragraph":"3.1/1","class":"definition","status":"published","file":"statements/3.1-1.md","related":["3.1/2"],"tests":["t_3_1_1_001"],"review":"technical","similarity":"pass"}
+{"paragraph":"3.1/2","class":"definition","status":"published","file":"statements/3.1-2.md","related":["3.1/1"],"tests":["t_3_1_2_001"],"review":"technical","similarity":"pass"}
+{"paragraph":"3.1/6","class":"diagnostic","status":"published","file":"statements/3.1-6.md","related":["3.1/2"],"tests":["t_3_1_6_001","t_3_1_6_002"],"review":"technical","similarity":"pass"}
+{"paragraph":"3.2/1","class":"diagnostic","status":"published","file":"statements/3.2-1.md","related":["3.2/3"],"tests":["t_3_2_1_001","t_3_2_1_002"],"review":"technical","similarity":"pass"}
+{"paragraph":"3.2/2","class":"definition","status":"published","file":"statements/3.2-2.md","related":["3.2/3"],"tests":["t_3_2_2_001"],"review":"technical","similarity":"pass"}
+{"paragraph":"3.2/3","class":"behavior","status":"published","file":"statements/3.2-3.md","related":["3.2/1"],"tests":["t_3_2_3_001"],"review":"technical","similarity":"pass"}
+{"paragraph":"3.1/3","class":"example","status":"excluded","reason":"example","file":null,"related":[],"tests":[],"review":"technical","similarity":"n/a"}
+{"paragraph":"3.1/4","class":"note","status":"excluded","reason":"note","file":null,"related":[],"tests":[],"review":"technical","similarity":"n/a"}
+{"paragraph":"3.1/5","class":"note","status":"excluded","reason":"note","file":null,"related":[],"tests":[],"review":"technical","similarity":"n/a"}
