@@ -430,7 +430,7 @@ item must be checked before the corpus is considered complete.
 - [x] Freeze the statement template, including `Related statements`.
 - [x] Freeze the terminology glossary and the classification table.
 - [x] Create the manifest with one row for every numbered section and annex.
-- [ ] Implement `extract_structure.py` and verify the section inventory.
+- [x] Implement `extract_structure.py` and verify the section inventory.
 - [ ] Implement `new_statement.py` and verify the generated skeleton.
 - [ ] Implement `check_statement.py`, `check_similarity.py`, and
       `check_coverage.py`.
