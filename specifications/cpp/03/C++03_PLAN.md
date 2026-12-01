@@ -408,7 +408,8 @@ item must be checked before the corpus is considered complete.
 
 - [x] Pin the source snapshot and record its checksum internally.
 - [x] Store the source outside the public repository or in an ignored directory.
-- [ ] Choose licenses for statements and tests; complete the first legal review.
+- [x] Choose licenses for statements and tests.
+- [ ] Complete the first legal review.
 - [ ] Freeze the statement template, including `Related statements`.
 - [ ] Freeze the terminology glossary and the classification table.
 - [ ] Create the manifest with one row for every numbered section and annex.
@@ -481,7 +482,6 @@ item must be checked before the corpus is considered complete.
 2. Whether `definition` statements count as covered indirectly or require their
    own executable tests.
 3. Test repository split: same repository or a separate test repository.
-4. License for statements and license for tests.
-5. Whether library tables are split row-by-row or kept as one statement with
+4. Whether library tables are split row-by-row or kept as one statement with
    multiple test vectors.
-6. Minimum compiler matrix for C++03 behavior tests.
+5. Minimum compiler matrix for C++03 behavior tests.

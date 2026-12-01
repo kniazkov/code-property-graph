@@ -22,8 +22,11 @@ The corpus is under construction. The pilot statement is
 
 The original specification is not included or redistributed. All statements are
 original restatements produced under the independent-restatement rules in
-`C++03_PLAN.md`. See the repository `LICENSE` for the license of this
-repository's contents.
+`C++03_PLAN.md`.
+
+- Statements: CC BY 4.0. See [`LICENSE.md`](LICENSE.md).
+- Tests and tools: MIT. See the repository root `LICENSE`.
+- The first legal review is pending; see [`meta/review-log.md`](meta/review-log.md).
 
 ## Contributing
 
