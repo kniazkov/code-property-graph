@@ -1,0 +1,31 @@
+# C++03 Specification Corpus
+
+This directory contains the reworked, independently written statements for the
+C++03 specification and the plan that governs their production.
+
+## Layout
+
+- `C++03_PLAN.md` — scope, licensing rules, template, workflow, test strategy,
+  coverage model, and the full transformation checklist.
+- `statements/` — one Markdown file per paragraph or atomic statement.
+- `tests/` — executable tests linked to statements through the manifest.
+- `meta/` — paragraph manifest, coverage reports, and review logs.
+- `tools/` — documentation tooling for structure, template, similarity, and
+  coverage checks.
+
+## Status
+
+The corpus is under construction. The pilot statement is
+`statements/5.7-5.md`.
+
+## Source and licensing
+
+The original specification is not included or redistributed. All statements are
+original restatements produced under the independent-restatement rules in
+`C++03_PLAN.md`. See the repository `LICENSE` for the license of this
+repository's contents.
+
+## Contributing
+
+Follow the statement template and the checklist in `C++03_PLAN.md`. Do not copy
+source text, examples, tables, or grammar blocks.
