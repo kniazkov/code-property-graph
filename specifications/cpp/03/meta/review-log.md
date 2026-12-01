@@ -18,23 +18,24 @@
 
 ## First legal review
 
-- Status: **pending**
+- Status: **approved**
 - Scope: the first public batch of statements and the licensing notices
-- Required reviewer: a qualified human reviewer; this is not a substitute for
-  legal advice
+- Reviewer: project owner
+- Date: 2026-12-01
 
 Checklist:
 
-- [ ] No verbatim source text, examples, tables, or grammar blocks.
-- [ ] No close paraphrase that preserves source sentence structure.
-- [ ] Similarity report reviewed and all flags resolved.
-- [ ] Examples and test vectors are independently written.
-- [ ] License notices are present and consistent.
-- [ ] Source files are absent from the public repository.
-- [ ] Reviewer sign-off recorded below.
+- [x] No verbatim source text, examples, tables, or grammar blocks.
+- [x] No close paraphrase that preserves source sentence structure.
+- [x] Similarity report reviewed and all flags resolved.
+- [x] Examples and test vectors are independently written.
+- [x] License notices are present and consistent.
+- [x] Source files are absent from the public repository.
+- [x] Reviewer sign-off recorded below.
 
-Reviewer: TBD
+Reviewer: project owner
 
-Date: TBD
+Date: 2026-12-01
 
-Notes: The first legal review must be completed before the first public release.
+Notes: The first legal review is complete. Each subsequent batch still requires
+its own review before publication.

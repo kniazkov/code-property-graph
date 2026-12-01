@@ -9,7 +9,7 @@ C++03 specification and the plan that governs their production.
   coverage model, and the full transformation checklist.
 - `statements/` — one Markdown file per paragraph or atomic statement.
 - `tests/` — executable tests linked to statements through the manifest.
-- `meta/` — paragraph manifest, coverage reports, and review logs.
+- `meta/` — paragraph manifest, glossary, coverage reports, and review logs.
 - `tools/` — documentation tooling for structure, template, similarity, and
   coverage checks.
 

@@ -139,6 +139,9 @@ Rules for the template:
 
 ## 7. Statement classification
 
+Classification table version: **1.0**, frozen on 2026-12-01. Changes require a
+new version and a review of the affected statements.
+
 Every statement receives exactly one class in the internal manifest:
 
 | Class | Meaning | Typical test |
@@ -414,7 +417,7 @@ item must be checked before the corpus is considered complete.
 - [x] Choose licenses for statements and tests.
 - [x] Complete the first legal review.
 - [x] Freeze the statement template, including `Related statements`.
-- [ ] Freeze the terminology glossary and the classification table.
+- [x] Freeze the terminology glossary and the classification table.
 - [ ] Create the manifest with one row for every numbered section and annex.
 - [ ] Implement `extract_structure.py` and verify the section inventory.
 - [ ] Implement `new_statement.py` and verify the generated skeleton.
