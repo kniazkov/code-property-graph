@@ -13,7 +13,9 @@ import re
 import sys
 from pathlib import Path
 
-CLAUSE_RE = re.compile(r"^\s*(\d+(?:\.\d+)*)\s+(.+?)\s{2,}\[([^\]]+)\]\s*$")
+CLAUSE_RE = re.compile(
+    r"^\s*(\d+(?:\.\d+)*)\s+(.+?)\s*\|?\s*\[([^\]]+)\]\s*\|?\s*$"
+)
 ANNEX_RE = re.compile(r"^\s*Annex\s+([A-E])\s*\((informative|normative)\)\s*$")
 ANNEX_HEAD_RE = re.compile(r"^\s*(.+?)\s{2,}\[([^\]]+)\]\s*$")
 
@@ -28,7 +30,9 @@ def extract(text: str) -> list[dict]:
         if not match:
             continue
 
-        section, title, anchor = match.group(1), match.group(2).strip(), match.group(3)
+        section = match.group(1)
+        title = match.group(2).strip().rstrip("|").strip()
+        anchor = match.group(3)
         if section in seen:
             continue
         if not title or title.startswith("[") or not re.search(r"[A-Za-z]", title):

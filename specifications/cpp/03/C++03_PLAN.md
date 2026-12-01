@@ -16,7 +16,10 @@ The plan covers documentation work only. Parser implementation is out of scope.
 
 - Source: the supplied N1638 working draft (11 April 2004), treated as a fixed
   snapshot.
-- Structural size: 870 numbered sections plus 5 annexes (875 inventory rows).
+- Structural size: 945 numbered sections plus 5 annexes (950 inventory rows).
+- Paragraph inventory: 3,869 numbered paragraphs in clauses 1–27. Another 92
+  sections have no numbered paragraphs and may need a synthetic `/0` locator if
+  they contain normative text.
 - Planning assumption: 8,000–12,000 atomic statements. This estimate will be
   replaced by measured data after the pilot.
 - The source files must not be redistributed with the published corpus. Keep
@@ -317,8 +320,8 @@ The section counts below come from the supplied document structure.
 | 1 | Foundations, clauses 1–4 | 95 | All paragraphs triaged; pilot classes represented |
 | 2 | Core language I, clauses 5–9 | 103 | Expressions, statements, declarations, classes covered |
 | 3 | Core language II, clauses 10–16 | 129 | Templates, exceptions, preprocessing covered |
-| 4 | Library foundations, clauses 17–20 | 155 | Library conventions and utilities covered |
-| 5 | Library components, clauses 21–27 | 388 | Containers, algorithms, numerics, I/O covered |
+| 4 | Library foundations, clauses 17–20 | 156 | Library conventions and utilities covered |
+| 5 | Library components, clauses 21–27 | 462 | Containers, algorithms, numerics, I/O covered |
 | 6 | Annexes A–E | 5 | Normative annex content covered; informative annexes excluded with rationale |
 | 7 | Audit and release | all | 100% triage, coverage, and legal sign-off |
 
@@ -480,7 +483,7 @@ item must be checked before the corpus is considered complete.
 
 ### 18.4 Final release
 
-- [ ] All 870 numbered sections and 5 annexes are triaged.
+- [ ] All 945 numbered sections and 5 annexes are triaged.
 - [ ] Every normative paragraph is covered by at least one published statement.
 - [ ] Every published statement has at least one passing test or a documented
       non-executable case.

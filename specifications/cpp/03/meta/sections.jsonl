@@ -446,430 +446,505 @@
 {"order":446,"section":"20.1.1","title":"Equality comparison","anchor":"lib.equalitycomparable","kind":"clause","normative":true,"status":"untriaged"}
 {"order":447,"section":"20.1.2","title":"Less than comparison","anchor":"lib.lessthancomparable","kind":"clause","normative":true,"status":"untriaged"}
 {"order":448,"section":"20.1.3","title":"Copy construction","anchor":"lib.copyconstructible","kind":"clause","normative":true,"status":"untriaged"}
-{"order":449,"section":"20.1.5","title":"Default construction","anchor":"lib.default.con.req","kind":"clause","normative":true,"status":"untriaged"}
-{"order":450,"section":"20.1.6","title":"Allocator requirements","anchor":"lib.allocator.requirements","kind":"clause","normative":true,"status":"untriaged"}
-{"order":451,"section":"20.2","title":"Utility components","anchor":"lib.utility","kind":"clause","normative":true,"status":"untriaged"}
-{"order":452,"section":"20.2.1","title":"Operators","anchor":"lib.operators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":453,"section":"20.2.2","title":"Pairs","anchor":"lib.pairs","kind":"clause","normative":true,"status":"untriaged"}
-{"order":454,"section":"20.3","title":"Function objects","anchor":"lib.function.objects","kind":"clause","normative":true,"status":"untriaged"}
-{"order":455,"section":"20.3.1","title":"Base","anchor":"lib.base","kind":"clause","normative":true,"status":"untriaged"}
-{"order":456,"section":"20.3.2","title":"Arithmetic operations","anchor":"lib.arithmetic.operations","kind":"clause","normative":true,"status":"untriaged"}
-{"order":457,"section":"20.3.3","title":"Comparisons","anchor":"lib.comparisons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":458,"section":"20.3.4","title":"Logical operations","anchor":"lib.logical.operations","kind":"clause","normative":true,"status":"untriaged"}
-{"order":459,"section":"20.3.5","title":"Negators","anchor":"lib.negators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":460,"section":"20.3.6","title":"Binders","anchor":"lib.binders","kind":"clause","normative":true,"status":"untriaged"}
-{"order":461,"section":"20.3.6.1","title":"Class template binder1st","anchor":"lib.binder.1st","kind":"clause","normative":true,"status":"untriaged"}
-{"order":462,"section":"20.3.6.2","title":"bind1st","anchor":"lib.bind.1st","kind":"clause","normative":true,"status":"untriaged"}
-{"order":463,"section":"20.3.6.3","title":"Class template binder2nd","anchor":"lib.binder.2nd","kind":"clause","normative":true,"status":"untriaged"}
-{"order":464,"section":"20.3.6.4","title":"bind2nd","anchor":"lib.bind.2nd","kind":"clause","normative":true,"status":"untriaged"}
-{"order":465,"section":"20.3.7","title":"Adaptors for pointers to functions","anchor":"lib.function.pointer.adaptors","kind":"clause","normative":true,"status":"untriaged"}
-{"order":466,"section":"20.3.8","title":"Adaptors for pointers to members","anchor":"lib.member.pointer.adaptors","kind":"clause","normative":true,"status":"untriaged"}
-{"order":467,"section":"20.4","title":"Memory","anchor":"lib.memory","kind":"clause","normative":true,"status":"untriaged"}
-{"order":468,"section":"20.4.1","title":"The default allocator","anchor":"lib.default.allocator","kind":"clause","normative":true,"status":"untriaged"}
-{"order":469,"section":"20.4.1.1","title":"allocator members","anchor":"lib.allocator.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":470,"section":"20.4.1.2","title":"allocator globals","anchor":"lib.allocator.globals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":471,"section":"20.4.2","title":"Raw storage iterator","anchor":"lib.storage.iterator","kind":"clause","normative":true,"status":"untriaged"}
-{"order":472,"section":"20.4.3","title":"Temporary buffers","anchor":"lib.temporary.buffer","kind":"clause","normative":true,"status":"untriaged"}
-{"order":473,"section":"20.4.4","title":"Specialized algorithms","anchor":"lib.specialized.algorithms","kind":"clause","normative":true,"status":"untriaged"}
-{"order":474,"section":"20.4.4.1","title":"uninitialized_copy","anchor":"lib.uninitialized.copy","kind":"clause","normative":true,"status":"untriaged"}
-{"order":475,"section":"20.4.4.2","title":"uninitialized_fill","anchor":"lib.uninitialized.fill","kind":"clause","normative":true,"status":"untriaged"}
-{"order":476,"section":"20.4.4.3","title":"uninitialized_fill_n","anchor":"lib.uninitialized.fill.n","kind":"clause","normative":true,"status":"untriaged"}
-{"order":477,"section":"20.4.5","title":"Class template auto_ptr","anchor":"lib.auto.ptr","kind":"clause","normative":true,"status":"untriaged"}
-{"order":478,"section":"20.4.5.1","title":"auto_ptr constructors","anchor":"lib.auto.ptr.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":479,"section":"20.4.5.2","title":"auto_ptr members","anchor":"lib.auto.ptr.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":480,"section":"20.4.5.3","title":"auto_ptr conversions","anchor":"lib.auto.ptr.conv","kind":"clause","normative":true,"status":"untriaged"}
-{"order":481,"section":"20.4.6","title":"C Library","anchor":"lib.c.malloc","kind":"clause","normative":true,"status":"untriaged"}
-{"order":482,"section":"20.5","title":"Date and time","anchor":"lib.date.time","kind":"clause","normative":true,"status":"untriaged"}
-{"order":483,"section":"21","title":"Strings library","anchor":"lib.strings","kind":"clause","normative":true,"status":"untriaged"}
-{"order":484,"section":"21.1","title":"Character traits","anchor":"lib.char.traits","kind":"clause","normative":true,"status":"untriaged"}
-{"order":485,"section":"21.1.1","title":"Character traits requirements","anchor":"lib.char.traits.require","kind":"clause","normative":true,"status":"untriaged"}
-{"order":486,"section":"21.1.2","title":"traits typedefs","anchor":"lib.char.traits.typedefs","kind":"clause","normative":true,"status":"untriaged"}
-{"order":487,"section":"21.1.3","title":"char_traits specializations","anchor":"lib.char.traits.specializations","kind":"clause","normative":true,"status":"untriaged"}
-{"order":488,"section":"21.1.3.1","title":"struct char_traits<char>","anchor":"lib.char.traits.specializations.char","kind":"clause","normative":true,"status":"untriaged"}
-{"order":489,"section":"21.1.3.2","title":"struct char_traits<wchar_t>","anchor":"lib.char.traits.specializations.wchar.t","kind":"clause","normative":true,"status":"untriaged"}
-{"order":490,"section":"21.2","title":"String classes","anchor":"lib.string.classes","kind":"clause","normative":true,"status":"untriaged"}
-{"order":491,"section":"21.3","title":"Class template basic_string","anchor":"lib.basic.string","kind":"clause","normative":true,"status":"untriaged"}
-{"order":492,"section":"21.3.1","title":"basic_string constructors","anchor":"lib.string.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":493,"section":"21.3.2","title":"basic_string iterator support","anchor":"lib.string.iterators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":494,"section":"21.3.3","title":"basic_string capacity","anchor":"lib.string.capacity","kind":"clause","normative":true,"status":"untriaged"}
-{"order":495,"section":"21.3.4","title":"basic_string element access","anchor":"lib.string.access","kind":"clause","normative":true,"status":"untriaged"}
-{"order":496,"section":"21.3.5","title":"basic_string modifiers","anchor":"lib.string.modifiers","kind":"clause","normative":true,"status":"untriaged"}
-{"order":497,"section":"21.3.5.1","title":"basic_string::operator+=","anchor":"lib.string::op+=","kind":"clause","normative":true,"status":"untriaged"}
-{"order":498,"section":"21.3.5.2","title":"basic_string::append","anchor":"lib.string::append","kind":"clause","normative":true,"status":"untriaged"}
-{"order":499,"section":"21.3.5.3","title":"basic_string::assign","anchor":"lib.string::assign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":500,"section":"21.3.5.4","title":"basic_string::insert","anchor":"lib.string::insert","kind":"clause","normative":true,"status":"untriaged"}
-{"order":501,"section":"21.3.5.5","title":"basic_string::erase","anchor":"lib.string::erase","kind":"clause","normative":true,"status":"untriaged"}
-{"order":502,"section":"21.3.5.6","title":"basic_string::replace","anchor":"lib.string::replace","kind":"clause","normative":true,"status":"untriaged"}
-{"order":503,"section":"21.3.5.7","title":"basic_string::copy","anchor":"lib.string::copy","kind":"clause","normative":true,"status":"untriaged"}
-{"order":504,"section":"21.3.5.8","title":"basic_string::swap","anchor":"lib.string::swap","kind":"clause","normative":true,"status":"untriaged"}
-{"order":505,"section":"21.3.6","title":"basic_string string operations","anchor":"lib.string.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":506,"section":"21.3.6.1","title":"basic_string::find","anchor":"lib.string::find","kind":"clause","normative":true,"status":"untriaged"}
-{"order":507,"section":"21.3.6.2","title":"basic_string::rfind","anchor":"lib.string::rfind","kind":"clause","normative":true,"status":"untriaged"}
-{"order":508,"section":"21.3.6.3","title":"basic_string::find_first_of","anchor":"lib.string::find.first.of","kind":"clause","normative":true,"status":"untriaged"}
-{"order":509,"section":"21.3.6.4","title":"basic_string::find_last_of","anchor":"lib.string::find.last.of","kind":"clause","normative":true,"status":"untriaged"}
-{"order":510,"section":"21.3.6.5","title":"basic_string::find_first_not_of","anchor":"lib.string::find.first.not.of","kind":"clause","normative":true,"status":"untriaged"}
-{"order":511,"section":"21.3.6.6","title":"basic_string::find_last_not_of","anchor":"lib.string::find.last.not.of","kind":"clause","normative":true,"status":"untriaged"}
-{"order":512,"section":"21.3.6.7","title":"basic_string::substr","anchor":"lib.string::substr","kind":"clause","normative":true,"status":"untriaged"}
-{"order":513,"section":"21.3.6.8","title":"basic_string::compare","anchor":"lib.string::compare","kind":"clause","normative":true,"status":"untriaged"}
-{"order":514,"section":"21.3.7","title":"basic_string non-member functions","anchor":"lib.string.nonmembers","kind":"clause","normative":true,"status":"untriaged"}
-{"order":515,"section":"21.3.7.1","title":"operator+","anchor":"lib.string::op+","kind":"clause","normative":true,"status":"untriaged"}
-{"order":516,"section":"21.3.7.2","title":"operator==","anchor":"lib.string::operator==","kind":"clause","normative":true,"status":"untriaged"}
-{"order":517,"section":"21.3.7.3","title":"operator!=","anchor":"lib.string::op!=","kind":"clause","normative":true,"status":"untriaged"}
-{"order":518,"section":"21.3.7.4","title":"operator<","anchor":"lib.string::op<","kind":"clause","normative":true,"status":"untriaged"}
-{"order":519,"section":"21.3.7.5","title":"operator>","anchor":"lib.string::op>","kind":"clause","normative":true,"status":"untriaged"}
-{"order":520,"section":"21.3.7.6","title":"operator<=","anchor":"lib.string::op<=","kind":"clause","normative":true,"status":"untriaged"}
-{"order":521,"section":"21.3.7.7","title":"operator>=","anchor":"lib.string::op>=","kind":"clause","normative":true,"status":"untriaged"}
-{"order":522,"section":"21.3.7.8","title":"swap","anchor":"lib.string.special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":523,"section":"21.3.7.9","title":"Inserters and extractors","anchor":"lib.string.io","kind":"clause","normative":true,"status":"untriaged"}
-{"order":524,"section":"21.4","title":"Null-terminated sequence utilities","anchor":"lib.c.strings","kind":"clause","normative":true,"status":"untriaged"}
-{"order":525,"section":"22","title":"Localization library","anchor":"lib.localization","kind":"clause","normative":true,"status":"untriaged"}
-{"order":526,"section":"22.1","title":"Locales","anchor":"lib.locales","kind":"clause","normative":true,"status":"untriaged"}
-{"order":527,"section":"22.1.1","title":"Class locale","anchor":"lib.locale","kind":"clause","normative":true,"status":"untriaged"}
-{"order":528,"section":"22.1.1.1","title":"locale types","anchor":"lib.locale.types","kind":"clause","normative":true,"status":"untriaged"}
-{"order":529,"section":"22.1.1.1.1","title":"Type locale::category","anchor":"lib.locale.category","kind":"clause","normative":true,"status":"untriaged"}
-{"order":530,"section":"22.1.1.1.2","title":"Class locale::facet","anchor":"lib.locale.facet","kind":"clause","normative":true,"status":"untriaged"}
-{"order":531,"section":"22.1.1.1.3","title":"Class locale::id","anchor":"lib.locale.id","kind":"clause","normative":true,"status":"untriaged"}
-{"order":532,"section":"22.1.1.2","title":"locale constructors and destructor","anchor":"lib.locale.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":533,"section":"22.1.1.3","title":"locale members","anchor":"lib.locale.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":534,"section":"22.1.1.4","title":"locale operators","anchor":"lib.locale.operators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":535,"section":"22.1.1.5","title":"locale static members","anchor":"lib.locale.statics","kind":"clause","normative":true,"status":"untriaged"}
-{"order":536,"section":"22.1.2","title":"locale globals","anchor":"lib.locale.global.templates","kind":"clause","normative":true,"status":"untriaged"}
-{"order":537,"section":"22.1.3","title":"Convenience interfaces","anchor":"lib.locale.convenience","kind":"clause","normative":true,"status":"untriaged"}
-{"order":538,"section":"22.1.3.1","title":"Character classification","anchor":"lib.classification","kind":"clause","normative":true,"status":"untriaged"}
-{"order":539,"section":"22.1.3.2","title":"Character conversions","anchor":"lib.conversions","kind":"clause","normative":true,"status":"untriaged"}
-{"order":540,"section":"22.2","title":"Standard locale categories","anchor":"lib.locale.categories","kind":"clause","normative":true,"status":"untriaged"}
-{"order":541,"section":"22.2.1","title":"The ctype category","anchor":"lib.category.ctype","kind":"clause","normative":true,"status":"untriaged"}
-{"order":542,"section":"22.2.1.1","title":"Class template ctype","anchor":"lib.locale.ctype","kind":"clause","normative":true,"status":"untriaged"}
-{"order":543,"section":"22.2.1.1.1","title":"ctype members","anchor":"lib.locale.ctype.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":544,"section":"22.2.1.1.2","title":"ctype virtual functions","anchor":"lib.locale.ctype.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":545,"section":"22.2.1.2","title":"Class template ctype_byname","anchor":"lib.locale.ctype.byname","kind":"clause","normative":true,"status":"untriaged"}
-{"order":546,"section":"22.2.1.3","title":"ctype specializations","anchor":"lib.facet.ctype.special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":547,"section":"22.2.1.3.1","title":"ctype<char> destructor","anchor":"lib.facet.ctype.char.dtor","kind":"clause","normative":true,"status":"untriaged"}
-{"order":548,"section":"22.2.1.3.2","title":"ctype<char> members","anchor":"lib.facet.ctype.char.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":549,"section":"22.2.1.3.3","title":"ctype<char> static members","anchor":"lib.facet.ctype.char.statics","kind":"clause","normative":true,"status":"untriaged"}
-{"order":550,"section":"22.2.1.3.4","title":"ctype<char> virtual functions","anchor":"lib.facet.ctype.char.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":551,"section":"22.2.1.4","title":"Class template codecvt","anchor":"lib.locale.codecvt","kind":"clause","normative":true,"status":"untriaged"}
-{"order":552,"section":"22.2.1.4.1","title":"codecvt members","anchor":"lib.locale.codecvt.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":553,"section":"22.2.1.4.2","title":"codecvt virtual functions","anchor":"lib.locale.codecvt.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":554,"section":"22.2.1.5","title":"Class template codecvt_byname","anchor":"lib.locale.codecvt.byname","kind":"clause","normative":true,"status":"untriaged"}
-{"order":555,"section":"22.2.2","title":"The numeric category","anchor":"lib.category.numeric","kind":"clause","normative":true,"status":"untriaged"}
-{"order":556,"section":"22.2.2.1","title":"Class template num_get","anchor":"lib.locale.num.get","kind":"clause","normative":true,"status":"untriaged"}
-{"order":557,"section":"22.2.2.1.1","title":"num_get members","anchor":"lib.facet.num.get.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":558,"section":"22.2.2.1.2","title":"num_get virtual functions","anchor":"lib.facet.num.get.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":559,"section":"22.2.2.2","title":"Class template num_put","anchor":"lib.locale.nm.put","kind":"clause","normative":true,"status":"untriaged"}
-{"order":560,"section":"22.2.2.2.1","title":"num_put members","anchor":"lib.facet.num.put.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":561,"section":"22.2.2.2.2","title":"num_put virtual functions","anchor":"lib.facet.num.put.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":562,"section":"22.2.3","title":"The numeric punctuation facet","anchor":"lib.facet.numpunct","kind":"clause","normative":true,"status":"untriaged"}
-{"order":563,"section":"22.2.3.1","title":"Class template numpunct","anchor":"lib.locale.numpunct","kind":"clause","normative":true,"status":"untriaged"}
-{"order":564,"section":"22.2.3.1.1","title":"numpunct members","anchor":"lib.facet.numpunct.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":565,"section":"22.2.3.1.2","title":"numpunct virtual functions","anchor":"lib.facet.numpunct.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":566,"section":"22.2.3.2","title":"Class template numpunct_byname","anchor":"lib.locale.numpunct.byname","kind":"clause","normative":true,"status":"untriaged"}
-{"order":567,"section":"22.2.4","title":"The collate category","anchor":"lib.category.collate","kind":"clause","normative":true,"status":"untriaged"}
-{"order":568,"section":"22.2.4.1","title":"Class template collate","anchor":"lib.locale.collate","kind":"clause","normative":true,"status":"untriaged"}
-{"order":569,"section":"22.2.4.1.1","title":"collate members","anchor":"lib.locale.collate.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":570,"section":"22.2.4.1.2","title":"collate virtual functions","anchor":"lib.locale.collate.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":571,"section":"22.2.4.2","title":"Class template collate_byname","anchor":"lib.locale.collate.byname","kind":"clause","normative":true,"status":"untriaged"}
-{"order":572,"section":"22.2.5","title":"The time category","anchor":"lib.category.time","kind":"clause","normative":true,"status":"untriaged"}
-{"order":573,"section":"22.2.5.1","title":"Class template time_get","anchor":"lib.locale.time.get","kind":"clause","normative":true,"status":"untriaged"}
-{"order":574,"section":"22.2.5.1.1","title":"time_get members","anchor":"lib.locale.time.get.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":575,"section":"22.2.5.1.2","title":"time_get virtual functions","anchor":"lib.locale.time.get.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":576,"section":"22.2.5.2","title":"Class template time_get_byname","anchor":"lib.locale.time.get.byname","kind":"clause","normative":true,"status":"untriaged"}
-{"order":577,"section":"22.2.5.3","title":"Class template time_put","anchor":"lib.locale.time.put","kind":"clause","normative":true,"status":"untriaged"}
-{"order":578,"section":"22.2.5.3.1","title":"time_put members","anchor":"lib.locale.time.put.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":579,"section":"22.2.5.3.2","title":"time_put virtual functions","anchor":"lib.locale.time.put.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":580,"section":"22.2.5.4","title":"Class template time_put_byname","anchor":"lib.locale.time.put.byname","kind":"clause","normative":true,"status":"untriaged"}
-{"order":581,"section":"22.2.6","title":"The monetary category","anchor":"lib.category.monetary","kind":"clause","normative":true,"status":"untriaged"}
-{"order":582,"section":"22.2.6.1","title":"Class template money_get","anchor":"lib.locale.money.get","kind":"clause","normative":true,"status":"untriaged"}
-{"order":583,"section":"22.2.6.1.1","title":"money_get members","anchor":"lib.locale.money.get.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":584,"section":"22.2.6.1.2","title":"money_get virtual functions","anchor":"lib.locale.money.get.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":585,"section":"22.2.6.2","title":"Class template money_put","anchor":"lib.locale.money.put","kind":"clause","normative":true,"status":"untriaged"}
-{"order":586,"section":"22.2.6.2.1","title":"money_put members","anchor":"lib.locale.money.put.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":587,"section":"22.2.6.2.2","title":"money_put virtual functions","anchor":"lib.locale.money.put.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":588,"section":"22.2.6.3","title":"Class template moneypunct","anchor":"lib.locale.moneypunct","kind":"clause","normative":true,"status":"untriaged"}
-{"order":589,"section":"22.2.6.3.1","title":"moneypunct members","anchor":"lib.locale.moneypunct.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":590,"section":"22.2.6.3.2","title":"moneypunct virtual functions","anchor":"lib.locale.moneypunct.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":591,"section":"22.2.6.4","title":"Class template moneypunct_byname","anchor":"lib.locale.moneypunct.byname","kind":"clause","normative":true,"status":"untriaged"}
-{"order":592,"section":"22.2.7","title":"The message retrieval category","anchor":"lib.category.messages","kind":"clause","normative":true,"status":"untriaged"}
-{"order":593,"section":"22.2.7.1","title":"Class template messages","anchor":"lib.locale.messages","kind":"clause","normative":true,"status":"untriaged"}
-{"order":594,"section":"22.2.7.1.1","title":"messages members","anchor":"lib.locale.messages.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":595,"section":"22.2.7.1.2","title":"messages virtual functions","anchor":"lib.locale.messages.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":596,"section":"22.2.7.2","title":"Class template messages_byname","anchor":"lib.locale.messages.byname","kind":"clause","normative":true,"status":"untriaged"}
-{"order":597,"section":"22.2.8","title":"Program-defined facets","anchor":"lib.facets.examples","kind":"clause","normative":true,"status":"untriaged"}
-{"order":598,"section":"22.3","title":"C Library Locales","anchor":"lib.c.locales","kind":"clause","normative":true,"status":"untriaged"}
-{"order":599,"section":"23","title":"Containers library","anchor":"lib.containers","kind":"clause","normative":true,"status":"untriaged"}
-{"order":600,"section":"23.1","title":"Container requirements","anchor":"lib.container.requirements","kind":"clause","normative":true,"status":"untriaged"}
-{"order":601,"section":"23.1.1","title":"Sequences","anchor":"lib.sequence.reqmts","kind":"clause","normative":true,"status":"untriaged"}
-{"order":602,"section":"23.1.2","title":"Associative containers","anchor":"lib.associative.reqmts","kind":"clause","normative":true,"status":"untriaged"}
-{"order":603,"section":"23.2","title":"Sequences","anchor":"lib.sequences","kind":"clause","normative":true,"status":"untriaged"}
-{"order":604,"section":"23.2.1","title":"Class template deque","anchor":"lib.deque","kind":"clause","normative":true,"status":"untriaged"}
-{"order":605,"section":"23.2.1.1","title":"deque constructors, copy, and assignment","anchor":"lib.deque.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":606,"section":"23.2.1.2","title":"deque capacity","anchor":"lib.deque.capacity","kind":"clause","normative":true,"status":"untriaged"}
-{"order":607,"section":"23.2.1.3","title":"deque modifiers","anchor":"lib.deque.modifiers","kind":"clause","normative":true,"status":"untriaged"}
-{"order":608,"section":"23.2.1.4","title":"deque specialized algorithms","anchor":"lib.deque.special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":609,"section":"23.2.2","title":"Class template list","anchor":"lib.list","kind":"clause","normative":true,"status":"untriaged"}
-{"order":610,"section":"23.2.2.1","title":"list constructors, copy, and assignment","anchor":"lib.list.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":611,"section":"23.2.2.2","title":"list capacity","anchor":"lib.list.capacity","kind":"clause","normative":true,"status":"untriaged"}
-{"order":612,"section":"23.2.2.3","title":"list modifiers","anchor":"lib.list.modifiers","kind":"clause","normative":true,"status":"untriaged"}
-{"order":613,"section":"23.2.2.4","title":"list operations","anchor":"lib.list.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":614,"section":"23.2.2.5","title":"list specialized algorithms","anchor":"lib.list.special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":615,"section":"23.2.3","title":"Container adaptors","anchor":"lib.container.adaptors","kind":"clause","normative":true,"status":"untriaged"}
-{"order":616,"section":"23.2.3.1","title":"Class template queue","anchor":"lib.queue","kind":"clause","normative":true,"status":"untriaged"}
-{"order":617,"section":"23.2.3.2","title":"Class template priority_queue","anchor":"lib.priority.queue","kind":"clause","normative":true,"status":"untriaged"}
-{"order":618,"section":"23.2.3.2.1","title":"priority_queue constructors","anchor":"lib.priqueue.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":619,"section":"23.2.3.2.2","title":"priority_queue members","anchor":"lib.priqueue.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":620,"section":"23.2.3.3","title":"Class template stack","anchor":"lib.stack","kind":"clause","normative":true,"status":"untriaged"}
-{"order":621,"section":"23.2.4","title":"Class template vector","anchor":"lib.vector","kind":"clause","normative":true,"status":"untriaged"}
-{"order":622,"section":"23.2.4.1","title":"vector constructors, copy, and assignment","anchor":"lib.vector.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":623,"section":"23.2.4.2","title":"vector capacity","anchor":"lib.vector.capacity","kind":"clause","normative":true,"status":"untriaged"}
-{"order":624,"section":"23.2.4.3","title":"vector modifiers","anchor":"lib.vector.modifiers","kind":"clause","normative":true,"status":"untriaged"}
-{"order":625,"section":"23.2.4.4","title":"vector specialized algorithms","anchor":"lib.vector.special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":626,"section":"23.2.5","title":"Class vector<bool>","anchor":"lib.vector.bool","kind":"clause","normative":true,"status":"untriaged"}
-{"order":627,"section":"23.3","title":"Associative containers","anchor":"lib.associative","kind":"clause","normative":true,"status":"untriaged"}
-{"order":628,"section":"23.3.1","title":"Class template map","anchor":"lib.map","kind":"clause","normative":true,"status":"untriaged"}
-{"order":629,"section":"23.3.1.1","title":"map constructors, copy, and assignment","anchor":"lib.map.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":630,"section":"23.3.1.2","title":"map element access","anchor":"lib.map.access","kind":"clause","normative":true,"status":"untriaged"}
-{"order":631,"section":"23.3.1.3","title":"map operations","anchor":"lib.map.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":632,"section":"23.3.1.4","title":"map specialized algorithms","anchor":"lib.map.special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":633,"section":"23.3.2","title":"Class template multimap","anchor":"lib.multimap","kind":"clause","normative":true,"status":"untriaged"}
-{"order":634,"section":"23.3.2.1","title":"multimap constructors","anchor":"lib.multimap.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":635,"section":"23.3.2.2","title":"multimap operations","anchor":"lib.multimap.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":636,"section":"23.3.2.3","title":"multimap specialized algorithms","anchor":"lib.multimap.special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":637,"section":"23.3.3","title":"Class template set","anchor":"lib.set","kind":"clause","normative":true,"status":"untriaged"}
-{"order":638,"section":"23.3.3.1","title":"set constructors, copy, and assignment","anchor":"lib.set.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":639,"section":"23.3.3.2","title":"set specialized algorithms","anchor":"lib.set.special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":640,"section":"23.3.4","title":"Class template multiset","anchor":"lib.multiset","kind":"clause","normative":true,"status":"untriaged"}
-{"order":641,"section":"23.3.4.1","title":"multiset constructors","anchor":"lib.multiset.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":642,"section":"23.3.4.2","title":"multiset specialized algorithms","anchor":"lib.multiset.special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":643,"section":"23.3.5","title":"Class template bitset","anchor":"lib.template.bitset","kind":"clause","normative":true,"status":"untriaged"}
-{"order":644,"section":"23.3.5.1","title":"bitset constructors","anchor":"lib.bitset.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":645,"section":"23.3.5.2","title":"bitset members","anchor":"lib.bitset.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":646,"section":"23.3.5.3","title":"bitset operators","anchor":"lib.bitset.operators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":647,"section":"24","title":"Iterators library","anchor":"lib.iterators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":648,"section":"24.1","title":"Iterator requirements","anchor":"lib.iterator.requirements","kind":"clause","normative":true,"status":"untriaged"}
-{"order":649,"section":"24.1.1","title":"Input iterators","anchor":"lib.input.iterators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":650,"section":"25","title":"Algorithms library","anchor":"lib.algorithms","kind":"clause","normative":true,"status":"untriaged"}
-{"order":651,"section":"25.1","title":"Non-modifying sequence operations","anchor":"lib.alg.nonmodifying","kind":"clause","normative":true,"status":"untriaged"}
-{"order":652,"section":"25.1.1","title":"For each","anchor":"lib.alg.foreach","kind":"clause","normative":true,"status":"untriaged"}
-{"order":653,"section":"25.1.2","title":"Find","anchor":"lib.alg.find","kind":"clause","normative":true,"status":"untriaged"}
-{"order":654,"section":"25.1.3","title":"Find End","anchor":"lib.alg.find.end","kind":"clause","normative":true,"status":"untriaged"}
-{"order":655,"section":"25.1.4","title":"Find First","anchor":"lib.alg.find.first.of","kind":"clause","normative":true,"status":"untriaged"}
-{"order":656,"section":"25.1.5","title":"Adjacent find","anchor":"lib.alg.adjacent.find","kind":"clause","normative":true,"status":"untriaged"}
-{"order":657,"section":"25.1.6","title":"Count","anchor":"lib.alg.count","kind":"clause","normative":true,"status":"untriaged"}
-{"order":658,"section":"25.1.7","title":"Mismatch","anchor":"lib.mismatch","kind":"clause","normative":true,"status":"untriaged"}
-{"order":659,"section":"25.1.8","title":"Equal","anchor":"lib.alg.equal","kind":"clause","normative":true,"status":"untriaged"}
-{"order":660,"section":"25.1.9","title":"Search","anchor":"lib.alg.search","kind":"clause","normative":true,"status":"untriaged"}
-{"order":661,"section":"25.2","title":"Mutating sequence operations","anchor":"lib.alg.modifying.operations","kind":"clause","normative":true,"status":"untriaged"}
-{"order":662,"section":"25.2.1","title":"Copy","anchor":"lib.alg.copy","kind":"clause","normative":true,"status":"untriaged"}
-{"order":663,"section":"25.2.2","title":"Swap","anchor":"lib.alg.swap","kind":"clause","normative":true,"status":"untriaged"}
-{"order":664,"section":"25.2.3","title":"Transform","anchor":"lib.alg.transform","kind":"clause","normative":true,"status":"untriaged"}
-{"order":665,"section":"25.2.4","title":"Replace","anchor":"lib.alg.replace","kind":"clause","normative":true,"status":"untriaged"}
-{"order":666,"section":"25.2.5","title":"Fill","anchor":"lib.alg.fill","kind":"clause","normative":true,"status":"untriaged"}
-{"order":667,"section":"25.2.6","title":"Generate","anchor":"lib.alg.generate","kind":"clause","normative":true,"status":"untriaged"}
-{"order":668,"section":"25.2.7","title":"Remove","anchor":"lib.alg.remove","kind":"clause","normative":true,"status":"untriaged"}
-{"order":669,"section":"25.2.8","title":"Unique","anchor":"lib.alg.unique","kind":"clause","normative":true,"status":"untriaged"}
-{"order":670,"section":"25.2.9","title":"Reverse","anchor":"lib.alg.reverse","kind":"clause","normative":true,"status":"untriaged"}
-{"order":671,"section":"25.2.10","title":"Rotate","anchor":"lib.alg.rotate","kind":"clause","normative":true,"status":"untriaged"}
-{"order":672,"section":"25.2.11","title":"Random shuffle","anchor":"lib.alg.random.shuffle","kind":"clause","normative":true,"status":"untriaged"}
-{"order":673,"section":"25.2.12","title":"Partitions","anchor":"lib.alg.partitions","kind":"clause","normative":true,"status":"untriaged"}
-{"order":674,"section":"25.3","title":"Sorting and related operations","anchor":"lib.alg.sorting","kind":"clause","normative":true,"status":"untriaged"}
-{"order":675,"section":"25.3.1","title":"Sorting","anchor":"lib.alg.sort","kind":"clause","normative":true,"status":"untriaged"}
-{"order":676,"section":"25.3.1.1","title":"sort","anchor":"lib.sort","kind":"clause","normative":true,"status":"untriaged"}
-{"order":677,"section":"25.3.1.2","title":"stable_sort","anchor":"lib.stable.sort","kind":"clause","normative":true,"status":"untriaged"}
-{"order":678,"section":"25.3.1.3","title":"partial_sort","anchor":"lib.partial.sort","kind":"clause","normative":true,"status":"untriaged"}
-{"order":679,"section":"25.3.1.4","title":"partial_sort_copy","anchor":"lib.partial.sort.copy","kind":"clause","normative":true,"status":"untriaged"}
-{"order":680,"section":"25.3.2","title":"Nth element","anchor":"lib.alg.nth.element","kind":"clause","normative":true,"status":"untriaged"}
-{"order":681,"section":"25.3.3","title":"Binary search","anchor":"lib.alg.binary.search","kind":"clause","normative":true,"status":"untriaged"}
-{"order":682,"section":"25.3.3.1","title":"lower_bound","anchor":"lib.lower.bound","kind":"clause","normative":true,"status":"untriaged"}
-{"order":683,"section":"25.3.3.2","title":"upper_bound","anchor":"lib.upper.bound","kind":"clause","normative":true,"status":"untriaged"}
-{"order":684,"section":"25.3.3.3","title":"equal_range","anchor":"lib.equal.range","kind":"clause","normative":true,"status":"untriaged"}
-{"order":685,"section":"25.3.3.4","title":"binary_search","anchor":"lib.binary.search","kind":"clause","normative":true,"status":"untriaged"}
-{"order":686,"section":"25.3.4","title":"Merge","anchor":"lib.alg.merge","kind":"clause","normative":true,"status":"untriaged"}
-{"order":687,"section":"25.3.5","title":"Set operations on sorted structures","anchor":"lib.alg.set.operations","kind":"clause","normative":true,"status":"untriaged"}
-{"order":688,"section":"25.3.5.1","title":"includes","anchor":"lib.includes","kind":"clause","normative":true,"status":"untriaged"}
-{"order":689,"section":"25.3.5.2","title":"set_union","anchor":"lib.set.union","kind":"clause","normative":true,"status":"untriaged"}
-{"order":690,"section":"25.3.5.3","title":"set_intersection","anchor":"lib.set.intersection","kind":"clause","normative":true,"status":"untriaged"}
-{"order":691,"section":"25.3.5.4","title":"set_difference","anchor":"lib.set.difference","kind":"clause","normative":true,"status":"untriaged"}
-{"order":692,"section":"25.3.5.5","title":"set_symmetric_difference","anchor":"lib.set.symmetric.difference","kind":"clause","normative":true,"status":"untriaged"}
-{"order":693,"section":"25.3.6","title":"Heap operations","anchor":"lib.alg.heap.operations","kind":"clause","normative":true,"status":"untriaged"}
-{"order":694,"section":"25.3.6.1","title":"push_heap","anchor":"lib.push.heap","kind":"clause","normative":true,"status":"untriaged"}
-{"order":695,"section":"25.3.6.2","title":"pop_heap","anchor":"lib.pop.heap","kind":"clause","normative":true,"status":"untriaged"}
-{"order":696,"section":"25.3.6.3","title":"make_heap","anchor":"lib.make.heap","kind":"clause","normative":true,"status":"untriaged"}
-{"order":697,"section":"25.3.6.4","title":"sort_heap","anchor":"lib.sort.heap","kind":"clause","normative":true,"status":"untriaged"}
-{"order":698,"section":"25.3.7","title":"Minimum and maximum","anchor":"lib.alg.min.max","kind":"clause","normative":true,"status":"untriaged"}
-{"order":699,"section":"25.3.8","title":"Lexicographical comparison","anchor":"lib.alg.lex.comparison","kind":"clause","normative":true,"status":"untriaged"}
-{"order":700,"section":"25.3.9","title":"Permutation generators","anchor":"lib.alg.permutation.generators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":701,"section":"25.4","title":"C library algorithms","anchor":"lib.alg.c.library","kind":"clause","normative":true,"status":"untriaged"}
-{"order":702,"section":"26","title":"Numerics library","anchor":"lib.numerics","kind":"clause","normative":true,"status":"untriaged"}
-{"order":703,"section":"26.1","title":"Numeric type requirements","anchor":"lib.numeric.requirements","kind":"clause","normative":true,"status":"untriaged"}
-{"order":704,"section":"26.2","title":"Complex numbers","anchor":"lib.complex.numbers","kind":"clause","normative":true,"status":"untriaged"}
-{"order":705,"section":"26.2.1","title":"Header <complex> synopsis","anchor":"lib.complex.synopsis","kind":"clause","normative":true,"status":"untriaged"}
-{"order":706,"section":"26.2.2","title":"Class template complex","anchor":"lib.complex","kind":"clause","normative":true,"status":"untriaged"}
-{"order":707,"section":"26.2.3","title":"complex specializations","anchor":"lib.complex.special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":708,"section":"26.2.4","title":"complex member functions","anchor":"lib.complex.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":709,"section":"26.2.5","title":"complex member operators","anchor":"lib.complex.member.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":710,"section":"26.2.6","title":"complex non-member operations","anchor":"lib.complex.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":711,"section":"26.2.7","title":"complex value operations","anchor":"lib.complex.value.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":712,"section":"26.2.8","title":"complex transcendentals","anchor":"lib.complex.transcendentals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":713,"section":"26.3","title":"Numeric arrays","anchor":"lib.numarray","kind":"clause","normative":true,"status":"untriaged"}
-{"order":714,"section":"26.3.1","title":"Header <valarray> synopsis","anchor":"lib.valarray.synopsis","kind":"clause","normative":true,"status":"untriaged"}
-{"order":715,"section":"26.3.2","title":"Class template valarray","anchor":"lib.template.valarray","kind":"clause","normative":true,"status":"untriaged"}
-{"order":716,"section":"26.3.2.1","title":"valarray constructors","anchor":"lib.valarray.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":717,"section":"26.3.2.2","title":"valarray assignment","anchor":"lib.valarray.assign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":718,"section":"26.3.2.3","title":"valarray element access","anchor":"lib.valarray.access","kind":"clause","normative":true,"status":"untriaged"}
-{"order":719,"section":"26.3.2.4","title":"valarray subset operations","anchor":"lib.valarray.sub","kind":"clause","normative":true,"status":"untriaged"}
-{"order":720,"section":"26.3.2.5","title":"valarray unary operators","anchor":"lib.valarray.unary","kind":"clause","normative":true,"status":"untriaged"}
-{"order":721,"section":"26.3.2.6","title":"valarray computed assignment","anchor":"lib.valarray.cassign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":722,"section":"26.3.2.7","title":"valarray member functions","anchor":"lib.valarray.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":723,"section":"26.3.3","title":"valarray non-member operations","anchor":"lib.valarray.nonmembers","kind":"clause","normative":true,"status":"untriaged"}
-{"order":724,"section":"26.3.3.1","title":"valarray binary operators","anchor":"lib.valarray.binary","kind":"clause","normative":true,"status":"untriaged"}
-{"order":725,"section":"26.3.3.2","title":"valarray logical operators","anchor":"lib.valarray.comparison","kind":"clause","normative":true,"status":"untriaged"}
-{"order":726,"section":"26.3.3.3","title":"valarray transcendentals","anchor":"lib.valarray.transcend","kind":"clause","normative":true,"status":"untriaged"}
-{"order":727,"section":"26.3.4","title":"Class slice","anchor":"lib.class.slice","kind":"clause","normative":true,"status":"untriaged"}
-{"order":728,"section":"26.3.4.1","title":"slice constructors","anchor":"lib.cons.slice","kind":"clause","normative":true,"status":"untriaged"}
-{"order":729,"section":"26.3.4.2","title":"slice access functions","anchor":"lib.slice.access","kind":"clause","normative":true,"status":"untriaged"}
-{"order":730,"section":"26.3.5","title":"Class template slice_array","anchor":"lib.template.slice.array","kind":"clause","normative":true,"status":"untriaged"}
-{"order":731,"section":"26.3.5.1","title":"slice_array constructors","anchor":"lib.cons.slice.arr","kind":"clause","normative":true,"status":"untriaged"}
-{"order":732,"section":"26.3.5.2","title":"slice_array assignment","anchor":"lib.slice.arr.assign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":733,"section":"26.3.5.3","title":"slice_array computed assignment","anchor":"lib.slice.arr.comp.assign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":734,"section":"26.3.5.4","title":"slice_array fill function","anchor":"lib.slice.arr.fill","kind":"clause","normative":true,"status":"untriaged"}
-{"order":735,"section":"26.3.6","title":"The gslice class","anchor":"lib.class.gslice","kind":"clause","normative":true,"status":"untriaged"}
-{"order":736,"section":"26.3.6.1","title":"gslice constructors","anchor":"lib.gslice.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":737,"section":"26.3.6.2","title":"gslice access functions","anchor":"lib.gslice.access","kind":"clause","normative":true,"status":"untriaged"}
-{"order":738,"section":"26.3.7","title":"Class template gslice_array","anchor":"lib.template.gslice.array","kind":"clause","normative":true,"status":"untriaged"}
-{"order":739,"section":"26.3.7.1","title":"gslice_array constructors","anchor":"lib.gslice.array.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":740,"section":"26.3.7.2","title":"gslice_array assignment","anchor":"lib.gslice.array.assign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":741,"section":"26.3.7.3","title":"gslice_array computed assignment","anchor":"lib.gslice.array.comp.assign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":742,"section":"26.3.7.4","title":"gslice_array fill function","anchor":"lib.gslice.array.fill","kind":"clause","normative":true,"status":"untriaged"}
-{"order":743,"section":"26.3.8","title":"Class template mask_array","anchor":"lib.template.mask.array","kind":"clause","normative":true,"status":"untriaged"}
-{"order":744,"section":"26.3.8.1","title":"mask_array constructors","anchor":"lib.mask.array.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":745,"section":"26.3.8.2","title":"mask_array assignment","anchor":"lib.mask.array.assign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":746,"section":"26.3.8.3","title":"mask_array computed assignment","anchor":"lib.mask.array.comp.assign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":747,"section":"26.3.8.4","title":"mask_array fill function","anchor":"lib.mask.array.fill","kind":"clause","normative":true,"status":"untriaged"}
-{"order":748,"section":"26.3.9","title":"Class template indirect_array","anchor":"lib.template.indirect.array","kind":"clause","normative":true,"status":"untriaged"}
-{"order":749,"section":"26.3.9.1","title":"indirect_array constructors","anchor":"lib.indirect.array.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":750,"section":"26.3.9.2","title":"indirect_array assignment","anchor":"lib.indirect.array.assign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":751,"section":"26.3.9.3","title":"indirect_array computed assignment","anchor":"lib.indirect.array.comp.assign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":752,"section":"26.3.9.4","title":"indirect_array fill function","anchor":"lib.indirect.array.fill","kind":"clause","normative":true,"status":"untriaged"}
-{"order":753,"section":"26.4","title":"Generalized numeric operations","anchor":"lib.numeric.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":754,"section":"26.4.1","title":"Accumulate","anchor":"lib.accumulate","kind":"clause","normative":true,"status":"untriaged"}
-{"order":755,"section":"26.4.2","title":"Inner product","anchor":"lib.inner.product","kind":"clause","normative":true,"status":"untriaged"}
-{"order":756,"section":"26.4.3","title":"Partial sum","anchor":"lib.partial.sum","kind":"clause","normative":true,"status":"untriaged"}
-{"order":757,"section":"26.4.4","title":"Adjacent difference","anchor":"lib.adjacent.difference","kind":"clause","normative":true,"status":"untriaged"}
-{"order":758,"section":"26.5","title":"C Library","anchor":"lib.c.math","kind":"clause","normative":true,"status":"untriaged"}
-{"order":759,"section":"27","title":"Input/output library","anchor":"lib.input.output","kind":"clause","normative":true,"status":"untriaged"}
-{"order":760,"section":"27.1","title":"Iostreams requirements","anchor":"lib.iostreams.requirements","kind":"clause","normative":true,"status":"untriaged"}
-{"order":761,"section":"27.1.1","title":"Imbue Limitations","anchor":"lib.iostream.limits.imbue","kind":"clause","normative":true,"status":"untriaged"}
-{"order":762,"section":"27.1.2","title":"Positioning Type Limitations","anchor":"lib.iostreams.limits.pos","kind":"clause","normative":true,"status":"untriaged"}
-{"order":763,"section":"27.2","title":"Forward declarations","anchor":"lib.iostream.forward","kind":"clause","normative":true,"status":"untriaged"}
-{"order":764,"section":"27.3","title":"Standard iostream objects","anchor":"lib.iostream.objects","kind":"clause","normative":true,"status":"untriaged"}
-{"order":765,"section":"27.3.1","title":"Narrow stream objects","anchor":"lib.narrow.stream.objects","kind":"clause","normative":true,"status":"untriaged"}
-{"order":766,"section":"27.3.2","title":"Wide stream objects","anchor":"lib.wide.stream.objects","kind":"clause","normative":true,"status":"untriaged"}
-{"order":767,"section":"27.4","title":"Iostreams base classes","anchor":"lib.iostreams.base","kind":"clause","normative":true,"status":"untriaged"}
-{"order":768,"section":"27.4.1","title":"Types","anchor":"lib.stream.types","kind":"clause","normative":true,"status":"untriaged"}
-{"order":769,"section":"27.4.2","title":"Class ios_base","anchor":"lib.ios.base","kind":"clause","normative":true,"status":"untriaged"}
-{"order":770,"section":"27.4.2.1","title":"Types","anchor":"lib.ios.types","kind":"clause","normative":true,"status":"untriaged"}
-{"order":771,"section":"27.4.2.1.1","title":"Class ios_base::failure","anchor":"lib.ios::failure","kind":"clause","normative":true,"status":"untriaged"}
-{"order":772,"section":"27.4.2.1.2","title":"Type ios_base::fmtflags","anchor":"lib.ios::fmtflags","kind":"clause","normative":true,"status":"untriaged"}
-{"order":773,"section":"27.4.2.1.3","title":"Type ios_base::iostate","anchor":"lib.ios::iostate","kind":"clause","normative":true,"status":"untriaged"}
-{"order":774,"section":"27.4.2.1.4","title":"Type ios_base::openmode","anchor":"lib.ios::openmode","kind":"clause","normative":true,"status":"untriaged"}
-{"order":775,"section":"27.4.2.1.5","title":"Type ios_base::seekdir","anchor":"lib.ios::seekdir","kind":"clause","normative":true,"status":"untriaged"}
-{"order":776,"section":"27.4.2.1.6","title":"Class ios_base::Init","anchor":"lib.ios::Init","kind":"clause","normative":true,"status":"untriaged"}
-{"order":777,"section":"27.4.2.2","title":"ios_base fmtflags state functions","anchor":"lib.fmtflags.state","kind":"clause","normative":true,"status":"untriaged"}
-{"order":778,"section":"27.4.2.3","title":"ios_base locale functions","anchor":"lib.ios.base.locales","kind":"clause","normative":true,"status":"untriaged"}
-{"order":779,"section":"27.4.2.4","title":"ios_base static members","anchor":"lib.ios.members.static","kind":"clause","normative":true,"status":"untriaged"}
-{"order":780,"section":"27.4.2.5","title":"ios_base storage functions","anchor":"lib.ios.base.storage","kind":"clause","normative":true,"status":"untriaged"}
-{"order":781,"section":"27.4.2.6","title":"ios_base callbacks","anchor":"lib.ios.base.callback","kind":"clause","normative":true,"status":"untriaged"}
-{"order":782,"section":"27.4.2.7","title":"ios_base constructors/destructors","anchor":"lib.ios.base.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":783,"section":"27.4.3","title":"Class template fpos","anchor":"lib.fpos","kind":"clause","normative":true,"status":"untriaged"}
-{"order":784,"section":"27.4.3.1","title":"fpos Members","anchor":"lib.fpos.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":785,"section":"27.4.3.2","title":"fpos requirements","anchor":"lib.fpos.operations","kind":"clause","normative":true,"status":"untriaged"}
-{"order":786,"section":"27.4.4","title":"Class template basic_ios","anchor":"lib.ios","kind":"clause","normative":true,"status":"untriaged"}
-{"order":787,"section":"27.4.4.1","title":"basic_ios constructors","anchor":"lib.basic.ios.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":788,"section":"27.4.4.2","title":"Member functions","anchor":"lib.basic.ios.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":789,"section":"27.4.4.3","title":"basic_ios iostate flags functions","anchor":"lib.iostate.flags","kind":"clause","normative":true,"status":"untriaged"}
-{"order":790,"section":"27.4.5","title":"ios_base manipulators","anchor":"lib.std.ios.manip","kind":"clause","normative":true,"status":"untriaged"}
-{"order":791,"section":"27.4.5.1","title":"fmtflags manipulators","anchor":"lib.fmtflags.manip","kind":"clause","normative":true,"status":"untriaged"}
-{"order":792,"section":"27.4.5.2","title":"adjustfield manipulators","anchor":"lib.adjustfield.manip","kind":"clause","normative":true,"status":"untriaged"}
-{"order":793,"section":"27.4.5.3","title":"basefield manipulators","anchor":"lib.basefield.manip","kind":"clause","normative":true,"status":"untriaged"}
-{"order":794,"section":"27.4.5.4","title":"floatfield manipulators","anchor":"lib.floatfield.manip","kind":"clause","normative":true,"status":"untriaged"}
-{"order":795,"section":"27.5","title":"Stream buffers","anchor":"lib.stream.buffers","kind":"clause","normative":true,"status":"untriaged"}
-{"order":796,"section":"27.5.1","title":"Stream buffer requirements","anchor":"lib.streambuf.reqts","kind":"clause","normative":true,"status":"untriaged"}
-{"order":797,"section":"27.5.2","title":"Class template basic_streambuf<charT,traits>","anchor":"lib.streambuf","kind":"clause","normative":true,"status":"untriaged"}
-{"order":798,"section":"27.5.2.1","title":"basic_streambuf constructors","anchor":"lib.streambuf.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":799,"section":"27.5.2.2","title":"basic_streambuf public member functions","anchor":"lib.streambuf.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":800,"section":"27.5.2.2.1","title":"Locales","anchor":"lib.streambuf.locales","kind":"clause","normative":true,"status":"untriaged"}
-{"order":801,"section":"27.5.2.2.2","title":"Buffer management and positioning","anchor":"lib.streambuf.buffer","kind":"clause","normative":true,"status":"untriaged"}
-{"order":802,"section":"27.5.2.2.3","title":"Get area","anchor":"lib.streambuf.pub.get","kind":"clause","normative":true,"status":"untriaged"}
-{"order":803,"section":"27.5.2.2.4","title":"Putback","anchor":"lib.streambuf.pub.pback","kind":"clause","normative":true,"status":"untriaged"}
-{"order":804,"section":"27.5.2.2.5","title":"Put area","anchor":"lib.streambuf.pub.put","kind":"clause","normative":true,"status":"untriaged"}
-{"order":805,"section":"27.5.2.3","title":"basic_streambuf protected member functions","anchor":"lib.streambuf.protected","kind":"clause","normative":true,"status":"untriaged"}
-{"order":806,"section":"27.5.2.3.1","title":"Get area access","anchor":"lib.streambuf.get.area","kind":"clause","normative":true,"status":"untriaged"}
-{"order":807,"section":"27.5.2.3.2","title":"Put area access","anchor":"lib.streambuf.put.area","kind":"clause","normative":true,"status":"untriaged"}
-{"order":808,"section":"27.5.2.4","title":"basic_streambuf virtual functions","anchor":"lib.streambuf.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":809,"section":"27.5.2.4.1","title":"Locales","anchor":"lib.streambuf.virt.locales","kind":"clause","normative":true,"status":"untriaged"}
-{"order":810,"section":"27.5.2.4.2","title":"Buffer management and positioning","anchor":"lib.streambuf.virt.buffer","kind":"clause","normative":true,"status":"untriaged"}
-{"order":811,"section":"27.5.2.4.3","title":"Get area","anchor":"lib.streambuf.virt.get","kind":"clause","normative":true,"status":"untriaged"}
-{"order":812,"section":"27.5.2.4.4","title":"Putback","anchor":"lib.streambuf.virt.pback","kind":"clause","normative":true,"status":"untriaged"}
-{"order":813,"section":"27.5.2.4.5","title":"Put area","anchor":"lib.streambuf.virt.put","kind":"clause","normative":true,"status":"untriaged"}
-{"order":814,"section":"27.6","title":"Formatting and manipulators","anchor":"lib.iostream.format","kind":"clause","normative":true,"status":"untriaged"}
-{"order":815,"section":"27.6.1","title":"Input streams","anchor":"lib.input.streams","kind":"clause","normative":true,"status":"untriaged"}
-{"order":816,"section":"27.6.1.1","title":"Class template basic_istream","anchor":"lib.istream","kind":"clause","normative":true,"status":"untriaged"}
-{"order":817,"section":"27.6.1.1.1","title":"basic_istream constructors","anchor":"lib.istream.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":818,"section":"27.6.1.1.2","title":"Class basic_istream::sentry","anchor":"lib.istream::sentry","kind":"clause","normative":true,"status":"untriaged"}
-{"order":819,"section":"27.6.1.2","title":"Formatted input functions","anchor":"lib.istream.formatted","kind":"clause","normative":true,"status":"untriaged"}
-{"order":820,"section":"27.6.1.2.1","title":"Common requirements","anchor":"lib.istream.formatted.reqmts","kind":"clause","normative":true,"status":"untriaged"}
-{"order":821,"section":"27.6.1.2.2","title":"Arithmetic Extractors","anchor":"lib.istream.formatted.arithmetic","kind":"clause","normative":true,"status":"untriaged"}
-{"order":822,"section":"27.6.1.2.3","title":"basic_istream::operator>>","anchor":"lib.istream::extractors","kind":"clause","normative":true,"status":"untriaged"}
-{"order":823,"section":"27.6.1.3","title":"Unformatted input functions","anchor":"lib.istream.unformatted","kind":"clause","normative":true,"status":"untriaged"}
-{"order":824,"section":"27.6.1.4","title":"Standard basic_istream manipulators","anchor":"lib.istream.manip","kind":"clause","normative":true,"status":"untriaged"}
-{"order":825,"section":"27.6.1.5","title":"Class template basic_iostream","anchor":"lib.iostreamclass","kind":"clause","normative":true,"status":"untriaged"}
-{"order":826,"section":"27.6.1.5.1","title":"basic_iostream constructors","anchor":"lib.iostream.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":827,"section":"27.6.1.5.2","title":"basic_iostream destructor","anchor":"lib.iostream.dest","kind":"clause","normative":true,"status":"untriaged"}
-{"order":828,"section":"27.6.2","title":"Output streams","anchor":"lib.output.streams","kind":"clause","normative":true,"status":"untriaged"}
-{"order":829,"section":"27.6.2.1","title":"Class template basic_ostream","anchor":"lib.ostream","kind":"clause","normative":true,"status":"untriaged"}
-{"order":830,"section":"27.6.2.2","title":"basic_ostream constructors","anchor":"lib.ostream.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":831,"section":"27.6.2.3","title":"Class basic_ostream::sentry","anchor":"lib.ostream::sentry","kind":"clause","normative":true,"status":"untriaged"}
-{"order":832,"section":"27.6.2.4","title":"basic_ostream seek members","anchor":"lib.ostream.seeks","kind":"clause","normative":true,"status":"untriaged"}
-{"order":833,"section":"27.6.2.5","title":"Formatted output functions","anchor":"lib.ostream.formatted","kind":"clause","normative":true,"status":"untriaged"}
-{"order":834,"section":"27.6.2.5.1","title":"Common requirements","anchor":"lib.ostream.formatted.reqmts","kind":"clause","normative":true,"status":"untriaged"}
-{"order":835,"section":"27.6.2.5.2","title":"Arithmetic Inserters","anchor":"lib.ostream.inserters.arithmetic","kind":"clause","normative":true,"status":"untriaged"}
-{"order":836,"section":"27.6.2.5.3","title":"basic_ostream::operator<<","anchor":"lib.ostream.inserters","kind":"clause","normative":true,"status":"untriaged"}
-{"order":837,"section":"27.6.2.5.4","title":"Character inserter function templates","anchor":"lib.ostream.inserters.character","kind":"clause","normative":true,"status":"untriaged"}
-{"order":838,"section":"27.6.2.6","title":"Unformatted output functions","anchor":"lib.ostream.unformatted","kind":"clause","normative":true,"status":"untriaged"}
-{"order":839,"section":"27.6.2.7","title":"Standard basic_ostream manipulators","anchor":"lib.ostream.manip","kind":"clause","normative":true,"status":"untriaged"}
-{"order":840,"section":"27.6.3","title":"Standard manipulators","anchor":"lib.std.manip","kind":"clause","normative":true,"status":"untriaged"}
-{"order":841,"section":"27.7","title":"String-based streams","anchor":"lib.string.streams","kind":"clause","normative":true,"status":"untriaged"}
-{"order":842,"section":"27.7.1","title":"Class template basic_stringbuf","anchor":"lib.stringbuf","kind":"clause","normative":true,"status":"untriaged"}
-{"order":843,"section":"27.7.1.1","title":"basic_stringbuf constructors","anchor":"lib.stringbuf.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":844,"section":"27.7.1.2","title":"Member functions","anchor":"lib.stringbuf.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":845,"section":"27.7.1.3","title":"Overridden virtual functions","anchor":"lib.stringbuf.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":846,"section":"27.7.2","title":"Class template basic_istringstream","anchor":"lib.istringstream","kind":"clause","normative":true,"status":"untriaged"}
-{"order":847,"section":"27.7.2.1","title":"basic_istringstream constructors","anchor":"lib.istringstream.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":848,"section":"27.7.2.2","title":"Member functions","anchor":"lib.istringstream.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":849,"section":"27.7.3","title":"Class basic_ostringstream","anchor":"lib.ostringstream","kind":"clause","normative":true,"status":"untriaged"}
-{"order":850,"section":"27.7.3.1","title":"basic_ostringstream constructors","anchor":"lib.ostringstream.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":851,"section":"27.7.3.2","title":"Member functions","anchor":"lib.ostringstream.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":852,"section":"27.7.4","title":"Class template basic_stringstream","anchor":"lib.stringstream","kind":"clause","normative":true,"status":"untriaged"}
-{"order":853,"section":"27.7.5","title":"basic_stringstream constructors","anchor":"lib.stringstream.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":854,"section":"27.7.6","title":"Member functions","anchor":"lib.stringstream.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":855,"section":"27.8","title":"File-based streams","anchor":"lib.file.streams","kind":"clause","normative":true,"status":"untriaged"}
-{"order":856,"section":"27.8.1","title":"File streams","anchor":"lib.fstreams","kind":"clause","normative":true,"status":"untriaged"}
-{"order":857,"section":"27.8.1.1","title":"Class template basic_filebuf","anchor":"lib.filebuf","kind":"clause","normative":true,"status":"untriaged"}
-{"order":858,"section":"27.8.1.2","title":"basic_filebuf constructors","anchor":"lib.filebuf.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":859,"section":"27.8.1.3","title":"Member functions","anchor":"lib.filebuf.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":860,"section":"27.8.1.4","title":"Overridden virtual functions","anchor":"lib.filebuf.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":861,"section":"27.8.1.5","title":"Class template basic_ifstream","anchor":"lib.ifstream","kind":"clause","normative":true,"status":"untriaged"}
-{"order":862,"section":"27.8.1.6","title":"basic_ifstream constructors","anchor":"lib.ifstream.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":863,"section":"27.8.1.7","title":"Member functions","anchor":"lib.ifstream.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":864,"section":"27.8.1.8","title":"Class template basic_ofstream","anchor":"lib.ofstream","kind":"clause","normative":true,"status":"untriaged"}
-{"order":865,"section":"27.8.1.9","title":"basic_ofstream constructors","anchor":"lib.ofstream.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":866,"section":"27.8.1.10","title":"Member functions","anchor":"lib.ofstream.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":867,"section":"27.8.1.11","title":"Class template basic_fstream","anchor":"lib.fstream","kind":"clause","normative":true,"status":"untriaged"}
-{"order":868,"section":"27.8.1.12","title":"basic_fstream constructors","anchor":"lib.fstream.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":869,"section":"27.8.1.13","title":"Member functions","anchor":"lib.fstream.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":870,"section":"27.8.2","title":"C Library files","anchor":"lib.c.files","kind":"clause","normative":true,"status":"untriaged"}
-{"order":871,"section":"Annex A","title":"Grammar summary","anchor":"gram","kind":"annex","normative":false,"status":"untriaged"}
-{"order":872,"section":"Annex B","title":"Implementation quantities","anchor":"limits","kind":"annex","normative":false,"status":"untriaged"}
-{"order":873,"section":"Annex C","title":"Compatibility","anchor":"diff","kind":"annex","normative":false,"status":"untriaged"}
-{"order":874,"section":"Annex D","title":"Compatibility features","anchor":"depr","kind":"annex","normative":true,"status":"untriaged"}
-{"order":875,"section":"Annex E","title":"Universal-character-names","anchor":"extendid","kind":"annex","normative":true,"status":"untriaged"}
+{"order":449,"section":"20.1.4","title":"Swapping","anchor":"lib.swappable","kind":"clause","normative":true,"status":"untriaged"}
+{"order":450,"section":"20.1.5","title":"Default construction","anchor":"lib.default.con.req","kind":"clause","normative":true,"status":"untriaged"}
+{"order":451,"section":"20.1.6","title":"Allocator requirements","anchor":"lib.allocator.requirements","kind":"clause","normative":true,"status":"untriaged"}
+{"order":452,"section":"20.2","title":"Utility components","anchor":"lib.utility","kind":"clause","normative":true,"status":"untriaged"}
+{"order":453,"section":"20.2.1","title":"Operators","anchor":"lib.operators","kind":"clause","normative":true,"status":"untriaged"}
+{"order":454,"section":"20.2.2","title":"Pairs","anchor":"lib.pairs","kind":"clause","normative":true,"status":"untriaged"}
+{"order":455,"section":"20.3","title":"Function objects","anchor":"lib.function.objects","kind":"clause","normative":true,"status":"untriaged"}
+{"order":456,"section":"20.3.1","title":"Base","anchor":"lib.base","kind":"clause","normative":true,"status":"untriaged"}
+{"order":457,"section":"20.3.2","title":"Arithmetic operations","anchor":"lib.arithmetic.operations","kind":"clause","normative":true,"status":"untriaged"}
+{"order":458,"section":"20.3.3","title":"Comparisons","anchor":"lib.comparisons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":459,"section":"20.3.4","title":"Logical operations","anchor":"lib.logical.operations","kind":"clause","normative":true,"status":"untriaged"}
+{"order":460,"section":"20.3.5","title":"Negators","anchor":"lib.negators","kind":"clause","normative":true,"status":"untriaged"}
+{"order":461,"section":"20.3.6","title":"Binders","anchor":"lib.binders","kind":"clause","normative":true,"status":"untriaged"}
+{"order":462,"section":"20.3.6.1","title":"Class template binder1st","anchor":"lib.binder.1st","kind":"clause","normative":true,"status":"untriaged"}
+{"order":463,"section":"20.3.6.2","title":"bind1st","anchor":"lib.bind.1st","kind":"clause","normative":true,"status":"untriaged"}
+{"order":464,"section":"20.3.6.3","title":"Class template binder2nd","anchor":"lib.binder.2nd","kind":"clause","normative":true,"status":"untriaged"}
+{"order":465,"section":"20.3.6.4","title":"bind2nd","anchor":"lib.bind.2nd","kind":"clause","normative":true,"status":"untriaged"}
+{"order":466,"section":"20.3.7","title":"Adaptors for pointers to functions","anchor":"lib.function.pointer.adaptors","kind":"clause","normative":true,"status":"untriaged"}
+{"order":467,"section":"20.3.8","title":"Adaptors for pointers to members","anchor":"lib.member.pointer.adaptors","kind":"clause","normative":true,"status":"untriaged"}
+{"order":468,"section":"20.4","title":"Memory","anchor":"lib.memory","kind":"clause","normative":true,"status":"untriaged"}
+{"order":469,"section":"20.4.1","title":"The default allocator","anchor":"lib.default.allocator","kind":"clause","normative":true,"status":"untriaged"}
+{"order":470,"section":"20.4.1.1","title":"allocator members","anchor":"lib.allocator.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":471,"section":"20.4.1.2","title":"allocator globals","anchor":"lib.allocator.globals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":472,"section":"20.4.2","title":"Raw storage iterator","anchor":"lib.storage.iterator","kind":"clause","normative":true,"status":"untriaged"}
+{"order":473,"section":"20.4.3","title":"Temporary buffers","anchor":"lib.temporary.buffer","kind":"clause","normative":true,"status":"untriaged"}
+{"order":474,"section":"20.4.4","title":"Specialized algorithms","anchor":"lib.specialized.algorithms","kind":"clause","normative":true,"status":"untriaged"}
+{"order":475,"section":"20.4.4.1","title":"uninitialized_copy","anchor":"lib.uninitialized.copy","kind":"clause","normative":true,"status":"untriaged"}
+{"order":476,"section":"20.4.4.2","title":"uninitialized_fill","anchor":"lib.uninitialized.fill","kind":"clause","normative":true,"status":"untriaged"}
+{"order":477,"section":"20.4.4.3","title":"uninitialized_fill_n","anchor":"lib.uninitialized.fill.n","kind":"clause","normative":true,"status":"untriaged"}
+{"order":478,"section":"20.4.5","title":"Class template auto_ptr","anchor":"lib.auto.ptr","kind":"clause","normative":true,"status":"untriaged"}
+{"order":479,"section":"20.4.5.1","title":"auto_ptr constructors","anchor":"lib.auto.ptr.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":480,"section":"20.4.5.2","title":"auto_ptr members","anchor":"lib.auto.ptr.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":481,"section":"20.4.5.3","title":"auto_ptr conversions","anchor":"lib.auto.ptr.conv","kind":"clause","normative":true,"status":"untriaged"}
+{"order":482,"section":"20.4.6","title":"C Library","anchor":"lib.c.malloc","kind":"clause","normative":true,"status":"untriaged"}
+{"order":483,"section":"20.5","title":"Date and time","anchor":"lib.date.time","kind":"clause","normative":true,"status":"untriaged"}
+{"order":484,"section":"21","title":"Strings library","anchor":"lib.strings","kind":"clause","normative":true,"status":"untriaged"}
+{"order":485,"section":"21.1","title":"Character traits","anchor":"lib.char.traits","kind":"clause","normative":true,"status":"untriaged"}
+{"order":486,"section":"21.1.1","title":"Character traits requirements","anchor":"lib.char.traits.require","kind":"clause","normative":true,"status":"untriaged"}
+{"order":487,"section":"21.1.2","title":"traits typedefs","anchor":"lib.char.traits.typedefs","kind":"clause","normative":true,"status":"untriaged"}
+{"order":488,"section":"21.1.3","title":"char_traits specializations","anchor":"lib.char.traits.specializations","kind":"clause","normative":true,"status":"untriaged"}
+{"order":489,"section":"21.1.3.1","title":"struct char_traits<char>","anchor":"lib.char.traits.specializations.char","kind":"clause","normative":true,"status":"untriaged"}
+{"order":490,"section":"21.1.3.2","title":"struct char_traits<wchar_t>","anchor":"lib.char.traits.specializations.wchar.t","kind":"clause","normative":true,"status":"untriaged"}
+{"order":491,"section":"21.2","title":"String classes","anchor":"lib.string.classes","kind":"clause","normative":true,"status":"untriaged"}
+{"order":492,"section":"21.3","title":"Class template basic_string","anchor":"lib.basic.string","kind":"clause","normative":true,"status":"untriaged"}
+{"order":493,"section":"21.3.1","title":"basic_string constructors","anchor":"lib.string.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":494,"section":"21.3.2","title":"basic_string iterator support","anchor":"lib.string.iterators","kind":"clause","normative":true,"status":"untriaged"}
+{"order":495,"section":"21.3.3","title":"basic_string capacity","anchor":"lib.string.capacity","kind":"clause","normative":true,"status":"untriaged"}
+{"order":496,"section":"21.3.4","title":"basic_string element access","anchor":"lib.string.access","kind":"clause","normative":true,"status":"untriaged"}
+{"order":497,"section":"21.3.5","title":"basic_string modifiers","anchor":"lib.string.modifiers","kind":"clause","normative":true,"status":"untriaged"}
+{"order":498,"section":"21.3.5.1","title":"basic_string::operator+=","anchor":"lib.string::op+=","kind":"clause","normative":true,"status":"untriaged"}
+{"order":499,"section":"21.3.5.2","title":"basic_string::append","anchor":"lib.string::append","kind":"clause","normative":true,"status":"untriaged"}
+{"order":500,"section":"21.3.5.3","title":"basic_string::assign","anchor":"lib.string::assign","kind":"clause","normative":true,"status":"untriaged"}
+{"order":501,"section":"21.3.5.4","title":"basic_string::insert","anchor":"lib.string::insert","kind":"clause","normative":true,"status":"untriaged"}
+{"order":502,"section":"21.3.5.5","title":"basic_string::erase","anchor":"lib.string::erase","kind":"clause","normative":true,"status":"untriaged"}
+{"order":503,"section":"21.3.5.6","title":"basic_string::replace","anchor":"lib.string::replace","kind":"clause","normative":true,"status":"untriaged"}
+{"order":504,"section":"21.3.5.7","title":"basic_string::copy","anchor":"lib.string::copy","kind":"clause","normative":true,"status":"untriaged"}
+{"order":505,"section":"21.3.5.8","title":"basic_string::swap","anchor":"lib.string::swap","kind":"clause","normative":true,"status":"untriaged"}
+{"order":506,"section":"21.3.6","title":"basic_string string operations","anchor":"lib.string.ops","kind":"clause","normative":true,"status":"untriaged"}
+{"order":507,"section":"21.3.6.1","title":"basic_string::find","anchor":"lib.string::find","kind":"clause","normative":true,"status":"untriaged"}
+{"order":508,"section":"21.3.6.2","title":"basic_string::rfind","anchor":"lib.string::rfind","kind":"clause","normative":true,"status":"untriaged"}
+{"order":509,"section":"21.3.6.3","title":"basic_string::find_first_of","anchor":"lib.string::find.first.of","kind":"clause","normative":true,"status":"untriaged"}
+{"order":510,"section":"21.3.6.4","title":"basic_string::find_last_of","anchor":"lib.string::find.last.of","kind":"clause","normative":true,"status":"untriaged"}
+{"order":511,"section":"21.3.6.5","title":"basic_string::find_first_not_of","anchor":"lib.string::find.first.not.of","kind":"clause","normative":true,"status":"untriaged"}
+{"order":512,"section":"21.3.6.6","title":"basic_string::find_last_not_of","anchor":"lib.string::find.last.not.of","kind":"clause","normative":true,"status":"untriaged"}
+{"order":513,"section":"21.3.6.7","title":"basic_string::substr","anchor":"lib.string::substr","kind":"clause","normative":true,"status":"untriaged"}
+{"order":514,"section":"21.3.6.8","title":"basic_string::compare","anchor":"lib.string::compare","kind":"clause","normative":true,"status":"untriaged"}
+{"order":515,"section":"21.3.7","title":"basic_string non-member functions","anchor":"lib.string.nonmembers","kind":"clause","normative":true,"status":"untriaged"}
+{"order":516,"section":"21.3.7.1","title":"operator+","anchor":"lib.string::op+","kind":"clause","normative":true,"status":"untriaged"}
+{"order":517,"section":"21.3.7.2","title":"operator==","anchor":"lib.string::operator==","kind":"clause","normative":true,"status":"untriaged"}
+{"order":518,"section":"21.3.7.3","title":"operator!=","anchor":"lib.string::op!=","kind":"clause","normative":true,"status":"untriaged"}
+{"order":519,"section":"21.3.7.4","title":"operator<","anchor":"lib.string::op<","kind":"clause","normative":true,"status":"untriaged"}
+{"order":520,"section":"21.3.7.5","title":"operator>","anchor":"lib.string::op>","kind":"clause","normative":true,"status":"untriaged"}
+{"order":521,"section":"21.3.7.6","title":"operator<=","anchor":"lib.string::op<=","kind":"clause","normative":true,"status":"untriaged"}
+{"order":522,"section":"21.3.7.7","title":"operator>=","anchor":"lib.string::op>=","kind":"clause","normative":true,"status":"untriaged"}
+{"order":523,"section":"21.3.7.8","title":"swap","anchor":"lib.string.special","kind":"clause","normative":true,"status":"untriaged"}
+{"order":524,"section":"21.3.7.9","title":"Inserters and extractors","anchor":"lib.string.io","kind":"clause","normative":true,"status":"untriaged"}
+{"order":525,"section":"21.4","title":"Null-terminated sequence utilities","anchor":"lib.c.strings","kind":"clause","normative":true,"status":"untriaged"}
+{"order":526,"section":"22","title":"Localization library","anchor":"lib.localization","kind":"clause","normative":true,"status":"untriaged"}
+{"order":527,"section":"22.1","title":"Locales","anchor":"lib.locales","kind":"clause","normative":true,"status":"untriaged"}
+{"order":528,"section":"22.1.1","title":"Class locale","anchor":"lib.locale","kind":"clause","normative":true,"status":"untriaged"}
+{"order":529,"section":"22.1.1.1","title":"locale types","anchor":"lib.locale.types","kind":"clause","normative":true,"status":"untriaged"}
+{"order":530,"section":"22.1.1.1.1","title":"Type locale::category","anchor":"lib.locale.category","kind":"clause","normative":true,"status":"untriaged"}
+{"order":531,"section":"22.1.1.1.2","title":"Class locale::facet","anchor":"lib.locale.facet","kind":"clause","normative":true,"status":"untriaged"}
+{"order":532,"section":"22.1.1.1.3","title":"Class locale::id","anchor":"lib.locale.id","kind":"clause","normative":true,"status":"untriaged"}
+{"order":533,"section":"22.1.1.2","title":"locale constructors and destructor","anchor":"lib.locale.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":534,"section":"22.1.1.3","title":"locale members","anchor":"lib.locale.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":535,"section":"22.1.1.4","title":"locale operators","anchor":"lib.locale.operators","kind":"clause","normative":true,"status":"untriaged"}
+{"order":536,"section":"22.1.1.5","title":"locale static members","anchor":"lib.locale.statics","kind":"clause","normative":true,"status":"untriaged"}
+{"order":537,"section":"22.1.2","title":"locale globals","anchor":"lib.locale.global.templates","kind":"clause","normative":true,"status":"untriaged"}
+{"order":538,"section":"22.1.3","title":"Convenience interfaces","anchor":"lib.locale.convenience","kind":"clause","normative":true,"status":"untriaged"}
+{"order":539,"section":"22.1.3.1","title":"Character classification","anchor":"lib.classification","kind":"clause","normative":true,"status":"untriaged"}
+{"order":540,"section":"22.1.3.2","title":"Character conversions","anchor":"lib.conversions","kind":"clause","normative":true,"status":"untriaged"}
+{"order":541,"section":"22.2","title":"Standard locale categories","anchor":"lib.locale.categories","kind":"clause","normative":true,"status":"untriaged"}
+{"order":542,"section":"22.2.1","title":"The ctype category","anchor":"lib.category.ctype","kind":"clause","normative":true,"status":"untriaged"}
+{"order":543,"section":"22.2.1.1","title":"Class template ctype","anchor":"lib.locale.ctype","kind":"clause","normative":true,"status":"untriaged"}
+{"order":544,"section":"22.2.1.1.1","title":"ctype members","anchor":"lib.locale.ctype.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":545,"section":"22.2.1.1.2","title":"ctype virtual functions","anchor":"lib.locale.ctype.virtuals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":546,"section":"22.2.1.2","title":"Class template ctype_byname","anchor":"lib.locale.ctype.byname","kind":"clause","normative":true,"status":"untriaged"}
+{"order":547,"section":"22.2.1.3","title":"ctype specializations","anchor":"lib.facet.ctype.special","kind":"clause","normative":true,"status":"untriaged"}
+{"order":548,"section":"22.2.1.3.1","title":"ctype<char> destructor","anchor":"lib.facet.ctype.char.dtor","kind":"clause","normative":true,"status":"untriaged"}
+{"order":549,"section":"22.2.1.3.2","title":"ctype<char> members","anchor":"lib.facet.ctype.char.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":550,"section":"22.2.1.3.3","title":"ctype<char> static members","anchor":"lib.facet.ctype.char.statics","kind":"clause","normative":true,"status":"untriaged"}
+{"order":551,"section":"22.2.1.3.4","title":"ctype<char> virtual functions","anchor":"lib.facet.ctype.char.virtuals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":552,"section":"22.2.1.4","title":"Class template codecvt","anchor":"lib.locale.codecvt","kind":"clause","normative":true,"status":"untriaged"}
+{"order":553,"section":"22.2.1.4.1","title":"codecvt members","anchor":"lib.locale.codecvt.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":554,"section":"22.2.1.4.2","title":"codecvt virtual functions","anchor":"lib.locale.codecvt.virtuals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":555,"section":"22.2.1.5","title":"Class template codecvt_byname","anchor":"lib.locale.codecvt.byname","kind":"clause","normative":true,"status":"untriaged"}
+{"order":556,"section":"22.2.2","title":"The numeric category","anchor":"lib.category.numeric","kind":"clause","normative":true,"status":"untriaged"}
+{"order":557,"section":"22.2.2.1","title":"Class template num_get","anchor":"lib.locale.num.get","kind":"clause","normative":true,"status":"untriaged"}
+{"order":558,"section":"22.2.2.1.1","title":"num_get members","anchor":"lib.facet.num.get.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":559,"section":"22.2.2.1.2","title":"num_get virtual functions","anchor":"lib.facet.num.get.virtuals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":560,"section":"22.2.2.2","title":"Class template num_put","anchor":"lib.locale.nm.put","kind":"clause","normative":true,"status":"untriaged"}
+{"order":561,"section":"22.2.2.2.1","title":"num_put members","anchor":"lib.facet.num.put.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":562,"section":"22.2.2.2.2","title":"num_put virtual functions","anchor":"lib.facet.num.put.virtuals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":563,"section":"22.2.3","title":"The numeric punctuation facet","anchor":"lib.facet.numpunct","kind":"clause","normative":true,"status":"untriaged"}
+{"order":564,"section":"22.2.3.1","title":"Class template numpunct","anchor":"lib.locale.numpunct","kind":"clause","normative":true,"status":"untriaged"}
+{"order":565,"section":"22.2.3.1.1","title":"numpunct members","anchor":"lib.facet.numpunct.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":566,"section":"22.2.3.1.2","title":"numpunct virtual functions","anchor":"lib.facet.numpunct.virtuals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":567,"section":"22.2.3.2","title":"Class template numpunct_byname","anchor":"lib.locale.numpunct.byname","kind":"clause","normative":true,"status":"untriaged"}
+{"order":568,"section":"22.2.4","title":"The collate category","anchor":"lib.category.collate","kind":"clause","normative":true,"status":"untriaged"}
+{"order":569,"section":"22.2.4.1","title":"Class template collate","anchor":"lib.locale.collate","kind":"clause","normative":true,"status":"untriaged"}
+{"order":570,"section":"22.2.4.1.1","title":"collate members","anchor":"lib.locale.collate.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":571,"section":"22.2.4.1.2","title":"collate virtual functions","anchor":"lib.locale.collate.virtuals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":572,"section":"22.2.4.2","title":"Class template collate_byname","anchor":"lib.locale.collate.byname","kind":"clause","normative":true,"status":"untriaged"}
+{"order":573,"section":"22.2.5","title":"The time category","anchor":"lib.category.time","kind":"clause","normative":true,"status":"untriaged"}
+{"order":574,"section":"22.2.5.1","title":"Class template time_get","anchor":"lib.locale.time.get","kind":"clause","normative":true,"status":"untriaged"}
+{"order":575,"section":"22.2.5.1.1","title":"time_get members","anchor":"lib.locale.time.get.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":576,"section":"22.2.5.1.2","title":"time_get virtual functions","anchor":"lib.locale.time.get.virtuals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":577,"section":"22.2.5.2","title":"Class template time_get_byname","anchor":"lib.locale.time.get.byname","kind":"clause","normative":true,"status":"untriaged"}
+{"order":578,"section":"22.2.5.3","title":"Class template time_put","anchor":"lib.locale.time.put","kind":"clause","normative":true,"status":"untriaged"}
+{"order":579,"section":"22.2.5.3.1","title":"time_put members","anchor":"lib.locale.time.put.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":580,"section":"22.2.5.3.2","title":"time_put virtual functions","anchor":"lib.locale.time.put.virtuals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":581,"section":"22.2.5.4","title":"Class template time_put_byname","anchor":"lib.locale.time.put.byname","kind":"clause","normative":true,"status":"untriaged"}
+{"order":582,"section":"22.2.6","title":"The monetary category","anchor":"lib.category.monetary","kind":"clause","normative":true,"status":"untriaged"}
+{"order":583,"section":"22.2.6.1","title":"Class template money_get","anchor":"lib.locale.money.get","kind":"clause","normative":true,"status":"untriaged"}
+{"order":584,"section":"22.2.6.1.1","title":"money_get members","anchor":"lib.locale.money.get.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":585,"section":"22.2.6.1.2","title":"money_get virtual functions","anchor":"lib.locale.money.get.virtuals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":586,"section":"22.2.6.2","title":"Class template money_put","anchor":"lib.locale.money.put","kind":"clause","normative":true,"status":"untriaged"}
+{"order":587,"section":"22.2.6.2.1","title":"money_put members","anchor":"lib.locale.money.put.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":588,"section":"22.2.6.2.2","title":"money_put virtual functions","anchor":"lib.locale.money.put.virtuals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":589,"section":"22.2.6.3","title":"Class template moneypunct","anchor":"lib.locale.moneypunct","kind":"clause","normative":true,"status":"untriaged"}
+{"order":590,"section":"22.2.6.3.1","title":"moneypunct members","anchor":"lib.locale.moneypunct.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":591,"section":"22.2.6.3.2","title":"moneypunct virtual functions","anchor":"lib.locale.moneypunct.virtuals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":592,"section":"22.2.6.4","title":"Class template moneypunct_byname","anchor":"lib.locale.moneypunct.byname","kind":"clause","normative":true,"status":"untriaged"}
+{"order":593,"section":"22.2.7","title":"The message retrieval category","anchor":"lib.category.messages","kind":"clause","normative":true,"status":"untriaged"}
+{"order":594,"section":"22.2.7.1","title":"Class template messages","anchor":"lib.locale.messages","kind":"clause","normative":true,"status":"untriaged"}
+{"order":595,"section":"22.2.7.1.1","title":"messages members","anchor":"lib.locale.messages.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":596,"section":"22.2.7.1.2","title":"messages virtual functions","anchor":"lib.locale.messages.virtuals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":597,"section":"22.2.7.2","title":"Class template messages_byname","anchor":"lib.locale.messages.byname","kind":"clause","normative":true,"status":"untriaged"}
+{"order":598,"section":"22.2.8","title":"Program-defined facets","anchor":"lib.facets.examples","kind":"clause","normative":true,"status":"untriaged"}
+{"order":599,"section":"22.3","title":"C Library Locales","anchor":"lib.c.locales","kind":"clause","normative":true,"status":"untriaged"}
+{"order":600,"section":"23","title":"Containers library","anchor":"lib.containers","kind":"clause","normative":true,"status":"untriaged"}
+{"order":601,"section":"23.1","title":"Container requirements","anchor":"lib.container.requirements","kind":"clause","normative":true,"status":"untriaged"}
+{"order":602,"section":"23.1.1","title":"Sequences","anchor":"lib.sequence.reqmts","kind":"clause","normative":true,"status":"untriaged"}
+{"order":603,"section":"23.1.2","title":"Associative containers","anchor":"lib.associative.reqmts","kind":"clause","normative":true,"status":"untriaged"}
+{"order":604,"section":"23.2","title":"Sequences","anchor":"lib.sequences","kind":"clause","normative":true,"status":"untriaged"}
+{"order":605,"section":"23.2.1","title":"Class template deque","anchor":"lib.deque","kind":"clause","normative":true,"status":"untriaged"}
+{"order":606,"section":"23.2.1.1","title":"deque constructors, copy, and assignment","anchor":"lib.deque.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":607,"section":"23.2.1.2","title":"deque capacity","anchor":"lib.deque.capacity","kind":"clause","normative":true,"status":"untriaged"}
+{"order":608,"section":"23.2.1.3","title":"deque modifiers","anchor":"lib.deque.modifiers","kind":"clause","normative":true,"status":"untriaged"}
+{"order":609,"section":"23.2.1.4","title":"deque specialized algorithms","anchor":"lib.deque.special","kind":"clause","normative":true,"status":"untriaged"}
+{"order":610,"section":"23.2.2","title":"Class template list","anchor":"lib.list","kind":"clause","normative":true,"status":"untriaged"}
+{"order":611,"section":"23.2.2.1","title":"list constructors, copy, and assignment","anchor":"lib.list.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":612,"section":"23.2.2.2","title":"list capacity","anchor":"lib.list.capacity","kind":"clause","normative":true,"status":"untriaged"}
+{"order":613,"section":"23.2.2.3","title":"list modifiers","anchor":"lib.list.modifiers","kind":"clause","normative":true,"status":"untriaged"}
+{"order":614,"section":"23.2.2.4","title":"list operations","anchor":"lib.list.ops","kind":"clause","normative":true,"status":"untriaged"}
+{"order":615,"section":"23.2.2.5","title":"list specialized algorithms","anchor":"lib.list.special","kind":"clause","normative":true,"status":"untriaged"}
+{"order":616,"section":"23.2.3","title":"Container adaptors","anchor":"lib.container.adaptors","kind":"clause","normative":true,"status":"untriaged"}
+{"order":617,"section":"23.2.3.1","title":"Class template queue","anchor":"lib.queue","kind":"clause","normative":true,"status":"untriaged"}
+{"order":618,"section":"23.2.3.2","title":"Class template priority_queue","anchor":"lib.priority.queue","kind":"clause","normative":true,"status":"untriaged"}
+{"order":619,"section":"23.2.3.2.1","title":"priority_queue constructors","anchor":"lib.priqueue.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":620,"section":"23.2.3.2.2","title":"priority_queue members","anchor":"lib.priqueue.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":621,"section":"23.2.3.3","title":"Class template stack","anchor":"lib.stack","kind":"clause","normative":true,"status":"untriaged"}
+{"order":622,"section":"23.2.4","title":"Class template vector","anchor":"lib.vector","kind":"clause","normative":true,"status":"untriaged"}
+{"order":623,"section":"23.2.4.1","title":"vector constructors, copy, and assignment","anchor":"lib.vector.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":624,"section":"23.2.4.2","title":"vector capacity","anchor":"lib.vector.capacity","kind":"clause","normative":true,"status":"untriaged"}
+{"order":625,"section":"23.2.4.3","title":"vector modifiers","anchor":"lib.vector.modifiers","kind":"clause","normative":true,"status":"untriaged"}
+{"order":626,"section":"23.2.4.4","title":"vector specialized algorithms","anchor":"lib.vector.special","kind":"clause","normative":true,"status":"untriaged"}
+{"order":627,"section":"23.2.5","title":"Class vector<bool>","anchor":"lib.vector.bool","kind":"clause","normative":true,"status":"untriaged"}
+{"order":628,"section":"23.3","title":"Associative containers","anchor":"lib.associative","kind":"clause","normative":true,"status":"untriaged"}
+{"order":629,"section":"23.3.1","title":"Class template map","anchor":"lib.map","kind":"clause","normative":true,"status":"untriaged"}
+{"order":630,"section":"23.3.1.1","title":"map constructors, copy, and assignment","anchor":"lib.map.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":631,"section":"23.3.1.2","title":"map element access","anchor":"lib.map.access","kind":"clause","normative":true,"status":"untriaged"}
+{"order":632,"section":"23.3.1.3","title":"map operations","anchor":"lib.map.ops","kind":"clause","normative":true,"status":"untriaged"}
+{"order":633,"section":"23.3.1.4","title":"map specialized algorithms","anchor":"lib.map.special","kind":"clause","normative":true,"status":"untriaged"}
+{"order":634,"section":"23.3.2","title":"Class template multimap","anchor":"lib.multimap","kind":"clause","normative":true,"status":"untriaged"}
+{"order":635,"section":"23.3.2.1","title":"multimap constructors","anchor":"lib.multimap.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":636,"section":"23.3.2.2","title":"multimap operations","anchor":"lib.multimap.ops","kind":"clause","normative":true,"status":"untriaged"}
+{"order":637,"section":"23.3.2.3","title":"multimap specialized algorithms","anchor":"lib.multimap.special","kind":"clause","normative":true,"status":"untriaged"}
+{"order":638,"section":"23.3.3","title":"Class template set","anchor":"lib.set","kind":"clause","normative":true,"status":"untriaged"}
+{"order":639,"section":"23.3.3.1","title":"set constructors, copy, and assignment","anchor":"lib.set.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":640,"section":"23.3.3.2","title":"set specialized algorithms","anchor":"lib.set.special","kind":"clause","normative":true,"status":"untriaged"}
+{"order":641,"section":"23.3.4","title":"Class template multiset","anchor":"lib.multiset","kind":"clause","normative":true,"status":"untriaged"}
+{"order":642,"section":"23.3.4.1","title":"multiset constructors","anchor":"lib.multiset.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":643,"section":"23.3.4.2","title":"multiset specialized algorithms","anchor":"lib.multiset.special","kind":"clause","normative":true,"status":"untriaged"}
+{"order":644,"section":"23.3.5","title":"Class template bitset","anchor":"lib.template.bitset","kind":"clause","normative":true,"status":"untriaged"}
+{"order":645,"section":"23.3.5.1","title":"bitset constructors","anchor":"lib.bitset.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":646,"section":"23.3.5.2","title":"bitset members","anchor":"lib.bitset.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":647,"section":"23.3.5.3","title":"bitset operators","anchor":"lib.bitset.operators","kind":"clause","normative":true,"status":"untriaged"}
+{"order":648,"section":"24","title":"Iterators library","anchor":"lib.iterators","kind":"clause","normative":true,"status":"untriaged"}
+{"order":649,"section":"24.1","title":"Iterator requirements","anchor":"lib.iterator.requirements","kind":"clause","normative":true,"status":"untriaged"}
+{"order":650,"section":"24.1.1","title":"Input iterators","anchor":"lib.input.iterators","kind":"clause","normative":true,"status":"untriaged"}
+{"order":651,"section":"24.1.2","title":"Output iterators","anchor":"lib.output.iterators","kind":"clause","normative":true,"status":"untriaged"}
+{"order":652,"section":"24.1.3","title":"Forward iterators","anchor":"lib.forward.iterators","kind":"clause","normative":true,"status":"untriaged"}
+{"order":653,"section":"24.1.4","title":"Bidirectional iterators","anchor":"lib.bidirectional.iterators","kind":"clause","normative":true,"status":"untriaged"}
+{"order":654,"section":"24.1.5","title":"Random access iterators","anchor":"lib.random.access.iterators","kind":"clause","normative":true,"status":"untriaged"}
+{"order":655,"section":"24.2","title":"Header <iterator> synopsis","anchor":"lib.iterator.synopsis","kind":"clause","normative":true,"status":"untriaged"}
+{"order":656,"section":"24.3","title":"Iterator primitives","anchor":"lib.iterator.primitives","kind":"clause","normative":true,"status":"untriaged"}
+{"order":657,"section":"24.3.1","title":"Iterator traits","anchor":"lib.iterator.traits","kind":"clause","normative":true,"status":"untriaged"}
+{"order":658,"section":"24.3.2","title":"Basic iterator","anchor":"lib.iterator.basic","kind":"clause","normative":true,"status":"untriaged"}
+{"order":659,"section":"24.3.3","title":"Standard iterator tags","anchor":"lib.std.iterator.tags","kind":"clause","normative":true,"status":"untriaged"}
+{"order":660,"section":"24.3.4","title":"Iterator operations","anchor":"lib.iterator.operations","kind":"clause","normative":true,"status":"untriaged"}
+{"order":661,"section":"24.4","title":"Predefined iterators","anchor":"lib.predef.iterators","kind":"clause","normative":true,"status":"untriaged"}
+{"order":662,"section":"24.4.1","title":"Reverse iterators","anchor":"lib.reverse.iterators","kind":"clause","normative":true,"status":"untriaged"}
+{"order":663,"section":"24.4.1.1","title":"Class template reverse_iterator","anchor":"lib.reverse.iterator","kind":"clause","normative":true,"status":"untriaged"}
+{"order":664,"section":"24.4.1.2","title":"reverse_iterator requirements","anchor":"lib.reverse.iter.requirements","kind":"clause","normative":true,"status":"untriaged"}
+{"order":665,"section":"24.4.1.3","title":"reverse_iterator operations","anchor":"lib.reverse.iter.ops","kind":"clause","normative":true,"status":"untriaged"}
+{"order":666,"section":"24.4.1.3.1","title":"reverse_iterator constructor","anchor":"lib.reverse.iter.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":667,"section":"24.4.1.3.2","title":"Conversion","anchor":"lib.reverse.iter.conv","kind":"clause","normative":true,"status":"untriaged"}
+{"order":668,"section":"24.4.1.3.3","title":"operator*","anchor":"lib.reverse.iter.op.star","kind":"clause","normative":true,"status":"untriaged"}
+{"order":669,"section":"24.4.1.3.4","title":"operator->","anchor":"lib.reverse.iter.opref","kind":"clause","normative":true,"status":"untriaged"}
+{"order":670,"section":"24.4.1.3.5","title":"operator++","anchor":"lib.reverse.iter.op++","kind":"clause","normative":true,"status":"untriaged"}
+{"order":671,"section":"24.4.1.3.6","title":"operator--","anchor":"lib.reverse.iter.op--","kind":"clause","normative":true,"status":"untriaged"}
+{"order":672,"section":"24.4.1.3.7","title":"operator+","anchor":"lib.reverse.iter.op+","kind":"clause","normative":true,"status":"untriaged"}
+{"order":673,"section":"24.4.1.3.8","title":"operator+=","anchor":"lib.reverse.iter.op+=","kind":"clause","normative":true,"status":"untriaged"}
+{"order":674,"section":"24.4.1.3.9","title":"operator-","anchor":"lib.reverse.iter.op-","kind":"clause","normative":true,"status":"untriaged"}
+{"order":675,"section":"24.4.1.3.10","title":"operator-=","anchor":"lib.reverse.iter.op-=","kind":"clause","normative":true,"status":"untriaged"}
+{"order":676,"section":"24.4.1.3.11","title":"operator[]","anchor":"lib.reverse.iter.opindex","kind":"clause","normative":true,"status":"untriaged"}
+{"order":677,"section":"24.4.1.3.12","title":"operator==","anchor":"lib.reverse.iter.op==","kind":"clause","normative":true,"status":"untriaged"}
+{"order":678,"section":"24.4.1.3.13","title":"operator<","anchor":"lib.reverse.iter.op<","kind":"clause","normative":true,"status":"untriaged"}
+{"order":679,"section":"24.4.1.3.14","title":"operator!=","anchor":"lib.reverse.iter.op!=","kind":"clause","normative":true,"status":"untriaged"}
+{"order":680,"section":"24.4.1.3.15","title":"operator>","anchor":"lib.reverse.iter.op>","kind":"clause","normative":true,"status":"untriaged"}
+{"order":681,"section":"24.4.1.3.16","title":"operator>=","anchor":"lib.reverse.iter.op>=","kind":"clause","normative":true,"status":"untriaged"}
+{"order":682,"section":"24.4.1.3.17","title":"operator<=","anchor":"lib.reverse.iter.op<=","kind":"clause","normative":true,"status":"untriaged"}
+{"order":683,"section":"24.4.1.3.18","title":"operator-","anchor":"lib.reverse.iter.opdiff","kind":"clause","normative":true,"status":"untriaged"}
+{"order":684,"section":"24.4.1.3.19","title":"operator+","anchor":"lib.reverse.iter.opsum","kind":"clause","normative":true,"status":"untriaged"}
+{"order":685,"section":"24.4.2","title":"Insert iterators","anchor":"lib.insert.iterators","kind":"clause","normative":true,"status":"untriaged"}
+{"order":686,"section":"24.4.2.1","title":"Class template back_insert_iterator","anchor":"lib.back.insert.iterator","kind":"clause","normative":true,"status":"untriaged"}
+{"order":687,"section":"24.4.2.2","title":"back_insert_iterator operations","anchor":"lib.back.insert.iter.ops","kind":"clause","normative":true,"status":"untriaged"}
+{"order":688,"section":"24.4.2.2.1","title":"back_insert_iterator constructor","anchor":"lib.back.insert.iter.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":689,"section":"24.4.2.2.2","title":"back_insert_iterator::operator=","anchor":"lib.back.insert.iter.op=","kind":"clause","normative":true,"status":"untriaged"}
+{"order":690,"section":"24.4.2.2.3","title":"back_insert_iterator::operator*","anchor":"lib.back.insert.iter.op*","kind":"clause","normative":true,"status":"untriaged"}
+{"order":691,"section":"24.4.2.2.4","title":"back_insert_iterator::operator++","anchor":"lib.back.insert.iter.op++","kind":"clause","normative":true,"status":"untriaged"}
+{"order":692,"section":"24.4.2.2.5","title":"back_inserter","anchor":"lib.back.inserter","kind":"clause","normative":true,"status":"untriaged"}
+{"order":693,"section":"24.4.2.3","title":"Class template front_insert_iterator","anchor":"lib.front.insert.iterator","kind":"clause","normative":true,"status":"untriaged"}
+{"order":694,"section":"24.4.2.4","title":"front_insert_iterator operations","anchor":"lib.front.insert.iter.ops","kind":"clause","normative":true,"status":"untriaged"}
+{"order":695,"section":"24.4.2.4.1","title":"front_insert_iterator constructor","anchor":"lib.front.insert.iter.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":696,"section":"24.4.2.4.2","title":"front_insert_iterator::operator=","anchor":"lib.front.insert.iter.op=","kind":"clause","normative":true,"status":"untriaged"}
+{"order":697,"section":"24.4.2.4.3","title":"front_insert_iterator::operator*","anchor":"lib.front.insert.iter.op*","kind":"clause","normative":true,"status":"untriaged"}
+{"order":698,"section":"24.4.2.4.4","title":"front_insert_iterator::operator++","anchor":"lib.front.insert.iter.op++","kind":"clause","normative":true,"status":"untriaged"}
+{"order":699,"section":"24.4.2.4.5","title":"front_inserter","anchor":"lib.front.inserter","kind":"clause","normative":true,"status":"untriaged"}
+{"order":700,"section":"24.4.2.5","title":"Class template insert_iterator","anchor":"lib.insert.iterator","kind":"clause","normative":true,"status":"untriaged"}
+{"order":701,"section":"24.4.2.6","title":"insert_iterator operations","anchor":"lib.insert.iter.ops","kind":"clause","normative":true,"status":"untriaged"}
+{"order":702,"section":"24.4.2.6.1","title":"insert_iterator constructor","anchor":"lib.insert.iter.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":703,"section":"24.4.2.6.2","title":"insert_iterator::operator=","anchor":"lib.insert.iter.op=","kind":"clause","normative":true,"status":"untriaged"}
+{"order":704,"section":"24.4.2.6.3","title":"insert_iterator::operator*","anchor":"lib.insert.iter.op*","kind":"clause","normative":true,"status":"untriaged"}
+{"order":705,"section":"24.4.2.6.4","title":"insert_iterator::operator++","anchor":"lib.insert.iter.op++","kind":"clause","normative":true,"status":"untriaged"}
+{"order":706,"section":"24.4.2.6.5","title":"inserter","anchor":"lib.inserter","kind":"clause","normative":true,"status":"untriaged"}
+{"order":707,"section":"24.5","title":"Stream iterators","anchor":"lib.stream.iterators","kind":"clause","normative":true,"status":"untriaged"}
+{"order":708,"section":"24.5.1","title":"Class template istream_iterator","anchor":"lib.istream.iterator","kind":"clause","normative":true,"status":"untriaged"}
+{"order":709,"section":"24.5.1.1","title":"istream_iterator constructors and destructor","anchor":"lib.istream.iterator.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":710,"section":"24.5.1.2","title":"istream_iterator operations","anchor":"lib.istream.iterator.ops","kind":"clause","normative":true,"status":"untriaged"}
+{"order":711,"section":"24.5.2","title":"Class template ostream_iterator","anchor":"lib.ostream.iterator","kind":"clause","normative":true,"status":"untriaged"}
+{"order":712,"section":"24.5.2.1","title":"ostream_iterator constructors and destructor","anchor":"lib.ostream.iterator.cons.des","kind":"clause","normative":true,"status":"untriaged"}
+{"order":713,"section":"24.5.2.2","title":"ostream_iterator operations","anchor":"lib.ostream.iterator.ops","kind":"clause","normative":true,"status":"untriaged"}
+{"order":714,"section":"24.5.3","title":"Class template istreambuf_iterator","anchor":"lib.istreambuf.iterator","kind":"clause","normative":true,"status":"untriaged"}
+{"order":715,"section":"24.5.3.1","title":"Class template istreambuf_iterator::proxy","anchor":"lib.istreambuf.iterator::proxy","kind":"clause","normative":true,"status":"untriaged"}
+{"order":716,"section":"24.5.3.2","title":"istreambuf_iterator constructors","anchor":"lib.istreambuf.iterator.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":717,"section":"24.5.3.3","title":"istreambuf_iterator::operator*","anchor":"lib.istreambuf.iterator::op*","kind":"clause","normative":true,"status":"untriaged"}
+{"order":718,"section":"24.5.3.4","title":"istreambuf_iterator::operator++","anchor":"lib.istreambuf.iterator::op++","kind":"clause","normative":true,"status":"untriaged"}
+{"order":719,"section":"24.5.3.5","title":"istreambuf_iterator::equal","anchor":"lib.istreambuf.iterator::equal","kind":"clause","normative":true,"status":"untriaged"}
+{"order":720,"section":"24.5.3.6","title":"operator==","anchor":"lib.istreambuf.iterator::op==","kind":"clause","normative":true,"status":"untriaged"}
+{"order":721,"section":"24.5.3.7","title":"operator!=","anchor":"lib.istreambuf.iterator::op!=","kind":"clause","normative":true,"status":"untriaged"}
+{"order":722,"section":"24.5.4","title":"Class template ostreambuf_iterator","anchor":"lib.ostreambuf.iterator","kind":"clause","normative":true,"status":"untriaged"}
+{"order":723,"section":"24.5.4.1","title":"ostreambuf_iterator constructors","anchor":"lib.ostreambuf.iter.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":724,"section":"24.5.4.2","title":"ostreambuf_iterator operations","anchor":"lib.ostreambuf.iter.ops","kind":"clause","normative":true,"status":"untriaged"}
+{"order":725,"section":"25","title":"Algorithms library","anchor":"lib.algorithms","kind":"clause","normative":true,"status":"untriaged"}
+{"order":726,"section":"25.1","title":"Non-modifying sequence operations","anchor":"lib.alg.nonmodifying","kind":"clause","normative":true,"status":"untriaged"}
+{"order":727,"section":"25.1.1","title":"For each","anchor":"lib.alg.foreach","kind":"clause","normative":true,"status":"untriaged"}
+{"order":728,"section":"25.1.2","title":"Find","anchor":"lib.alg.find","kind":"clause","normative":true,"status":"untriaged"}
+{"order":729,"section":"25.1.3","title":"Find End","anchor":"lib.alg.find.end","kind":"clause","normative":true,"status":"untriaged"}
+{"order":730,"section":"25.1.4","title":"Find First","anchor":"lib.alg.find.first.of","kind":"clause","normative":true,"status":"untriaged"}
+{"order":731,"section":"25.1.5","title":"Adjacent find","anchor":"lib.alg.adjacent.find","kind":"clause","normative":true,"status":"untriaged"}
+{"order":732,"section":"25.1.6","title":"Count","anchor":"lib.alg.count","kind":"clause","normative":true,"status":"untriaged"}
+{"order":733,"section":"25.1.7","title":"Mismatch","anchor":"lib.mismatch","kind":"clause","normative":true,"status":"untriaged"}
+{"order":734,"section":"25.1.8","title":"Equal","anchor":"lib.alg.equal","kind":"clause","normative":true,"status":"untriaged"}
+{"order":735,"section":"25.1.9","title":"Search","anchor":"lib.alg.search","kind":"clause","normative":true,"status":"untriaged"}
+{"order":736,"section":"25.2","title":"Mutating sequence operations","anchor":"lib.alg.modifying.operations","kind":"clause","normative":true,"status":"untriaged"}
+{"order":737,"section":"25.2.1","title":"Copy","anchor":"lib.alg.copy","kind":"clause","normative":true,"status":"untriaged"}
+{"order":738,"section":"25.2.2","title":"Swap","anchor":"lib.alg.swap","kind":"clause","normative":true,"status":"untriaged"}
+{"order":739,"section":"25.2.3","title":"Transform","anchor":"lib.alg.transform","kind":"clause","normative":true,"status":"untriaged"}
+{"order":740,"section":"25.2.4","title":"Replace","anchor":"lib.alg.replace","kind":"clause","normative":true,"status":"untriaged"}
+{"order":741,"section":"25.2.5","title":"Fill","anchor":"lib.alg.fill","kind":"clause","normative":true,"status":"untriaged"}
+{"order":742,"section":"25.2.6","title":"Generate","anchor":"lib.alg.generate","kind":"clause","normative":true,"status":"untriaged"}
+{"order":743,"section":"25.2.7","title":"Remove","anchor":"lib.alg.remove","kind":"clause","normative":true,"status":"untriaged"}
+{"order":744,"section":"25.2.8","title":"Unique","anchor":"lib.alg.unique","kind":"clause","normative":true,"status":"untriaged"}
+{"order":745,"section":"25.2.9","title":"Reverse","anchor":"lib.alg.reverse","kind":"clause","normative":true,"status":"untriaged"}
+{"order":746,"section":"25.2.10","title":"Rotate","anchor":"lib.alg.rotate","kind":"clause","normative":true,"status":"untriaged"}
+{"order":747,"section":"25.2.11","title":"Random shuffle","anchor":"lib.alg.random.shuffle","kind":"clause","normative":true,"status":"untriaged"}
+{"order":748,"section":"25.2.12","title":"Partitions","anchor":"lib.alg.partitions","kind":"clause","normative":true,"status":"untriaged"}
+{"order":749,"section":"25.3","title":"Sorting and related operations","anchor":"lib.alg.sorting","kind":"clause","normative":true,"status":"untriaged"}
+{"order":750,"section":"25.3.1","title":"Sorting","anchor":"lib.alg.sort","kind":"clause","normative":true,"status":"untriaged"}
+{"order":751,"section":"25.3.1.1","title":"sort","anchor":"lib.sort","kind":"clause","normative":true,"status":"untriaged"}
+{"order":752,"section":"25.3.1.2","title":"stable_sort","anchor":"lib.stable.sort","kind":"clause","normative":true,"status":"untriaged"}
+{"order":753,"section":"25.3.1.3","title":"partial_sort","anchor":"lib.partial.sort","kind":"clause","normative":true,"status":"untriaged"}
+{"order":754,"section":"25.3.1.4","title":"partial_sort_copy","anchor":"lib.partial.sort.copy","kind":"clause","normative":true,"status":"untriaged"}
+{"order":755,"section":"25.3.2","title":"Nth element","anchor":"lib.alg.nth.element","kind":"clause","normative":true,"status":"untriaged"}
+{"order":756,"section":"25.3.3","title":"Binary search","anchor":"lib.alg.binary.search","kind":"clause","normative":true,"status":"untriaged"}
+{"order":757,"section":"25.3.3.1","title":"lower_bound","anchor":"lib.lower.bound","kind":"clause","normative":true,"status":"untriaged"}
+{"order":758,"section":"25.3.3.2","title":"upper_bound","anchor":"lib.upper.bound","kind":"clause","normative":true,"status":"untriaged"}
+{"order":759,"section":"25.3.3.3","title":"equal_range","anchor":"lib.equal.range","kind":"clause","normative":true,"status":"untriaged"}
+{"order":760,"section":"25.3.3.4","title":"binary_search","anchor":"lib.binary.search","kind":"clause","normative":true,"status":"untriaged"}
+{"order":761,"section":"25.3.4","title":"Merge","anchor":"lib.alg.merge","kind":"clause","normative":true,"status":"untriaged"}
+{"order":762,"section":"25.3.5","title":"Set operations on sorted structures","anchor":"lib.alg.set.operations","kind":"clause","normative":true,"status":"untriaged"}
+{"order":763,"section":"25.3.5.1","title":"includes","anchor":"lib.includes","kind":"clause","normative":true,"status":"untriaged"}
+{"order":764,"section":"25.3.5.2","title":"set_union","anchor":"lib.set.union","kind":"clause","normative":true,"status":"untriaged"}
+{"order":765,"section":"25.3.5.3","title":"set_intersection","anchor":"lib.set.intersection","kind":"clause","normative":true,"status":"untriaged"}
+{"order":766,"section":"25.3.5.4","title":"set_difference","anchor":"lib.set.difference","kind":"clause","normative":true,"status":"untriaged"}
+{"order":767,"section":"25.3.5.5","title":"set_symmetric_difference","anchor":"lib.set.symmetric.difference","kind":"clause","normative":true,"status":"untriaged"}
+{"order":768,"section":"25.3.6","title":"Heap operations","anchor":"lib.alg.heap.operations","kind":"clause","normative":true,"status":"untriaged"}
+{"order":769,"section":"25.3.6.1","title":"push_heap","anchor":"lib.push.heap","kind":"clause","normative":true,"status":"untriaged"}
+{"order":770,"section":"25.3.6.2","title":"pop_heap","anchor":"lib.pop.heap","kind":"clause","normative":true,"status":"untriaged"}
+{"order":771,"section":"25.3.6.3","title":"make_heap","anchor":"lib.make.heap","kind":"clause","normative":true,"status":"untriaged"}
+{"order":772,"section":"25.3.6.4","title":"sort_heap","anchor":"lib.sort.heap","kind":"clause","normative":true,"status":"untriaged"}
+{"order":773,"section":"25.3.7","title":"Minimum and maximum","anchor":"lib.alg.min.max","kind":"clause","normative":true,"status":"untriaged"}
+{"order":774,"section":"25.3.8","title":"Lexicographical comparison","anchor":"lib.alg.lex.comparison","kind":"clause","normative":true,"status":"untriaged"}
+{"order":775,"section":"25.3.9","title":"Permutation generators","anchor":"lib.alg.permutation.generators","kind":"clause","normative":true,"status":"untriaged"}
+{"order":776,"section":"25.4","title":"C library algorithms","anchor":"lib.alg.c.library","kind":"clause","normative":true,"status":"untriaged"}
+{"order":777,"section":"26","title":"Numerics library","anchor":"lib.numerics","kind":"clause","normative":true,"status":"untriaged"}
+{"order":778,"section":"26.1","title":"Numeric type requirements","anchor":"lib.numeric.requirements","kind":"clause","normative":true,"status":"untriaged"}
+{"order":779,"section":"26.2","title":"Complex numbers","anchor":"lib.complex.numbers","kind":"clause","normative":true,"status":"untriaged"}
+{"order":780,"section":"26.2.1","title":"Header <complex> synopsis","anchor":"lib.complex.synopsis","kind":"clause","normative":true,"status":"untriaged"}
+{"order":781,"section":"26.2.2","title":"Class template complex","anchor":"lib.complex","kind":"clause","normative":true,"status":"untriaged"}
+{"order":782,"section":"26.2.3","title":"complex specializations","anchor":"lib.complex.special","kind":"clause","normative":true,"status":"untriaged"}
+{"order":783,"section":"26.2.4","title":"complex member functions","anchor":"lib.complex.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":784,"section":"26.2.5","title":"complex member operators","anchor":"lib.complex.member.ops","kind":"clause","normative":true,"status":"untriaged"}
+{"order":785,"section":"26.2.6","title":"complex non-member operations","anchor":"lib.complex.ops","kind":"clause","normative":true,"status":"untriaged"}
+{"order":786,"section":"26.2.7","title":"complex value operations","anchor":"lib.complex.value.ops","kind":"clause","normative":true,"status":"untriaged"}
+{"order":787,"section":"26.2.8","title":"complex transcendentals","anchor":"lib.complex.transcendentals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":788,"section":"26.3","title":"Numeric arrays","anchor":"lib.numarray","kind":"clause","normative":true,"status":"untriaged"}
+{"order":789,"section":"26.3.1","title":"Header <valarray> synopsis","anchor":"lib.valarray.synopsis","kind":"clause","normative":true,"status":"untriaged"}
+{"order":790,"section":"26.3.2","title":"Class template valarray","anchor":"lib.template.valarray","kind":"clause","normative":true,"status":"untriaged"}
+{"order":791,"section":"26.3.2.1","title":"valarray constructors","anchor":"lib.valarray.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":792,"section":"26.3.2.2","title":"valarray assignment","anchor":"lib.valarray.assign","kind":"clause","normative":true,"status":"untriaged"}
+{"order":793,"section":"26.3.2.3","title":"valarray element access","anchor":"lib.valarray.access","kind":"clause","normative":true,"status":"untriaged"}
+{"order":794,"section":"26.3.2.4","title":"valarray subset operations","anchor":"lib.valarray.sub","kind":"clause","normative":true,"status":"untriaged"}
+{"order":795,"section":"26.3.2.5","title":"valarray unary operators","anchor":"lib.valarray.unary","kind":"clause","normative":true,"status":"untriaged"}
+{"order":796,"section":"26.3.2.6","title":"valarray computed assignment","anchor":"lib.valarray.cassign","kind":"clause","normative":true,"status":"untriaged"}
+{"order":797,"section":"26.3.2.7","title":"valarray member functions","anchor":"lib.valarray.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":798,"section":"26.3.3","title":"valarray non-member operations","anchor":"lib.valarray.nonmembers","kind":"clause","normative":true,"status":"untriaged"}
+{"order":799,"section":"26.3.3.1","title":"valarray binary operators","anchor":"lib.valarray.binary","kind":"clause","normative":true,"status":"untriaged"}
+{"order":800,"section":"26.3.3.2","title":"valarray logical operators","anchor":"lib.valarray.comparison","kind":"clause","normative":true,"status":"untriaged"}
+{"order":801,"section":"26.3.3.3","title":"valarray transcendentals","anchor":"lib.valarray.transcend","kind":"clause","normative":true,"status":"untriaged"}
+{"order":802,"section":"26.3.4","title":"Class slice","anchor":"lib.class.slice","kind":"clause","normative":true,"status":"untriaged"}
+{"order":803,"section":"26.3.4.1","title":"slice constructors","anchor":"lib.cons.slice","kind":"clause","normative":true,"status":"untriaged"}
+{"order":804,"section":"26.3.4.2","title":"slice access functions","anchor":"lib.slice.access","kind":"clause","normative":true,"status":"untriaged"}
+{"order":805,"section":"26.3.5","title":"Class template slice_array","anchor":"lib.template.slice.array","kind":"clause","normative":true,"status":"untriaged"}
+{"order":806,"section":"26.3.5.1","title":"slice_array constructors","anchor":"lib.cons.slice.arr","kind":"clause","normative":true,"status":"untriaged"}
+{"order":807,"section":"26.3.5.2","title":"slice_array assignment","anchor":"lib.slice.arr.assign","kind":"clause","normative":true,"status":"untriaged"}
+{"order":808,"section":"26.3.5.3","title":"slice_array computed assignment","anchor":"lib.slice.arr.comp.assign","kind":"clause","normative":true,"status":"untriaged"}
+{"order":809,"section":"26.3.5.4","title":"slice_array fill function","anchor":"lib.slice.arr.fill","kind":"clause","normative":true,"status":"untriaged"}
+{"order":810,"section":"26.3.6","title":"The gslice class","anchor":"lib.class.gslice","kind":"clause","normative":true,"status":"untriaged"}
+{"order":811,"section":"26.3.6.1","title":"gslice constructors","anchor":"lib.gslice.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":812,"section":"26.3.6.2","title":"gslice access functions","anchor":"lib.gslice.access","kind":"clause","normative":true,"status":"untriaged"}
+{"order":813,"section":"26.3.7","title":"Class template gslice_array","anchor":"lib.template.gslice.array","kind":"clause","normative":true,"status":"untriaged"}
+{"order":814,"section":"26.3.7.1","title":"gslice_array constructors","anchor":"lib.gslice.array.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":815,"section":"26.3.7.2","title":"gslice_array assignment","anchor":"lib.gslice.array.assign","kind":"clause","normative":true,"status":"untriaged"}
+{"order":816,"section":"26.3.7.3","title":"gslice_array computed assignment","anchor":"lib.gslice.array.comp.assign","kind":"clause","normative":true,"status":"untriaged"}
+{"order":817,"section":"26.3.7.4","title":"gslice_array fill function","anchor":"lib.gslice.array.fill","kind":"clause","normative":true,"status":"untriaged"}
+{"order":818,"section":"26.3.8","title":"Class template mask_array","anchor":"lib.template.mask.array","kind":"clause","normative":true,"status":"untriaged"}
+{"order":819,"section":"26.3.8.1","title":"mask_array constructors","anchor":"lib.mask.array.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":820,"section":"26.3.8.2","title":"mask_array assignment","anchor":"lib.mask.array.assign","kind":"clause","normative":true,"status":"untriaged"}
+{"order":821,"section":"26.3.8.3","title":"mask_array computed assignment","anchor":"lib.mask.array.comp.assign","kind":"clause","normative":true,"status":"untriaged"}
+{"order":822,"section":"26.3.8.4","title":"mask_array fill function","anchor":"lib.mask.array.fill","kind":"clause","normative":true,"status":"untriaged"}
+{"order":823,"section":"26.3.9","title":"Class template indirect_array","anchor":"lib.template.indirect.array","kind":"clause","normative":true,"status":"untriaged"}
+{"order":824,"section":"26.3.9.1","title":"indirect_array constructors","anchor":"lib.indirect.array.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":825,"section":"26.3.9.2","title":"indirect_array assignment","anchor":"lib.indirect.array.assign","kind":"clause","normative":true,"status":"untriaged"}
+{"order":826,"section":"26.3.9.3","title":"indirect_array computed assignment","anchor":"lib.indirect.array.comp.assign","kind":"clause","normative":true,"status":"untriaged"}
+{"order":827,"section":"26.3.9.4","title":"indirect_array fill function","anchor":"lib.indirect.array.fill","kind":"clause","normative":true,"status":"untriaged"}
+{"order":828,"section":"26.4","title":"Generalized numeric operations","anchor":"lib.numeric.ops","kind":"clause","normative":true,"status":"untriaged"}
+{"order":829,"section":"26.4.1","title":"Accumulate","anchor":"lib.accumulate","kind":"clause","normative":true,"status":"untriaged"}
+{"order":830,"section":"26.4.2","title":"Inner product","anchor":"lib.inner.product","kind":"clause","normative":true,"status":"untriaged"}
+{"order":831,"section":"26.4.3","title":"Partial sum","anchor":"lib.partial.sum","kind":"clause","normative":true,"status":"untriaged"}
+{"order":832,"section":"26.4.4","title":"Adjacent difference","anchor":"lib.adjacent.difference","kind":"clause","normative":true,"status":"untriaged"}
+{"order":833,"section":"26.5","title":"C Library","anchor":"lib.c.math","kind":"clause","normative":true,"status":"untriaged"}
+{"order":834,"section":"27","title":"Input/output library","anchor":"lib.input.output","kind":"clause","normative":true,"status":"untriaged"}
+{"order":835,"section":"27.1","title":"Iostreams requirements","anchor":"lib.iostreams.requirements","kind":"clause","normative":true,"status":"untriaged"}
+{"order":836,"section":"27.1.1","title":"Imbue Limitations","anchor":"lib.iostream.limits.imbue","kind":"clause","normative":true,"status":"untriaged"}
+{"order":837,"section":"27.1.2","title":"Positioning Type Limitations","anchor":"lib.iostreams.limits.pos","kind":"clause","normative":true,"status":"untriaged"}
+{"order":838,"section":"27.2","title":"Forward declarations","anchor":"lib.iostream.forward","kind":"clause","normative":true,"status":"untriaged"}
+{"order":839,"section":"27.3","title":"Standard iostream objects","anchor":"lib.iostream.objects","kind":"clause","normative":true,"status":"untriaged"}
+{"order":840,"section":"27.3.1","title":"Narrow stream objects","anchor":"lib.narrow.stream.objects","kind":"clause","normative":true,"status":"untriaged"}
+{"order":841,"section":"27.3.2","title":"Wide stream objects","anchor":"lib.wide.stream.objects","kind":"clause","normative":true,"status":"untriaged"}
+{"order":842,"section":"27.4","title":"Iostreams base classes","anchor":"lib.iostreams.base","kind":"clause","normative":true,"status":"untriaged"}
+{"order":843,"section":"27.4.1","title":"Types","anchor":"lib.stream.types","kind":"clause","normative":true,"status":"untriaged"}
+{"order":844,"section":"27.4.2","title":"Class ios_base","anchor":"lib.ios.base","kind":"clause","normative":true,"status":"untriaged"}
+{"order":845,"section":"27.4.2.1","title":"Types","anchor":"lib.ios.types","kind":"clause","normative":true,"status":"untriaged"}
+{"order":846,"section":"27.4.2.1.1","title":"Class ios_base::failure","anchor":"lib.ios::failure","kind":"clause","normative":true,"status":"untriaged"}
+{"order":847,"section":"27.4.2.1.2","title":"Type ios_base::fmtflags","anchor":"lib.ios::fmtflags","kind":"clause","normative":true,"status":"untriaged"}
+{"order":848,"section":"27.4.2.1.3","title":"Type ios_base::iostate","anchor":"lib.ios::iostate","kind":"clause","normative":true,"status":"untriaged"}
+{"order":849,"section":"27.4.2.1.4","title":"Type ios_base::openmode","anchor":"lib.ios::openmode","kind":"clause","normative":true,"status":"untriaged"}
+{"order":850,"section":"27.4.2.1.5","title":"Type ios_base::seekdir","anchor":"lib.ios::seekdir","kind":"clause","normative":true,"status":"untriaged"}
+{"order":851,"section":"27.4.2.1.6","title":"Class ios_base::Init","anchor":"lib.ios::Init","kind":"clause","normative":true,"status":"untriaged"}
+{"order":852,"section":"27.4.2.2","title":"ios_base fmtflags state functions","anchor":"lib.fmtflags.state","kind":"clause","normative":true,"status":"untriaged"}
+{"order":853,"section":"27.4.2.3","title":"ios_base locale functions","anchor":"lib.ios.base.locales","kind":"clause","normative":true,"status":"untriaged"}
+{"order":854,"section":"27.4.2.4","title":"ios_base static members","anchor":"lib.ios.members.static","kind":"clause","normative":true,"status":"untriaged"}
+{"order":855,"section":"27.4.2.5","title":"ios_base storage functions","anchor":"lib.ios.base.storage","kind":"clause","normative":true,"status":"untriaged"}
+{"order":856,"section":"27.4.2.6","title":"ios_base callbacks","anchor":"lib.ios.base.callback","kind":"clause","normative":true,"status":"untriaged"}
+{"order":857,"section":"27.4.2.7","title":"ios_base constructors/destructors","anchor":"lib.ios.base.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":858,"section":"27.4.3","title":"Class template fpos","anchor":"lib.fpos","kind":"clause","normative":true,"status":"untriaged"}
+{"order":859,"section":"27.4.3.1","title":"fpos Members","anchor":"lib.fpos.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":860,"section":"27.4.3.2","title":"fpos requirements","anchor":"lib.fpos.operations","kind":"clause","normative":true,"status":"untriaged"}
+{"order":861,"section":"27.4.4","title":"Class template basic_ios","anchor":"lib.ios","kind":"clause","normative":true,"status":"untriaged"}
+{"order":862,"section":"27.4.4.1","title":"basic_ios constructors","anchor":"lib.basic.ios.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":863,"section":"27.4.4.2","title":"Member functions","anchor":"lib.basic.ios.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":864,"section":"27.4.4.3","title":"basic_ios iostate flags functions","anchor":"lib.iostate.flags","kind":"clause","normative":true,"status":"untriaged"}
+{"order":865,"section":"27.4.5","title":"ios_base manipulators","anchor":"lib.std.ios.manip","kind":"clause","normative":true,"status":"untriaged"}
+{"order":866,"section":"27.4.5.1","title":"fmtflags manipulators","anchor":"lib.fmtflags.manip","kind":"clause","normative":true,"status":"untriaged"}
+{"order":867,"section":"27.4.5.2","title":"adjustfield manipulators","anchor":"lib.adjustfield.manip","kind":"clause","normative":true,"status":"untriaged"}
+{"order":868,"section":"27.4.5.3","title":"basefield manipulators","anchor":"lib.basefield.manip","kind":"clause","normative":true,"status":"untriaged"}
+{"order":869,"section":"27.4.5.4","title":"floatfield manipulators","anchor":"lib.floatfield.manip","kind":"clause","normative":true,"status":"untriaged"}
+{"order":870,"section":"27.5","title":"Stream buffers","anchor":"lib.stream.buffers","kind":"clause","normative":true,"status":"untriaged"}
+{"order":871,"section":"27.5.1","title":"Stream buffer requirements","anchor":"lib.streambuf.reqts","kind":"clause","normative":true,"status":"untriaged"}
+{"order":872,"section":"27.5.2","title":"Class template basic_streambuf<charT,traits>","anchor":"lib.streambuf","kind":"clause","normative":true,"status":"untriaged"}
+{"order":873,"section":"27.5.2.1","title":"basic_streambuf constructors","anchor":"lib.streambuf.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":874,"section":"27.5.2.2","title":"basic_streambuf public member functions","anchor":"lib.streambuf.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":875,"section":"27.5.2.2.1","title":"Locales","anchor":"lib.streambuf.locales","kind":"clause","normative":true,"status":"untriaged"}
+{"order":876,"section":"27.5.2.2.2","title":"Buffer management and positioning","anchor":"lib.streambuf.buffer","kind":"clause","normative":true,"status":"untriaged"}
+{"order":877,"section":"27.5.2.2.3","title":"Get area","anchor":"lib.streambuf.pub.get","kind":"clause","normative":true,"status":"untriaged"}
+{"order":878,"section":"27.5.2.2.4","title":"Putback","anchor":"lib.streambuf.pub.pback","kind":"clause","normative":true,"status":"untriaged"}
+{"order":879,"section":"27.5.2.2.5","title":"Put area","anchor":"lib.streambuf.pub.put","kind":"clause","normative":true,"status":"untriaged"}
+{"order":880,"section":"27.5.2.3","title":"basic_streambuf protected member functions","anchor":"lib.streambuf.protected","kind":"clause","normative":true,"status":"untriaged"}
+{"order":881,"section":"27.5.2.3.1","title":"Get area access","anchor":"lib.streambuf.get.area","kind":"clause","normative":true,"status":"untriaged"}
+{"order":882,"section":"27.5.2.3.2","title":"Put area access","anchor":"lib.streambuf.put.area","kind":"clause","normative":true,"status":"untriaged"}
+{"order":883,"section":"27.5.2.4","title":"basic_streambuf virtual functions","anchor":"lib.streambuf.virtuals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":884,"section":"27.5.2.4.1","title":"Locales","anchor":"lib.streambuf.virt.locales","kind":"clause","normative":true,"status":"untriaged"}
+{"order":885,"section":"27.5.2.4.2","title":"Buffer management and positioning","anchor":"lib.streambuf.virt.buffer","kind":"clause","normative":true,"status":"untriaged"}
+{"order":886,"section":"27.5.2.4.3","title":"Get area","anchor":"lib.streambuf.virt.get","kind":"clause","normative":true,"status":"untriaged"}
+{"order":887,"section":"27.5.2.4.4","title":"Putback","anchor":"lib.streambuf.virt.pback","kind":"clause","normative":true,"status":"untriaged"}
+{"order":888,"section":"27.5.2.4.5","title":"Put area","anchor":"lib.streambuf.virt.put","kind":"clause","normative":true,"status":"untriaged"}
+{"order":889,"section":"27.6","title":"Formatting and manipulators","anchor":"lib.iostream.format","kind":"clause","normative":true,"status":"untriaged"}
+{"order":890,"section":"27.6.1","title":"Input streams","anchor":"lib.input.streams","kind":"clause","normative":true,"status":"untriaged"}
+{"order":891,"section":"27.6.1.1","title":"Class template basic_istream","anchor":"lib.istream","kind":"clause","normative":true,"status":"untriaged"}
+{"order":892,"section":"27.6.1.1.1","title":"basic_istream constructors","anchor":"lib.istream.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":893,"section":"27.6.1.1.2","title":"Class basic_istream::sentry","anchor":"lib.istream::sentry","kind":"clause","normative":true,"status":"untriaged"}
+{"order":894,"section":"27.6.1.2","title":"Formatted input functions","anchor":"lib.istream.formatted","kind":"clause","normative":true,"status":"untriaged"}
+{"order":895,"section":"27.6.1.2.1","title":"Common requirements","anchor":"lib.istream.formatted.reqmts","kind":"clause","normative":true,"status":"untriaged"}
+{"order":896,"section":"27.6.1.2.2","title":"Arithmetic Extractors","anchor":"lib.istream.formatted.arithmetic","kind":"clause","normative":true,"status":"untriaged"}
+{"order":897,"section":"27.6.1.2.3","title":"basic_istream::operator>>","anchor":"lib.istream::extractors","kind":"clause","normative":true,"status":"untriaged"}
+{"order":898,"section":"27.6.1.3","title":"Unformatted input functions","anchor":"lib.istream.unformatted","kind":"clause","normative":true,"status":"untriaged"}
+{"order":899,"section":"27.6.1.4","title":"Standard basic_istream manipulators","anchor":"lib.istream.manip","kind":"clause","normative":true,"status":"untriaged"}
+{"order":900,"section":"27.6.1.5","title":"Class template basic_iostream","anchor":"lib.iostreamclass","kind":"clause","normative":true,"status":"untriaged"}
+{"order":901,"section":"27.6.1.5.1","title":"basic_iostream constructors","anchor":"lib.iostream.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":902,"section":"27.6.1.5.2","title":"basic_iostream destructor","anchor":"lib.iostream.dest","kind":"clause","normative":true,"status":"untriaged"}
+{"order":903,"section":"27.6.2","title":"Output streams","anchor":"lib.output.streams","kind":"clause","normative":true,"status":"untriaged"}
+{"order":904,"section":"27.6.2.1","title":"Class template basic_ostream","anchor":"lib.ostream","kind":"clause","normative":true,"status":"untriaged"}
+{"order":905,"section":"27.6.2.2","title":"basic_ostream constructors","anchor":"lib.ostream.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":906,"section":"27.6.2.3","title":"Class basic_ostream::sentry","anchor":"lib.ostream::sentry","kind":"clause","normative":true,"status":"untriaged"}
+{"order":907,"section":"27.6.2.4","title":"basic_ostream seek members","anchor":"lib.ostream.seeks","kind":"clause","normative":true,"status":"untriaged"}
+{"order":908,"section":"27.6.2.5","title":"Formatted output functions","anchor":"lib.ostream.formatted","kind":"clause","normative":true,"status":"untriaged"}
+{"order":909,"section":"27.6.2.5.1","title":"Common requirements","anchor":"lib.ostream.formatted.reqmts","kind":"clause","normative":true,"status":"untriaged"}
+{"order":910,"section":"27.6.2.5.2","title":"Arithmetic Inserters","anchor":"lib.ostream.inserters.arithmetic","kind":"clause","normative":true,"status":"untriaged"}
+{"order":911,"section":"27.6.2.5.3","title":"basic_ostream::operator<<","anchor":"lib.ostream.inserters","kind":"clause","normative":true,"status":"untriaged"}
+{"order":912,"section":"27.6.2.5.4","title":"Character inserter function templates","anchor":"lib.ostream.inserters.character","kind":"clause","normative":true,"status":"untriaged"}
+{"order":913,"section":"27.6.2.6","title":"Unformatted output functions","anchor":"lib.ostream.unformatted","kind":"clause","normative":true,"status":"untriaged"}
+{"order":914,"section":"27.6.2.7","title":"Standard basic_ostream manipulators","anchor":"lib.ostream.manip","kind":"clause","normative":true,"status":"untriaged"}
+{"order":915,"section":"27.6.3","title":"Standard manipulators","anchor":"lib.std.manip","kind":"clause","normative":true,"status":"untriaged"}
+{"order":916,"section":"27.7","title":"String-based streams","anchor":"lib.string.streams","kind":"clause","normative":true,"status":"untriaged"}
+{"order":917,"section":"27.7.1","title":"Class template basic_stringbuf","anchor":"lib.stringbuf","kind":"clause","normative":true,"status":"untriaged"}
+{"order":918,"section":"27.7.1.1","title":"basic_stringbuf constructors","anchor":"lib.stringbuf.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":919,"section":"27.7.1.2","title":"Member functions","anchor":"lib.stringbuf.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":920,"section":"27.7.1.3","title":"Overridden virtual functions","anchor":"lib.stringbuf.virtuals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":921,"section":"27.7.2","title":"Class template basic_istringstream","anchor":"lib.istringstream","kind":"clause","normative":true,"status":"untriaged"}
+{"order":922,"section":"27.7.2.1","title":"basic_istringstream constructors","anchor":"lib.istringstream.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":923,"section":"27.7.2.2","title":"Member functions","anchor":"lib.istringstream.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":924,"section":"27.7.3","title":"Class basic_ostringstream","anchor":"lib.ostringstream","kind":"clause","normative":true,"status":"untriaged"}
+{"order":925,"section":"27.7.3.1","title":"basic_ostringstream constructors","anchor":"lib.ostringstream.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":926,"section":"27.7.3.2","title":"Member functions","anchor":"lib.ostringstream.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":927,"section":"27.7.4","title":"Class template basic_stringstream","anchor":"lib.stringstream","kind":"clause","normative":true,"status":"untriaged"}
+{"order":928,"section":"27.7.5","title":"basic_stringstream constructors","anchor":"lib.stringstream.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":929,"section":"27.7.6","title":"Member functions","anchor":"lib.stringstream.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":930,"section":"27.8","title":"File-based streams","anchor":"lib.file.streams","kind":"clause","normative":true,"status":"untriaged"}
+{"order":931,"section":"27.8.1","title":"File streams","anchor":"lib.fstreams","kind":"clause","normative":true,"status":"untriaged"}
+{"order":932,"section":"27.8.1.1","title":"Class template basic_filebuf","anchor":"lib.filebuf","kind":"clause","normative":true,"status":"untriaged"}
+{"order":933,"section":"27.8.1.2","title":"basic_filebuf constructors","anchor":"lib.filebuf.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":934,"section":"27.8.1.3","title":"Member functions","anchor":"lib.filebuf.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":935,"section":"27.8.1.4","title":"Overridden virtual functions","anchor":"lib.filebuf.virtuals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":936,"section":"27.8.1.5","title":"Class template basic_ifstream","anchor":"lib.ifstream","kind":"clause","normative":true,"status":"untriaged"}
+{"order":937,"section":"27.8.1.6","title":"basic_ifstream constructors","anchor":"lib.ifstream.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":938,"section":"27.8.1.7","title":"Member functions","anchor":"lib.ifstream.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":939,"section":"27.8.1.8","title":"Class template basic_ofstream","anchor":"lib.ofstream","kind":"clause","normative":true,"status":"untriaged"}
+{"order":940,"section":"27.8.1.9","title":"basic_ofstream constructors","anchor":"lib.ofstream.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":941,"section":"27.8.1.10","title":"Member functions","anchor":"lib.ofstream.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":942,"section":"27.8.1.11","title":"Class template basic_fstream","anchor":"lib.fstream","kind":"clause","normative":true,"status":"untriaged"}
+{"order":943,"section":"27.8.1.12","title":"basic_fstream constructors","anchor":"lib.fstream.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":944,"section":"27.8.1.13","title":"Member functions","anchor":"lib.fstream.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":945,"section":"27.8.2","title":"C Library files","anchor":"lib.c.files","kind":"clause","normative":true,"status":"untriaged"}
+{"order":946,"section":"Annex A","title":"Grammar summary","anchor":"gram","kind":"annex","normative":false,"status":"untriaged"}
+{"order":947,"section":"Annex B","title":"Implementation quantities","anchor":"limits","kind":"annex","normative":false,"status":"untriaged"}
+{"order":948,"section":"Annex C","title":"Compatibility","anchor":"diff","kind":"annex","normative":false,"status":"untriaged"}
+{"order":949,"section":"Annex D","title":"Compatibility features","anchor":"depr","kind":"annex","normative":true,"status":"untriaged"}
+{"order":950,"section":"Annex E","title":"Universal-character-names","anchor":"extendid","kind":"annex","normative":true,"status":"untriaged"}
