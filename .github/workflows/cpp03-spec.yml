@@ -1,0 +1,40 @@
+name: C++03 specification corpus
+
+on:
+  push:
+    paths:
+      - "specifications/cpp/03/**"
+      - ".github/workflows/cpp03-spec.yml"
+  pull_request:
+    paths:
+      - "specifications/cpp/03/**"
+      - ".github/workflows/cpp03-spec.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate statement template
+        run: python specifications/cpp/03/tools/check_statement.py
+
+      - name: Validate coverage manifest
+        run: python specifications/cpp/03/tools/check_coverage.py
+
+      - name: Run source-dependent checks
+        run: |
+          set -e
+          source_file="specifications/cpp/03/source/wg21-n1638-2004-04-11.txt"
+          if [ -f "$source_file" ]; then
+            python specifications/cpp/03/tools/extract_structure.py "$source_file" --check
+            python specifications/cpp/03/tools/check_similarity.py "$source_file"
+          else
+            echo "::notice::Source snapshot not present; skipping source-dependent checks."
+          fi

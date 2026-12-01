@@ -303,6 +303,10 @@ The similarity checker tokenizes prose, ignores code identifiers, and reports th
 longest contiguous overlap with the source. Every report is reviewed manually;
 the tool is a filter, not a legal decision.
 
+Source-dependent gates (section inventory and similarity) require the local
+source snapshot. Public CI skips them when the snapshot is absent and reports
+the skip. Release CI must run them with the snapshot present.
+
 ## 13. Phased rollout
 
 The section counts below come from the supplied document structure.
@@ -434,7 +438,7 @@ item must be checked before the corpus is considered complete.
 - [x] Implement `new_statement.py` and verify the generated skeleton.
 - [x] Implement `check_statement.py`, `check_similarity.py`, and
       `check_coverage.py`.
-- [ ] Configure all CI gates from section 12.
+- [x] Configure all CI gates from section 12.
 - [ ] Run the 20-statement pilot and record measured velocity.
 
 ### 18.2 Per paragraph
