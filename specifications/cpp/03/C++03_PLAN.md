@@ -412,7 +412,7 @@ item must be checked before the corpus is considered complete.
 - [x] Pin the source snapshot and record its checksum internally.
 - [x] Store the source outside the public repository or in an ignored directory.
 - [x] Choose licenses for statements and tests.
-- [ ] Complete the first legal review.
+- [x] Complete the first legal review.
 - [x] Freeze the statement template, including `Related statements`.
 - [ ] Freeze the terminology glossary and the classification table.
 - [ ] Create the manifest with one row for every numbered section and annex.
