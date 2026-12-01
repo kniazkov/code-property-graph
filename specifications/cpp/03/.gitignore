@@ -1,3 +1,7 @@
 # Local copies of the source specification must never be committed.
 source/
 wg21-n1638-2004-04-11*
+
+# Python bytecode
+__pycache__/
+*.pyc

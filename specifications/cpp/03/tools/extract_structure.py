@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Extract the section inventory from the C++ specification text.
 
 The source text is local and must not be committed. The generated inventory is
@@ -105,12 +105,12 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    text = args.source.read_text(encoding="utf-8", errors="replace")
+    text = args.source.read_text(encoding="utf-8-sig", errors="replace")
     rows = extract(text)
     actual = render(rows)
 
     if args.check:
-        expected = args.output.read_text(encoding="utf-8")
+        expected = args.output.read_text(encoding="utf-8-sig")
         if actual != expected:
             print(
                 f"section inventory mismatch: generated {len(rows)} rows, "
@@ -129,3 +129,5 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+

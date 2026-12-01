@@ -432,7 +432,7 @@ item must be checked before the corpus is considered complete.
 - [x] Create the manifest with one row for every numbered section and annex.
 - [x] Implement `extract_structure.py` and verify the section inventory.
 - [x] Implement `new_statement.py` and verify the generated skeleton.
-- [ ] Implement `check_statement.py`, `check_similarity.py`, and
+- [x] Implement `check_statement.py`, `check_similarity.py`, and
       `check_coverage.py`.
 - [ ] Configure all CI gates from section 12.
 - [ ] Run the 20-statement pilot and record measured velocity.
