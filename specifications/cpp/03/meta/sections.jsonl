@@ -57,12 +57,12 @@
 {"order":57,"section":"3.4.1","title":"Unqualified name lookup","anchor":"basic.lookup.unqual","kind":"clause","normative":true,"status":"triaged"}
 {"order":58,"section":"3.4.2","title":"Argument-dependent name lookup","anchor":"basic.lookup.argdep","kind":"clause","normative":true,"status":"triaged"}
 {"order":59,"section":"3.4.3","title":"Qualified name lookup","anchor":"basic.lookup.qual","kind":"clause","normative":true,"status":"triaged"}
-{"order":60,"section":"3.4.3.1","title":"Class members","anchor":"class.qual","kind":"clause","normative":true,"status":"in-progress"}
-{"order":61,"section":"3.4.3.2","title":"Namespace members","anchor":"namespace.qual","kind":"clause","normative":true,"status":"untriaged"}
-{"order":62,"section":"3.4.4","title":"Elaborated type specifiers","anchor":"basic.lookup.elab","kind":"clause","normative":true,"status":"untriaged"}
-{"order":63,"section":"3.4.5","title":"Class member access","anchor":"basic.lookup.classref","kind":"clause","normative":true,"status":"untriaged"}
-{"order":64,"section":"3.4.6","title":"Using-directives and namespace aliases","anchor":"basic.lookup.udir","kind":"clause","normative":true,"status":"untriaged"}
-{"order":65,"section":"3.5","title":"Program and linkage","anchor":"basic.link","kind":"clause","normative":true,"status":"untriaged"}
+{"order":60,"section":"3.4.3.1","title":"Class members","anchor":"class.qual","kind":"clause","normative":true,"status":"triaged"}
+{"order":61,"section":"3.4.3.2","title":"Namespace members","anchor":"namespace.qual","kind":"clause","normative":true,"status":"triaged"}
+{"order":62,"section":"3.4.4","title":"Elaborated type specifiers","anchor":"basic.lookup.elab","kind":"clause","normative":true,"status":"triaged"}
+{"order":63,"section":"3.4.5","title":"Class member access","anchor":"basic.lookup.classref","kind":"clause","normative":true,"status":"triaged"}
+{"order":64,"section":"3.4.6","title":"Using-directives and namespace aliases","anchor":"basic.lookup.udir","kind":"clause","normative":true,"status":"triaged"}
+{"order":65,"section":"3.5","title":"Program and linkage","anchor":"basic.link","kind":"clause","normative":true,"status":"in-progress"}
 {"order":66,"section":"3.6","title":"Start and termination","anchor":"basic.start","kind":"clause","normative":true,"status":"untriaged"}
 {"order":67,"section":"3.6.1","title":"Main function","anchor":"basic.start.main","kind":"clause","normative":true,"status":"untriaged"}
 {"order":68,"section":"3.6.2","title":"Initialization of non-local objects","anchor":"basic.start.init","kind":"clause","normative":true,"status":"untriaged"}
