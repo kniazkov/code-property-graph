@@ -98,11 +98,11 @@
 {"order":98,"section":"5.2","title":"Postfix expressions","anchor":"expr.post","kind":"clause","normative":true,"status":"triaged"}
 {"order":99,"section":"5.2.1","title":"Subscripting","anchor":"expr.sub","kind":"clause","normative":true,"status":"triaged"}
 {"order":100,"section":"5.2.2","title":"Function call","anchor":"expr.call","kind":"clause","normative":true,"status":"triaged"}
-{"order":101,"section":"5.2.3","title":"Explicit type conversion (functional notation)","anchor":"expr.type.conv","kind":"clause","normative":true,"status":"untriaged"}
-{"order":102,"section":"5.2.4","title":"Pseudo destructor call","anchor":"expr.pseudo","kind":"clause","normative":true,"status":"untriaged"}
-{"order":103,"section":"5.2.5","title":"Class member access","anchor":"expr.ref","kind":"clause","normative":true,"status":"untriaged"}
-{"order":104,"section":"5.2.6","title":"Increment and decrement","anchor":"expr.post.incr","kind":"clause","normative":true,"status":"untriaged"}
-{"order":105,"section":"5.2.7","title":"Dynamic cast","anchor":"expr.dynamic.cast","kind":"clause","normative":true,"status":"untriaged"}
+{"order":101,"section":"5.2.3","title":"Explicit type conversion (functional notation)","anchor":"expr.type.conv","kind":"clause","normative":true,"status":"triaged"}
+{"order":102,"section":"5.2.4","title":"Pseudo destructor call","anchor":"expr.pseudo","kind":"clause","normative":true,"status":"triaged"}
+{"order":103,"section":"5.2.5","title":"Class member access","anchor":"expr.ref","kind":"clause","normative":true,"status":"triaged"}
+{"order":104,"section":"5.2.6","title":"Increment and decrement","anchor":"expr.post.incr","kind":"clause","normative":true,"status":"triaged"}
+{"order":105,"section":"5.2.7","title":"Dynamic cast","anchor":"expr.dynamic.cast","kind":"clause","normative":true,"status":"triaged"}
 {"order":106,"section":"5.2.8","title":"Type identification","anchor":"expr.typeid","kind":"clause","normative":true,"status":"untriaged"}
 {"order":107,"section":"5.2.9","title":"Static cast","anchor":"expr.static.cast","kind":"clause","normative":true,"status":"untriaged"}
 {"order":108,"section":"5.2.10","title":"Reinterpret cast","anchor":"expr.reinterpret.cast","kind":"clause","normative":true,"status":"untriaged"}
