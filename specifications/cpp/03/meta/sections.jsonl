@@ -86,14 +86,14 @@
 {"order":86,"section":"4.3","title":"Function-to-pointer conversion","anchor":"conv.func","kind":"clause","normative":true,"status":"triaged"}
 {"order":87,"section":"4.4","title":"Qualification conversions","anchor":"conv.qual","kind":"clause","normative":true,"status":"triaged"}
 {"order":88,"section":"4.5","title":"Integral promotions","anchor":"conv.prom","kind":"clause","normative":true,"status":"triaged"}
-{"order":89,"section":"4.6","title":"Floating point promotion","anchor":"conv.fpprom","kind":"clause","normative":true,"status":"in-progress"}
-{"order":90,"section":"4.7","title":"Integral conversions","anchor":"conv.integral","kind":"clause","normative":true,"status":"untriaged"}
-{"order":91,"section":"4.8","title":"Floating point conversions","anchor":"conv.double","kind":"clause","normative":true,"status":"untriaged"}
-{"order":92,"section":"4.9","title":"Floating-integral conversions","anchor":"conv.fpint","kind":"clause","normative":true,"status":"untriaged"}
-{"order":93,"section":"4.10","title":"Pointer conversions","anchor":"conv.ptr","kind":"clause","normative":true,"status":"untriaged"}
-{"order":94,"section":"4.11","title":"Pointer to member conversions","anchor":"conv.mem","kind":"clause","normative":true,"status":"untriaged"}
-{"order":95,"section":"4.12","title":"Boolean conversions","anchor":"conv.bool","kind":"clause","normative":true,"status":"untriaged"}
-{"order":96,"section":"5","title":"Expressions","anchor":"expr","kind":"clause","normative":true,"status":"untriaged"}
+{"order":89,"section":"4.6","title":"Floating point promotion","anchor":"conv.fpprom","kind":"clause","normative":true,"status":"triaged"}
+{"order":90,"section":"4.7","title":"Integral conversions","anchor":"conv.integral","kind":"clause","normative":true,"status":"triaged"}
+{"order":91,"section":"4.8","title":"Floating point conversions","anchor":"conv.double","kind":"clause","normative":true,"status":"triaged"}
+{"order":92,"section":"4.9","title":"Floating-integral conversions","anchor":"conv.fpint","kind":"clause","normative":true,"status":"triaged"}
+{"order":93,"section":"4.10","title":"Pointer conversions","anchor":"conv.ptr","kind":"clause","normative":true,"status":"triaged"}
+{"order":94,"section":"4.11","title":"Pointer to member conversions","anchor":"conv.mem","kind":"clause","normative":true,"status":"triaged"}
+{"order":95,"section":"4.12","title":"Boolean conversions","anchor":"conv.bool","kind":"clause","normative":true,"status":"triaged"}
+{"order":96,"section":"5","title":"Expressions","anchor":"expr","kind":"clause","normative":true,"status":"in-progress"}
 {"order":97,"section":"5.1","title":"Primary expressions","anchor":"expr.prim","kind":"clause","normative":true,"status":"untriaged"}
 {"order":98,"section":"5.2","title":"Postfix expressions","anchor":"expr.post","kind":"clause","normative":true,"status":"untriaged"}
 {"order":99,"section":"5.2.1","title":"Subscripting","anchor":"expr.sub","kind":"clause","normative":true,"status":"untriaged"}
