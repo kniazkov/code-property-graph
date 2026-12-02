@@ -107,10 +107,10 @@
 {"order":107,"section":"5.2.9","title":"Static cast","anchor":"expr.static.cast","kind":"clause","normative":true,"status":"triaged"}
 {"order":108,"section":"5.2.10","title":"Reinterpret cast","anchor":"expr.reinterpret.cast","kind":"clause","normative":true,"status":"triaged"}
 {"order":109,"section":"5.2.11","title":"Const cast","anchor":"expr.const.cast","kind":"clause","normative":true,"status":"triaged"}
-{"order":110,"section":"5.3","title":"Unary expressions","anchor":"expr.unary","kind":"clause","normative":true,"status":"untriaged"}
-{"order":111,"section":"5.3.1","title":"Unary operators","anchor":"expr.unary.op","kind":"clause","normative":true,"status":"untriaged"}
-{"order":112,"section":"5.3.2","title":"Increment and decrement","anchor":"expr.pre.incr","kind":"clause","normative":true,"status":"untriaged"}
-{"order":113,"section":"5.3.3","title":"Sizeof","anchor":"expr.sizeof","kind":"clause","normative":true,"status":"untriaged"}
+{"order":110,"section":"5.3","title":"Unary expressions","anchor":"expr.unary","kind":"clause","normative":true,"status":"triaged"}
+{"order":111,"section":"5.3.1","title":"Unary operators","anchor":"expr.unary.op","kind":"clause","normative":true,"status":"triaged"}
+{"order":112,"section":"5.3.2","title":"Increment and decrement","anchor":"expr.pre.incr","kind":"clause","normative":true,"status":"triaged"}
+{"order":113,"section":"5.3.3","title":"Sizeof","anchor":"expr.sizeof","kind":"clause","normative":true,"status":"triaged"}
 {"order":114,"section":"5.3.4","title":"New","anchor":"expr.new","kind":"clause","normative":true,"status":"untriaged"}
 {"order":115,"section":"5.3.5","title":"Delete","anchor":"expr.delete","kind":"clause","normative":true,"status":"untriaged"}
 {"order":116,"section":"5.4","title":"Explicit type conversion (cast notation)","anchor":"expr.cast","kind":"clause","normative":true,"status":"untriaged"}
