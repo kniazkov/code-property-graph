@@ -78,9 +78,9 @@
 {"order":78,"section":"3.9","title":"Types","anchor":"basic.types","kind":"clause","normative":true,"status":"triaged"}
 {"order":79,"section":"3.9.1","title":"Fundamental types","anchor":"basic.fundamental","kind":"clause","normative":true,"status":"triaged"}
 {"order":80,"section":"3.9.2","title":"Compound types","anchor":"basic.compound","kind":"clause","normative":true,"status":"triaged"}
-{"order":81,"section":"3.9.3","title":"CV-qualifiers","anchor":"basic.type.qualifier","kind":"clause","normative":true,"status":"in-progress"}
-{"order":82,"section":"3.10","title":"Lvalues and rvalues","anchor":"basic.lval","kind":"clause","normative":true,"status":"untriaged"}
-{"order":83,"section":"4","title":"Standard conversions","anchor":"conv","kind":"clause","normative":true,"status":"untriaged"}
+{"order":81,"section":"3.9.3","title":"CV-qualifiers","anchor":"basic.type.qualifier","kind":"clause","normative":true,"status":"triaged"}
+{"order":82,"section":"3.10","title":"Lvalues and rvalues","anchor":"basic.lval","kind":"clause","normative":true,"status":"triaged"}
+{"order":83,"section":"4","title":"Standard conversions","anchor":"conv","kind":"clause","normative":true,"status":"in-progress"}
 {"order":84,"section":"4.1","title":"Lvalue-to-rvalue conversion","anchor":"conv.lval","kind":"clause","normative":true,"status":"untriaged"}
 {"order":85,"section":"4.2","title":"Array-to-pointer conversion","anchor":"conv.array","kind":"clause","normative":true,"status":"untriaged"}
 {"order":86,"section":"4.3","title":"Function-to-pointer conversion","anchor":"conv.func","kind":"clause","normative":true,"status":"untriaged"}
