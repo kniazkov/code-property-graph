@@ -162,12 +162,12 @@
 {"order":162,"section":"7.3.1","title":"Namespace definition","anchor":"namespace.def","kind":"clause","normative":true,"status":"triaged"}
 {"order":163,"section":"7.3.1.1","title":"Unnamed namespaces","anchor":"namespace.unnamed","kind":"clause","normative":true,"status":"triaged"}
 {"order":164,"section":"7.3.1.2","title":"Namespace member definitions","anchor":"namespace.memdef","kind":"clause","normative":true,"status":"triaged"}
-{"order":165,"section":"7.3.2","title":"Namespace alias","anchor":"namespace.alias","kind":"clause","normative":true,"status":"untriaged"}
-{"order":166,"section":"7.3.3","title":"The using declaration","anchor":"namespace.udecl","kind":"clause","normative":true,"status":"untriaged"}
-{"order":167,"section":"7.3.4","title":"Using directive","anchor":"namespace.udir","kind":"clause","normative":true,"status":"untriaged"}
-{"order":168,"section":"7.4","title":"The asm declaration","anchor":"dcl.asm","kind":"clause","normative":true,"status":"untriaged"}
-{"order":169,"section":"7.5","title":"Linkage specifications","anchor":"dcl.link","kind":"clause","normative":true,"status":"untriaged"}
-{"order":170,"section":"8","title":"Declarators","anchor":"dcl.decl","kind":"clause","normative":true,"status":"untriaged"}
+{"order":165,"section":"7.3.2","title":"Namespace alias","anchor":"namespace.alias","kind":"clause","normative":true,"status":"triaged"}
+{"order":166,"section":"7.3.3","title":"The using declaration","anchor":"namespace.udecl","kind":"clause","normative":true,"status":"triaged"}
+{"order":167,"section":"7.3.4","title":"Using directive","anchor":"namespace.udir","kind":"clause","normative":true,"status":"triaged"}
+{"order":168,"section":"7.4","title":"The asm declaration","anchor":"dcl.asm","kind":"clause","normative":true,"status":"triaged"}
+{"order":169,"section":"7.5","title":"Linkage specifications","anchor":"dcl.link","kind":"clause","normative":true,"status":"triaged"}
+{"order":170,"section":"8","title":"Declarators","anchor":"dcl.decl","kind":"clause","normative":true,"status":"triaged"}
 {"order":171,"section":"8.1","title":"Type names","anchor":"dcl.name","kind":"clause","normative":true,"status":"untriaged"}
 {"order":172,"section":"8.2","title":"Ambiguity resolution","anchor":"dcl.ambig.res","kind":"clause","normative":true,"status":"untriaged"}
 {"order":173,"section":"8.3","title":"Meaning of declarators","anchor":"dcl.meaning","kind":"clause","normative":true,"status":"untriaged"}
