@@ -52,9 +52,9 @@
 {"order":52,"section":"3.3.4","title":"Function scope","anchor":"basic.funscope","kind":"clause","normative":true,"status":"triaged"}
 {"order":53,"section":"3.3.5","title":"Namespace scope","anchor":"basic.scope.namespace","kind":"clause","normative":true,"status":"triaged"}
 {"order":54,"section":"3.3.6","title":"Class scope","anchor":"basic.scope.class","kind":"clause","normative":true,"status":"triaged"}
-{"order":55,"section":"3.3.7","title":"Name hiding","anchor":"basic.scope.hiding","kind":"clause","normative":true,"status":"in-progress"}
-{"order":56,"section":"3.4","title":"Name lookup","anchor":"basic.lookup","kind":"clause","normative":true,"status":"untriaged"}
-{"order":57,"section":"3.4.1","title":"Unqualified name lookup","anchor":"basic.lookup.unqual","kind":"clause","normative":true,"status":"untriaged"}
+{"order":55,"section":"3.3.7","title":"Name hiding","anchor":"basic.scope.hiding","kind":"clause","normative":true,"status":"triaged"}
+{"order":56,"section":"3.4","title":"Name lookup","anchor":"basic.lookup","kind":"clause","normative":true,"status":"triaged"}
+{"order":57,"section":"3.4.1","title":"Unqualified name lookup","anchor":"basic.lookup.unqual","kind":"clause","normative":true,"status":"in-progress"}
 {"order":58,"section":"3.4.2","title":"Argument-dependent name lookup","anchor":"basic.lookup.argdep","kind":"clause","normative":true,"status":"untriaged"}
 {"order":59,"section":"3.4.3","title":"Qualified name lookup","anchor":"basic.lookup.qual","kind":"clause","normative":true,"status":"untriaged"}
 {"order":60,"section":"3.4.3.1","title":"Class members","anchor":"class.qual","kind":"clause","normative":true,"status":"untriaged"}
