@@ -62,11 +62,11 @@
 {"order":62,"section":"3.4.4","title":"Elaborated type specifiers","anchor":"basic.lookup.elab","kind":"clause","normative":true,"status":"triaged"}
 {"order":63,"section":"3.4.5","title":"Class member access","anchor":"basic.lookup.classref","kind":"clause","normative":true,"status":"triaged"}
 {"order":64,"section":"3.4.6","title":"Using-directives and namespace aliases","anchor":"basic.lookup.udir","kind":"clause","normative":true,"status":"triaged"}
-{"order":65,"section":"3.5","title":"Program and linkage","anchor":"basic.link","kind":"clause","normative":true,"status":"in-progress"}
+{"order":65,"section":"3.5","title":"Program and linkage","anchor":"basic.link","kind":"clause","normative":true,"status":"triaged"}
 {"order":66,"section":"3.6","title":"Start and termination","anchor":"basic.start","kind":"clause","normative":true,"status":"untriaged"}
-{"order":67,"section":"3.6.1","title":"Main function","anchor":"basic.start.main","kind":"clause","normative":true,"status":"untriaged"}
-{"order":68,"section":"3.6.2","title":"Initialization of non-local objects","anchor":"basic.start.init","kind":"clause","normative":true,"status":"untriaged"}
-{"order":69,"section":"3.6.3","title":"Termination","anchor":"basic.start.term","kind":"clause","normative":true,"status":"untriaged"}
+{"order":67,"section":"3.6.1","title":"Main function","anchor":"basic.start.main","kind":"clause","normative":true,"status":"triaged"}
+{"order":68,"section":"3.6.2","title":"Initialization of non-local objects","anchor":"basic.start.init","kind":"clause","normative":true,"status":"triaged"}
+{"order":69,"section":"3.6.3","title":"Termination","anchor":"basic.start.term","kind":"clause","normative":true,"status":"in-progress"}
 {"order":70,"section":"3.7","title":"Storage duration","anchor":"basic.stc","kind":"clause","normative":true,"status":"untriaged"}
 {"order":71,"section":"3.7.1","title":"Static storage duration","anchor":"basic.stc.static","kind":"clause","normative":true,"status":"untriaged"}
 {"order":72,"section":"3.7.2","title":"Automatic storage duration","anchor":"basic.stc.auto","kind":"clause","normative":true,"status":"untriaged"}
