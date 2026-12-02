@@ -127,15 +127,15 @@
 {"order":127,"section":"5.15","title":"Logical OR operator","anchor":"expr.log.or","kind":"clause","normative":true,"status":"triaged"}
 {"order":128,"section":"5.16","title":"Conditional operator","anchor":"expr.cond","kind":"clause","normative":true,"status":"triaged"}
 {"order":129,"section":"5.17","title":"Assignment and compound assignment operators","anchor":"expr.ass","kind":"clause","normative":true,"status":"triaged"}
-{"order":130,"section":"5.18","title":"Comma operator","anchor":"expr.comma","kind":"clause","normative":true,"status":"untriaged"}
-{"order":131,"section":"5.19","title":"Constant expressions","anchor":"expr.const","kind":"clause","normative":true,"status":"untriaged"}
-{"order":132,"section":"6","title":"Statements","anchor":"stmt.stmt","kind":"clause","normative":true,"status":"untriaged"}
-{"order":133,"section":"6.1","title":"Labeled statement","anchor":"stmt.label","kind":"clause","normative":true,"status":"untriaged"}
-{"order":134,"section":"6.2","title":"Expression statement","anchor":"stmt.expr","kind":"clause","normative":true,"status":"untriaged"}
-{"order":135,"section":"6.3","title":"Compound statement or block","anchor":"stmt.block","kind":"clause","normative":true,"status":"untriaged"}
-{"order":136,"section":"6.4","title":"Selection statements","anchor":"stmt.select","kind":"clause","normative":true,"status":"untriaged"}
-{"order":137,"section":"6.4.1","title":"The if statement","anchor":"stmt.if","kind":"clause","normative":true,"status":"untriaged"}
-{"order":138,"section":"6.4.2","title":"The switch statement","anchor":"stmt.switch","kind":"clause","normative":true,"status":"untriaged"}
+{"order":130,"section":"5.18","title":"Comma operator","anchor":"expr.comma","kind":"clause","normative":true,"status":"triaged"}
+{"order":131,"section":"5.19","title":"Constant expressions","anchor":"expr.const","kind":"clause","normative":true,"status":"triaged"}
+{"order":132,"section":"6","title":"Statements","anchor":"stmt.stmt","kind":"clause","normative":true,"status":"triaged"}
+{"order":133,"section":"6.1","title":"Labeled statement","anchor":"stmt.label","kind":"clause","normative":true,"status":"triaged"}
+{"order":134,"section":"6.2","title":"Expression statement","anchor":"stmt.expr","kind":"clause","normative":true,"status":"triaged"}
+{"order":135,"section":"6.3","title":"Compound statement or block","anchor":"stmt.block","kind":"clause","normative":true,"status":"triaged"}
+{"order":136,"section":"6.4","title":"Selection statements","anchor":"stmt.select","kind":"clause","normative":true,"status":"triaged"}
+{"order":137,"section":"6.4.1","title":"The if statement","anchor":"stmt.if","kind":"clause","normative":true,"status":"triaged"}
+{"order":138,"section":"6.4.2","title":"The switch statement","anchor":"stmt.switch","kind":"clause","normative":true,"status":"triaged"}
 {"order":139,"section":"6.5","title":"Iteration statements","anchor":"stmt.iter","kind":"clause","normative":true,"status":"untriaged"}
 {"order":140,"section":"6.5.1","title":"The while statement","anchor":"stmt.while","kind":"clause","normative":true,"status":"untriaged"}
 {"order":141,"section":"6.5.2","title":"The do statement","anchor":"stmt.do","kind":"clause","normative":true,"status":"untriaged"}
