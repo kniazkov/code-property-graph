@@ -168,14 +168,14 @@
 {"order":168,"section":"7.4","title":"The asm declaration","anchor":"dcl.asm","kind":"clause","normative":true,"status":"triaged"}
 {"order":169,"section":"7.5","title":"Linkage specifications","anchor":"dcl.link","kind":"clause","normative":true,"status":"triaged"}
 {"order":170,"section":"8","title":"Declarators","anchor":"dcl.decl","kind":"clause","normative":true,"status":"triaged"}
-{"order":171,"section":"8.1","title":"Type names","anchor":"dcl.name","kind":"clause","normative":true,"status":"untriaged"}
-{"order":172,"section":"8.2","title":"Ambiguity resolution","anchor":"dcl.ambig.res","kind":"clause","normative":true,"status":"untriaged"}
-{"order":173,"section":"8.3","title":"Meaning of declarators","anchor":"dcl.meaning","kind":"clause","normative":true,"status":"untriaged"}
-{"order":174,"section":"8.3.1","title":"Pointers","anchor":"dcl.ptr","kind":"clause","normative":true,"status":"untriaged"}
-{"order":175,"section":"8.3.2","title":"References","anchor":"dcl.ref","kind":"clause","normative":true,"status":"untriaged"}
-{"order":176,"section":"8.3.3","title":"Pointers to members","anchor":"dcl.mptr","kind":"clause","normative":true,"status":"untriaged"}
-{"order":177,"section":"8.3.4","title":"Arrays","anchor":"dcl.array","kind":"clause","normative":true,"status":"untriaged"}
-{"order":178,"section":"8.3.5","title":"Functions","anchor":"dcl.fct","kind":"clause","normative":true,"status":"untriaged"}
+{"order":171,"section":"8.1","title":"Type names","anchor":"dcl.name","kind":"clause","normative":true,"status":"triaged"}
+{"order":172,"section":"8.2","title":"Ambiguity resolution","anchor":"dcl.ambig.res","kind":"clause","normative":true,"status":"triaged"}
+{"order":173,"section":"8.3","title":"Meaning of declarators","anchor":"dcl.meaning","kind":"clause","normative":true,"status":"triaged"}
+{"order":174,"section":"8.3.1","title":"Pointers","anchor":"dcl.ptr","kind":"clause","normative":true,"status":"triaged"}
+{"order":175,"section":"8.3.2","title":"References","anchor":"dcl.ref","kind":"clause","normative":true,"status":"triaged"}
+{"order":176,"section":"8.3.3","title":"Pointers to members","anchor":"dcl.mptr","kind":"clause","normative":true,"status":"triaged"}
+{"order":177,"section":"8.3.4","title":"Arrays","anchor":"dcl.array","kind":"clause","normative":true,"status":"triaged"}
+{"order":178,"section":"8.3.5","title":"Functions","anchor":"dcl.fct","kind":"clause","normative":true,"status":"triaged"}
 {"order":179,"section":"8.3.6","title":"Default arguments","anchor":"dcl.fct.default","kind":"clause","normative":true,"status":"untriaged"}
 {"order":180,"section":"8.4","title":"Function definitions","anchor":"dcl.fct.def","kind":"clause","normative":true,"status":"untriaged"}
 {"order":181,"section":"8.5","title":"Initializers","anchor":"dcl.init","kind":"clause","normative":true,"status":"untriaged"}
