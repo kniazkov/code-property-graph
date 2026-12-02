@@ -114,13 +114,13 @@
 {"order":114,"section":"5.3.4","title":"New","anchor":"expr.new","kind":"clause","normative":true,"status":"triaged"}
 {"order":115,"section":"5.3.5","title":"Delete","anchor":"expr.delete","kind":"clause","normative":true,"status":"triaged"}
 {"order":116,"section":"5.4","title":"Explicit type conversion (cast notation)","anchor":"expr.cast","kind":"clause","normative":true,"status":"triaged"}
-{"order":117,"section":"5.5","title":"Pointer-to-member operators","anchor":"expr.mptr.oper","kind":"clause","normative":true,"status":"in-progress"}
-{"order":118,"section":"5.6","title":"Multiplicative operators","anchor":"expr.mul","kind":"clause","normative":true,"status":"untriaged"}
-{"order":119,"section":"5.7","title":"Additive operators","anchor":"expr.add","kind":"clause","normative":true,"status":"untriaged"}
-{"order":120,"section":"5.8","title":"Shift operators","anchor":"expr.shift","kind":"clause","normative":true,"status":"untriaged"}
-{"order":121,"section":"5.9","title":"Relational operators","anchor":"expr.rel","kind":"clause","normative":true,"status":"untriaged"}
-{"order":122,"section":"5.10","title":"Equality operators","anchor":"expr.eq","kind":"clause","normative":true,"status":"untriaged"}
-{"order":123,"section":"5.11","title":"Bitwise AND operator","anchor":"expr.bit.and","kind":"clause","normative":true,"status":"untriaged"}
+{"order":117,"section":"5.5","title":"Pointer-to-member operators","anchor":"expr.mptr.oper","kind":"clause","normative":true,"status":"triaged"}
+{"order":118,"section":"5.6","title":"Multiplicative operators","anchor":"expr.mul","kind":"clause","normative":true,"status":"triaged"}
+{"order":119,"section":"5.7","title":"Additive operators","anchor":"expr.add","kind":"clause","normative":true,"status":"triaged"}
+{"order":120,"section":"5.8","title":"Shift operators","anchor":"expr.shift","kind":"clause","normative":true,"status":"triaged"}
+{"order":121,"section":"5.9","title":"Relational operators","anchor":"expr.rel","kind":"clause","normative":true,"status":"triaged"}
+{"order":122,"section":"5.10","title":"Equality operators","anchor":"expr.eq","kind":"clause","normative":true,"status":"triaged"}
+{"order":123,"section":"5.11","title":"Bitwise AND operator","anchor":"expr.bit.and","kind":"clause","normative":true,"status":"triaged"}
 {"order":124,"section":"5.12","title":"Bitwise exclusive OR operator","anchor":"expr.xor","kind":"clause","normative":true,"status":"untriaged"}
 {"order":125,"section":"5.13","title":"Bitwise inclusive OR operator","anchor":"expr.or","kind":"clause","normative":true,"status":"untriaged"}
 {"order":126,"section":"5.14","title":"Logical AND operator","anchor":"expr.log.and","kind":"clause","normative":true,"status":"untriaged"}
