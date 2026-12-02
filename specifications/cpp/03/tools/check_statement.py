@@ -19,7 +19,7 @@ REQUIRED_SECTIONS = [
 ]
 
 LOCATOR_RE = re.compile(
-    r"^Paragraph \*\*([0-9A-E]+(?:\.[0-9]+)*/[0-9]+(?:\.[0-9]+)*)\*\*\.$"
+    r"^Paragraph \*\*([0-9A-E]+(?:\.[0-9]+[a-z]?)*/[0-9]+[a-z]?(?:\.[0-9]+[a-z]?)*)\*\*\.$"
 )
 LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
 FORBIDDEN_LINK_SUFFIXES = (".txt", ".html", ".pdf")
