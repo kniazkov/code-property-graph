@@ -75,10 +75,10 @@
 {"order":75,"section":"3.7.3.2","title":"Deallocation functions","anchor":"basic.stc.dynamic.deallocation","kind":"clause","normative":true,"status":"triaged"}
 {"order":76,"section":"3.7.4","title":"Duration of sub-objects","anchor":"basic.stc.inherit","kind":"clause","normative":true,"status":"triaged"}
 {"order":77,"section":"3.8","title":"Object Lifetime","anchor":"basic.life","kind":"clause","normative":true,"status":"triaged"}
-{"order":78,"section":"3.9","title":"Types","anchor":"basic.types","kind":"clause","normative":true,"status":"in-progress"}
-{"order":79,"section":"3.9.1","title":"Fundamental types","anchor":"basic.fundamental","kind":"clause","normative":true,"status":"untriaged"}
-{"order":80,"section":"3.9.2","title":"Compound types","anchor":"basic.compound","kind":"clause","normative":true,"status":"untriaged"}
-{"order":81,"section":"3.9.3","title":"CV-qualifiers","anchor":"basic.type.qualifier","kind":"clause","normative":true,"status":"untriaged"}
+{"order":78,"section":"3.9","title":"Types","anchor":"basic.types","kind":"clause","normative":true,"status":"triaged"}
+{"order":79,"section":"3.9.1","title":"Fundamental types","anchor":"basic.fundamental","kind":"clause","normative":true,"status":"triaged"}
+{"order":80,"section":"3.9.2","title":"Compound types","anchor":"basic.compound","kind":"clause","normative":true,"status":"triaged"}
+{"order":81,"section":"3.9.3","title":"CV-qualifiers","anchor":"basic.type.qualifier","kind":"clause","normative":true,"status":"in-progress"}
 {"order":82,"section":"3.10","title":"Lvalues and rvalues","anchor":"basic.lval","kind":"clause","normative":true,"status":"untriaged"}
 {"order":83,"section":"4","title":"Standard conversions","anchor":"conv","kind":"clause","normative":true,"status":"untriaged"}
 {"order":84,"section":"4.1","title":"Lvalue-to-rvalue conversion","anchor":"conv.lval","kind":"clause","normative":true,"status":"untriaged"}
