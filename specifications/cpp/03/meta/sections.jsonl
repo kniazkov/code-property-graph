@@ -143,12 +143,12 @@
 {"order":143,"section":"6.6","title":"Jump statements","anchor":"stmt.jump","kind":"clause","normative":true,"status":"triaged"}
 {"order":144,"section":"6.6.1","title":"The break statement","anchor":"stmt.break","kind":"clause","normative":true,"status":"triaged"}
 {"order":145,"section":"6.6.2","title":"The continue statement","anchor":"stmt.cont","kind":"clause","normative":true,"status":"triaged"}
-{"order":146,"section":"6.6.3","title":"The return statement","anchor":"stmt.return","kind":"clause","normative":true,"status":"untriaged"}
-{"order":147,"section":"6.6.4","title":"The goto statement","anchor":"stmt.goto","kind":"clause","normative":true,"status":"untriaged"}
-{"order":148,"section":"6.7","title":"Declaration statement","anchor":"stmt.dcl","kind":"clause","normative":true,"status":"untriaged"}
-{"order":149,"section":"6.8","title":"Ambiguity resolution","anchor":"stmt.ambig","kind":"clause","normative":true,"status":"untriaged"}
-{"order":150,"section":"7","title":"Declarations","anchor":"dcl.dcl","kind":"clause","normative":true,"status":"untriaged"}
-{"order":151,"section":"7.1","title":"Specifiers","anchor":"dcl.spec","kind":"clause","normative":true,"status":"untriaged"}
+{"order":146,"section":"6.6.3","title":"The return statement","anchor":"stmt.return","kind":"clause","normative":true,"status":"triaged"}
+{"order":147,"section":"6.6.4","title":"The goto statement","anchor":"stmt.goto","kind":"clause","normative":true,"status":"triaged"}
+{"order":148,"section":"6.7","title":"Declaration statement","anchor":"stmt.dcl","kind":"clause","normative":true,"status":"triaged"}
+{"order":149,"section":"6.8","title":"Ambiguity resolution","anchor":"stmt.ambig","kind":"clause","normative":true,"status":"triaged"}
+{"order":150,"section":"7","title":"Declarations","anchor":"dcl.dcl","kind":"clause","normative":true,"status":"triaged"}
+{"order":151,"section":"7.1","title":"Specifiers","anchor":"dcl.spec","kind":"clause","normative":true,"status":"triaged"}
 {"order":152,"section":"7.1.1","title":"Storage class specifiers","anchor":"dcl.stc","kind":"clause","normative":true,"status":"untriaged"}
 {"order":153,"section":"7.1.2","title":"Function specifiers","anchor":"dcl.fct.spec","kind":"clause","normative":true,"status":"untriaged"}
 {"order":154,"section":"7.1.3","title":"The typedef specifier","anchor":"dcl.typedef","kind":"clause","normative":true,"status":"untriaged"}
