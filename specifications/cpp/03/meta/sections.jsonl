@@ -136,13 +136,13 @@
 {"order":136,"section":"6.4","title":"Selection statements","anchor":"stmt.select","kind":"clause","normative":true,"status":"triaged"}
 {"order":137,"section":"6.4.1","title":"The if statement","anchor":"stmt.if","kind":"clause","normative":true,"status":"triaged"}
 {"order":138,"section":"6.4.2","title":"The switch statement","anchor":"stmt.switch","kind":"clause","normative":true,"status":"triaged"}
-{"order":139,"section":"6.5","title":"Iteration statements","anchor":"stmt.iter","kind":"clause","normative":true,"status":"untriaged"}
-{"order":140,"section":"6.5.1","title":"The while statement","anchor":"stmt.while","kind":"clause","normative":true,"status":"untriaged"}
-{"order":141,"section":"6.5.2","title":"The do statement","anchor":"stmt.do","kind":"clause","normative":true,"status":"untriaged"}
-{"order":142,"section":"6.5.3","title":"The for statement","anchor":"stmt.for","kind":"clause","normative":true,"status":"untriaged"}
-{"order":143,"section":"6.6","title":"Jump statements","anchor":"stmt.jump","kind":"clause","normative":true,"status":"untriaged"}
-{"order":144,"section":"6.6.1","title":"The break statement","anchor":"stmt.break","kind":"clause","normative":true,"status":"untriaged"}
-{"order":145,"section":"6.6.2","title":"The continue statement","anchor":"stmt.cont","kind":"clause","normative":true,"status":"untriaged"}
+{"order":139,"section":"6.5","title":"Iteration statements","anchor":"stmt.iter","kind":"clause","normative":true,"status":"triaged"}
+{"order":140,"section":"6.5.1","title":"The while statement","anchor":"stmt.while","kind":"clause","normative":true,"status":"triaged"}
+{"order":141,"section":"6.5.2","title":"The do statement","anchor":"stmt.do","kind":"clause","normative":true,"status":"triaged"}
+{"order":142,"section":"6.5.3","title":"The for statement","anchor":"stmt.for","kind":"clause","normative":true,"status":"triaged"}
+{"order":143,"section":"6.6","title":"Jump statements","anchor":"stmt.jump","kind":"clause","normative":true,"status":"triaged"}
+{"order":144,"section":"6.6.1","title":"The break statement","anchor":"stmt.break","kind":"clause","normative":true,"status":"triaged"}
+{"order":145,"section":"6.6.2","title":"The continue statement","anchor":"stmt.cont","kind":"clause","normative":true,"status":"triaged"}
 {"order":146,"section":"6.6.3","title":"The return statement","anchor":"stmt.return","kind":"clause","normative":true,"status":"untriaged"}
 {"order":147,"section":"6.6.4","title":"The goto statement","anchor":"stmt.goto","kind":"clause","normative":true,"status":"untriaged"}
 {"order":148,"section":"6.7","title":"Declaration statement","anchor":"stmt.dcl","kind":"clause","normative":true,"status":"untriaged"}
