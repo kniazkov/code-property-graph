@@ -94,10 +94,10 @@
 {"order":94,"section":"4.11","title":"Pointer to member conversions","anchor":"conv.mem","kind":"clause","normative":true,"status":"triaged"}
 {"order":95,"section":"4.12","title":"Boolean conversions","anchor":"conv.bool","kind":"clause","normative":true,"status":"triaged"}
 {"order":96,"section":"5","title":"Expressions","anchor":"expr","kind":"clause","normative":true,"status":"in-progress"}
-{"order":97,"section":"5.1","title":"Primary expressions","anchor":"expr.prim","kind":"clause","normative":true,"status":"untriaged"}
-{"order":98,"section":"5.2","title":"Postfix expressions","anchor":"expr.post","kind":"clause","normative":true,"status":"untriaged"}
-{"order":99,"section":"5.2.1","title":"Subscripting","anchor":"expr.sub","kind":"clause","normative":true,"status":"untriaged"}
-{"order":100,"section":"5.2.2","title":"Function call","anchor":"expr.call","kind":"clause","normative":true,"status":"untriaged"}
+{"order":97,"section":"5.1","title":"Primary expressions","anchor":"expr.prim","kind":"clause","normative":true,"status":"triaged"}
+{"order":98,"section":"5.2","title":"Postfix expressions","anchor":"expr.post","kind":"clause","normative":true,"status":"triaged"}
+{"order":99,"section":"5.2.1","title":"Subscripting","anchor":"expr.sub","kind":"clause","normative":true,"status":"triaged"}
+{"order":100,"section":"5.2.2","title":"Function call","anchor":"expr.call","kind":"clause","normative":true,"status":"triaged"}
 {"order":101,"section":"5.2.3","title":"Explicit type conversion (functional notation)","anchor":"expr.type.conv","kind":"clause","normative":true,"status":"untriaged"}
 {"order":102,"section":"5.2.4","title":"Pseudo destructor call","anchor":"expr.pseudo","kind":"clause","normative":true,"status":"untriaged"}
 {"order":103,"section":"5.2.5","title":"Class member access","anchor":"expr.ref","kind":"clause","normative":true,"status":"untriaged"}
