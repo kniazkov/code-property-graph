@@ -80,13 +80,13 @@
 {"order":80,"section":"3.9.2","title":"Compound types","anchor":"basic.compound","kind":"clause","normative":true,"status":"triaged"}
 {"order":81,"section":"3.9.3","title":"CV-qualifiers","anchor":"basic.type.qualifier","kind":"clause","normative":true,"status":"triaged"}
 {"order":82,"section":"3.10","title":"Lvalues and rvalues","anchor":"basic.lval","kind":"clause","normative":true,"status":"triaged"}
-{"order":83,"section":"4","title":"Standard conversions","anchor":"conv","kind":"clause","normative":true,"status":"in-progress"}
-{"order":84,"section":"4.1","title":"Lvalue-to-rvalue conversion","anchor":"conv.lval","kind":"clause","normative":true,"status":"untriaged"}
-{"order":85,"section":"4.2","title":"Array-to-pointer conversion","anchor":"conv.array","kind":"clause","normative":true,"status":"untriaged"}
-{"order":86,"section":"4.3","title":"Function-to-pointer conversion","anchor":"conv.func","kind":"clause","normative":true,"status":"untriaged"}
-{"order":87,"section":"4.4","title":"Qualification conversions","anchor":"conv.qual","kind":"clause","normative":true,"status":"untriaged"}
-{"order":88,"section":"4.5","title":"Integral promotions","anchor":"conv.prom","kind":"clause","normative":true,"status":"untriaged"}
-{"order":89,"section":"4.6","title":"Floating point promotion","anchor":"conv.fpprom","kind":"clause","normative":true,"status":"untriaged"}
+{"order":83,"section":"4","title":"Standard conversions","anchor":"conv","kind":"clause","normative":true,"status":"triaged"}
+{"order":84,"section":"4.1","title":"Lvalue-to-rvalue conversion","anchor":"conv.lval","kind":"clause","normative":true,"status":"triaged"}
+{"order":85,"section":"4.2","title":"Array-to-pointer conversion","anchor":"conv.array","kind":"clause","normative":true,"status":"triaged"}
+{"order":86,"section":"4.3","title":"Function-to-pointer conversion","anchor":"conv.func","kind":"clause","normative":true,"status":"triaged"}
+{"order":87,"section":"4.4","title":"Qualification conversions","anchor":"conv.qual","kind":"clause","normative":true,"status":"triaged"}
+{"order":88,"section":"4.5","title":"Integral promotions","anchor":"conv.prom","kind":"clause","normative":true,"status":"triaged"}
+{"order":89,"section":"4.6","title":"Floating point promotion","anchor":"conv.fpprom","kind":"clause","normative":true,"status":"in-progress"}
 {"order":90,"section":"4.7","title":"Integral conversions","anchor":"conv.integral","kind":"clause","normative":true,"status":"untriaged"}
 {"order":91,"section":"4.8","title":"Floating point conversions","anchor":"conv.double","kind":"clause","normative":true,"status":"untriaged"}
 {"order":92,"section":"4.9","title":"Floating-integral conversions","anchor":"conv.fpint","kind":"clause","normative":true,"status":"untriaged"}
