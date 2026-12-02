@@ -121,12 +121,12 @@
 {"order":121,"section":"5.9","title":"Relational operators","anchor":"expr.rel","kind":"clause","normative":true,"status":"triaged"}
 {"order":122,"section":"5.10","title":"Equality operators","anchor":"expr.eq","kind":"clause","normative":true,"status":"triaged"}
 {"order":123,"section":"5.11","title":"Bitwise AND operator","anchor":"expr.bit.and","kind":"clause","normative":true,"status":"triaged"}
-{"order":124,"section":"5.12","title":"Bitwise exclusive OR operator","anchor":"expr.xor","kind":"clause","normative":true,"status":"untriaged"}
-{"order":125,"section":"5.13","title":"Bitwise inclusive OR operator","anchor":"expr.or","kind":"clause","normative":true,"status":"untriaged"}
-{"order":126,"section":"5.14","title":"Logical AND operator","anchor":"expr.log.and","kind":"clause","normative":true,"status":"untriaged"}
-{"order":127,"section":"5.15","title":"Logical OR operator","anchor":"expr.log.or","kind":"clause","normative":true,"status":"untriaged"}
-{"order":128,"section":"5.16","title":"Conditional operator","anchor":"expr.cond","kind":"clause","normative":true,"status":"untriaged"}
-{"order":129,"section":"5.17","title":"Assignment and compound assignment operators","anchor":"expr.ass","kind":"clause","normative":true,"status":"untriaged"}
+{"order":124,"section":"5.12","title":"Bitwise exclusive OR operator","anchor":"expr.xor","kind":"clause","normative":true,"status":"triaged"}
+{"order":125,"section":"5.13","title":"Bitwise inclusive OR operator","anchor":"expr.or","kind":"clause","normative":true,"status":"triaged"}
+{"order":126,"section":"5.14","title":"Logical AND operator","anchor":"expr.log.and","kind":"clause","normative":true,"status":"triaged"}
+{"order":127,"section":"5.15","title":"Logical OR operator","anchor":"expr.log.or","kind":"clause","normative":true,"status":"triaged"}
+{"order":128,"section":"5.16","title":"Conditional operator","anchor":"expr.cond","kind":"clause","normative":true,"status":"triaged"}
+{"order":129,"section":"5.17","title":"Assignment and compound assignment operators","anchor":"expr.ass","kind":"clause","normative":true,"status":"triaged"}
 {"order":130,"section":"5.18","title":"Comma operator","anchor":"expr.comma","kind":"clause","normative":true,"status":"untriaged"}
 {"order":131,"section":"5.19","title":"Constant expressions","anchor":"expr.const","kind":"clause","normative":true,"status":"untriaged"}
 {"order":132,"section":"6","title":"Statements","anchor":"stmt.stmt","kind":"clause","normative":true,"status":"untriaged"}
