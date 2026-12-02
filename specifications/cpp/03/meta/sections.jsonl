@@ -112,9 +112,9 @@
 {"order":112,"section":"5.3.2","title":"Increment and decrement","anchor":"expr.pre.incr","kind":"clause","normative":true,"status":"triaged"}
 {"order":113,"section":"5.3.3","title":"Sizeof","anchor":"expr.sizeof","kind":"clause","normative":true,"status":"triaged"}
 {"order":114,"section":"5.3.4","title":"New","anchor":"expr.new","kind":"clause","normative":true,"status":"triaged"}
-{"order":115,"section":"5.3.5","title":"Delete","anchor":"expr.delete","kind":"clause","normative":true,"status":"untriaged"}
-{"order":116,"section":"5.4","title":"Explicit type conversion (cast notation)","anchor":"expr.cast","kind":"clause","normative":true,"status":"untriaged"}
-{"order":117,"section":"5.5","title":"Pointer-to-member operators","anchor":"expr.mptr.oper","kind":"clause","normative":true,"status":"untriaged"}
+{"order":115,"section":"5.3.5","title":"Delete","anchor":"expr.delete","kind":"clause","normative":true,"status":"triaged"}
+{"order":116,"section":"5.4","title":"Explicit type conversion (cast notation)","anchor":"expr.cast","kind":"clause","normative":true,"status":"triaged"}
+{"order":117,"section":"5.5","title":"Pointer-to-member operators","anchor":"expr.mptr.oper","kind":"clause","normative":true,"status":"in-progress"}
 {"order":118,"section":"5.6","title":"Multiplicative operators","anchor":"expr.mul","kind":"clause","normative":true,"status":"untriaged"}
 {"order":119,"section":"5.7","title":"Additive operators","anchor":"expr.add","kind":"clause","normative":true,"status":"untriaged"}
 {"order":120,"section":"5.8","title":"Shift operators","anchor":"expr.shift","kind":"clause","normative":true,"status":"untriaged"}
