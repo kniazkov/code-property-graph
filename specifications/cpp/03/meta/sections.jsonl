@@ -179,12 +179,12 @@
 {"order":179,"section":"8.3.6","title":"Default arguments","anchor":"dcl.fct.default","kind":"clause","normative":true,"status":"triaged"}
 {"order":180,"section":"8.4","title":"Function definitions","anchor":"dcl.fct.def","kind":"clause","normative":true,"status":"triaged"}
 {"order":181,"section":"8.5","title":"Initializers","anchor":"dcl.init","kind":"clause","normative":true,"status":"triaged"}
-{"order":182,"section":"8.5.1","title":"Aggregates","anchor":"dcl.init.aggr","kind":"clause","normative":true,"status":"untriaged"}
-{"order":183,"section":"8.5.2","title":"Character arrays","anchor":"dcl.init.string","kind":"clause","normative":true,"status":"untriaged"}
-{"order":184,"section":"8.5.3","title":"References","anchor":"dcl.init.ref","kind":"clause","normative":true,"status":"untriaged"}
-{"order":185,"section":"9","title":"Classes","anchor":"class","kind":"clause","normative":true,"status":"untriaged"}
-{"order":186,"section":"9.1","title":"Class names","anchor":"class.name","kind":"clause","normative":true,"status":"untriaged"}
-{"order":187,"section":"9.2","title":"Class members","anchor":"class.mem","kind":"clause","normative":true,"status":"untriaged"}
+{"order":182,"section":"8.5.1","title":"Aggregates","anchor":"dcl.init.aggr","kind":"clause","normative":true,"status":"triaged"}
+{"order":183,"section":"8.5.2","title":"Character arrays","anchor":"dcl.init.string","kind":"clause","normative":true,"status":"triaged"}
+{"order":184,"section":"8.5.3","title":"References","anchor":"dcl.init.ref","kind":"clause","normative":true,"status":"triaged"}
+{"order":185,"section":"9","title":"Classes","anchor":"class","kind":"clause","normative":true,"status":"in progress"}
+{"order":186,"section":"9.1","title":"Class names","anchor":"class.name","kind":"clause","normative":true,"status":"triaged"}
+{"order":187,"section":"9.2","title":"Class members","anchor":"class.mem","kind":"clause","normative":true,"status":"in progress"}
 {"order":188,"section":"9.3","title":"Member functions","anchor":"class.mfct","kind":"clause","normative":true,"status":"untriaged"}
 {"order":189,"section":"9.3.1","title":"Nonstatic member functions","anchor":"class.mfct.nonstatic","kind":"clause","normative":true,"status":"untriaged"}
 {"order":190,"section":"9.3.2","title":"The this pointer","anchor":"class.this","kind":"clause","normative":true,"status":"untriaged"}
