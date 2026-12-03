@@ -176,9 +176,9 @@
 {"order":176,"section":"8.3.3","title":"Pointers to members","anchor":"dcl.mptr","kind":"clause","normative":true,"status":"triaged"}
 {"order":177,"section":"8.3.4","title":"Arrays","anchor":"dcl.array","kind":"clause","normative":true,"status":"triaged"}
 {"order":178,"section":"8.3.5","title":"Functions","anchor":"dcl.fct","kind":"clause","normative":true,"status":"triaged"}
-{"order":179,"section":"8.3.6","title":"Default arguments","anchor":"dcl.fct.default","kind":"clause","normative":true,"status":"untriaged"}
-{"order":180,"section":"8.4","title":"Function definitions","anchor":"dcl.fct.def","kind":"clause","normative":true,"status":"untriaged"}
-{"order":181,"section":"8.5","title":"Initializers","anchor":"dcl.init","kind":"clause","normative":true,"status":"untriaged"}
+{"order":179,"section":"8.3.6","title":"Default arguments","anchor":"dcl.fct.default","kind":"clause","normative":true,"status":"triaged"}
+{"order":180,"section":"8.4","title":"Function definitions","anchor":"dcl.fct.def","kind":"clause","normative":true,"status":"triaged"}
+{"order":181,"section":"8.5","title":"Initializers","anchor":"dcl.init","kind":"clause","normative":true,"status":"triaged"}
 {"order":182,"section":"8.5.1","title":"Aggregates","anchor":"dcl.init.aggr","kind":"clause","normative":true,"status":"untriaged"}
 {"order":183,"section":"8.5.2","title":"Character arrays","anchor":"dcl.init.string","kind":"clause","normative":true,"status":"untriaged"}
 {"order":184,"section":"8.5.3","title":"References","anchor":"dcl.init.ref","kind":"clause","normative":true,"status":"untriaged"}
