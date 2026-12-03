@@ -206,16 +206,16 @@
 {"order":206,"section":"11.2","title":"Accessibility of base classes and base class members","anchor":"class.access.base","kind":"clause","normative":true,"status":"triaged"}
 {"order":207,"section":"11.3","title":"Access declarations","anchor":"class.access.dcl","kind":"clause","normative":true,"status":"triaged"}
 {"order":208,"section":"11.4","title":"Friends","anchor":"class.friend","kind":"clause","normative":true,"status":"triaged"}
-{"order":209,"section":"11.5","title":"Protected member access","anchor":"class.protected","kind":"clause","normative":true,"status":"untriaged"}
-{"order":210,"section":"11.6","title":"Access to virtual functions","anchor":"class.access.virt","kind":"clause","normative":true,"status":"untriaged"}
-{"order":211,"section":"11.7","title":"Multiple access","anchor":"class.paths","kind":"clause","normative":true,"status":"untriaged"}
-{"order":212,"section":"11.8","title":"Nested classes","anchor":"class.access.nest","kind":"clause","normative":true,"status":"untriaged"}
-{"order":213,"section":"12","title":"Special member functions","anchor":"special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":214,"section":"12.1","title":"Constructors","anchor":"class.ctor","kind":"clause","normative":true,"status":"untriaged"}
-{"order":215,"section":"12.2","title":"Temporary objects","anchor":"class.temporary","kind":"clause","normative":true,"status":"untriaged"}
-{"order":216,"section":"12.3","title":"Conversions","anchor":"class.conv","kind":"clause","normative":true,"status":"untriaged"}
-{"order":217,"section":"12.3.1","title":"Conversion by constructor","anchor":"class.conv.ctor","kind":"clause","normative":true,"status":"untriaged"}
-{"order":218,"section":"12.3.2","title":"Conversion functions","anchor":"class.conv.fct","kind":"clause","normative":true,"status":"untriaged"}
+{"order":209,"section":"11.5","title":"Protected member access","anchor":"class.protected","kind":"clause","normative":true,"status":"triaged"}
+{"order":210,"section":"11.6","title":"Access to virtual functions","anchor":"class.access.virt","kind":"clause","normative":true,"status":"triaged"}
+{"order":211,"section":"11.7","title":"Multiple access","anchor":"class.paths","kind":"clause","normative":true,"status":"triaged"}
+{"order":212,"section":"11.8","title":"Nested classes","anchor":"class.access.nest","kind":"clause","normative":true,"status":"triaged"}
+{"order":213,"section":"12","title":"Special member functions","anchor":"special","kind":"clause","normative":true,"status":"triaged"}
+{"order":214,"section":"12.1","title":"Constructors","anchor":"class.ctor","kind":"clause","normative":true,"status":"triaged"}
+{"order":215,"section":"12.2","title":"Temporary objects","anchor":"class.temporary","kind":"clause","normative":true,"status":"triaged"}
+{"order":216,"section":"12.3","title":"Conversions","anchor":"class.conv","kind":"clause","normative":true,"status":"triaged"}
+{"order":217,"section":"12.3.1","title":"Conversion by constructor","anchor":"class.conv.ctor","kind":"clause","normative":true,"status":"triaged"}
+{"order":218,"section":"12.3.2","title":"Conversion functions","anchor":"class.conv.fct","kind":"clause","normative":true,"status":"triaged"}
 {"order":219,"section":"12.4","title":"Destructors","anchor":"class.dtor","kind":"clause","normative":true,"status":"untriaged"}
 {"order":220,"section":"12.5","title":"Free store","anchor":"class.free","kind":"clause","normative":true,"status":"untriaged"}
 {"order":221,"section":"12.6","title":"Initialization","anchor":"class.init","kind":"clause","normative":true,"status":"untriaged"}
