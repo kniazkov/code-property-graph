@@ -182,7 +182,7 @@
 {"order":182,"section":"8.5.1","title":"Aggregates","anchor":"dcl.init.aggr","kind":"clause","normative":true,"status":"triaged"}
 {"order":183,"section":"8.5.2","title":"Character arrays","anchor":"dcl.init.string","kind":"clause","normative":true,"status":"triaged"}
 {"order":184,"section":"8.5.3","title":"References","anchor":"dcl.init.ref","kind":"clause","normative":true,"status":"triaged"}
-{"order":185,"section":"9","title":"Classes","anchor":"class","kind":"clause","normative":true,"status":"in progress"}
+{"order":185,"section":"9","title":"Classes","anchor":"class","kind":"clause","normative":true,"status":"triaged"}
 {"order":186,"section":"9.1","title":"Class names","anchor":"class.name","kind":"clause","normative":true,"status":"triaged"}
 {"order":187,"section":"9.2","title":"Class members","anchor":"class.mem","kind":"clause","normative":true,"status":"triaged"}
 {"order":188,"section":"9.3","title":"Member functions","anchor":"class.mfct","kind":"clause","normative":true,"status":"triaged"}
@@ -191,15 +191,15 @@
 {"order":191,"section":"9.4","title":"Static members","anchor":"class.static","kind":"clause","normative":true,"status":"triaged"}
 {"order":192,"section":"9.4.1","title":"Static member functions","anchor":"class.static.mfct","kind":"clause","normative":true,"status":"triaged"}
 {"order":193,"section":"9.4.2","title":"Static data members","anchor":"class.static.data","kind":"clause","normative":true,"status":"triaged"}
-{"order":194,"section":"9.5","title":"Unions","anchor":"class.union","kind":"clause","normative":true,"status":"untriaged"}
-{"order":195,"section":"9.6","title":"Bit-fields","anchor":"class.bit","kind":"clause","normative":true,"status":"untriaged"}
-{"order":196,"section":"9.7","title":"Nested class declarations","anchor":"class.nest","kind":"clause","normative":true,"status":"untriaged"}
-{"order":197,"section":"9.8","title":"Local class declarations","anchor":"class.local","kind":"clause","normative":true,"status":"untriaged"}
-{"order":198,"section":"9.9","title":"Nested type names","anchor":"class.nested.type","kind":"clause","normative":true,"status":"untriaged"}
-{"order":199,"section":"10","title":"Derived classes","anchor":"class.derived","kind":"clause","normative":true,"status":"untriaged"}
-{"order":200,"section":"10.1","title":"Multiple base classes","anchor":"class.mi","kind":"clause","normative":true,"status":"untriaged"}
-{"order":201,"section":"10.2","title":"Member name lookup","anchor":"class.member.lookup","kind":"clause","normative":true,"status":"untriaged"}
-{"order":202,"section":"10.3","title":"Virtual functions","anchor":"class.virtual","kind":"clause","normative":true,"status":"untriaged"}
+{"order":194,"section":"9.5","title":"Unions","anchor":"class.union","kind":"clause","normative":true,"status":"triaged"}
+{"order":195,"section":"9.6","title":"Bit-fields","anchor":"class.bit","kind":"clause","normative":true,"status":"triaged"}
+{"order":196,"section":"9.7","title":"Nested class declarations","anchor":"class.nest","kind":"clause","normative":true,"status":"triaged"}
+{"order":197,"section":"9.8","title":"Local class declarations","anchor":"class.local","kind":"clause","normative":true,"status":"triaged"}
+{"order":198,"section":"9.9","title":"Nested type names","anchor":"class.nested.type","kind":"clause","normative":true,"status":"triaged"}
+{"order":199,"section":"10","title":"Derived classes","anchor":"class.derived","kind":"clause","normative":true,"status":"in progress"}
+{"order":200,"section":"10.1","title":"Multiple base classes","anchor":"class.mi","kind":"clause","normative":true,"status":"triaged"}
+{"order":201,"section":"10.2","title":"Member name lookup","anchor":"class.member.lookup","kind":"clause","normative":true,"status":"triaged"}
+{"order":202,"section":"10.3","title":"Virtual functions","anchor":"class.virtual","kind":"clause","normative":true,"status":"triaged"}
 {"order":203,"section":"10.4","title":"Abstract classes","anchor":"class.abstract","kind":"clause","normative":true,"status":"untriaged"}
 {"order":204,"section":"11","title":"Member access control","anchor":"class.access","kind":"clause","normative":true,"status":"untriaged"}
 {"order":205,"section":"11.1","title":"Access specifiers","anchor":"class.access.spec","kind":"clause","normative":true,"status":"untriaged"}
