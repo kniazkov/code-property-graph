@@ -184,13 +184,13 @@
 {"order":184,"section":"8.5.3","title":"References","anchor":"dcl.init.ref","kind":"clause","normative":true,"status":"triaged"}
 {"order":185,"section":"9","title":"Classes","anchor":"class","kind":"clause","normative":true,"status":"in progress"}
 {"order":186,"section":"9.1","title":"Class names","anchor":"class.name","kind":"clause","normative":true,"status":"triaged"}
-{"order":187,"section":"9.2","title":"Class members","anchor":"class.mem","kind":"clause","normative":true,"status":"in progress"}
-{"order":188,"section":"9.3","title":"Member functions","anchor":"class.mfct","kind":"clause","normative":true,"status":"untriaged"}
-{"order":189,"section":"9.3.1","title":"Nonstatic member functions","anchor":"class.mfct.nonstatic","kind":"clause","normative":true,"status":"untriaged"}
-{"order":190,"section":"9.3.2","title":"The this pointer","anchor":"class.this","kind":"clause","normative":true,"status":"untriaged"}
-{"order":191,"section":"9.4","title":"Static members","anchor":"class.static","kind":"clause","normative":true,"status":"untriaged"}
-{"order":192,"section":"9.4.1","title":"Static member functions","anchor":"class.static.mfct","kind":"clause","normative":true,"status":"untriaged"}
-{"order":193,"section":"9.4.2","title":"Static data members","anchor":"class.static.data","kind":"clause","normative":true,"status":"untriaged"}
+{"order":187,"section":"9.2","title":"Class members","anchor":"class.mem","kind":"clause","normative":true,"status":"triaged"}
+{"order":188,"section":"9.3","title":"Member functions","anchor":"class.mfct","kind":"clause","normative":true,"status":"triaged"}
+{"order":189,"section":"9.3.1","title":"Nonstatic member functions","anchor":"class.mfct.nonstatic","kind":"clause","normative":true,"status":"triaged"}
+{"order":190,"section":"9.3.2","title":"The this pointer","anchor":"class.this","kind":"clause","normative":true,"status":"triaged"}
+{"order":191,"section":"9.4","title":"Static members","anchor":"class.static","kind":"clause","normative":true,"status":"triaged"}
+{"order":192,"section":"9.4.1","title":"Static member functions","anchor":"class.static.mfct","kind":"clause","normative":true,"status":"triaged"}
+{"order":193,"section":"9.4.2","title":"Static data members","anchor":"class.static.data","kind":"clause","normative":true,"status":"triaged"}
 {"order":194,"section":"9.5","title":"Unions","anchor":"class.union","kind":"clause","normative":true,"status":"untriaged"}
 {"order":195,"section":"9.6","title":"Bit-fields","anchor":"class.bit","kind":"clause","normative":true,"status":"untriaged"}
 {"order":196,"section":"9.7","title":"Nested class declarations","anchor":"class.nest","kind":"clause","normative":true,"status":"untriaged"}
