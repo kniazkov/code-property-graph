@@ -200,12 +200,12 @@
 {"order":200,"section":"10.1","title":"Multiple base classes","anchor":"class.mi","kind":"clause","normative":true,"status":"triaged"}
 {"order":201,"section":"10.2","title":"Member name lookup","anchor":"class.member.lookup","kind":"clause","normative":true,"status":"triaged"}
 {"order":202,"section":"10.3","title":"Virtual functions","anchor":"class.virtual","kind":"clause","normative":true,"status":"triaged"}
-{"order":203,"section":"10.4","title":"Abstract classes","anchor":"class.abstract","kind":"clause","normative":true,"status":"untriaged"}
-{"order":204,"section":"11","title":"Member access control","anchor":"class.access","kind":"clause","normative":true,"status":"untriaged"}
-{"order":205,"section":"11.1","title":"Access specifiers","anchor":"class.access.spec","kind":"clause","normative":true,"status":"untriaged"}
-{"order":206,"section":"11.2","title":"Accessibility of base classes and base class members","anchor":"class.access.base","kind":"clause","normative":true,"status":"untriaged"}
-{"order":207,"section":"11.3","title":"Access declarations","anchor":"class.access.dcl","kind":"clause","normative":true,"status":"untriaged"}
-{"order":208,"section":"11.4","title":"Friends","anchor":"class.friend","kind":"clause","normative":true,"status":"untriaged"}
+{"order":203,"section":"10.4","title":"Abstract classes","anchor":"class.abstract","kind":"clause","normative":true,"status":"triaged"}
+{"order":204,"section":"11","title":"Member access control","anchor":"class.access","kind":"clause","normative":true,"status":"triaged"}
+{"order":205,"section":"11.1","title":"Access specifiers","anchor":"class.access.spec","kind":"clause","normative":true,"status":"triaged"}
+{"order":206,"section":"11.2","title":"Accessibility of base classes and base class members","anchor":"class.access.base","kind":"clause","normative":true,"status":"triaged"}
+{"order":207,"section":"11.3","title":"Access declarations","anchor":"class.access.dcl","kind":"clause","normative":true,"status":"triaged"}
+{"order":208,"section":"11.4","title":"Friends","anchor":"class.friend","kind":"clause","normative":true,"status":"triaged"}
 {"order":209,"section":"11.5","title":"Protected member access","anchor":"class.protected","kind":"clause","normative":true,"status":"untriaged"}
 {"order":210,"section":"11.6","title":"Access to virtual functions","anchor":"class.access.virt","kind":"clause","normative":true,"status":"untriaged"}
 {"order":211,"section":"11.7","title":"Multiple access","anchor":"class.paths","kind":"clause","normative":true,"status":"untriaged"}
