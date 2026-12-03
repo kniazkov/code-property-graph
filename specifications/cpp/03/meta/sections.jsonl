@@ -221,13 +221,13 @@
 {"order":221,"section":"12.6","title":"Initialization","anchor":"class.init","kind":"clause","normative":true,"status":"triaged"}
 {"order":222,"section":"12.6.1","title":"Explicit initialization","anchor":"class.expl.init","kind":"clause","normative":true,"status":"triaged"}
 {"order":223,"section":"12.6.2","title":"Initializing bases and members","anchor":"class.base.init","kind":"clause","normative":true,"status":"triaged"}
-{"order":224,"section":"12.7","title":"Construction and destruction","anchor":"class.cdtor","kind":"clause","normative":true,"status":"untriaged"}
-{"order":225,"section":"12.8","title":"Copying class objects","anchor":"class.copy","kind":"clause","normative":true,"status":"untriaged"}
-{"order":226,"section":"13","title":"Overloading","anchor":"over","kind":"clause","normative":true,"status":"untriaged"}
-{"order":227,"section":"13.1","title":"Overloadable declarations","anchor":"over.load","kind":"clause","normative":true,"status":"untriaged"}
-{"order":228,"section":"13.2","title":"Declaration matching","anchor":"over.dcl","kind":"clause","normative":true,"status":"untriaged"}
-{"order":229,"section":"13.3","title":"Overload resolution","anchor":"over.match","kind":"clause","normative":true,"status":"untriaged"}
-{"order":230,"section":"13.3.1","title":"Candidate functions and argument lists","anchor":"over.match.funcs","kind":"clause","normative":true,"status":"untriaged"}
+{"order":224,"section":"12.7","title":"Construction and destruction","anchor":"class.cdtor","kind":"clause","normative":true,"status":"triaged"}
+{"order":225,"section":"12.8","title":"Copying class objects","anchor":"class.copy","kind":"clause","normative":true,"status":"triaged"}
+{"order":226,"section":"13","title":"Overloading","anchor":"over","kind":"clause","normative":true,"status":"triaged"}
+{"order":227,"section":"13.1","title":"Overloadable declarations","anchor":"over.load","kind":"clause","normative":true,"status":"triaged"}
+{"order":228,"section":"13.2","title":"Declaration matching","anchor":"over.dcl","kind":"clause","normative":true,"status":"triaged"}
+{"order":229,"section":"13.3","title":"Overload resolution","anchor":"over.match","kind":"clause","normative":true,"status":"triaged"}
+{"order":230,"section":"13.3.1","title":"Candidate functions and argument lists","anchor":"over.match.funcs","kind":"clause","normative":true,"status":"triaged"}
 {"order":231,"section":"13.3.1.1","title":"Function call syntax","anchor":"over.match.call","kind":"clause","normative":true,"status":"untriaged"}
 {"order":232,"section":"13.3.1.1.1","title":"Call to named function","anchor":"over.call.func","kind":"clause","normative":true,"status":"untriaged"}
 {"order":233,"section":"13.3.1.1.2","title":"Call to object of class type","anchor":"over.call.object","kind":"clause","normative":true,"status":"untriaged"}
