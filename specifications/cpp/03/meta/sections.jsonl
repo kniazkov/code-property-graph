@@ -216,11 +216,11 @@
 {"order":216,"section":"12.3","title":"Conversions","anchor":"class.conv","kind":"clause","normative":true,"status":"triaged"}
 {"order":217,"section":"12.3.1","title":"Conversion by constructor","anchor":"class.conv.ctor","kind":"clause","normative":true,"status":"triaged"}
 {"order":218,"section":"12.3.2","title":"Conversion functions","anchor":"class.conv.fct","kind":"clause","normative":true,"status":"triaged"}
-{"order":219,"section":"12.4","title":"Destructors","anchor":"class.dtor","kind":"clause","normative":true,"status":"untriaged"}
-{"order":220,"section":"12.5","title":"Free store","anchor":"class.free","kind":"clause","normative":true,"status":"untriaged"}
-{"order":221,"section":"12.6","title":"Initialization","anchor":"class.init","kind":"clause","normative":true,"status":"untriaged"}
-{"order":222,"section":"12.6.1","title":"Explicit initialization","anchor":"class.expl.init","kind":"clause","normative":true,"status":"untriaged"}
-{"order":223,"section":"12.6.2","title":"Initializing bases and members","anchor":"class.base.init","kind":"clause","normative":true,"status":"untriaged"}
+{"order":219,"section":"12.4","title":"Destructors","anchor":"class.dtor","kind":"clause","normative":true,"status":"triaged"}
+{"order":220,"section":"12.5","title":"Free store","anchor":"class.free","kind":"clause","normative":true,"status":"triaged"}
+{"order":221,"section":"12.6","title":"Initialization","anchor":"class.init","kind":"clause","normative":true,"status":"triaged"}
+{"order":222,"section":"12.6.1","title":"Explicit initialization","anchor":"class.expl.init","kind":"clause","normative":true,"status":"triaged"}
+{"order":223,"section":"12.6.2","title":"Initializing bases and members","anchor":"class.base.init","kind":"clause","normative":true,"status":"triaged"}
 {"order":224,"section":"12.7","title":"Construction and destruction","anchor":"class.cdtor","kind":"clause","normative":true,"status":"untriaged"}
 {"order":225,"section":"12.8","title":"Copying class objects","anchor":"class.copy","kind":"clause","normative":true,"status":"untriaged"}
 {"order":226,"section":"13","title":"Overloading","anchor":"over","kind":"clause","normative":true,"status":"untriaged"}
