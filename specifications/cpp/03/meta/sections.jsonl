@@ -305,14 +305,14 @@
 {"order":305,"section":"15.1","title":"Throwing an exception","anchor":"except.throw","kind":"clause","normative":true,"status":"untriaged"}
 {"order":306,"section":"15.2","title":"Constructors and destructors","anchor":"except.ctor","kind":"clause","normative":true,"status":"untriaged"}
 {"order":307,"section":"15.3","title":"Handling an exception","anchor":"except.handle","kind":"clause","normative":true,"status":"untriaged"}
-{"order":308,"section":"15.4","title":"Exception specifications","anchor":"except.spec","kind":"clause","normative":true,"status":"untriaged"}
-{"order":309,"section":"15.5","title":"Special functions","anchor":"except.special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":310,"section":"15.5.1","title":"The std::terminate() function","anchor":"except.terminate","kind":"clause","normative":true,"status":"untriaged"}
-{"order":311,"section":"15.5.2","title":"The std::unexpected() function","anchor":"except.unexpected","kind":"clause","normative":true,"status":"untriaged"}
-{"order":312,"section":"15.5.3","title":"The std::uncaught_exception() function","anchor":"except.uncaught","kind":"clause","normative":true,"status":"untriaged"}
-{"order":313,"section":"15.6","title":"Exceptions and access","anchor":"except.access","kind":"clause","normative":true,"status":"untriaged"}
-{"order":314,"section":"16","title":"Preprocessing directives","anchor":"cpp","kind":"clause","normative":true,"status":"untriaged"}
-{"order":315,"section":"16.1","title":"Conditional inclusion","anchor":"cpp.cond","kind":"clause","normative":true,"status":"untriaged"}
+{"order":308,"section":"15.4","title":"Exception specifications","anchor":"except.spec","kind":"clause","normative":true,"status":"triaged"}
+{"order":309,"section":"15.5","title":"Special functions","anchor":"except.special","kind":"clause","normative":true,"status":"triaged"}
+{"order":310,"section":"15.5.1","title":"The std::terminate() function","anchor":"except.terminate","kind":"clause","normative":true,"status":"triaged"}
+{"order":311,"section":"15.5.2","title":"The std::unexpected() function","anchor":"except.unexpected","kind":"clause","normative":true,"status":"triaged"}
+{"order":312,"section":"15.5.3","title":"The std::uncaught_exception() function","anchor":"except.uncaught","kind":"clause","normative":true,"status":"triaged"}
+{"order":313,"section":"15.6","title":"Exceptions and access","anchor":"except.access","kind":"clause","normative":true,"status":"triaged"}
+{"order":314,"section":"16","title":"Preprocessing directives","anchor":"cpp","kind":"clause","normative":true,"status":"triaged"}
+{"order":315,"section":"16.1","title":"Conditional inclusion","anchor":"cpp.cond","kind":"clause","normative":true,"status":"triaged"}
 {"order":316,"section":"16.2","title":"Source file inclusion","anchor":"cpp.include","kind":"clause","normative":true,"status":"untriaged"}
 {"order":317,"section":"16.3","title":"Macro replacement","anchor":"cpp.replace","kind":"clause","normative":true,"status":"untriaged"}
 {"order":318,"section":"16.3.1","title":"Argument substitution","anchor":"cpp.subst","kind":"clause","normative":true,"status":"untriaged"}
