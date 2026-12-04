@@ -397,11 +397,11 @@
 {"order":397,"section":"18.2.1","title":"Numeric limits","anchor":"lib.limits","kind":"clause","normative":true,"status":"triaged"}
 {"order":398,"section":"18.2.1.1","title":"Class template numeric_limits","anchor":"lib.numeric.limits","kind":"clause","normative":true,"status":"triaged"}
 {"order":399,"section":"18.2.1.2","title":"numeric_limits members","anchor":"lib.numeric.limits.members","kind":"clause","normative":true,"status":"triaged"}
-{"order":400,"section":"18.2.1.3","title":"Type float_round_style","anchor":"lib.round.style","kind":"clause","normative":true,"status":"untriaged"}
-{"order":401,"section":"18.2.1.4","title":"Type float_denorm_style","anchor":"lib.denorm.style","kind":"clause","normative":true,"status":"untriaged"}
-{"order":402,"section":"18.2.1.5","title":"numeric_limits specializations","anchor":"lib.numeric.special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":403,"section":"18.2.2","title":"C Library","anchor":"lib.c.limits","kind":"clause","normative":true,"status":"untriaged"}
-{"order":404,"section":"18.3","title":"Start and termination","anchor":"lib.support.start.term","kind":"clause","normative":true,"status":"untriaged"}
+{"order":400,"section":"18.2.1.3","title":"Type float_round_style","anchor":"lib.round.style","kind":"clause","normative":true,"status":"triaged"}
+{"order":401,"section":"18.2.1.4","title":"Type float_denorm_style","anchor":"lib.denorm.style","kind":"clause","normative":true,"status":"triaged"}
+{"order":402,"section":"18.2.1.5","title":"numeric_limits specializations","anchor":"lib.numeric.special","kind":"clause","normative":true,"status":"triaged"}
+{"order":403,"section":"18.2.2","title":"C Library","anchor":"lib.c.limits","kind":"clause","normative":true,"status":"triaged"}
+{"order":404,"section":"18.3","title":"Start and termination","anchor":"lib.support.start.term","kind":"clause","normative":true,"status":"triaged"}
 {"order":405,"section":"18.4","title":"Dynamic memory management","anchor":"lib.support.dynamic","kind":"clause","normative":true,"status":"untriaged"}
 {"order":406,"section":"18.4.1","title":"Storage allocation and deallocation","anchor":"lib.new.delete","kind":"clause","normative":true,"status":"untriaged"}
 {"order":407,"section":"18.4.1.1","title":"Single-object forms","anchor":"lib.new.delete.single","kind":"clause","normative":true,"status":"untriaged"}
