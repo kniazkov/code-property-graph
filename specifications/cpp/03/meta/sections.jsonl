@@ -255,11 +255,11 @@
 {"order":255,"section":"13.5.7","title":"Increment and decrement","anchor":"over.inc","kind":"clause","normative":true,"status":"triaged"}
 {"order":256,"section":"13.6","title":"Built-in operators","anchor":"over.built","kind":"clause","normative":true,"status":"triaged"}
 {"order":257,"section":"14","title":"Templates","anchor":"temp","kind":"clause","normative":true,"status":"triaged"}
-{"order":258,"section":"14.1","title":"Template parameters","anchor":"temp.param","kind":"clause","normative":true,"status":"untriaged"}
-{"order":259,"section":"14.2","title":"Names of template specializations","anchor":"temp.names","kind":"clause","normative":true,"status":"untriaged"}
-{"order":260,"section":"14.3","title":"Template arguments","anchor":"temp.arg","kind":"clause","normative":true,"status":"untriaged"}
-{"order":261,"section":"14.3.1","title":"Template type arguments","anchor":"temp.arg.type","kind":"clause","normative":true,"status":"untriaged"}
-{"order":262,"section":"14.3.2","title":"Template non-type arguments","anchor":"temp.arg.nontype","kind":"clause","normative":true,"status":"untriaged"}
+{"order":258,"section":"14.1","title":"Template parameters","anchor":"temp.param","kind":"clause","normative":true,"status":"triaged"}
+{"order":259,"section":"14.2","title":"Names of template specializations","anchor":"temp.names","kind":"clause","normative":true,"status":"triaged"}
+{"order":260,"section":"14.3","title":"Template arguments","anchor":"temp.arg","kind":"clause","normative":true,"status":"triaged"}
+{"order":261,"section":"14.3.1","title":"Template type arguments","anchor":"temp.arg.type","kind":"clause","normative":true,"status":"triaged"}
+{"order":262,"section":"14.3.2","title":"Template non-type arguments","anchor":"temp.arg.nontype","kind":"clause","normative":true,"status":"triaged"}
 {"order":263,"section":"14.3.3","title":"Template template arguments","anchor":"temp.arg.template","kind":"clause","normative":true,"status":"untriaged"}
 {"order":264,"section":"14.4","title":"Type equivalence","anchor":"temp.type","kind":"clause","normative":true,"status":"untriaged"}
 {"order":265,"section":"14.5","title":"Template declarations","anchor":"temp.decls","kind":"clause","normative":true,"status":"untriaged"}
