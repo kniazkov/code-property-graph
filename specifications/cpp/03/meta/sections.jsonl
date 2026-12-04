@@ -322,32 +322,32 @@
 {"order":322,"section":"16.3.5","title":"Scope of macro definitions","anchor":"cpp.scope","kind":"clause","normative":true,"status":"triaged"}
 {"order":323,"section":"16.4","title":"Line control","anchor":"cpp.line","kind":"clause","normative":true,"status":"triaged"}
 {"order":324,"section":"16.5","title":"Error directive","anchor":"cpp.error","kind":"clause","normative":true,"status":"triaged"}
-{"order":325,"section":"16.6","title":"Pragma directive","anchor":"cpp.pragma","kind":"clause","normative":true,"status":"untriaged"}
-{"order":326,"section":"16.7","title":"Null directive","anchor":"cpp.null","kind":"clause","normative":true,"status":"untriaged"}
-{"order":327,"section":"16.8","title":"Predefined macro names","anchor":"cpp.predefined","kind":"clause","normative":true,"status":"untriaged"}
-{"order":328,"section":"17","title":"Library introduction","anchor":"lib.library","kind":"clause","normative":true,"status":"untriaged"}
-{"order":329,"section":"17.1","title":"Definitions","anchor":"lib.definitions","kind":"clause","normative":true,"status":"untriaged"}
-{"order":330,"section":"17.1.1","title":"arbitrary-positional stream","anchor":"defns.arbitrary.stream","kind":"clause","normative":true,"status":"untriaged"}
-{"order":331,"section":"17.1.2","title":"character","anchor":"defns.character","kind":"clause","normative":true,"status":"untriaged"}
-{"order":332,"section":"17.1.3","title":"character container type","anchor":"defns.character.container","kind":"clause","normative":true,"status":"untriaged"}
-{"order":333,"section":"17.1.4","title":"comparison function","anchor":"defns.comparison","kind":"clause","normative":true,"status":"untriaged"}
-{"order":334,"section":"17.1.5","title":"component","anchor":"defns.component","kind":"clause","normative":true,"status":"untriaged"}
-{"order":335,"section":"17.1.6","title":"default behavior","anchor":"defns.default.behavior","kind":"clause","normative":true,"status":"untriaged"}
-{"order":336,"section":"17.1.7","title":"handler function","anchor":"defns.handler","kind":"clause","normative":true,"status":"untriaged"}
-{"order":337,"section":"17.1.8","title":"iostream class templates","anchor":"defns.iostream.templates","kind":"clause","normative":true,"status":"untriaged"}
-{"order":338,"section":"17.1.9","title":"modifier function","anchor":"defns.modifier","kind":"clause","normative":true,"status":"untriaged"}
-{"order":339,"section":"17.1.10","title":"object state","anchor":"defns.obj.state","kind":"clause","normative":true,"status":"untriaged"}
-{"order":340,"section":"17.1.12","title":"NTCTS","anchor":"defns.ntcts","kind":"clause","normative":true,"status":"untriaged"}
-{"order":341,"section":"17.1.13","title":"observer function","anchor":"defns.observer","kind":"clause","normative":true,"status":"untriaged"}
-{"order":342,"section":"17.1.14","title":"replacement function","anchor":"defns.replacement","kind":"clause","normative":true,"status":"untriaged"}
-{"order":343,"section":"17.1.15","title":"required behavior","anchor":"defns.required.behavior","kind":"clause","normative":true,"status":"untriaged"}
-{"order":344,"section":"17.1.16","title":"repositional stream","anchor":"defns.repositional.stream","kind":"clause","normative":true,"status":"untriaged"}
-{"order":345,"section":"17.1.17","title":"reserved function","anchor":"defns.reserved.function","kind":"clause","normative":true,"status":"untriaged"}
-{"order":346,"section":"17.1.18","title":"traits class","anchor":"defns.traits","kind":"clause","normative":true,"status":"untriaged"}
-{"order":347,"section":"17.2","title":"Additional definitions","anchor":"defns.additional","kind":"clause","normative":true,"status":"untriaged"}
-{"order":348,"section":"17.3","title":"Method of description (Informative)","anchor":"lib.description","kind":"clause","normative":true,"status":"untriaged"}
-{"order":349,"section":"17.3.1","title":"Structure of each subclause","anchor":"lib.structure","kind":"clause","normative":true,"status":"untriaged"}
-{"order":350,"section":"17.3.1.1","title":"Summary","anchor":"lib.structure.summary","kind":"clause","normative":true,"status":"untriaged"}
+{"order":325,"section":"16.6","title":"Pragma directive","anchor":"cpp.pragma","kind":"clause","normative":true,"status":"triaged"}
+{"order":326,"section":"16.7","title":"Null directive","anchor":"cpp.null","kind":"clause","normative":true,"status":"triaged"}
+{"order":327,"section":"16.8","title":"Predefined macro names","anchor":"cpp.predefined","kind":"clause","normative":true,"status":"triaged"}
+{"order":328,"section":"17","title":"Library introduction","anchor":"lib.library","kind":"clause","normative":true,"status":"triaged"}
+{"order":329,"section":"17.1","title":"Definitions","anchor":"lib.definitions","kind":"clause","normative":true,"status":"triaged"}
+{"order":330,"section":"17.1.1","title":"arbitrary-positional stream","anchor":"defns.arbitrary.stream","kind":"clause","normative":true,"status":"triaged"}
+{"order":331,"section":"17.1.2","title":"character","anchor":"defns.character","kind":"clause","normative":true,"status":"triaged"}
+{"order":332,"section":"17.1.3","title":"character container type","anchor":"defns.character.container","kind":"clause","normative":true,"status":"triaged"}
+{"order":333,"section":"17.1.4","title":"comparison function","anchor":"defns.comparison","kind":"clause","normative":true,"status":"triaged"}
+{"order":334,"section":"17.1.5","title":"component","anchor":"defns.component","kind":"clause","normative":true,"status":"triaged"}
+{"order":335,"section":"17.1.6","title":"default behavior","anchor":"defns.default.behavior","kind":"clause","normative":true,"status":"triaged"}
+{"order":336,"section":"17.1.7","title":"handler function","anchor":"defns.handler","kind":"clause","normative":true,"status":"triaged"}
+{"order":337,"section":"17.1.8","title":"iostream class templates","anchor":"defns.iostream.templates","kind":"clause","normative":true,"status":"triaged"}
+{"order":338,"section":"17.1.9","title":"modifier function","anchor":"defns.modifier","kind":"clause","normative":true,"status":"triaged"}
+{"order":339,"section":"17.1.10","title":"object state","anchor":"defns.obj.state","kind":"clause","normative":true,"status":"triaged"}
+{"order":340,"section":"17.1.12","title":"NTCTS","anchor":"defns.ntcts","kind":"clause","normative":true,"status":"triaged"}
+{"order":341,"section":"17.1.13","title":"observer function","anchor":"defns.observer","kind":"clause","normative":true,"status":"triaged"}
+{"order":342,"section":"17.1.14","title":"replacement function","anchor":"defns.replacement","kind":"clause","normative":true,"status":"triaged"}
+{"order":343,"section":"17.1.15","title":"required behavior","anchor":"defns.required.behavior","kind":"clause","normative":true,"status":"triaged"}
+{"order":344,"section":"17.1.16","title":"repositional stream","anchor":"defns.repositional.stream","kind":"clause","normative":true,"status":"triaged"}
+{"order":345,"section":"17.1.17","title":"reserved function","anchor":"defns.reserved.function","kind":"clause","normative":true,"status":"triaged"}
+{"order":346,"section":"17.1.18","title":"traits class","anchor":"defns.traits","kind":"clause","normative":true,"status":"triaged"}
+{"order":347,"section":"17.2","title":"Additional definitions","anchor":"defns.additional","kind":"clause","normative":true,"status":"triaged"}
+{"order":348,"section":"17.3","title":"Method of description (Informative)","anchor":"lib.description","kind":"clause","normative":true,"status":"triaged"}
+{"order":349,"section":"17.3.1","title":"Structure of each subclause","anchor":"lib.structure","kind":"clause","normative":true,"status":"triaged"}
+{"order":350,"section":"17.3.1.1","title":"Summary","anchor":"lib.structure.summary","kind":"clause","normative":true,"status":"triaged"}
 {"order":351,"section":"17.3.1.2","title":"Requirements","anchor":"lib.structure.requirements","kind":"clause","normative":true,"status":"untriaged"}
 {"order":352,"section":"17.3.1.3","title":"Specifications","anchor":"lib.structure.specifications","kind":"clause","normative":true,"status":"untriaged"}
 {"order":353,"section":"17.3.1.4","title":"C Library","anchor":"lib.structure.see.also","kind":"clause","normative":true,"status":"untriaged"}
