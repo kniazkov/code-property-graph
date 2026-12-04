@@ -348,20 +348,20 @@
 {"order":348,"section":"17.3","title":"Method of description (Informative)","anchor":"lib.description","kind":"clause","normative":true,"status":"triaged"}
 {"order":349,"section":"17.3.1","title":"Structure of each subclause","anchor":"lib.structure","kind":"clause","normative":true,"status":"triaged"}
 {"order":350,"section":"17.3.1.1","title":"Summary","anchor":"lib.structure.summary","kind":"clause","normative":true,"status":"triaged"}
-{"order":351,"section":"17.3.1.2","title":"Requirements","anchor":"lib.structure.requirements","kind":"clause","normative":true,"status":"untriaged"}
-{"order":352,"section":"17.3.1.3","title":"Specifications","anchor":"lib.structure.specifications","kind":"clause","normative":true,"status":"untriaged"}
-{"order":353,"section":"17.3.1.4","title":"C Library","anchor":"lib.structure.see.also","kind":"clause","normative":true,"status":"untriaged"}
-{"order":354,"section":"17.3.2","title":"Other conventions","anchor":"lib.conventions","kind":"clause","normative":true,"status":"untriaged"}
-{"order":355,"section":"17.3.2.1","title":"Type descriptions","anchor":"lib.type.descriptions","kind":"clause","normative":true,"status":"untriaged"}
-{"order":356,"section":"17.3.2.1.1","title":"Enumerated types","anchor":"lib.enumerated.types","kind":"clause","normative":true,"status":"untriaged"}
-{"order":357,"section":"17.3.2.1.2","title":"Bitmask types","anchor":"lib.bitmask.types","kind":"clause","normative":true,"status":"untriaged"}
-{"order":358,"section":"17.3.2.1.3","title":"Character sequences","anchor":"lib.character.seq","kind":"clause","normative":true,"status":"untriaged"}
-{"order":359,"section":"17.3.2.1.3.1","title":"Byte strings","anchor":"lib.byte.strings","kind":"clause","normative":true,"status":"untriaged"}
-{"order":360,"section":"17.3.2.1.3.2","title":"Multibyte strings","anchor":"lib.multibyte.strings","kind":"clause","normative":true,"status":"untriaged"}
-{"order":361,"section":"17.3.2.1.3.3","title":"Wide-character sequences","anchor":"lib.wide.characters","kind":"clause","normative":true,"status":"untriaged"}
-{"order":362,"section":"17.3.2.2","title":"Functions within classes","anchor":"lib.functions.within.classes","kind":"clause","normative":true,"status":"untriaged"}
-{"order":363,"section":"17.3.2.3","title":"Private members","anchor":"lib.objects.within.classes","kind":"clause","normative":true,"status":"untriaged"}
-{"order":364,"section":"17.4","title":"Library-wide requirements","anchor":"lib.requirements","kind":"clause","normative":true,"status":"untriaged"}
+{"order":351,"section":"17.3.1.2","title":"Requirements","anchor":"lib.structure.requirements","kind":"clause","normative":true,"status":"triaged"}
+{"order":352,"section":"17.3.1.3","title":"Specifications","anchor":"lib.structure.specifications","kind":"clause","normative":true,"status":"triaged"}
+{"order":353,"section":"17.3.1.4","title":"C Library","anchor":"lib.structure.see.also","kind":"clause","normative":true,"status":"triaged"}
+{"order":354,"section":"17.3.2","title":"Other conventions","anchor":"lib.conventions","kind":"clause","normative":true,"status":"triaged"}
+{"order":355,"section":"17.3.2.1","title":"Type descriptions","anchor":"lib.type.descriptions","kind":"clause","normative":true,"status":"triaged"}
+{"order":356,"section":"17.3.2.1.1","title":"Enumerated types","anchor":"lib.enumerated.types","kind":"clause","normative":true,"status":"triaged"}
+{"order":357,"section":"17.3.2.1.2","title":"Bitmask types","anchor":"lib.bitmask.types","kind":"clause","normative":true,"status":"triaged"}
+{"order":358,"section":"17.3.2.1.3","title":"Character sequences","anchor":"lib.character.seq","kind":"clause","normative":true,"status":"triaged"}
+{"order":359,"section":"17.3.2.1.3.1","title":"Byte strings","anchor":"lib.byte.strings","kind":"clause","normative":true,"status":"triaged"}
+{"order":360,"section":"17.3.2.1.3.2","title":"Multibyte strings","anchor":"lib.multibyte.strings","kind":"clause","normative":true,"status":"triaged"}
+{"order":361,"section":"17.3.2.1.3.3","title":"Wide-character sequences","anchor":"lib.wide.characters","kind":"clause","normative":true,"status":"triaged"}
+{"order":362,"section":"17.3.2.2","title":"Functions within classes","anchor":"lib.functions.within.classes","kind":"clause","normative":true,"status":"triaged"}
+{"order":363,"section":"17.3.2.3","title":"Private members","anchor":"lib.objects.within.classes","kind":"clause","normative":true,"status":"triaged"}
+{"order":364,"section":"17.4","title":"Library-wide requirements","anchor":"lib.requirements","kind":"clause","normative":true,"status":"triaged"}
 {"order":365,"section":"17.4.1","title":"Library contents and organization","anchor":"lib.organization","kind":"clause","normative":true,"status":"untriaged"}
 {"order":366,"section":"17.4.1.1","title":"Library contents","anchor":"lib.contents","kind":"clause","normative":true,"status":"untriaged"}
 {"order":367,"section":"17.4.1.2","title":"Headers","anchor":"lib.headers","kind":"clause","normative":true,"status":"untriaged"}
