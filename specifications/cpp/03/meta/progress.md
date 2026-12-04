@@ -1,12 +1,12 @@
 # Progress
 
-- Last processed paragraph: **17.4/1**
-- Next paragraph: **17.4/2**
+- Last processed paragraph: **17.4.3.4/3**
+- Next paragraph: **17.4.3.5/1**
 - Total paragraph units: 3961
-- Units processed: 1621
-- Published statements: 1383
-- Units remaining: 2340
-- Manifest rows: 1621
+- Units processed: 1661
+- Published statements: 1419
+- Units remaining: 2300
+- Manifest rows: 1661
 - Clause 1: complete
 - Clause 2: complete
 - Clause 3: complete
@@ -63,7 +63,8 @@
   - 16.2, 16.3, 16.3.1, 16.3.2, 16.3.3, 16.3.4, 16.3.5, 16.4, 16.5: triaged
   - 16.6, 16.7, 16.8, 17, 17.1, 17.1.1-17.1.19, 17.2, 17.3, 17.3.1, 17.3.1.1: triaged
   - 17.3.1.2-17.4: triaged
-  - 17.4/2 onwards: not started
+  - 17.4-17.4.3.4: triaged
+  - 17.4.3.5/1 onwards: not started
 
 Each step processes the next ten unprocessed paragraph-level units in document
 order.

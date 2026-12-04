@@ -362,22 +362,22 @@
 {"order":362,"section":"17.3.2.2","title":"Functions within classes","anchor":"lib.functions.within.classes","kind":"clause","normative":true,"status":"triaged"}
 {"order":363,"section":"17.3.2.3","title":"Private members","anchor":"lib.objects.within.classes","kind":"clause","normative":true,"status":"triaged"}
 {"order":364,"section":"17.4","title":"Library-wide requirements","anchor":"lib.requirements","kind":"clause","normative":true,"status":"triaged"}
-{"order":365,"section":"17.4.1","title":"Library contents and organization","anchor":"lib.organization","kind":"clause","normative":true,"status":"untriaged"}
-{"order":366,"section":"17.4.1.1","title":"Library contents","anchor":"lib.contents","kind":"clause","normative":true,"status":"untriaged"}
-{"order":367,"section":"17.4.1.2","title":"Headers","anchor":"lib.headers","kind":"clause","normative":true,"status":"untriaged"}
-{"order":368,"section":"17.4.1.3","title":"Freestanding implementations","anchor":"lib.compliance","kind":"clause","normative":true,"status":"untriaged"}
-{"order":369,"section":"17.4.2","title":"Using the library","anchor":"lib.using","kind":"clause","normative":true,"status":"untriaged"}
-{"order":370,"section":"17.4.2.1","title":"Headers","anchor":"lib.using.headers","kind":"clause","normative":true,"status":"untriaged"}
-{"order":371,"section":"17.4.2.2","title":"Linkage","anchor":"lib.using.linkage","kind":"clause","normative":true,"status":"untriaged"}
-{"order":372,"section":"17.4.3","title":"Constraints on programs","anchor":"lib.constraints","kind":"clause","normative":true,"status":"untriaged"}
-{"order":373,"section":"17.4.3.1","title":"Reserved names","anchor":"lib.reserved.names","kind":"clause","normative":true,"status":"untriaged"}
-{"order":374,"section":"17.4.3.1.1","title":"Macro names","anchor":"lib.macro.names","kind":"clause","normative":true,"status":"untriaged"}
-{"order":375,"section":"17.4.3.1.2","title":"Global names","anchor":"lib.global.names","kind":"clause","normative":true,"status":"untriaged"}
-{"order":376,"section":"17.4.3.1.3","title":"External linkage","anchor":"lib.extern.names","kind":"clause","normative":true,"status":"untriaged"}
-{"order":377,"section":"17.4.3.1.4","title":"Types","anchor":"lib.extern.types","kind":"clause","normative":true,"status":"untriaged"}
-{"order":378,"section":"17.4.3.2","title":"Headers","anchor":"lib.alt.headers","kind":"clause","normative":true,"status":"untriaged"}
-{"order":379,"section":"17.4.3.3","title":"Derived classes","anchor":"lib.derived.classes","kind":"clause","normative":true,"status":"untriaged"}
-{"order":380,"section":"17.4.3.4","title":"Replacement functions","anchor":"lib.replacement.functions","kind":"clause","normative":true,"status":"untriaged"}
+{"order":365,"section":"17.4.1","title":"Library contents and organization","anchor":"lib.organization","kind":"clause","normative":true,"status":"triaged"}
+{"order":366,"section":"17.4.1.1","title":"Library contents","anchor":"lib.contents","kind":"clause","normative":true,"status":"triaged"}
+{"order":367,"section":"17.4.1.2","title":"Headers","anchor":"lib.headers","kind":"clause","normative":true,"status":"triaged"}
+{"order":368,"section":"17.4.1.3","title":"Freestanding implementations","anchor":"lib.compliance","kind":"clause","normative":true,"status":"triaged"}
+{"order":369,"section":"17.4.2","title":"Using the library","anchor":"lib.using","kind":"clause","normative":true,"status":"triaged"}
+{"order":370,"section":"17.4.2.1","title":"Headers","anchor":"lib.using.headers","kind":"clause","normative":true,"status":"triaged"}
+{"order":371,"section":"17.4.2.2","title":"Linkage","anchor":"lib.using.linkage","kind":"clause","normative":true,"status":"triaged"}
+{"order":372,"section":"17.4.3","title":"Constraints on programs","anchor":"lib.constraints","kind":"clause","normative":true,"status":"triaged"}
+{"order":373,"section":"17.4.3.1","title":"Reserved names","anchor":"lib.reserved.names","kind":"clause","normative":true,"status":"triaged"}
+{"order":374,"section":"17.4.3.1.1","title":"Macro names","anchor":"lib.macro.names","kind":"clause","normative":true,"status":"triaged"}
+{"order":375,"section":"17.4.3.1.2","title":"Global names","anchor":"lib.global.names","kind":"clause","normative":true,"status":"triaged"}
+{"order":376,"section":"17.4.3.1.3","title":"External linkage","anchor":"lib.extern.names","kind":"clause","normative":true,"status":"triaged"}
+{"order":377,"section":"17.4.3.1.4","title":"Types","anchor":"lib.extern.types","kind":"clause","normative":true,"status":"triaged"}
+{"order":378,"section":"17.4.3.2","title":"Headers","anchor":"lib.alt.headers","kind":"clause","normative":true,"status":"triaged"}
+{"order":379,"section":"17.4.3.3","title":"Derived classes","anchor":"lib.derived.classes","kind":"clause","normative":true,"status":"triaged"}
+{"order":380,"section":"17.4.3.4","title":"Replacement functions","anchor":"lib.replacement.functions","kind":"clause","normative":true,"status":"triaged"}
 {"order":381,"section":"17.4.3.5","title":"Handler functions","anchor":"lib.handler.functions","kind":"clause","normative":true,"status":"untriaged"}
 {"order":382,"section":"17.4.3.6","title":"Other functions","anchor":"lib.res.on.functions","kind":"clause","normative":true,"status":"untriaged"}
 {"order":383,"section":"17.4.3.7","title":"Function arguments","anchor":"lib.res.on.arguments","kind":"clause","normative":true,"status":"untriaged"}
