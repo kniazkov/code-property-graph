@@ -431,24 +431,24 @@
 {"order":431,"section":"19","title":"Diagnostics library","anchor":"lib.diagnostics","kind":"clause","normative":true,"status":"triaged"}
 {"order":432,"section":"19.1","title":"Exception classes","anchor":"lib.std.exceptions","kind":"clause","normative":true,"status":"triaged"}
 {"order":433,"section":"19.1.1","title":"Class logic_error","anchor":"lib.logic.error","kind":"clause","normative":true,"status":"triaged"}
-{"order":434,"section":"19.1.2","title":"Class domain_error","anchor":"lib.domain.error","kind":"clause","normative":true,"status":"untriaged"}
-{"order":435,"section":"19.1.3","title":"Class invalid_argument","anchor":"lib.invalid.argument","kind":"clause","normative":true,"status":"untriaged"}
-{"order":436,"section":"19.1.4","title":"Class length_error","anchor":"lib.length.error","kind":"clause","normative":true,"status":"untriaged"}
-{"order":437,"section":"19.1.5","title":"Class out_of_range","anchor":"lib.out.of.range","kind":"clause","normative":true,"status":"untriaged"}
-{"order":438,"section":"19.1.6","title":"Class runtime_error","anchor":"lib.runtime.error","kind":"clause","normative":true,"status":"untriaged"}
-{"order":439,"section":"19.1.7","title":"Class range_error","anchor":"lib.range.error","kind":"clause","normative":true,"status":"untriaged"}
-{"order":440,"section":"19.1.8","title":"Class overflow_error","anchor":"lib.overflow.error","kind":"clause","normative":true,"status":"untriaged"}
-{"order":441,"section":"19.1.9","title":"Class underflow_error","anchor":"lib.underflow.error","kind":"clause","normative":true,"status":"untriaged"}
-{"order":442,"section":"19.2","title":"Assertions","anchor":"lib.assertions","kind":"clause","normative":true,"status":"untriaged"}
-{"order":443,"section":"19.3","title":"Error numbers","anchor":"lib.errno","kind":"clause","normative":true,"status":"untriaged"}
-{"order":444,"section":"20","title":"General utilities library","anchor":"lib.utilities","kind":"clause","normative":true,"status":"untriaged"}
-{"order":445,"section":"20.1","title":"Requirements","anchor":"lib.utility.requirements","kind":"clause","normative":true,"status":"untriaged"}
-{"order":446,"section":"20.1.1","title":"Equality comparison","anchor":"lib.equalitycomparable","kind":"clause","normative":true,"status":"untriaged"}
-{"order":447,"section":"20.1.2","title":"Less than comparison","anchor":"lib.lessthancomparable","kind":"clause","normative":true,"status":"untriaged"}
-{"order":448,"section":"20.1.3","title":"Copy construction","anchor":"lib.copyconstructible","kind":"clause","normative":true,"status":"untriaged"}
-{"order":449,"section":"20.1.4","title":"Swapping","anchor":"lib.swappable","kind":"clause","normative":true,"status":"untriaged"}
-{"order":450,"section":"20.1.5","title":"Default construction","anchor":"lib.default.con.req","kind":"clause","normative":true,"status":"untriaged"}
-{"order":451,"section":"20.1.6","title":"Allocator requirements","anchor":"lib.allocator.requirements","kind":"clause","normative":true,"status":"untriaged"}
+{"order":434,"section":"19.1.2","title":"Class domain_error","anchor":"lib.domain.error","kind":"clause","normative":true,"status":"triaged"}
+{"order":435,"section":"19.1.3","title":"Class invalid_argument","anchor":"lib.invalid.argument","kind":"clause","normative":true,"status":"triaged"}
+{"order":436,"section":"19.1.4","title":"Class length_error","anchor":"lib.length.error","kind":"clause","normative":true,"status":"triaged"}
+{"order":437,"section":"19.1.5","title":"Class out_of_range","anchor":"lib.out.of.range","kind":"clause","normative":true,"status":"triaged"}
+{"order":438,"section":"19.1.6","title":"Class runtime_error","anchor":"lib.runtime.error","kind":"clause","normative":true,"status":"triaged"}
+{"order":439,"section":"19.1.7","title":"Class range_error","anchor":"lib.range.error","kind":"clause","normative":true,"status":"triaged"}
+{"order":440,"section":"19.1.8","title":"Class overflow_error","anchor":"lib.overflow.error","kind":"clause","normative":true,"status":"triaged"}
+{"order":441,"section":"19.1.9","title":"Class underflow_error","anchor":"lib.underflow.error","kind":"clause","normative":true,"status":"triaged"}
+{"order":442,"section":"19.2","title":"Assertions","anchor":"lib.assertions","kind":"clause","normative":true,"status":"triaged"}
+{"order":443,"section":"19.3","title":"Error numbers","anchor":"lib.errno","kind":"clause","normative":true,"status":"triaged"}
+{"order":444,"section":"20","title":"General utilities library","anchor":"lib.utilities","kind":"clause","normative":true,"status":"triaged"}
+{"order":445,"section":"20.1","title":"Requirements","anchor":"lib.utility.requirements","kind":"clause","normative":true,"status":"triaged"}
+{"order":446,"section":"20.1.1","title":"Equality comparison","anchor":"lib.equalitycomparable","kind":"clause","normative":true,"status":"triaged"}
+{"order":447,"section":"20.1.2","title":"Less than comparison","anchor":"lib.lessthancomparable","kind":"clause","normative":true,"status":"triaged"}
+{"order":448,"section":"20.1.3","title":"Copy construction","anchor":"lib.copyconstructible","kind":"clause","normative":true,"status":"triaged"}
+{"order":449,"section":"20.1.4","title":"Swapping","anchor":"lib.swappable","kind":"clause","normative":true,"status":"triaged"}
+{"order":450,"section":"20.1.5","title":"Default construction","anchor":"lib.default.con.req","kind":"clause","normative":true,"status":"triaged"}
+{"order":451,"section":"20.1.6","title":"Allocator requirements","anchor":"lib.allocator.requirements","kind":"clause","normative":true,"status":"triaged"}
 {"order":452,"section":"20.2","title":"Utility components","anchor":"lib.utility","kind":"clause","normative":true,"status":"untriaged"}
 {"order":453,"section":"20.2.1","title":"Operators","anchor":"lib.operators","kind":"clause","normative":true,"status":"untriaged"}
 {"order":454,"section":"20.2.2","title":"Pairs","anchor":"lib.pairs","kind":"clause","normative":true,"status":"untriaged"}
