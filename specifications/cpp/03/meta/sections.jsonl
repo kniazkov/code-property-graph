@@ -292,13 +292,13 @@
 {"order":292,"section":"14.7.1","title":"Implicit instantiation","anchor":"temp.inst","kind":"clause","normative":true,"status":"triaged"}
 {"order":293,"section":"14.7.2","title":"Explicit instantiation","anchor":"temp.explicit","kind":"clause","normative":true,"status":"triaged"}
 {"order":294,"section":"14.7.3","title":"Explicit specialization","anchor":"temp.expl.spec","kind":"clause","normative":true,"status":"triaged"}
-{"order":295,"section":"14.8","title":"Function template specializations","anchor":"temp.fct.spec","kind":"clause","normative":true,"status":"untriaged"}
-{"order":296,"section":"14.8.1","title":"Explicit template argument specification","anchor":"temp.arg.explicit","kind":"clause","normative":true,"status":"untriaged"}
-{"order":297,"section":"14.8.2","title":"Template argument deduction","anchor":"temp.deduct","kind":"clause","normative":true,"status":"untriaged"}
-{"order":298,"section":"14.8.2.1","title":"Deducing template arguments from a function call","anchor":"temp.deduct.call","kind":"clause","normative":true,"status":"untriaged"}
-{"order":299,"section":"14.8.2.2","title":"Deducing template arguments taking the address of a function","anchor":"temp.deduct.funcaddr","kind":"clause","normative":true,"status":"untriaged"}
-{"order":300,"section":"14.8.2.3","title":"Deducing conversion function template arguments","anchor":"temp.deduct.conv","kind":"clause","normative":true,"status":"untriaged"}
-{"order":301,"section":"14.8.2.4","title":"Deducing template arguments during partial ordering","anchor":"temp.deduct.partial","kind":"clause","normative":true,"status":"untriaged"}
+{"order":295,"section":"14.8","title":"Function template specializations","anchor":"temp.fct.spec","kind":"clause","normative":true,"status":"triaged"}
+{"order":296,"section":"14.8.1","title":"Explicit template argument specification","anchor":"temp.arg.explicit","kind":"clause","normative":true,"status":"triaged"}
+{"order":297,"section":"14.8.2","title":"Template argument deduction","anchor":"temp.deduct","kind":"clause","normative":true,"status":"triaged"}
+{"order":298,"section":"14.8.2.1","title":"Deducing template arguments from a function call","anchor":"temp.deduct.call","kind":"clause","normative":true,"status":"triaged"}
+{"order":299,"section":"14.8.2.2","title":"Deducing template arguments taking the address of a function","anchor":"temp.deduct.funcaddr","kind":"clause","normative":true,"status":"triaged"}
+{"order":300,"section":"14.8.2.3","title":"Deducing conversion function template arguments","anchor":"temp.deduct.conv","kind":"clause","normative":true,"status":"triaged"}
+{"order":301,"section":"14.8.2.4","title":"Deducing template arguments during partial ordering","anchor":"temp.deduct.partial","kind":"clause","normative":true,"status":"triaged"}
 {"order":302,"section":"14.8.2.5","title":"Deducing template arguments from a type","anchor":"temp.deduct.type","kind":"clause","normative":true,"status":"untriaged"}
 {"order":303,"section":"14.8.3","title":"Overload resolution","anchor":"temp.over","kind":"clause","normative":true,"status":"untriaged"}
 {"order":304,"section":"15","title":"Exception handling","anchor":"except","kind":"clause","normative":true,"status":"untriaged"}
