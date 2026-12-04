@@ -260,16 +260,16 @@
 {"order":260,"section":"14.3","title":"Template arguments","anchor":"temp.arg","kind":"clause","normative":true,"status":"triaged"}
 {"order":261,"section":"14.3.1","title":"Template type arguments","anchor":"temp.arg.type","kind":"clause","normative":true,"status":"triaged"}
 {"order":262,"section":"14.3.2","title":"Template non-type arguments","anchor":"temp.arg.nontype","kind":"clause","normative":true,"status":"triaged"}
-{"order":263,"section":"14.3.3","title":"Template template arguments","anchor":"temp.arg.template","kind":"clause","normative":true,"status":"untriaged"}
-{"order":264,"section":"14.4","title":"Type equivalence","anchor":"temp.type","kind":"clause","normative":true,"status":"untriaged"}
-{"order":265,"section":"14.5","title":"Template declarations","anchor":"temp.decls","kind":"clause","normative":true,"status":"untriaged"}
-{"order":266,"section":"14.5.1","title":"Class templates","anchor":"temp.class","kind":"clause","normative":true,"status":"untriaged"}
-{"order":267,"section":"14.5.1.1","title":"Member functions of class templates","anchor":"temp.mem.func","kind":"clause","normative":true,"status":"untriaged"}
-{"order":268,"section":"14.5.1.2","title":"Member classes of class templates","anchor":"temp.mem.class","kind":"clause","normative":true,"status":"untriaged"}
-{"order":269,"section":"14.5.1.3","title":"Static data members of class templates","anchor":"temp.static","kind":"clause","normative":true,"status":"untriaged"}
-{"order":270,"section":"14.5.2","title":"Member templates","anchor":"temp.mem","kind":"clause","normative":true,"status":"untriaged"}
-{"order":271,"section":"14.5.3","title":"Friends","anchor":"temp.friend","kind":"clause","normative":true,"status":"untriaged"}
-{"order":272,"section":"14.5.4","title":"Class template partial specializations","anchor":"temp.class.spec","kind":"clause","normative":true,"status":"untriaged"}
+{"order":263,"section":"14.3.3","title":"Template template arguments","anchor":"temp.arg.template","kind":"clause","normative":true,"status":"triaged"}
+{"order":264,"section":"14.4","title":"Type equivalence","anchor":"temp.type","kind":"clause","normative":true,"status":"triaged"}
+{"order":265,"section":"14.5","title":"Template declarations","anchor":"temp.decls","kind":"clause","normative":true,"status":"triaged"}
+{"order":266,"section":"14.5.1","title":"Class templates","anchor":"temp.class","kind":"clause","normative":true,"status":"triaged"}
+{"order":267,"section":"14.5.1.1","title":"Member functions of class templates","anchor":"temp.mem.func","kind":"clause","normative":true,"status":"triaged"}
+{"order":268,"section":"14.5.1.2","title":"Member classes of class templates","anchor":"temp.mem.class","kind":"clause","normative":true,"status":"triaged"}
+{"order":269,"section":"14.5.1.3","title":"Static data members of class templates","anchor":"temp.static","kind":"clause","normative":true,"status":"triaged"}
+{"order":270,"section":"14.5.2","title":"Member templates","anchor":"temp.mem","kind":"clause","normative":true,"status":"triaged"}
+{"order":271,"section":"14.5.3","title":"Friends","anchor":"temp.friend","kind":"clause","normative":true,"status":"triaged"}
+{"order":272,"section":"14.5.4","title":"Class template partial specializations","anchor":"temp.class.spec","kind":"clause","normative":true,"status":"triaged"}
 {"order":273,"section":"14.5.4.1","title":"Matching of class template partial specializations","anchor":"temp.class.spec.match","kind":"clause","normative":true,"status":"untriaged"}
 {"order":274,"section":"14.5.4.2","title":"Partial ordering of class template specializations","anchor":"temp.class.order","kind":"clause","normative":true,"status":"untriaged"}
 {"order":275,"section":"14.5.4.3","title":"Members of class template specializations","anchor":"temp.class.spec.mfunc","kind":"clause","normative":true,"status":"untriaged"}
