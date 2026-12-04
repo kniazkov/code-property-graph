@@ -313,15 +313,15 @@
 {"order":313,"section":"15.6","title":"Exceptions and access","anchor":"except.access","kind":"clause","normative":true,"status":"triaged"}
 {"order":314,"section":"16","title":"Preprocessing directives","anchor":"cpp","kind":"clause","normative":true,"status":"triaged"}
 {"order":315,"section":"16.1","title":"Conditional inclusion","anchor":"cpp.cond","kind":"clause","normative":true,"status":"triaged"}
-{"order":316,"section":"16.2","title":"Source file inclusion","anchor":"cpp.include","kind":"clause","normative":true,"status":"untriaged"}
-{"order":317,"section":"16.3","title":"Macro replacement","anchor":"cpp.replace","kind":"clause","normative":true,"status":"untriaged"}
-{"order":318,"section":"16.3.1","title":"Argument substitution","anchor":"cpp.subst","kind":"clause","normative":true,"status":"untriaged"}
-{"order":319,"section":"16.3.2","title":"The # operator","anchor":"cpp.stringize","kind":"clause","normative":true,"status":"untriaged"}
-{"order":320,"section":"16.3.3","title":"The ## operator","anchor":"cpp.concat","kind":"clause","normative":true,"status":"untriaged"}
-{"order":321,"section":"16.3.4","title":"Rescanning and further replacement","anchor":"cpp.rescan","kind":"clause","normative":true,"status":"untriaged"}
-{"order":322,"section":"16.3.5","title":"Scope of macro definitions","anchor":"cpp.scope","kind":"clause","normative":true,"status":"untriaged"}
-{"order":323,"section":"16.4","title":"Line control","anchor":"cpp.line","kind":"clause","normative":true,"status":"untriaged"}
-{"order":324,"section":"16.5","title":"Error directive","anchor":"cpp.error","kind":"clause","normative":true,"status":"untriaged"}
+{"order":316,"section":"16.2","title":"Source file inclusion","anchor":"cpp.include","kind":"clause","normative":true,"status":"triaged"}
+{"order":317,"section":"16.3","title":"Macro replacement","anchor":"cpp.replace","kind":"clause","normative":true,"status":"triaged"}
+{"order":318,"section":"16.3.1","title":"Argument substitution","anchor":"cpp.subst","kind":"clause","normative":true,"status":"triaged"}
+{"order":319,"section":"16.3.2","title":"The # operator","anchor":"cpp.stringize","kind":"clause","normative":true,"status":"triaged"}
+{"order":320,"section":"16.3.3","title":"The ## operator","anchor":"cpp.concat","kind":"clause","normative":true,"status":"triaged"}
+{"order":321,"section":"16.3.4","title":"Rescanning and further replacement","anchor":"cpp.rescan","kind":"clause","normative":true,"status":"triaged"}
+{"order":322,"section":"16.3.5","title":"Scope of macro definitions","anchor":"cpp.scope","kind":"clause","normative":true,"status":"triaged"}
+{"order":323,"section":"16.4","title":"Line control","anchor":"cpp.line","kind":"clause","normative":true,"status":"triaged"}
+{"order":324,"section":"16.5","title":"Error directive","anchor":"cpp.error","kind":"clause","normative":true,"status":"triaged"}
 {"order":325,"section":"16.6","title":"Pragma directive","anchor":"cpp.pragma","kind":"clause","normative":true,"status":"untriaged"}
 {"order":326,"section":"16.7","title":"Null directive","anchor":"cpp.null","kind":"clause","normative":true,"status":"untriaged"}
 {"order":327,"section":"16.8","title":"Predefined macro names","anchor":"cpp.predefined","kind":"clause","normative":true,"status":"untriaged"}
