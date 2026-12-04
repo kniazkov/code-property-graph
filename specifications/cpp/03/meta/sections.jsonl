@@ -270,14 +270,14 @@
 {"order":270,"section":"14.5.2","title":"Member templates","anchor":"temp.mem","kind":"clause","normative":true,"status":"triaged"}
 {"order":271,"section":"14.5.3","title":"Friends","anchor":"temp.friend","kind":"clause","normative":true,"status":"triaged"}
 {"order":272,"section":"14.5.4","title":"Class template partial specializations","anchor":"temp.class.spec","kind":"clause","normative":true,"status":"triaged"}
-{"order":273,"section":"14.5.4.1","title":"Matching of class template partial specializations","anchor":"temp.class.spec.match","kind":"clause","normative":true,"status":"untriaged"}
-{"order":274,"section":"14.5.4.2","title":"Partial ordering of class template specializations","anchor":"temp.class.order","kind":"clause","normative":true,"status":"untriaged"}
-{"order":275,"section":"14.5.4.3","title":"Members of class template specializations","anchor":"temp.class.spec.mfunc","kind":"clause","normative":true,"status":"untriaged"}
-{"order":276,"section":"14.5.5","title":"Function templates","anchor":"temp.fct","kind":"clause","normative":true,"status":"untriaged"}
-{"order":277,"section":"14.5.5.1","title":"Function template overloading","anchor":"temp.over.link","kind":"clause","normative":true,"status":"untriaged"}
-{"order":278,"section":"14.5.5.2","title":"Partial ordering of function templates","anchor":"temp.func.order","kind":"clause","normative":true,"status":"untriaged"}
-{"order":279,"section":"14.6","title":"Name resolution","anchor":"temp.res","kind":"clause","normative":true,"status":"untriaged"}
-{"order":280,"section":"14.6.1","title":"Locally declared names","anchor":"temp.local","kind":"clause","normative":true,"status":"untriaged"}
+{"order":273,"section":"14.5.4.1","title":"Matching of class template partial specializations","anchor":"temp.class.spec.match","kind":"clause","normative":true,"status":"triaged"}
+{"order":274,"section":"14.5.4.2","title":"Partial ordering of class template specializations","anchor":"temp.class.order","kind":"clause","normative":true,"status":"triaged"}
+{"order":275,"section":"14.5.4.3","title":"Members of class template specializations","anchor":"temp.class.spec.mfunc","kind":"clause","normative":true,"status":"triaged"}
+{"order":276,"section":"14.5.5","title":"Function templates","anchor":"temp.fct","kind":"clause","normative":true,"status":"triaged"}
+{"order":277,"section":"14.5.5.1","title":"Function template overloading","anchor":"temp.over.link","kind":"clause","normative":true,"status":"triaged"}
+{"order":278,"section":"14.5.5.2","title":"Partial ordering of function templates","anchor":"temp.func.order","kind":"clause","normative":true,"status":"triaged"}
+{"order":279,"section":"14.6","title":"Name resolution","anchor":"temp.res","kind":"clause","normative":true,"status":"triaged"}
+{"order":280,"section":"14.6.1","title":"Locally declared names","anchor":"temp.local","kind":"clause","normative":true,"status":"triaged"}
 {"order":281,"section":"14.6.2","title":"Dependent names","anchor":"temp.dep","kind":"clause","normative":true,"status":"untriaged"}
 {"order":282,"section":"14.6.2.1","title":"Dependent types","anchor":"temp.dep.type","kind":"clause","normative":true,"status":"untriaged"}
 {"order":283,"section":"14.6.2.2","title":"Type-dependent expressions","anchor":"temp.dep.expr","kind":"clause","normative":true,"status":"untriaged"}
