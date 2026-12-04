@@ -299,9 +299,9 @@
 {"order":299,"section":"14.8.2.2","title":"Deducing template arguments taking the address of a function","anchor":"temp.deduct.funcaddr","kind":"clause","normative":true,"status":"triaged"}
 {"order":300,"section":"14.8.2.3","title":"Deducing conversion function template arguments","anchor":"temp.deduct.conv","kind":"clause","normative":true,"status":"triaged"}
 {"order":301,"section":"14.8.2.4","title":"Deducing template arguments during partial ordering","anchor":"temp.deduct.partial","kind":"clause","normative":true,"status":"triaged"}
-{"order":302,"section":"14.8.2.5","title":"Deducing template arguments from a type","anchor":"temp.deduct.type","kind":"clause","normative":true,"status":"untriaged"}
-{"order":303,"section":"14.8.3","title":"Overload resolution","anchor":"temp.over","kind":"clause","normative":true,"status":"untriaged"}
-{"order":304,"section":"15","title":"Exception handling","anchor":"except","kind":"clause","normative":true,"status":"untriaged"}
+{"order":302,"section":"14.8.2.5","title":"Deducing template arguments from a type","anchor":"temp.deduct.type","kind":"clause","normative":true,"status":"triaged"}
+{"order":303,"section":"14.8.3","title":"Overload resolution","anchor":"temp.over","kind":"clause","normative":true,"status":"triaged"}
+{"order":304,"section":"15","title":"Exception handling","anchor":"except","kind":"clause","normative":true,"status":"triaged"}
 {"order":305,"section":"15.1","title":"Throwing an exception","anchor":"except.throw","kind":"clause","normative":true,"status":"untriaged"}
 {"order":306,"section":"15.2","title":"Constructors and destructors","anchor":"except.ctor","kind":"clause","normative":true,"status":"untriaged"}
 {"order":307,"section":"15.3","title":"Handling an exception","anchor":"except.handle","kind":"clause","normative":true,"status":"untriaged"}
