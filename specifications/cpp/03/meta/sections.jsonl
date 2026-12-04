@@ -278,16 +278,16 @@
 {"order":278,"section":"14.5.5.2","title":"Partial ordering of function templates","anchor":"temp.func.order","kind":"clause","normative":true,"status":"triaged"}
 {"order":279,"section":"14.6","title":"Name resolution","anchor":"temp.res","kind":"clause","normative":true,"status":"triaged"}
 {"order":280,"section":"14.6.1","title":"Locally declared names","anchor":"temp.local","kind":"clause","normative":true,"status":"triaged"}
-{"order":281,"section":"14.6.2","title":"Dependent names","anchor":"temp.dep","kind":"clause","normative":true,"status":"untriaged"}
-{"order":282,"section":"14.6.2.1","title":"Dependent types","anchor":"temp.dep.type","kind":"clause","normative":true,"status":"untriaged"}
-{"order":283,"section":"14.6.2.2","title":"Type-dependent expressions","anchor":"temp.dep.expr","kind":"clause","normative":true,"status":"untriaged"}
-{"order":284,"section":"14.6.2.3","title":"Value-dependent expressions","anchor":"temp.dep.constexpr","kind":"clause","normative":true,"status":"untriaged"}
-{"order":285,"section":"14.6.2.4","title":"Dependent template arguments","anchor":"temp.dep.temp","kind":"clause","normative":true,"status":"untriaged"}
-{"order":286,"section":"14.6.3","title":"Non-dependent names","anchor":"temp.nondep","kind":"clause","normative":true,"status":"untriaged"}
-{"order":287,"section":"14.6.4","title":"Dependent name resolution","anchor":"temp.dep.res","kind":"clause","normative":true,"status":"untriaged"}
-{"order":288,"section":"14.6.4.1","title":"Point of instantiation","anchor":"temp.point","kind":"clause","normative":true,"status":"untriaged"}
-{"order":289,"section":"14.6.4.2","title":"Candidate functions","anchor":"temp.dep.candidate","kind":"clause","normative":true,"status":"untriaged"}
-{"order":290,"section":"14.6.5","title":"Friend names declared within a class template","anchor":"temp.inject","kind":"clause","normative":true,"status":"untriaged"}
+{"order":281,"section":"14.6.2","title":"Dependent names","anchor":"temp.dep","kind":"clause","normative":true,"status":"triaged"}
+{"order":282,"section":"14.6.2.1","title":"Dependent types","anchor":"temp.dep.type","kind":"clause","normative":true,"status":"triaged"}
+{"order":283,"section":"14.6.2.2","title":"Type-dependent expressions","anchor":"temp.dep.expr","kind":"clause","normative":true,"status":"triaged"}
+{"order":284,"section":"14.6.2.3","title":"Value-dependent expressions","anchor":"temp.dep.constexpr","kind":"clause","normative":true,"status":"triaged"}
+{"order":285,"section":"14.6.2.4","title":"Dependent template arguments","anchor":"temp.dep.temp","kind":"clause","normative":true,"status":"triaged"}
+{"order":286,"section":"14.6.3","title":"Non-dependent names","anchor":"temp.nondep","kind":"clause","normative":true,"status":"triaged"}
+{"order":287,"section":"14.6.4","title":"Dependent name resolution","anchor":"temp.dep.res","kind":"clause","normative":true,"status":"triaged"}
+{"order":288,"section":"14.6.4.1","title":"Point of instantiation","anchor":"temp.point","kind":"clause","normative":true,"status":"triaged"}
+{"order":289,"section":"14.6.4.2","title":"Candidate functions","anchor":"temp.dep.candidate","kind":"clause","normative":true,"status":"triaged"}
+{"order":290,"section":"14.6.5","title":"Friend names declared within a class template","anchor":"temp.inject","kind":"clause","normative":true,"status":"triaged"}
 {"order":291,"section":"14.7","title":"Template instantiation and specialization","anchor":"temp.spec","kind":"clause","normative":true,"status":"untriaged"}
 {"order":292,"section":"14.7.1","title":"Implicit instantiation","anchor":"temp.inst","kind":"clause","normative":true,"status":"untriaged"}
 {"order":293,"section":"14.7.2","title":"Explicit instantiation","anchor":"temp.explicit","kind":"clause","normative":true,"status":"untriaged"}
