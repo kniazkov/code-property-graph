@@ -288,10 +288,10 @@
 {"order":288,"section":"14.6.4.1","title":"Point of instantiation","anchor":"temp.point","kind":"clause","normative":true,"status":"triaged"}
 {"order":289,"section":"14.6.4.2","title":"Candidate functions","anchor":"temp.dep.candidate","kind":"clause","normative":true,"status":"triaged"}
 {"order":290,"section":"14.6.5","title":"Friend names declared within a class template","anchor":"temp.inject","kind":"clause","normative":true,"status":"triaged"}
-{"order":291,"section":"14.7","title":"Template instantiation and specialization","anchor":"temp.spec","kind":"clause","normative":true,"status":"untriaged"}
-{"order":292,"section":"14.7.1","title":"Implicit instantiation","anchor":"temp.inst","kind":"clause","normative":true,"status":"untriaged"}
-{"order":293,"section":"14.7.2","title":"Explicit instantiation","anchor":"temp.explicit","kind":"clause","normative":true,"status":"untriaged"}
-{"order":294,"section":"14.7.3","title":"Explicit specialization","anchor":"temp.expl.spec","kind":"clause","normative":true,"status":"untriaged"}
+{"order":291,"section":"14.7","title":"Template instantiation and specialization","anchor":"temp.spec","kind":"clause","normative":true,"status":"triaged"}
+{"order":292,"section":"14.7.1","title":"Implicit instantiation","anchor":"temp.inst","kind":"clause","normative":true,"status":"triaged"}
+{"order":293,"section":"14.7.2","title":"Explicit instantiation","anchor":"temp.explicit","kind":"clause","normative":true,"status":"triaged"}
+{"order":294,"section":"14.7.3","title":"Explicit specialization","anchor":"temp.expl.spec","kind":"clause","normative":true,"status":"triaged"}
 {"order":295,"section":"14.8","title":"Function template specializations","anchor":"temp.fct.spec","kind":"clause","normative":true,"status":"untriaged"}
 {"order":296,"section":"14.8.1","title":"Explicit template argument specification","anchor":"temp.arg.explicit","kind":"clause","normative":true,"status":"untriaged"}
 {"order":297,"section":"14.8.2","title":"Template argument deduction","anchor":"temp.deduct","kind":"clause","normative":true,"status":"untriaged"}
