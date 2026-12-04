@@ -378,24 +378,24 @@
 {"order":378,"section":"17.4.3.2","title":"Headers","anchor":"lib.alt.headers","kind":"clause","normative":true,"status":"triaged"}
 {"order":379,"section":"17.4.3.3","title":"Derived classes","anchor":"lib.derived.classes","kind":"clause","normative":true,"status":"triaged"}
 {"order":380,"section":"17.4.3.4","title":"Replacement functions","anchor":"lib.replacement.functions","kind":"clause","normative":true,"status":"triaged"}
-{"order":381,"section":"17.4.3.5","title":"Handler functions","anchor":"lib.handler.functions","kind":"clause","normative":true,"status":"untriaged"}
-{"order":382,"section":"17.4.3.6","title":"Other functions","anchor":"lib.res.on.functions","kind":"clause","normative":true,"status":"untriaged"}
-{"order":383,"section":"17.4.3.7","title":"Function arguments","anchor":"lib.res.on.arguments","kind":"clause","normative":true,"status":"untriaged"}
-{"order":384,"section":"17.4.3.8","title":"Required paragraph","anchor":"lib.res.on.required","kind":"clause","normative":true,"status":"untriaged"}
-{"order":385,"section":"17.4.4","title":"Conforming implementations","anchor":"lib.conforming","kind":"clause","normative":true,"status":"untriaged"}
-{"order":386,"section":"17.4.4.1","title":"Headers","anchor":"lib.res.on.headers","kind":"clause","normative":true,"status":"untriaged"}
-{"order":387,"section":"17.4.4.2","title":"Restrictions on macro definitions","anchor":"lib.res.on.macro.definitions","kind":"clause","normative":true,"status":"untriaged"}
-{"order":388,"section":"17.4.4.3","title":"Global or non-member functions","anchor":"lib.global.functions","kind":"clause","normative":true,"status":"untriaged"}
-{"order":389,"section":"17.4.4.4","title":"Member functions","anchor":"lib.member.functions","kind":"clause","normative":true,"status":"untriaged"}
-{"order":390,"section":"17.4.4.5","title":"Reentrancy","anchor":"lib.reentrancy","kind":"clause","normative":true,"status":"untriaged"}
-{"order":391,"section":"17.4.4.6","title":"Protection within classes","anchor":"lib.protection.within.classes","kind":"clause","normative":true,"status":"untriaged"}
-{"order":392,"section":"17.4.4.7","title":"Derived classes","anchor":"lib.derivation","kind":"clause","normative":true,"status":"untriaged"}
-{"order":393,"section":"17.4.4.8","title":"Restrictions on exception handling","anchor":"lib.res.on.exception.handling","kind":"clause","normative":true,"status":"untriaged"}
-{"order":394,"section":"18","title":"Language support library","anchor":"lib.language.support","kind":"clause","normative":true,"status":"untriaged"}
-{"order":395,"section":"18.1","title":"Types","anchor":"lib.support.types","kind":"clause","normative":true,"status":"untriaged"}
-{"order":396,"section":"18.2","title":"Implementation properties","anchor":"lib.support.limits","kind":"clause","normative":true,"status":"untriaged"}
-{"order":397,"section":"18.2.1","title":"Numeric limits","anchor":"lib.limits","kind":"clause","normative":true,"status":"untriaged"}
-{"order":398,"section":"18.2.1.1","title":"Class template numeric_limits","anchor":"lib.numeric.limits","kind":"clause","normative":true,"status":"untriaged"}
+{"order":381,"section":"17.4.3.5","title":"Handler functions","anchor":"lib.handler.functions","kind":"clause","normative":true,"status":"triaged"}
+{"order":382,"section":"17.4.3.6","title":"Other functions","anchor":"lib.res.on.functions","kind":"clause","normative":true,"status":"triaged"}
+{"order":383,"section":"17.4.3.7","title":"Function arguments","anchor":"lib.res.on.arguments","kind":"clause","normative":true,"status":"triaged"}
+{"order":384,"section":"17.4.3.8","title":"Required paragraph","anchor":"lib.res.on.required","kind":"clause","normative":true,"status":"triaged"}
+{"order":385,"section":"17.4.4","title":"Conforming implementations","anchor":"lib.conforming","kind":"clause","normative":true,"status":"triaged"}
+{"order":386,"section":"17.4.4.1","title":"Headers","anchor":"lib.res.on.headers","kind":"clause","normative":true,"status":"triaged"}
+{"order":387,"section":"17.4.4.2","title":"Restrictions on macro definitions","anchor":"lib.res.on.macro.definitions","kind":"clause","normative":true,"status":"triaged"}
+{"order":388,"section":"17.4.4.3","title":"Global or non-member functions","anchor":"lib.global.functions","kind":"clause","normative":true,"status":"triaged"}
+{"order":389,"section":"17.4.4.4","title":"Member functions","anchor":"lib.member.functions","kind":"clause","normative":true,"status":"triaged"}
+{"order":390,"section":"17.4.4.5","title":"Reentrancy","anchor":"lib.reentrancy","kind":"clause","normative":true,"status":"triaged"}
+{"order":391,"section":"17.4.4.6","title":"Protection within classes","anchor":"lib.protection.within.classes","kind":"clause","normative":true,"status":"triaged"}
+{"order":392,"section":"17.4.4.7","title":"Derived classes","anchor":"lib.derivation","kind":"clause","normative":true,"status":"triaged"}
+{"order":393,"section":"17.4.4.8","title":"Restrictions on exception handling","anchor":"lib.res.on.exception.handling","kind":"clause","normative":true,"status":"triaged"}
+{"order":394,"section":"18","title":"Language support library","anchor":"lib.language.support","kind":"clause","normative":true,"status":"triaged"}
+{"order":395,"section":"18.1","title":"Types","anchor":"lib.support.types","kind":"clause","normative":true,"status":"triaged"}
+{"order":396,"section":"18.2","title":"Implementation properties","anchor":"lib.support.limits","kind":"clause","normative":true,"status":"triaged"}
+{"order":397,"section":"18.2.1","title":"Numeric limits","anchor":"lib.limits","kind":"clause","normative":true,"status":"triaged"}
+{"order":398,"section":"18.2.1.1","title":"Class template numeric_limits","anchor":"lib.numeric.limits","kind":"clause","normative":true,"status":"triaged"}
 {"order":399,"section":"18.2.1.2","title":"numeric_limits members","anchor":"lib.numeric.limits.members","kind":"clause","normative":true,"status":"untriaged"}
 {"order":400,"section":"18.2.1.3","title":"Type float_round_style","anchor":"lib.round.style","kind":"clause","normative":true,"status":"untriaged"}
 {"order":401,"section":"18.2.1.4","title":"Type float_denorm_style","anchor":"lib.denorm.style","kind":"clause","normative":true,"status":"untriaged"}
