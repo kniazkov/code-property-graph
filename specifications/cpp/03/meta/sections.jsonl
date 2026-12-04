@@ -402,11 +402,11 @@
 {"order":402,"section":"18.2.1.5","title":"numeric_limits specializations","anchor":"lib.numeric.special","kind":"clause","normative":true,"status":"triaged"}
 {"order":403,"section":"18.2.2","title":"C Library","anchor":"lib.c.limits","kind":"clause","normative":true,"status":"triaged"}
 {"order":404,"section":"18.3","title":"Start and termination","anchor":"lib.support.start.term","kind":"clause","normative":true,"status":"triaged"}
-{"order":405,"section":"18.4","title":"Dynamic memory management","anchor":"lib.support.dynamic","kind":"clause","normative":true,"status":"untriaged"}
-{"order":406,"section":"18.4.1","title":"Storage allocation and deallocation","anchor":"lib.new.delete","kind":"clause","normative":true,"status":"untriaged"}
-{"order":407,"section":"18.4.1.1","title":"Single-object forms","anchor":"lib.new.delete.single","kind":"clause","normative":true,"status":"untriaged"}
-{"order":408,"section":"18.4.1.2","title":"Array forms","anchor":"lib.new.delete.array","kind":"clause","normative":true,"status":"untriaged"}
-{"order":409,"section":"18.4.1.3","title":"Placement forms","anchor":"lib.new.delete.placement","kind":"clause","normative":true,"status":"untriaged"}
+{"order":405,"section":"18.4","title":"Dynamic memory management","anchor":"lib.support.dynamic","kind":"clause","normative":true,"status":"triaged"}
+{"order":406,"section":"18.4.1","title":"Storage allocation and deallocation","anchor":"lib.new.delete","kind":"clause","normative":true,"status":"triaged"}
+{"order":407,"section":"18.4.1.1","title":"Single-object forms","anchor":"lib.new.delete.single","kind":"clause","normative":true,"status":"triaged"}
+{"order":408,"section":"18.4.1.2","title":"Array forms","anchor":"lib.new.delete.array","kind":"clause","normative":true,"status":"triaged"}
+{"order":409,"section":"18.4.1.3","title":"Placement forms","anchor":"lib.new.delete.placement","kind":"clause","normative":true,"status":"triaged"}
 {"order":410,"section":"18.4.2","title":"Storage allocation errors","anchor":"lib.alloc.errors","kind":"clause","normative":true,"status":"untriaged"}
 {"order":411,"section":"18.4.2.1","title":"Class bad_alloc","anchor":"lib.bad.alloc","kind":"clause","normative":true,"status":"untriaged"}
 {"order":412,"section":"18.4.2.2","title":"Type new_handler","anchor":"lib.new.handler","kind":"clause","normative":true,"status":"untriaged"}
