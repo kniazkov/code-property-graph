@@ -521,11 +521,11 @@
 {"order":521,"section":"21.3.7.6","title":"operator<=","anchor":"lib.string::op<=","kind":"clause","normative":true,"status":"triaged"}
 {"order":522,"section":"21.3.7.7","title":"operator>=","anchor":"lib.string::op>=","kind":"clause","normative":true,"status":"triaged"}
 {"order":523,"section":"21.3.7.8","title":"swap","anchor":"lib.string.special","kind":"clause","normative":true,"status":"triaged"}
-{"order":524,"section":"21.3.7.9","title":"Inserters and extractors","anchor":"lib.string.io","kind":"clause","normative":true,"status":"in-progress"}
-{"order":525,"section":"21.4","title":"Null-terminated sequence utilities","anchor":"lib.c.strings","kind":"clause","normative":true,"status":"untriaged"}
-{"order":526,"section":"22","title":"Localization library","anchor":"lib.localization","kind":"clause","normative":true,"status":"untriaged"}
-{"order":527,"section":"22.1","title":"Locales","anchor":"lib.locales","kind":"clause","normative":true,"status":"untriaged"}
-{"order":528,"section":"22.1.1","title":"Class locale","anchor":"lib.locale","kind":"clause","normative":true,"status":"untriaged"}
+{"order":524,"section":"21.3.7.9","title":"Inserters and extractors","anchor":"lib.string.io","kind":"clause","normative":true,"status":"triaged"}
+{"order":525,"section":"21.4","title":"Null-terminated sequence utilities","anchor":"lib.c.strings","kind":"clause","normative":true,"status":"triaged"}
+{"order":526,"section":"22","title":"Localization library","anchor":"lib.localization","kind":"clause","normative":true,"status":"triaged"}
+{"order":527,"section":"22.1","title":"Locales","anchor":"lib.locales","kind":"clause","normative":true,"status":"triaged"}
+{"order":528,"section":"22.1.1","title":"Class locale","anchor":"lib.locale","kind":"clause","normative":true,"status":"in-progress"}
 {"order":529,"section":"22.1.1.1","title":"locale types","anchor":"lib.locale.types","kind":"clause","normative":true,"status":"untriaged"}
 {"order":530,"section":"22.1.1.1.1","title":"Type locale::category","anchor":"lib.locale.category","kind":"clause","normative":true,"status":"untriaged"}
 {"order":531,"section":"22.1.1.1.2","title":"Class locale::facet","anchor":"lib.locale.facet","kind":"clause","normative":true,"status":"untriaged"}
