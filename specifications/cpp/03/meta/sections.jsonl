@@ -496,11 +496,11 @@
 {"order":496,"section":"21.3.4","title":"basic_string element access","anchor":"lib.string.access","kind":"clause","normative":true,"status":"triaged"}
 {"order":497,"section":"21.3.5","title":"basic_string modifiers","anchor":"lib.string.modifiers","kind":"clause","normative":true,"status":"untriaged"}
 {"order":498,"section":"21.3.5.1","title":"basic_string::operator+=","anchor":"lib.string::op+=","kind":"clause","normative":true,"status":"triaged"}
-{"order":499,"section":"21.3.5.2","title":"basic_string::append","anchor":"lib.string::append","kind":"clause","normative":true,"status":"in-progress"}
-{"order":500,"section":"21.3.5.3","title":"basic_string::assign","anchor":"lib.string::assign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":501,"section":"21.3.5.4","title":"basic_string::insert","anchor":"lib.string::insert","kind":"clause","normative":true,"status":"untriaged"}
-{"order":502,"section":"21.3.5.5","title":"basic_string::erase","anchor":"lib.string::erase","kind":"clause","normative":true,"status":"untriaged"}
-{"order":503,"section":"21.3.5.6","title":"basic_string::replace","anchor":"lib.string::replace","kind":"clause","normative":true,"status":"untriaged"}
+{"order":499,"section":"21.3.5.2","title":"basic_string::append","anchor":"lib.string::append","kind":"clause","normative":true,"status":"triaged"}
+{"order":500,"section":"21.3.5.3","title":"basic_string::assign","anchor":"lib.string::assign","kind":"clause","normative":true,"status":"triaged"}
+{"order":501,"section":"21.3.5.4","title":"basic_string::insert","anchor":"lib.string::insert","kind":"clause","normative":true,"status":"triaged"}
+{"order":502,"section":"21.3.5.5","title":"basic_string::erase","anchor":"lib.string::erase","kind":"clause","normative":true,"status":"triaged"}
+{"order":503,"section":"21.3.5.6","title":"basic_string::replace","anchor":"lib.string::replace","kind":"clause","normative":true,"status":"in-progress"}
 {"order":504,"section":"21.3.5.7","title":"basic_string::copy","anchor":"lib.string::copy","kind":"clause","normative":true,"status":"untriaged"}
 {"order":505,"section":"21.3.5.8","title":"basic_string::swap","anchor":"lib.string::swap","kind":"clause","normative":true,"status":"untriaged"}
 {"order":506,"section":"21.3.6","title":"basic_string string operations","anchor":"lib.string.ops","kind":"clause","normative":true,"status":"untriaged"}
