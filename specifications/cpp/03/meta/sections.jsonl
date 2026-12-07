@@ -467,16 +467,16 @@
 {"order":467,"section":"20.3.8","title":"Adaptors for pointers to members","anchor":"lib.member.pointer.adaptors","kind":"clause","normative":true,"status":"triaged"}
 {"order":468,"section":"20.4","title":"Memory","anchor":"lib.memory","kind":"clause","normative":true,"status":"untriaged"}
 {"order":469,"section":"20.4.1","title":"The default allocator","anchor":"lib.default.allocator","kind":"clause","normative":true,"status":"untriaged"}
-{"order":470,"section":"20.4.1.1","title":"allocator members","anchor":"lib.allocator.members","kind":"clause","normative":true,"status":"in-progress"}
-{"order":471,"section":"20.4.1.2","title":"allocator globals","anchor":"lib.allocator.globals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":472,"section":"20.4.2","title":"Raw storage iterator","anchor":"lib.storage.iterator","kind":"clause","normative":true,"status":"untriaged"}
-{"order":473,"section":"20.4.3","title":"Temporary buffers","anchor":"lib.temporary.buffer","kind":"clause","normative":true,"status":"untriaged"}
-{"order":474,"section":"20.4.4","title":"Specialized algorithms","anchor":"lib.specialized.algorithms","kind":"clause","normative":true,"status":"untriaged"}
-{"order":475,"section":"20.4.4.1","title":"uninitialized_copy","anchor":"lib.uninitialized.copy","kind":"clause","normative":true,"status":"untriaged"}
-{"order":476,"section":"20.4.4.2","title":"uninitialized_fill","anchor":"lib.uninitialized.fill","kind":"clause","normative":true,"status":"untriaged"}
-{"order":477,"section":"20.4.4.3","title":"uninitialized_fill_n","anchor":"lib.uninitialized.fill.n","kind":"clause","normative":true,"status":"untriaged"}
-{"order":478,"section":"20.4.5","title":"Class template auto_ptr","anchor":"lib.auto.ptr","kind":"clause","normative":true,"status":"untriaged"}
-{"order":479,"section":"20.4.5.1","title":"auto_ptr constructors","anchor":"lib.auto.ptr.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":470,"section":"20.4.1.1","title":"allocator members","anchor":"lib.allocator.members","kind":"clause","normative":true,"status":"triaged"}
+{"order":471,"section":"20.4.1.2","title":"allocator globals","anchor":"lib.allocator.globals","kind":"clause","normative":true,"status":"triaged"}
+{"order":472,"section":"20.4.2","title":"Raw storage iterator","anchor":"lib.storage.iterator","kind":"clause","normative":true,"status":"triaged"}
+{"order":473,"section":"20.4.3","title":"Temporary buffers","anchor":"lib.temporary.buffer","kind":"clause","normative":true,"status":"triaged"}
+{"order":474,"section":"20.4.4","title":"Specialized algorithms","anchor":"lib.specialized.algorithms","kind":"clause","normative":true,"status":"triaged"}
+{"order":475,"section":"20.4.4.1","title":"uninitialized_copy","anchor":"lib.uninitialized.copy","kind":"clause","normative":true,"status":"triaged"}
+{"order":476,"section":"20.4.4.2","title":"uninitialized_fill","anchor":"lib.uninitialized.fill","kind":"clause","normative":true,"status":"triaged"}
+{"order":477,"section":"20.4.4.3","title":"uninitialized_fill_n","anchor":"lib.uninitialized.fill.n","kind":"clause","normative":true,"status":"triaged"}
+{"order":478,"section":"20.4.5","title":"Class template auto_ptr","anchor":"lib.auto.ptr","kind":"clause","normative":true,"status":"triaged"}
+{"order":479,"section":"20.4.5.1","title":"auto_ptr constructors","anchor":"lib.auto.ptr.cons","kind":"clause","normative":true,"status":"in-progress"}
 {"order":480,"section":"20.4.5.2","title":"auto_ptr members","anchor":"lib.auto.ptr.members","kind":"clause","normative":true,"status":"untriaged"}
 {"order":481,"section":"20.4.5.3","title":"auto_ptr conversions","anchor":"lib.auto.ptr.conv","kind":"clause","normative":true,"status":"untriaged"}
 {"order":482,"section":"20.4.6","title":"C Library","anchor":"lib.c.malloc","kind":"clause","normative":true,"status":"untriaged"}
