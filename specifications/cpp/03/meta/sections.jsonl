@@ -598,13 +598,13 @@
 {"order":598,"section":"22.2.8","title":"Program-defined facets","anchor":"lib.facets.examples","kind":"clause","normative":true,"status":"triaged"}
 {"order":599,"section":"22.3","title":"C Library Locales","anchor":"lib.c.locales","kind":"clause","normative":true,"status":"triaged"}
 {"order":600,"section":"23","title":"Containers library","anchor":"lib.containers","kind":"clause","normative":true,"status":"triaged"}
-{"order":601,"section":"23.1","title":"Container requirements","anchor":"lib.container.requirements","kind":"clause","normative":true,"status":"in-progress"}
-{"order":602,"section":"23.1.1","title":"Sequences","anchor":"lib.sequence.reqmts","kind":"clause","normative":true,"status":"untriaged"}
-{"order":603,"section":"23.1.2","title":"Associative containers","anchor":"lib.associative.reqmts","kind":"clause","normative":true,"status":"untriaged"}
-{"order":604,"section":"23.2","title":"Sequences","anchor":"lib.sequences","kind":"clause","normative":true,"status":"untriaged"}
-{"order":605,"section":"23.2.1","title":"Class template deque","anchor":"lib.deque","kind":"clause","normative":true,"status":"untriaged"}
-{"order":606,"section":"23.2.1.1","title":"deque constructors, copy, and assignment","anchor":"lib.deque.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":607,"section":"23.2.1.2","title":"deque capacity","anchor":"lib.deque.capacity","kind":"clause","normative":true,"status":"untriaged"}
+{"order":601,"section":"23.1","title":"Container requirements","anchor":"lib.container.requirements","kind":"clause","normative":true,"status":"triaged"}
+{"order":602,"section":"23.1.1","title":"Sequences","anchor":"lib.sequence.reqmts","kind":"clause","normative":true,"status":"triaged"}
+{"order":603,"section":"23.1.2","title":"Associative containers","anchor":"lib.associative.reqmts","kind":"clause","normative":true,"status":"triaged"}
+{"order":604,"section":"23.2","title":"Sequences","anchor":"lib.sequences","kind":"clause","normative":true,"status":"triaged"}
+{"order":605,"section":"23.2.1","title":"Class template deque","anchor":"lib.deque","kind":"clause","normative":true,"status":"triaged"}
+{"order":606,"section":"23.2.1.1","title":"deque constructors, copy, and assignment","anchor":"lib.deque.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":607,"section":"23.2.1.2","title":"deque capacity","anchor":"lib.deque.capacity","kind":"clause","normative":true,"status":"in-progress"}
 {"order":608,"section":"23.2.1.3","title":"deque modifiers","anchor":"lib.deque.modifiers","kind":"clause","normative":true,"status":"untriaged"}
 {"order":609,"section":"23.2.1.4","title":"deque specialized algorithms","anchor":"lib.deque.special","kind":"clause","normative":true,"status":"untriaged"}
 {"order":610,"section":"23.2.2","title":"Class template list","anchor":"lib.list","kind":"clause","normative":true,"status":"untriaged"}
