@@ -484,13 +484,13 @@
 {"order":484,"section":"21","title":"Strings library","anchor":"lib.strings","kind":"clause","normative":true,"status":"triaged"}
 {"order":485,"section":"21.1","title":"Character traits","anchor":"lib.char.traits","kind":"clause","normative":true,"status":"triaged"}
 {"order":486,"section":"21.1.1","title":"Character traits requirements","anchor":"lib.char.traits.require","kind":"clause","normative":true,"status":"triaged"}
-{"order":487,"section":"21.1.2","title":"traits typedefs","anchor":"lib.char.traits.typedefs","kind":"clause","normative":true,"status":"in-progress"}
-{"order":488,"section":"21.1.3","title":"char_traits specializations","anchor":"lib.char.traits.specializations","kind":"clause","normative":true,"status":"untriaged"}
-{"order":489,"section":"21.1.3.1","title":"struct char_traits<char>","anchor":"lib.char.traits.specializations.char","kind":"clause","normative":true,"status":"untriaged"}
-{"order":490,"section":"21.1.3.2","title":"struct char_traits<wchar_t>","anchor":"lib.char.traits.specializations.wchar.t","kind":"clause","normative":true,"status":"untriaged"}
-{"order":491,"section":"21.2","title":"String classes","anchor":"lib.string.classes","kind":"clause","normative":true,"status":"untriaged"}
-{"order":492,"section":"21.3","title":"Class template basic_string","anchor":"lib.basic.string","kind":"clause","normative":true,"status":"untriaged"}
-{"order":493,"section":"21.3.1","title":"basic_string constructors","anchor":"lib.string.cons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":487,"section":"21.1.2","title":"traits typedefs","anchor":"lib.char.traits.typedefs","kind":"clause","normative":true,"status":"triaged"}
+{"order":488,"section":"21.1.3","title":"char_traits specializations","anchor":"lib.char.traits.specializations","kind":"clause","normative":true,"status":"triaged"}
+{"order":489,"section":"21.1.3.1","title":"struct char_traits<char>","anchor":"lib.char.traits.specializations.char","kind":"clause","normative":true,"status":"triaged"}
+{"order":490,"section":"21.1.3.2","title":"struct char_traits<wchar_t>","anchor":"lib.char.traits.specializations.wchar.t","kind":"clause","normative":true,"status":"triaged"}
+{"order":491,"section":"21.2","title":"String classes","anchor":"lib.string.classes","kind":"clause","normative":true,"status":"triaged"}
+{"order":492,"section":"21.3","title":"Class template basic_string","anchor":"lib.basic.string","kind":"clause","normative":true,"status":"triaged"}
+{"order":493,"section":"21.3.1","title":"basic_string constructors","anchor":"lib.string.cons","kind":"clause","normative":true,"status":"in-progress"}
 {"order":494,"section":"21.3.2","title":"basic_string iterator support","anchor":"lib.string.iterators","kind":"clause","normative":true,"status":"untriaged"}
 {"order":495,"section":"21.3.3","title":"basic_string capacity","anchor":"lib.string.capacity","kind":"clause","normative":true,"status":"untriaged"}
 {"order":496,"section":"21.3.4","title":"basic_string element access","anchor":"lib.string.access","kind":"clause","normative":true,"status":"untriaged"}
