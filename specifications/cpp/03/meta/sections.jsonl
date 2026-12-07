@@ -455,19 +455,19 @@
 {"order":455,"section":"20.3","title":"Function objects","anchor":"lib.function.objects","kind":"clause","normative":true,"status":"triaged"}
 {"order":456,"section":"20.3.1","title":"Base","anchor":"lib.base","kind":"clause","normative":true,"status":"triaged"}
 {"order":457,"section":"20.3.2","title":"Arithmetic operations","anchor":"lib.arithmetic.operations","kind":"clause","normative":true,"status":"triaged"}
-{"order":458,"section":"20.3.3","title":"Comparisons","anchor":"lib.comparisons","kind":"clause","normative":true,"status":"in-progress"}
-{"order":459,"section":"20.3.4","title":"Logical operations","anchor":"lib.logical.operations","kind":"clause","normative":true,"status":"untriaged"}
-{"order":460,"section":"20.3.5","title":"Negators","anchor":"lib.negators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":461,"section":"20.3.6","title":"Binders","anchor":"lib.binders","kind":"clause","normative":true,"status":"untriaged"}
-{"order":462,"section":"20.3.6.1","title":"Class template binder1st","anchor":"lib.binder.1st","kind":"clause","normative":true,"status":"untriaged"}
-{"order":463,"section":"20.3.6.2","title":"bind1st","anchor":"lib.bind.1st","kind":"clause","normative":true,"status":"untriaged"}
-{"order":464,"section":"20.3.6.3","title":"Class template binder2nd","anchor":"lib.binder.2nd","kind":"clause","normative":true,"status":"untriaged"}
-{"order":465,"section":"20.3.6.4","title":"bind2nd","anchor":"lib.bind.2nd","kind":"clause","normative":true,"status":"untriaged"}
-{"order":466,"section":"20.3.7","title":"Adaptors for pointers to functions","anchor":"lib.function.pointer.adaptors","kind":"clause","normative":true,"status":"untriaged"}
-{"order":467,"section":"20.3.8","title":"Adaptors for pointers to members","anchor":"lib.member.pointer.adaptors","kind":"clause","normative":true,"status":"untriaged"}
+{"order":458,"section":"20.3.3","title":"Comparisons","anchor":"lib.comparisons","kind":"clause","normative":true,"status":"triaged"}
+{"order":459,"section":"20.3.4","title":"Logical operations","anchor":"lib.logical.operations","kind":"clause","normative":true,"status":"triaged"}
+{"order":460,"section":"20.3.5","title":"Negators","anchor":"lib.negators","kind":"clause","normative":true,"status":"triaged"}
+{"order":461,"section":"20.3.6","title":"Binders","anchor":"lib.binders","kind":"clause","normative":true,"status":"triaged"}
+{"order":462,"section":"20.3.6.1","title":"Class template binder1st","anchor":"lib.binder.1st","kind":"clause","normative":true,"status":"triaged"}
+{"order":463,"section":"20.3.6.2","title":"bind1st","anchor":"lib.bind.1st","kind":"clause","normative":true,"status":"triaged"}
+{"order":464,"section":"20.3.6.3","title":"Class template binder2nd","anchor":"lib.binder.2nd","kind":"clause","normative":true,"status":"triaged"}
+{"order":465,"section":"20.3.6.4","title":"bind2nd","anchor":"lib.bind.2nd","kind":"clause","normative":true,"status":"triaged"}
+{"order":466,"section":"20.3.7","title":"Adaptors for pointers to functions","anchor":"lib.function.pointer.adaptors","kind":"clause","normative":true,"status":"triaged"}
+{"order":467,"section":"20.3.8","title":"Adaptors for pointers to members","anchor":"lib.member.pointer.adaptors","kind":"clause","normative":true,"status":"triaged"}
 {"order":468,"section":"20.4","title":"Memory","anchor":"lib.memory","kind":"clause","normative":true,"status":"untriaged"}
 {"order":469,"section":"20.4.1","title":"The default allocator","anchor":"lib.default.allocator","kind":"clause","normative":true,"status":"untriaged"}
-{"order":470,"section":"20.4.1.1","title":"allocator members","anchor":"lib.allocator.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":470,"section":"20.4.1.1","title":"allocator members","anchor":"lib.allocator.members","kind":"clause","normative":true,"status":"in-progress"}
 {"order":471,"section":"20.4.1.2","title":"allocator globals","anchor":"lib.allocator.globals","kind":"clause","normative":true,"status":"untriaged"}
 {"order":472,"section":"20.4.2","title":"Raw storage iterator","anchor":"lib.storage.iterator","kind":"clause","normative":true,"status":"untriaged"}
 {"order":473,"section":"20.4.3","title":"Temporary buffers","anchor":"lib.temporary.buffer","kind":"clause","normative":true,"status":"untriaged"}
