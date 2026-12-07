@@ -449,13 +449,13 @@
 {"order":449,"section":"20.1.4","title":"Swapping","anchor":"lib.swappable","kind":"clause","normative":true,"status":"triaged"}
 {"order":450,"section":"20.1.5","title":"Default construction","anchor":"lib.default.con.req","kind":"clause","normative":true,"status":"triaged"}
 {"order":451,"section":"20.1.6","title":"Allocator requirements","anchor":"lib.allocator.requirements","kind":"clause","normative":true,"status":"triaged"}
-{"order":452,"section":"20.2","title":"Utility components","anchor":"lib.utility","kind":"clause","normative":true,"status":"untriaged"}
-{"order":453,"section":"20.2.1","title":"Operators","anchor":"lib.operators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":454,"section":"20.2.2","title":"Pairs","anchor":"lib.pairs","kind":"clause","normative":true,"status":"untriaged"}
-{"order":455,"section":"20.3","title":"Function objects","anchor":"lib.function.objects","kind":"clause","normative":true,"status":"untriaged"}
-{"order":456,"section":"20.3.1","title":"Base","anchor":"lib.base","kind":"clause","normative":true,"status":"untriaged"}
-{"order":457,"section":"20.3.2","title":"Arithmetic operations","anchor":"lib.arithmetic.operations","kind":"clause","normative":true,"status":"untriaged"}
-{"order":458,"section":"20.3.3","title":"Comparisons","anchor":"lib.comparisons","kind":"clause","normative":true,"status":"untriaged"}
+{"order":452,"section":"20.2","title":"Utility components","anchor":"lib.utility","kind":"clause","normative":true,"status":"triaged"}
+{"order":453,"section":"20.2.1","title":"Operators","anchor":"lib.operators","kind":"clause","normative":true,"status":"triaged"}
+{"order":454,"section":"20.2.2","title":"Pairs","anchor":"lib.pairs","kind":"clause","normative":true,"status":"triaged"}
+{"order":455,"section":"20.3","title":"Function objects","anchor":"lib.function.objects","kind":"clause","normative":true,"status":"triaged"}
+{"order":456,"section":"20.3.1","title":"Base","anchor":"lib.base","kind":"clause","normative":true,"status":"triaged"}
+{"order":457,"section":"20.3.2","title":"Arithmetic operations","anchor":"lib.arithmetic.operations","kind":"clause","normative":true,"status":"triaged"}
+{"order":458,"section":"20.3.3","title":"Comparisons","anchor":"lib.comparisons","kind":"clause","normative":true,"status":"in-progress"}
 {"order":459,"section":"20.3.4","title":"Logical operations","anchor":"lib.logical.operations","kind":"clause","normative":true,"status":"untriaged"}
 {"order":460,"section":"20.3.5","title":"Negators","anchor":"lib.negators","kind":"clause","normative":true,"status":"untriaged"}
 {"order":461,"section":"20.3.6","title":"Binders","anchor":"lib.binders","kind":"clause","normative":true,"status":"untriaged"}
