@@ -573,22 +573,22 @@
 {"order":573,"section":"22.2.5","title":"The time category","anchor":"lib.category.time","kind":"clause","normative":true,"status":"triaged"}
 {"order":574,"section":"22.2.5.1","title":"Class template time_get","anchor":"lib.locale.time.get","kind":"clause","normative":true,"status":"triaged"}
 {"order":575,"section":"22.2.5.1.1","title":"time_get members","anchor":"lib.locale.time.get.members","kind":"clause","normative":true,"status":"triaged"}
-{"order":576,"section":"22.2.5.1.2","title":"time_get virtual functions","anchor":"lib.locale.time.get.virtuals","kind":"clause","normative":true,"status":"in-progress"}
-{"order":577,"section":"22.2.5.2","title":"Class template time_get_byname","anchor":"lib.locale.time.get.byname","kind":"clause","normative":true,"status":"untriaged"}
-{"order":578,"section":"22.2.5.3","title":"Class template time_put","anchor":"lib.locale.time.put","kind":"clause","normative":true,"status":"untriaged"}
-{"order":579,"section":"22.2.5.3.1","title":"time_put members","anchor":"lib.locale.time.put.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":580,"section":"22.2.5.3.2","title":"time_put virtual functions","anchor":"lib.locale.time.put.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":581,"section":"22.2.5.4","title":"Class template time_put_byname","anchor":"lib.locale.time.put.byname","kind":"clause","normative":true,"status":"untriaged"}
-{"order":582,"section":"22.2.6","title":"The monetary category","anchor":"lib.category.monetary","kind":"clause","normative":true,"status":"untriaged"}
-{"order":583,"section":"22.2.6.1","title":"Class template money_get","anchor":"lib.locale.money.get","kind":"clause","normative":true,"status":"untriaged"}
-{"order":584,"section":"22.2.6.1.1","title":"money_get members","anchor":"lib.locale.money.get.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":585,"section":"22.2.6.1.2","title":"money_get virtual functions","anchor":"lib.locale.money.get.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":586,"section":"22.2.6.2","title":"Class template money_put","anchor":"lib.locale.money.put","kind":"clause","normative":true,"status":"untriaged"}
-{"order":587,"section":"22.2.6.2.1","title":"money_put members","anchor":"lib.locale.money.put.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":588,"section":"22.2.6.2.2","title":"money_put virtual functions","anchor":"lib.locale.money.put.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":589,"section":"22.2.6.3","title":"Class template moneypunct","anchor":"lib.locale.moneypunct","kind":"clause","normative":true,"status":"untriaged"}
-{"order":590,"section":"22.2.6.3.1","title":"moneypunct members","anchor":"lib.locale.moneypunct.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":591,"section":"22.2.6.3.2","title":"moneypunct virtual functions","anchor":"lib.locale.moneypunct.virtuals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":576,"section":"22.2.5.1.2","title":"time_get virtual functions","anchor":"lib.locale.time.get.virtuals","kind":"clause","normative":true,"status":"triaged"}
+{"order":577,"section":"22.2.5.2","title":"Class template time_get_byname","anchor":"lib.locale.time.get.byname","kind":"clause","normative":true,"status":"triaged"}
+{"order":578,"section":"22.2.5.3","title":"Class template time_put","anchor":"lib.locale.time.put","kind":"clause","normative":true,"status":"triaged"}
+{"order":579,"section":"22.2.5.3.1","title":"time_put members","anchor":"lib.locale.time.put.members","kind":"clause","normative":true,"status":"triaged"}
+{"order":580,"section":"22.2.5.3.2","title":"time_put virtual functions","anchor":"lib.locale.time.put.virtuals","kind":"clause","normative":true,"status":"triaged"}
+{"order":581,"section":"22.2.5.4","title":"Class template time_put_byname","anchor":"lib.locale.time.put.byname","kind":"clause","normative":true,"status":"triaged"}
+{"order":582,"section":"22.2.6","title":"The monetary category","anchor":"lib.category.monetary","kind":"clause","normative":true,"status":"triaged"}
+{"order":583,"section":"22.2.6.1","title":"Class template money_get","anchor":"lib.locale.money.get","kind":"clause","normative":true,"status":"triaged"}
+{"order":584,"section":"22.2.6.1.1","title":"money_get members","anchor":"lib.locale.money.get.members","kind":"clause","normative":true,"status":"triaged"}
+{"order":585,"section":"22.2.6.1.2","title":"money_get virtual functions","anchor":"lib.locale.money.get.virtuals","kind":"clause","normative":true,"status":"triaged"}
+{"order":586,"section":"22.2.6.2","title":"Class template money_put","anchor":"lib.locale.money.put","kind":"clause","normative":true,"status":"triaged"}
+{"order":587,"section":"22.2.6.2.1","title":"money_put members","anchor":"lib.locale.money.put.members","kind":"clause","normative":true,"status":"triaged"}
+{"order":588,"section":"22.2.6.2.2","title":"money_put virtual functions","anchor":"lib.locale.money.put.virtuals","kind":"clause","normative":true,"status":"triaged"}
+{"order":589,"section":"22.2.6.3","title":"Class template moneypunct","anchor":"lib.locale.moneypunct","kind":"clause","normative":true,"status":"triaged"}
+{"order":590,"section":"22.2.6.3.1","title":"moneypunct members","anchor":"lib.locale.moneypunct.members","kind":"clause","normative":true,"status":"triaged"}
+{"order":591,"section":"22.2.6.3.2","title":"moneypunct virtual functions","anchor":"lib.locale.moneypunct.virtuals","kind":"clause","normative":true,"status":"in-progress"}
 {"order":592,"section":"22.2.6.4","title":"Class template moneypunct_byname","anchor":"lib.locale.moneypunct.byname","kind":"clause","normative":true,"status":"untriaged"}
 {"order":593,"section":"22.2.7","title":"The message retrieval category","anchor":"lib.category.messages","kind":"clause","normative":true,"status":"untriaged"}
 {"order":594,"section":"22.2.7.1","title":"Class template messages","anchor":"lib.locale.messages","kind":"clause","normative":true,"status":"untriaged"}
