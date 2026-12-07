@@ -621,26 +621,26 @@
 {"order":621,"section":"23.2.3.3","title":"Class template stack","anchor":"lib.stack","kind":"clause","normative":true,"status":"triaged"}
 {"order":622,"section":"23.2.4","title":"Class template vector","anchor":"lib.vector","kind":"clause","normative":true,"status":"triaged"}
 {"order":623,"section":"23.2.4.1","title":"vector constructors, copy, and assignment","anchor":"lib.vector.cons","kind":"clause","normative":true,"status":"triaged"}
-{"order":624,"section":"23.2.4.2","title":"vector capacity","anchor":"lib.vector.capacity","kind":"clause","normative":true,"status":"in-progress"}
-{"order":625,"section":"23.2.4.3","title":"vector modifiers","anchor":"lib.vector.modifiers","kind":"clause","normative":true,"status":"untriaged"}
-{"order":626,"section":"23.2.4.4","title":"vector specialized algorithms","anchor":"lib.vector.special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":627,"section":"23.2.5","title":"Class vector<bool>","anchor":"lib.vector.bool","kind":"clause","normative":true,"status":"untriaged"}
-{"order":628,"section":"23.3","title":"Associative containers","anchor":"lib.associative","kind":"clause","normative":true,"status":"untriaged"}
-{"order":629,"section":"23.3.1","title":"Class template map","anchor":"lib.map","kind":"clause","normative":true,"status":"untriaged"}
-{"order":630,"section":"23.3.1.1","title":"map constructors, copy, and assignment","anchor":"lib.map.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":631,"section":"23.3.1.2","title":"map element access","anchor":"lib.map.access","kind":"clause","normative":true,"status":"untriaged"}
-{"order":632,"section":"23.3.1.3","title":"map operations","anchor":"lib.map.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":633,"section":"23.3.1.4","title":"map specialized algorithms","anchor":"lib.map.special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":634,"section":"23.3.2","title":"Class template multimap","anchor":"lib.multimap","kind":"clause","normative":true,"status":"untriaged"}
-{"order":635,"section":"23.3.2.1","title":"multimap constructors","anchor":"lib.multimap.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":636,"section":"23.3.2.2","title":"multimap operations","anchor":"lib.multimap.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":637,"section":"23.3.2.3","title":"multimap specialized algorithms","anchor":"lib.multimap.special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":638,"section":"23.3.3","title":"Class template set","anchor":"lib.set","kind":"clause","normative":true,"status":"untriaged"}
-{"order":639,"section":"23.3.3.1","title":"set constructors, copy, and assignment","anchor":"lib.set.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":640,"section":"23.3.3.2","title":"set specialized algorithms","anchor":"lib.set.special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":641,"section":"23.3.4","title":"Class template multiset","anchor":"lib.multiset","kind":"clause","normative":true,"status":"untriaged"}
-{"order":642,"section":"23.3.4.1","title":"multiset constructors","anchor":"lib.multiset.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":643,"section":"23.3.4.2","title":"multiset specialized algorithms","anchor":"lib.multiset.special","kind":"clause","normative":true,"status":"untriaged"}
+{"order":624,"section":"23.2.4.2","title":"vector capacity","anchor":"lib.vector.capacity","kind":"clause","normative":true,"status":"triaged"}
+{"order":625,"section":"23.2.4.3","title":"vector modifiers","anchor":"lib.vector.modifiers","kind":"clause","normative":true,"status":"triaged"}
+{"order":626,"section":"23.2.4.4","title":"vector specialized algorithms","anchor":"lib.vector.special","kind":"clause","normative":true,"status":"triaged"}
+{"order":627,"section":"23.2.5","title":"Class vector<bool>","anchor":"lib.vector.bool","kind":"clause","normative":true,"status":"triaged"}
+{"order":628,"section":"23.3","title":"Associative containers","anchor":"lib.associative","kind":"clause","normative":true,"status":"triaged"}
+{"order":629,"section":"23.3.1","title":"Class template map","anchor":"lib.map","kind":"clause","normative":true,"status":"triaged"}
+{"order":630,"section":"23.3.1.1","title":"map constructors, copy, and assignment","anchor":"lib.map.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":631,"section":"23.3.1.2","title":"map element access","anchor":"lib.map.access","kind":"clause","normative":true,"status":"triaged"}
+{"order":632,"section":"23.3.1.3","title":"map operations","anchor":"lib.map.ops","kind":"clause","normative":true,"status":"triaged"}
+{"order":633,"section":"23.3.1.4","title":"map specialized algorithms","anchor":"lib.map.special","kind":"clause","normative":true,"status":"triaged"}
+{"order":634,"section":"23.3.2","title":"Class template multimap","anchor":"lib.multimap","kind":"clause","normative":true,"status":"triaged"}
+{"order":635,"section":"23.3.2.1","title":"multimap constructors","anchor":"lib.multimap.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":636,"section":"23.3.2.2","title":"multimap operations","anchor":"lib.multimap.ops","kind":"clause","normative":true,"status":"triaged"}
+{"order":637,"section":"23.3.2.3","title":"multimap specialized algorithms","anchor":"lib.multimap.special","kind":"clause","normative":true,"status":"triaged"}
+{"order":638,"section":"23.3.3","title":"Class template set","anchor":"lib.set","kind":"clause","normative":true,"status":"triaged"}
+{"order":639,"section":"23.3.3.1","title":"set constructors, copy, and assignment","anchor":"lib.set.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":640,"section":"23.3.3.2","title":"set specialized algorithms","anchor":"lib.set.special","kind":"clause","normative":true,"status":"triaged"}
+{"order":641,"section":"23.3.4","title":"Class template multiset","anchor":"lib.multiset","kind":"clause","normative":true,"status":"triaged"}
+{"order":642,"section":"23.3.4.1","title":"multiset constructors","anchor":"lib.multiset.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":643,"section":"23.3.4.2","title":"multiset specialized algorithms","anchor":"lib.multiset.special","kind":"clause","normative":true,"status":"in-progress"}
 {"order":644,"section":"23.3.5","title":"Class template bitset","anchor":"lib.template.bitset","kind":"clause","normative":true,"status":"untriaged"}
 {"order":645,"section":"23.3.5.1","title":"bitset constructors","anchor":"lib.bitset.cons","kind":"clause","normative":true,"status":"untriaged"}
 {"order":646,"section":"23.3.5.2","title":"bitset members","anchor":"lib.bitset.members","kind":"clause","normative":true,"status":"untriaged"}
