@@ -525,15 +525,15 @@
 {"order":525,"section":"21.4","title":"Null-terminated sequence utilities","anchor":"lib.c.strings","kind":"clause","normative":true,"status":"triaged"}
 {"order":526,"section":"22","title":"Localization library","anchor":"lib.localization","kind":"clause","normative":true,"status":"triaged"}
 {"order":527,"section":"22.1","title":"Locales","anchor":"lib.locales","kind":"clause","normative":true,"status":"triaged"}
-{"order":528,"section":"22.1.1","title":"Class locale","anchor":"lib.locale","kind":"clause","normative":true,"status":"in-progress"}
-{"order":529,"section":"22.1.1.1","title":"locale types","anchor":"lib.locale.types","kind":"clause","normative":true,"status":"untriaged"}
-{"order":530,"section":"22.1.1.1.1","title":"Type locale::category","anchor":"lib.locale.category","kind":"clause","normative":true,"status":"untriaged"}
-{"order":531,"section":"22.1.1.1.2","title":"Class locale::facet","anchor":"lib.locale.facet","kind":"clause","normative":true,"status":"untriaged"}
-{"order":532,"section":"22.1.1.1.3","title":"Class locale::id","anchor":"lib.locale.id","kind":"clause","normative":true,"status":"untriaged"}
-{"order":533,"section":"22.1.1.2","title":"locale constructors and destructor","anchor":"lib.locale.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":534,"section":"22.1.1.3","title":"locale members","anchor":"lib.locale.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":535,"section":"22.1.1.4","title":"locale operators","anchor":"lib.locale.operators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":536,"section":"22.1.1.5","title":"locale static members","anchor":"lib.locale.statics","kind":"clause","normative":true,"status":"untriaged"}
+{"order":528,"section":"22.1.1","title":"Class locale","anchor":"lib.locale","kind":"clause","normative":true,"status":"triaged"}
+{"order":529,"section":"22.1.1.1","title":"locale types","anchor":"lib.locale.types","kind":"clause","normative":true,"status":"triaged"}
+{"order":530,"section":"22.1.1.1.1","title":"Type locale::category","anchor":"lib.locale.category","kind":"clause","normative":true,"status":"triaged"}
+{"order":531,"section":"22.1.1.1.2","title":"Class locale::facet","anchor":"lib.locale.facet","kind":"clause","normative":true,"status":"triaged"}
+{"order":532,"section":"22.1.1.1.3","title":"Class locale::id","anchor":"lib.locale.id","kind":"clause","normative":true,"status":"triaged"}
+{"order":533,"section":"22.1.1.2","title":"locale constructors and destructor","anchor":"lib.locale.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":534,"section":"22.1.1.3","title":"locale members","anchor":"lib.locale.members","kind":"clause","normative":true,"status":"triaged"}
+{"order":535,"section":"22.1.1.4","title":"locale operators","anchor":"lib.locale.operators","kind":"clause","normative":true,"status":"triaged"}
+{"order":536,"section":"22.1.1.5","title":"locale static members","anchor":"lib.locale.statics","kind":"clause","normative":true,"status":"in-progress"}
 {"order":537,"section":"22.1.2","title":"locale globals","anchor":"lib.locale.global.templates","kind":"clause","normative":true,"status":"untriaged"}
 {"order":538,"section":"22.1.3","title":"Convenience interfaces","anchor":"lib.locale.convenience","kind":"clause","normative":true,"status":"untriaged"}
 {"order":539,"section":"22.1.3.1","title":"Character classification","anchor":"lib.classification","kind":"clause","normative":true,"status":"untriaged"}

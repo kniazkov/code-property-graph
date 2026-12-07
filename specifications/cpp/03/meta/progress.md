@@ -1,12 +1,12 @@
 # Progress
 
-- Last processed paragraph: **22.1.1/8**
-- Next paragraph: **22.1.1.1/1**
+- Last processed paragraph: **22.1.1.5/1**
+- Next paragraph: **22.1.1.5/2**
 - Total paragraph units: 3961
-- Units processed: 2381
-- Published statements: 2079
-- Units remaining: 1580
-- Manifest rows: 2381
+- Units processed: 2421
+- Published statements: 2117
+- Units remaining: 1540
+- Manifest rows: 2421
 - Clause 1: complete
 - Clause 2: complete
 - Clause 3: complete
@@ -86,7 +86,8 @@
   - 21.3.6.1, 21.3.6.2, 21.3.6.3, 21.3.6.4, 21.3.6.5, 21.3.6.6: triaged
   - 21.3.6.7, 21.3.6.8, 21.3.7, 21.3.7.1-21.3.7.8: triaged
   - 21.3.7.9, 21.4, 22, 22.1: triaged
-  - 22.1.1/1-8: in progress
+  - 22.1.1, 22.1.1.1, 22.1.1.1.1, 22.1.1.1.2, 22.1.1.1.3, 22.1.1.2, 22.1.1.3, 22.1.1.4: triaged
+  - 22.1.1.5/1: in progress
 
 Each step processes the next forty unprocessed paragraph-level units in document
 order.
