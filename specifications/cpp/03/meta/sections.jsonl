@@ -588,17 +588,17 @@
 {"order":588,"section":"22.2.6.2.2","title":"money_put virtual functions","anchor":"lib.locale.money.put.virtuals","kind":"clause","normative":true,"status":"triaged"}
 {"order":589,"section":"22.2.6.3","title":"Class template moneypunct","anchor":"lib.locale.moneypunct","kind":"clause","normative":true,"status":"triaged"}
 {"order":590,"section":"22.2.6.3.1","title":"moneypunct members","anchor":"lib.locale.moneypunct.members","kind":"clause","normative":true,"status":"triaged"}
-{"order":591,"section":"22.2.6.3.2","title":"moneypunct virtual functions","anchor":"lib.locale.moneypunct.virtuals","kind":"clause","normative":true,"status":"in-progress"}
-{"order":592,"section":"22.2.6.4","title":"Class template moneypunct_byname","anchor":"lib.locale.moneypunct.byname","kind":"clause","normative":true,"status":"untriaged"}
-{"order":593,"section":"22.2.7","title":"The message retrieval category","anchor":"lib.category.messages","kind":"clause","normative":true,"status":"untriaged"}
-{"order":594,"section":"22.2.7.1","title":"Class template messages","anchor":"lib.locale.messages","kind":"clause","normative":true,"status":"untriaged"}
-{"order":595,"section":"22.2.7.1.1","title":"messages members","anchor":"lib.locale.messages.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":596,"section":"22.2.7.1.2","title":"messages virtual functions","anchor":"lib.locale.messages.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":597,"section":"22.2.7.2","title":"Class template messages_byname","anchor":"lib.locale.messages.byname","kind":"clause","normative":true,"status":"untriaged"}
-{"order":598,"section":"22.2.8","title":"Program-defined facets","anchor":"lib.facets.examples","kind":"clause","normative":true,"status":"untriaged"}
-{"order":599,"section":"22.3","title":"C Library Locales","anchor":"lib.c.locales","kind":"clause","normative":true,"status":"untriaged"}
-{"order":600,"section":"23","title":"Containers library","anchor":"lib.containers","kind":"clause","normative":true,"status":"untriaged"}
-{"order":601,"section":"23.1","title":"Container requirements","anchor":"lib.container.requirements","kind":"clause","normative":true,"status":"untriaged"}
+{"order":591,"section":"22.2.6.3.2","title":"moneypunct virtual functions","anchor":"lib.locale.moneypunct.virtuals","kind":"clause","normative":true,"status":"triaged"}
+{"order":592,"section":"22.2.6.4","title":"Class template moneypunct_byname","anchor":"lib.locale.moneypunct.byname","kind":"clause","normative":true,"status":"triaged"}
+{"order":593,"section":"22.2.7","title":"The message retrieval category","anchor":"lib.category.messages","kind":"clause","normative":true,"status":"triaged"}
+{"order":594,"section":"22.2.7.1","title":"Class template messages","anchor":"lib.locale.messages","kind":"clause","normative":true,"status":"triaged"}
+{"order":595,"section":"22.2.7.1.1","title":"messages members","anchor":"lib.locale.messages.members","kind":"clause","normative":true,"status":"triaged"}
+{"order":596,"section":"22.2.7.1.2","title":"messages virtual functions","anchor":"lib.locale.messages.virtuals","kind":"clause","normative":true,"status":"triaged"}
+{"order":597,"section":"22.2.7.2","title":"Class template messages_byname","anchor":"lib.locale.messages.byname","kind":"clause","normative":true,"status":"triaged"}
+{"order":598,"section":"22.2.8","title":"Program-defined facets","anchor":"lib.facets.examples","kind":"clause","normative":true,"status":"triaged"}
+{"order":599,"section":"22.3","title":"C Library Locales","anchor":"lib.c.locales","kind":"clause","normative":true,"status":"triaged"}
+{"order":600,"section":"23","title":"Containers library","anchor":"lib.containers","kind":"clause","normative":true,"status":"triaged"}
+{"order":601,"section":"23.1","title":"Container requirements","anchor":"lib.container.requirements","kind":"clause","normative":true,"status":"in-progress"}
 {"order":602,"section":"23.1.1","title":"Sequences","anchor":"lib.sequence.reqmts","kind":"clause","normative":true,"status":"untriaged"}
 {"order":603,"section":"23.1.2","title":"Associative containers","anchor":"lib.associative.reqmts","kind":"clause","normative":true,"status":"untriaged"}
 {"order":604,"section":"23.2","title":"Sequences","anchor":"lib.sequences","kind":"clause","normative":true,"status":"untriaged"}
