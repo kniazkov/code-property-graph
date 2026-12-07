@@ -5,3 +5,7 @@ wg21-n1638-2004-04-11*
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Compiled test binaries
+*.exe
+a.out

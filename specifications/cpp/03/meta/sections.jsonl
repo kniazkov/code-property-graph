@@ -551,15 +551,15 @@
 {"order":551,"section":"22.2.1.3.4","title":"ctype<char> virtual functions","anchor":"lib.facet.ctype.char.virtuals","kind":"clause","normative":true,"status":"triaged"}
 {"order":552,"section":"22.2.1.4","title":"Class template codecvt","anchor":"lib.locale.codecvt","kind":"clause","normative":true,"status":"triaged"}
 {"order":553,"section":"22.2.1.4.1","title":"codecvt members","anchor":"lib.locale.codecvt.members","kind":"clause","normative":true,"status":"triaged"}
-{"order":554,"section":"22.2.1.4.2","title":"codecvt virtual functions","anchor":"lib.locale.codecvt.virtuals","kind":"clause","normative":true,"status":"in-progress"}
-{"order":555,"section":"22.2.1.5","title":"Class template codecvt_byname","anchor":"lib.locale.codecvt.byname","kind":"clause","normative":true,"status":"untriaged"}
-{"order":556,"section":"22.2.2","title":"The numeric category","anchor":"lib.category.numeric","kind":"clause","normative":true,"status":"untriaged"}
-{"order":557,"section":"22.2.2.1","title":"Class template num_get","anchor":"lib.locale.num.get","kind":"clause","normative":true,"status":"untriaged"}
-{"order":558,"section":"22.2.2.1.1","title":"num_get members","anchor":"lib.facet.num.get.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":559,"section":"22.2.2.1.2","title":"num_get virtual functions","anchor":"lib.facet.num.get.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":560,"section":"22.2.2.2","title":"Class template num_put","anchor":"lib.locale.nm.put","kind":"clause","normative":true,"status":"untriaged"}
-{"order":561,"section":"22.2.2.2.1","title":"num_put members","anchor":"lib.facet.num.put.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":562,"section":"22.2.2.2.2","title":"num_put virtual functions","anchor":"lib.facet.num.put.virtuals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":554,"section":"22.2.1.4.2","title":"codecvt virtual functions","anchor":"lib.locale.codecvt.virtuals","kind":"clause","normative":true,"status":"triaged"}
+{"order":555,"section":"22.2.1.5","title":"Class template codecvt_byname","anchor":"lib.locale.codecvt.byname","kind":"clause","normative":true,"status":"triaged"}
+{"order":556,"section":"22.2.2","title":"The numeric category","anchor":"lib.category.numeric","kind":"clause","normative":true,"status":"triaged"}
+{"order":557,"section":"22.2.2.1","title":"Class template num_get","anchor":"lib.locale.num.get","kind":"clause","normative":true,"status":"triaged"}
+{"order":558,"section":"22.2.2.1.1","title":"num_get members","anchor":"lib.facet.num.get.members","kind":"clause","normative":true,"status":"triaged"}
+{"order":559,"section":"22.2.2.1.2","title":"num_get virtual functions","anchor":"lib.facet.num.get.virtuals","kind":"clause","normative":true,"status":"triaged"}
+{"order":560,"section":"22.2.2.2","title":"Class template num_put","anchor":"lib.locale.nm.put","kind":"clause","normative":true,"status":"triaged"}
+{"order":561,"section":"22.2.2.2.1","title":"num_put members","anchor":"lib.facet.num.put.members","kind":"clause","normative":true,"status":"triaged"}
+{"order":562,"section":"22.2.2.2.2","title":"num_put virtual functions","anchor":"lib.facet.num.put.virtuals","kind":"clause","normative":true,"status":"in-progress"}
 {"order":563,"section":"22.2.3","title":"The numeric punctuation facet","anchor":"lib.facet.numpunct","kind":"clause","normative":true,"status":"untriaged"}
 {"order":564,"section":"22.2.3.1","title":"Class template numpunct","anchor":"lib.locale.numpunct","kind":"clause","normative":true,"status":"untriaged"}
 {"order":565,"section":"22.2.3.1.1","title":"numpunct members","anchor":"lib.facet.numpunct.members","kind":"clause","normative":true,"status":"untriaged"}
