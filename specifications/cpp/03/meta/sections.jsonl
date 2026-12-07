@@ -500,11 +500,11 @@
 {"order":500,"section":"21.3.5.3","title":"basic_string::assign","anchor":"lib.string::assign","kind":"clause","normative":true,"status":"triaged"}
 {"order":501,"section":"21.3.5.4","title":"basic_string::insert","anchor":"lib.string::insert","kind":"clause","normative":true,"status":"triaged"}
 {"order":502,"section":"21.3.5.5","title":"basic_string::erase","anchor":"lib.string::erase","kind":"clause","normative":true,"status":"triaged"}
-{"order":503,"section":"21.3.5.6","title":"basic_string::replace","anchor":"lib.string::replace","kind":"clause","normative":true,"status":"in-progress"}
-{"order":504,"section":"21.3.5.7","title":"basic_string::copy","anchor":"lib.string::copy","kind":"clause","normative":true,"status":"untriaged"}
-{"order":505,"section":"21.3.5.8","title":"basic_string::swap","anchor":"lib.string::swap","kind":"clause","normative":true,"status":"untriaged"}
-{"order":506,"section":"21.3.6","title":"basic_string string operations","anchor":"lib.string.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":507,"section":"21.3.6.1","title":"basic_string::find","anchor":"lib.string::find","kind":"clause","normative":true,"status":"untriaged"}
+{"order":503,"section":"21.3.5.6","title":"basic_string::replace","anchor":"lib.string::replace","kind":"clause","normative":true,"status":"triaged"}
+{"order":504,"section":"21.3.5.7","title":"basic_string::copy","anchor":"lib.string::copy","kind":"clause","normative":true,"status":"triaged"}
+{"order":505,"section":"21.3.5.8","title":"basic_string::swap","anchor":"lib.string::swap","kind":"clause","normative":true,"status":"triaged"}
+{"order":506,"section":"21.3.6","title":"basic_string string operations","anchor":"lib.string.ops","kind":"clause","normative":true,"status":"triaged"}
+{"order":507,"section":"21.3.6.1","title":"basic_string::find","anchor":"lib.string::find","kind":"clause","normative":true,"status":"in-progress"}
 {"order":508,"section":"21.3.6.2","title":"basic_string::rfind","anchor":"lib.string::rfind","kind":"clause","normative":true,"status":"untriaged"}
 {"order":509,"section":"21.3.6.3","title":"basic_string::find_first_of","anchor":"lib.string::find.first.of","kind":"clause","normative":true,"status":"untriaged"}
 {"order":510,"section":"21.3.6.4","title":"basic_string::find_last_of","anchor":"lib.string::find.last.of","kind":"clause","normative":true,"status":"untriaged"}
