@@ -559,21 +559,21 @@
 {"order":559,"section":"22.2.2.1.2","title":"num_get virtual functions","anchor":"lib.facet.num.get.virtuals","kind":"clause","normative":true,"status":"triaged"}
 {"order":560,"section":"22.2.2.2","title":"Class template num_put","anchor":"lib.locale.nm.put","kind":"clause","normative":true,"status":"triaged"}
 {"order":561,"section":"22.2.2.2.1","title":"num_put members","anchor":"lib.facet.num.put.members","kind":"clause","normative":true,"status":"triaged"}
-{"order":562,"section":"22.2.2.2.2","title":"num_put virtual functions","anchor":"lib.facet.num.put.virtuals","kind":"clause","normative":true,"status":"in-progress"}
-{"order":563,"section":"22.2.3","title":"The numeric punctuation facet","anchor":"lib.facet.numpunct","kind":"clause","normative":true,"status":"untriaged"}
-{"order":564,"section":"22.2.3.1","title":"Class template numpunct","anchor":"lib.locale.numpunct","kind":"clause","normative":true,"status":"untriaged"}
-{"order":565,"section":"22.2.3.1.1","title":"numpunct members","anchor":"lib.facet.numpunct.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":566,"section":"22.2.3.1.2","title":"numpunct virtual functions","anchor":"lib.facet.numpunct.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":567,"section":"22.2.3.2","title":"Class template numpunct_byname","anchor":"lib.locale.numpunct.byname","kind":"clause","normative":true,"status":"untriaged"}
-{"order":568,"section":"22.2.4","title":"The collate category","anchor":"lib.category.collate","kind":"clause","normative":true,"status":"untriaged"}
-{"order":569,"section":"22.2.4.1","title":"Class template collate","anchor":"lib.locale.collate","kind":"clause","normative":true,"status":"untriaged"}
-{"order":570,"section":"22.2.4.1.1","title":"collate members","anchor":"lib.locale.collate.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":571,"section":"22.2.4.1.2","title":"collate virtual functions","anchor":"lib.locale.collate.virtuals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":572,"section":"22.2.4.2","title":"Class template collate_byname","anchor":"lib.locale.collate.byname","kind":"clause","normative":true,"status":"untriaged"}
-{"order":573,"section":"22.2.5","title":"The time category","anchor":"lib.category.time","kind":"clause","normative":true,"status":"untriaged"}
-{"order":574,"section":"22.2.5.1","title":"Class template time_get","anchor":"lib.locale.time.get","kind":"clause","normative":true,"status":"untriaged"}
-{"order":575,"section":"22.2.5.1.1","title":"time_get members","anchor":"lib.locale.time.get.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":576,"section":"22.2.5.1.2","title":"time_get virtual functions","anchor":"lib.locale.time.get.virtuals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":562,"section":"22.2.2.2.2","title":"num_put virtual functions","anchor":"lib.facet.num.put.virtuals","kind":"clause","normative":true,"status":"triaged"}
+{"order":563,"section":"22.2.3","title":"The numeric punctuation facet","anchor":"lib.facet.numpunct","kind":"clause","normative":true,"status":"triaged"}
+{"order":564,"section":"22.2.3.1","title":"Class template numpunct","anchor":"lib.locale.numpunct","kind":"clause","normative":true,"status":"triaged"}
+{"order":565,"section":"22.2.3.1.1","title":"numpunct members","anchor":"lib.facet.numpunct.members","kind":"clause","normative":true,"status":"triaged"}
+{"order":566,"section":"22.2.3.1.2","title":"numpunct virtual functions","anchor":"lib.facet.numpunct.virtuals","kind":"clause","normative":true,"status":"triaged"}
+{"order":567,"section":"22.2.3.2","title":"Class template numpunct_byname","anchor":"lib.locale.numpunct.byname","kind":"clause","normative":true,"status":"triaged"}
+{"order":568,"section":"22.2.4","title":"The collate category","anchor":"lib.category.collate","kind":"clause","normative":true,"status":"triaged"}
+{"order":569,"section":"22.2.4.1","title":"Class template collate","anchor":"lib.locale.collate","kind":"clause","normative":true,"status":"triaged"}
+{"order":570,"section":"22.2.4.1.1","title":"collate members","anchor":"lib.locale.collate.members","kind":"clause","normative":true,"status":"triaged"}
+{"order":571,"section":"22.2.4.1.2","title":"collate virtual functions","anchor":"lib.locale.collate.virtuals","kind":"clause","normative":true,"status":"triaged"}
+{"order":572,"section":"22.2.4.2","title":"Class template collate_byname","anchor":"lib.locale.collate.byname","kind":"clause","normative":true,"status":"triaged"}
+{"order":573,"section":"22.2.5","title":"The time category","anchor":"lib.category.time","kind":"clause","normative":true,"status":"triaged"}
+{"order":574,"section":"22.2.5.1","title":"Class template time_get","anchor":"lib.locale.time.get","kind":"clause","normative":true,"status":"triaged"}
+{"order":575,"section":"22.2.5.1.1","title":"time_get members","anchor":"lib.locale.time.get.members","kind":"clause","normative":true,"status":"triaged"}
+{"order":576,"section":"22.2.5.1.2","title":"time_get virtual functions","anchor":"lib.locale.time.get.virtuals","kind":"clause","normative":true,"status":"in-progress"}
 {"order":577,"section":"22.2.5.2","title":"Class template time_get_byname","anchor":"lib.locale.time.get.byname","kind":"clause","normative":true,"status":"untriaged"}
 {"order":578,"section":"22.2.5.3","title":"Class template time_put","anchor":"lib.locale.time.put","kind":"clause","normative":true,"status":"untriaged"}
 {"order":579,"section":"22.2.5.3.1","title":"time_put members","anchor":"lib.locale.time.put.members","kind":"clause","normative":true,"status":"untriaged"}
