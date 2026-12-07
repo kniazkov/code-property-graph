@@ -533,16 +533,16 @@
 {"order":533,"section":"22.1.1.2","title":"locale constructors and destructor","anchor":"lib.locale.cons","kind":"clause","normative":true,"status":"triaged"}
 {"order":534,"section":"22.1.1.3","title":"locale members","anchor":"lib.locale.members","kind":"clause","normative":true,"status":"triaged"}
 {"order":535,"section":"22.1.1.4","title":"locale operators","anchor":"lib.locale.operators","kind":"clause","normative":true,"status":"triaged"}
-{"order":536,"section":"22.1.1.5","title":"locale static members","anchor":"lib.locale.statics","kind":"clause","normative":true,"status":"in-progress"}
-{"order":537,"section":"22.1.2","title":"locale globals","anchor":"lib.locale.global.templates","kind":"clause","normative":true,"status":"untriaged"}
-{"order":538,"section":"22.1.3","title":"Convenience interfaces","anchor":"lib.locale.convenience","kind":"clause","normative":true,"status":"untriaged"}
-{"order":539,"section":"22.1.3.1","title":"Character classification","anchor":"lib.classification","kind":"clause","normative":true,"status":"untriaged"}
-{"order":540,"section":"22.1.3.2","title":"Character conversions","anchor":"lib.conversions","kind":"clause","normative":true,"status":"untriaged"}
-{"order":541,"section":"22.2","title":"Standard locale categories","anchor":"lib.locale.categories","kind":"clause","normative":true,"status":"untriaged"}
-{"order":542,"section":"22.2.1","title":"The ctype category","anchor":"lib.category.ctype","kind":"clause","normative":true,"status":"untriaged"}
-{"order":543,"section":"22.2.1.1","title":"Class template ctype","anchor":"lib.locale.ctype","kind":"clause","normative":true,"status":"untriaged"}
-{"order":544,"section":"22.2.1.1.1","title":"ctype members","anchor":"lib.locale.ctype.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":545,"section":"22.2.1.1.2","title":"ctype virtual functions","anchor":"lib.locale.ctype.virtuals","kind":"clause","normative":true,"status":"untriaged"}
+{"order":536,"section":"22.1.1.5","title":"locale static members","anchor":"lib.locale.statics","kind":"clause","normative":true,"status":"triaged"}
+{"order":537,"section":"22.1.2","title":"locale globals","anchor":"lib.locale.global.templates","kind":"clause","normative":true,"status":"triaged"}
+{"order":538,"section":"22.1.3","title":"Convenience interfaces","anchor":"lib.locale.convenience","kind":"clause","normative":true,"status":"triaged"}
+{"order":539,"section":"22.1.3.1","title":"Character classification","anchor":"lib.classification","kind":"clause","normative":true,"status":"triaged"}
+{"order":540,"section":"22.1.3.2","title":"Character conversions","anchor":"lib.conversions","kind":"clause","normative":true,"status":"triaged"}
+{"order":541,"section":"22.2","title":"Standard locale categories","anchor":"lib.locale.categories","kind":"clause","normative":true,"status":"triaged"}
+{"order":542,"section":"22.2.1","title":"The ctype category","anchor":"lib.category.ctype","kind":"clause","normative":true,"status":"triaged"}
+{"order":543,"section":"22.2.1.1","title":"Class template ctype","anchor":"lib.locale.ctype","kind":"clause","normative":true,"status":"triaged"}
+{"order":544,"section":"22.2.1.1.1","title":"ctype members","anchor":"lib.locale.ctype.members","kind":"clause","normative":true,"status":"triaged"}
+{"order":545,"section":"22.2.1.1.2","title":"ctype virtual functions","anchor":"lib.locale.ctype.virtuals","kind":"clause","normative":true,"status":"in-progress"}
 {"order":546,"section":"22.2.1.2","title":"Class template ctype_byname","anchor":"lib.locale.ctype.byname","kind":"clause","normative":true,"status":"untriaged"}
 {"order":547,"section":"22.2.1.3","title":"ctype specializations","anchor":"lib.facet.ctype.special","kind":"clause","normative":true,"status":"untriaged"}
 {"order":548,"section":"22.2.1.3.1","title":"ctype<char> destructor","anchor":"lib.facet.ctype.char.dtor","kind":"clause","normative":true,"status":"untriaged"}
