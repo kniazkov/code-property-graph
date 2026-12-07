@@ -604,14 +604,14 @@
 {"order":604,"section":"23.2","title":"Sequences","anchor":"lib.sequences","kind":"clause","normative":true,"status":"triaged"}
 {"order":605,"section":"23.2.1","title":"Class template deque","anchor":"lib.deque","kind":"clause","normative":true,"status":"triaged"}
 {"order":606,"section":"23.2.1.1","title":"deque constructors, copy, and assignment","anchor":"lib.deque.cons","kind":"clause","normative":true,"status":"triaged"}
-{"order":607,"section":"23.2.1.2","title":"deque capacity","anchor":"lib.deque.capacity","kind":"clause","normative":true,"status":"in-progress"}
-{"order":608,"section":"23.2.1.3","title":"deque modifiers","anchor":"lib.deque.modifiers","kind":"clause","normative":true,"status":"untriaged"}
-{"order":609,"section":"23.2.1.4","title":"deque specialized algorithms","anchor":"lib.deque.special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":610,"section":"23.2.2","title":"Class template list","anchor":"lib.list","kind":"clause","normative":true,"status":"untriaged"}
-{"order":611,"section":"23.2.2.1","title":"list constructors, copy, and assignment","anchor":"lib.list.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":612,"section":"23.2.2.2","title":"list capacity","anchor":"lib.list.capacity","kind":"clause","normative":true,"status":"untriaged"}
-{"order":613,"section":"23.2.2.3","title":"list modifiers","anchor":"lib.list.modifiers","kind":"clause","normative":true,"status":"untriaged"}
-{"order":614,"section":"23.2.2.4","title":"list operations","anchor":"lib.list.ops","kind":"clause","normative":true,"status":"untriaged"}
+{"order":607,"section":"23.2.1.2","title":"deque capacity","anchor":"lib.deque.capacity","kind":"clause","normative":true,"status":"triaged"}
+{"order":608,"section":"23.2.1.3","title":"deque modifiers","anchor":"lib.deque.modifiers","kind":"clause","normative":true,"status":"triaged"}
+{"order":609,"section":"23.2.1.4","title":"deque specialized algorithms","anchor":"lib.deque.special","kind":"clause","normative":true,"status":"triaged"}
+{"order":610,"section":"23.2.2","title":"Class template list","anchor":"lib.list","kind":"clause","normative":true,"status":"triaged"}
+{"order":611,"section":"23.2.2.1","title":"list constructors, copy, and assignment","anchor":"lib.list.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":612,"section":"23.2.2.2","title":"list capacity","anchor":"lib.list.capacity","kind":"clause","normative":true,"status":"triaged"}
+{"order":613,"section":"23.2.2.3","title":"list modifiers","anchor":"lib.list.modifiers","kind":"clause","normative":true,"status":"triaged"}
+{"order":614,"section":"23.2.2.4","title":"list operations","anchor":"lib.list.ops","kind":"clause","normative":true,"status":"in-progress"}
 {"order":615,"section":"23.2.2.5","title":"list specialized algorithms","anchor":"lib.list.special","kind":"clause","normative":true,"status":"untriaged"}
 {"order":616,"section":"23.2.3","title":"Container adaptors","anchor":"lib.container.adaptors","kind":"clause","normative":true,"status":"untriaged"}
 {"order":617,"section":"23.2.3.1","title":"Class template queue","anchor":"lib.queue","kind":"clause","normative":true,"status":"untriaged"}
