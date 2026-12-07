@@ -510,18 +510,18 @@
 {"order":510,"section":"21.3.6.4","title":"basic_string::find_last_of","anchor":"lib.string::find.last.of","kind":"clause","normative":true,"status":"triaged"}
 {"order":511,"section":"21.3.6.5","title":"basic_string::find_first_not_of","anchor":"lib.string::find.first.not.of","kind":"clause","normative":true,"status":"triaged"}
 {"order":512,"section":"21.3.6.6","title":"basic_string::find_last_not_of","anchor":"lib.string::find.last.not.of","kind":"clause","normative":true,"status":"triaged"}
-{"order":513,"section":"21.3.6.7","title":"basic_string::substr","anchor":"lib.string::substr","kind":"clause","normative":true,"status":"in-progress"}
-{"order":514,"section":"21.3.6.8","title":"basic_string::compare","anchor":"lib.string::compare","kind":"clause","normative":true,"status":"untriaged"}
-{"order":515,"section":"21.3.7","title":"basic_string non-member functions","anchor":"lib.string.nonmembers","kind":"clause","normative":true,"status":"untriaged"}
-{"order":516,"section":"21.3.7.1","title":"operator+","anchor":"lib.string::op+","kind":"clause","normative":true,"status":"untriaged"}
-{"order":517,"section":"21.3.7.2","title":"operator==","anchor":"lib.string::operator==","kind":"clause","normative":true,"status":"untriaged"}
-{"order":518,"section":"21.3.7.3","title":"operator!=","anchor":"lib.string::op!=","kind":"clause","normative":true,"status":"untriaged"}
-{"order":519,"section":"21.3.7.4","title":"operator<","anchor":"lib.string::op<","kind":"clause","normative":true,"status":"untriaged"}
-{"order":520,"section":"21.3.7.5","title":"operator>","anchor":"lib.string::op>","kind":"clause","normative":true,"status":"untriaged"}
-{"order":521,"section":"21.3.7.6","title":"operator<=","anchor":"lib.string::op<=","kind":"clause","normative":true,"status":"untriaged"}
-{"order":522,"section":"21.3.7.7","title":"operator>=","anchor":"lib.string::op>=","kind":"clause","normative":true,"status":"untriaged"}
-{"order":523,"section":"21.3.7.8","title":"swap","anchor":"lib.string.special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":524,"section":"21.3.7.9","title":"Inserters and extractors","anchor":"lib.string.io","kind":"clause","normative":true,"status":"untriaged"}
+{"order":513,"section":"21.3.6.7","title":"basic_string::substr","anchor":"lib.string::substr","kind":"clause","normative":true,"status":"triaged"}
+{"order":514,"section":"21.3.6.8","title":"basic_string::compare","anchor":"lib.string::compare","kind":"clause","normative":true,"status":"triaged"}
+{"order":515,"section":"21.3.7","title":"basic_string non-member functions","anchor":"lib.string.nonmembers","kind":"clause","normative":true,"status":"triaged"}
+{"order":516,"section":"21.3.7.1","title":"operator+","anchor":"lib.string::op+","kind":"clause","normative":true,"status":"triaged"}
+{"order":517,"section":"21.3.7.2","title":"operator==","anchor":"lib.string::operator==","kind":"clause","normative":true,"status":"triaged"}
+{"order":518,"section":"21.3.7.3","title":"operator!=","anchor":"lib.string::op!=","kind":"clause","normative":true,"status":"triaged"}
+{"order":519,"section":"21.3.7.4","title":"operator<","anchor":"lib.string::op<","kind":"clause","normative":true,"status":"triaged"}
+{"order":520,"section":"21.3.7.5","title":"operator>","anchor":"lib.string::op>","kind":"clause","normative":true,"status":"triaged"}
+{"order":521,"section":"21.3.7.6","title":"operator<=","anchor":"lib.string::op<=","kind":"clause","normative":true,"status":"triaged"}
+{"order":522,"section":"21.3.7.7","title":"operator>=","anchor":"lib.string::op>=","kind":"clause","normative":true,"status":"triaged"}
+{"order":523,"section":"21.3.7.8","title":"swap","anchor":"lib.string.special","kind":"clause","normative":true,"status":"triaged"}
+{"order":524,"section":"21.3.7.9","title":"Inserters and extractors","anchor":"lib.string.io","kind":"clause","normative":true,"status":"in-progress"}
 {"order":525,"section":"21.4","title":"Null-terminated sequence utilities","anchor":"lib.c.strings","kind":"clause","normative":true,"status":"untriaged"}
 {"order":526,"section":"22","title":"Localization library","anchor":"lib.localization","kind":"clause","normative":true,"status":"untriaged"}
 {"order":527,"section":"22.1","title":"Locales","anchor":"lib.locales","kind":"clause","normative":true,"status":"untriaged"}
