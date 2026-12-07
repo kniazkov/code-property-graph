@@ -611,17 +611,17 @@
 {"order":611,"section":"23.2.2.1","title":"list constructors, copy, and assignment","anchor":"lib.list.cons","kind":"clause","normative":true,"status":"triaged"}
 {"order":612,"section":"23.2.2.2","title":"list capacity","anchor":"lib.list.capacity","kind":"clause","normative":true,"status":"triaged"}
 {"order":613,"section":"23.2.2.3","title":"list modifiers","anchor":"lib.list.modifiers","kind":"clause","normative":true,"status":"triaged"}
-{"order":614,"section":"23.2.2.4","title":"list operations","anchor":"lib.list.ops","kind":"clause","normative":true,"status":"in-progress"}
-{"order":615,"section":"23.2.2.5","title":"list specialized algorithms","anchor":"lib.list.special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":616,"section":"23.2.3","title":"Container adaptors","anchor":"lib.container.adaptors","kind":"clause","normative":true,"status":"untriaged"}
-{"order":617,"section":"23.2.3.1","title":"Class template queue","anchor":"lib.queue","kind":"clause","normative":true,"status":"untriaged"}
-{"order":618,"section":"23.2.3.2","title":"Class template priority_queue","anchor":"lib.priority.queue","kind":"clause","normative":true,"status":"untriaged"}
-{"order":619,"section":"23.2.3.2.1","title":"priority_queue constructors","anchor":"lib.priqueue.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":620,"section":"23.2.3.2.2","title":"priority_queue members","anchor":"lib.priqueue.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":621,"section":"23.2.3.3","title":"Class template stack","anchor":"lib.stack","kind":"clause","normative":true,"status":"untriaged"}
-{"order":622,"section":"23.2.4","title":"Class template vector","anchor":"lib.vector","kind":"clause","normative":true,"status":"untriaged"}
-{"order":623,"section":"23.2.4.1","title":"vector constructors, copy, and assignment","anchor":"lib.vector.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":624,"section":"23.2.4.2","title":"vector capacity","anchor":"lib.vector.capacity","kind":"clause","normative":true,"status":"untriaged"}
+{"order":614,"section":"23.2.2.4","title":"list operations","anchor":"lib.list.ops","kind":"clause","normative":true,"status":"triaged"}
+{"order":615,"section":"23.2.2.5","title":"list specialized algorithms","anchor":"lib.list.special","kind":"clause","normative":true,"status":"triaged"}
+{"order":616,"section":"23.2.3","title":"Container adaptors","anchor":"lib.container.adaptors","kind":"clause","normative":true,"status":"triaged"}
+{"order":617,"section":"23.2.3.1","title":"Class template queue","anchor":"lib.queue","kind":"clause","normative":true,"status":"triaged"}
+{"order":618,"section":"23.2.3.2","title":"Class template priority_queue","anchor":"lib.priority.queue","kind":"clause","normative":true,"status":"triaged"}
+{"order":619,"section":"23.2.3.2.1","title":"priority_queue constructors","anchor":"lib.priqueue.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":620,"section":"23.2.3.2.2","title":"priority_queue members","anchor":"lib.priqueue.members","kind":"clause","normative":true,"status":"triaged"}
+{"order":621,"section":"23.2.3.3","title":"Class template stack","anchor":"lib.stack","kind":"clause","normative":true,"status":"triaged"}
+{"order":622,"section":"23.2.4","title":"Class template vector","anchor":"lib.vector","kind":"clause","normative":true,"status":"triaged"}
+{"order":623,"section":"23.2.4.1","title":"vector constructors, copy, and assignment","anchor":"lib.vector.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":624,"section":"23.2.4.2","title":"vector capacity","anchor":"lib.vector.capacity","kind":"clause","normative":true,"status":"in-progress"}
 {"order":625,"section":"23.2.4.3","title":"vector modifiers","anchor":"lib.vector.modifiers","kind":"clause","normative":true,"status":"untriaged"}
 {"order":626,"section":"23.2.4.4","title":"vector specialized algorithms","anchor":"lib.vector.special","kind":"clause","normative":true,"status":"untriaged"}
 {"order":627,"section":"23.2.5","title":"Class vector<bool>","anchor":"lib.vector.bool","kind":"clause","normative":true,"status":"untriaged"}
