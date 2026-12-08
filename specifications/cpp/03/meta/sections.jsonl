@@ -732,15 +732,15 @@
 {"order":732,"section":"25.1.6","title":"Count","anchor":"lib.alg.count","kind":"clause","normative":true,"status":"triaged"}
 {"order":733,"section":"25.1.7","title":"Mismatch","anchor":"lib.mismatch","kind":"clause","normative":true,"status":"triaged"}
 {"order":734,"section":"25.1.8","title":"Equal","anchor":"lib.alg.equal","kind":"clause","normative":true,"status":"triaged"}
-{"order":735,"section":"25.1.9","title":"Search","anchor":"lib.alg.search","kind":"clause","normative":true,"status":"in-progress"}
+{"order":735,"section":"25.1.9","title":"Search","anchor":"lib.alg.search","kind":"clause","normative":true,"status":"triaged"}
 {"order":736,"section":"25.2","title":"Mutating sequence operations","anchor":"lib.alg.modifying.operations","kind":"clause","normative":true,"status":"untriaged"}
-{"order":737,"section":"25.2.1","title":"Copy","anchor":"lib.alg.copy","kind":"clause","normative":true,"status":"untriaged"}
-{"order":738,"section":"25.2.2","title":"Swap","anchor":"lib.alg.swap","kind":"clause","normative":true,"status":"untriaged"}
-{"order":739,"section":"25.2.3","title":"Transform","anchor":"lib.alg.transform","kind":"clause","normative":true,"status":"untriaged"}
-{"order":740,"section":"25.2.4","title":"Replace","anchor":"lib.alg.replace","kind":"clause","normative":true,"status":"untriaged"}
-{"order":741,"section":"25.2.5","title":"Fill","anchor":"lib.alg.fill","kind":"clause","normative":true,"status":"untriaged"}
-{"order":742,"section":"25.2.6","title":"Generate","anchor":"lib.alg.generate","kind":"clause","normative":true,"status":"untriaged"}
-{"order":743,"section":"25.2.7","title":"Remove","anchor":"lib.alg.remove","kind":"clause","normative":true,"status":"untriaged"}
+{"order":737,"section":"25.2.1","title":"Copy","anchor":"lib.alg.copy","kind":"clause","normative":true,"status":"triaged"}
+{"order":738,"section":"25.2.2","title":"Swap","anchor":"lib.alg.swap","kind":"clause","normative":true,"status":"triaged"}
+{"order":739,"section":"25.2.3","title":"Transform","anchor":"lib.alg.transform","kind":"clause","normative":true,"status":"triaged"}
+{"order":740,"section":"25.2.4","title":"Replace","anchor":"lib.alg.replace","kind":"clause","normative":true,"status":"triaged"}
+{"order":741,"section":"25.2.5","title":"Fill","anchor":"lib.alg.fill","kind":"clause","normative":true,"status":"triaged"}
+{"order":742,"section":"25.2.6","title":"Generate","anchor":"lib.alg.generate","kind":"clause","normative":true,"status":"triaged"}
+{"order":743,"section":"25.2.7","title":"Remove","anchor":"lib.alg.remove","kind":"clause","normative":true,"status":"in-progress"}
 {"order":744,"section":"25.2.8","title":"Unique","anchor":"lib.alg.unique","kind":"clause","normative":true,"status":"untriaged"}
 {"order":745,"section":"25.2.9","title":"Reverse","anchor":"lib.alg.reverse","kind":"clause","normative":true,"status":"untriaged"}
 {"order":746,"section":"25.2.10","title":"Rotate","anchor":"lib.alg.rotate","kind":"clause","normative":true,"status":"untriaged"}
