@@ -643,10 +643,10 @@
 {"order":643,"section":"23.3.4.2","title":"multiset specialized algorithms","anchor":"lib.multiset.special","kind":"clause","normative":true,"status":"triaged"}
 {"order":644,"section":"23.3.5","title":"Class template bitset","anchor":"lib.template.bitset","kind":"clause","normative":true,"status":"triaged"}
 {"order":645,"section":"23.3.5.1","title":"bitset constructors","anchor":"lib.bitset.cons","kind":"clause","normative":true,"status":"triaged"}
-{"order":646,"section":"23.3.5.2","title":"bitset members","anchor":"lib.bitset.members","kind":"clause","normative":true,"status":"in-progress"}
-{"order":647,"section":"23.3.5.3","title":"bitset operators","anchor":"lib.bitset.operators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":648,"section":"24","title":"Iterators library","anchor":"lib.iterators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":649,"section":"24.1","title":"Iterator requirements","anchor":"lib.iterator.requirements","kind":"clause","normative":true,"status":"untriaged"}
+{"order":646,"section":"23.3.5.2","title":"bitset members","anchor":"lib.bitset.members","kind":"clause","normative":true,"status":"triaged"}
+{"order":647,"section":"23.3.5.3","title":"bitset operators","anchor":"lib.bitset.operators","kind":"clause","normative":true,"status":"triaged"}
+{"order":648,"section":"24","title":"Iterators library","anchor":"lib.iterators","kind":"clause","normative":true,"status":"triaged"}
+{"order":649,"section":"24.1","title":"Iterator requirements","anchor":"lib.iterator.requirements","kind":"clause","normative":true,"status":"in-progress"}
 {"order":650,"section":"24.1.1","title":"Input iterators","anchor":"lib.input.iterators","kind":"clause","normative":true,"status":"untriaged"}
 {"order":651,"section":"24.1.2","title":"Output iterators","anchor":"lib.output.iterators","kind":"clause","normative":true,"status":"untriaged"}
 {"order":652,"section":"24.1.3","title":"Forward iterators","anchor":"lib.forward.iterators","kind":"clause","normative":true,"status":"untriaged"}
