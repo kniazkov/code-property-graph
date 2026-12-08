@@ -1,0 +1,11 @@
+#include <cassert>
+#include <iterator>
+#include <sstream>
+
+int main() {
+    std::ostringstream os;
+    std::ostreambuf_iterator<char> it(os.rdbuf());
+    *it = 'w';
+    assert(os.str() == "w");
+    return 0;
+}

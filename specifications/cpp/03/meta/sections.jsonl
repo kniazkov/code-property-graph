@@ -715,24 +715,24 @@
 {"order":715,"section":"24.5.3.1","title":"Class template istreambuf_iterator::proxy","anchor":"lib.istreambuf.iterator::proxy","kind":"clause","normative":true,"status":"triaged"}
 {"order":716,"section":"24.5.3.2","title":"istreambuf_iterator constructors","anchor":"lib.istreambuf.iterator.cons","kind":"clause","normative":true,"status":"triaged"}
 {"order":717,"section":"24.5.3.3","title":"istreambuf_iterator::operator*","anchor":"lib.istreambuf.iterator::op*","kind":"clause","normative":true,"status":"triaged"}
-{"order":718,"section":"24.5.3.4","title":"istreambuf_iterator::operator++","anchor":"lib.istreambuf.iterator::op++","kind":"clause","normative":true,"status":"in-progress"}
-{"order":719,"section":"24.5.3.5","title":"istreambuf_iterator::equal","anchor":"lib.istreambuf.iterator::equal","kind":"clause","normative":true,"status":"untriaged"}
-{"order":720,"section":"24.5.3.6","title":"operator==","anchor":"lib.istreambuf.iterator::op==","kind":"clause","normative":true,"status":"untriaged"}
-{"order":721,"section":"24.5.3.7","title":"operator!=","anchor":"lib.istreambuf.iterator::op!=","kind":"clause","normative":true,"status":"untriaged"}
-{"order":722,"section":"24.5.4","title":"Class template ostreambuf_iterator","anchor":"lib.ostreambuf.iterator","kind":"clause","normative":true,"status":"untriaged"}
-{"order":723,"section":"24.5.4.1","title":"ostreambuf_iterator constructors","anchor":"lib.ostreambuf.iter.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":724,"section":"24.5.4.2","title":"ostreambuf_iterator operations","anchor":"lib.ostreambuf.iter.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":725,"section":"25","title":"Algorithms library","anchor":"lib.algorithms","kind":"clause","normative":true,"status":"untriaged"}
+{"order":718,"section":"24.5.3.4","title":"istreambuf_iterator::operator++","anchor":"lib.istreambuf.iterator::op++","kind":"clause","normative":true,"status":"triaged"}
+{"order":719,"section":"24.5.3.5","title":"istreambuf_iterator::equal","anchor":"lib.istreambuf.iterator::equal","kind":"clause","normative":true,"status":"triaged"}
+{"order":720,"section":"24.5.3.6","title":"operator==","anchor":"lib.istreambuf.iterator::op==","kind":"clause","normative":true,"status":"triaged"}
+{"order":721,"section":"24.5.3.7","title":"operator!=","anchor":"lib.istreambuf.iterator::op!=","kind":"clause","normative":true,"status":"triaged"}
+{"order":722,"section":"24.5.4","title":"Class template ostreambuf_iterator","anchor":"lib.ostreambuf.iterator","kind":"clause","normative":true,"status":"triaged"}
+{"order":723,"section":"24.5.4.1","title":"ostreambuf_iterator constructors","anchor":"lib.ostreambuf.iter.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":724,"section":"24.5.4.2","title":"ostreambuf_iterator operations","anchor":"lib.ostreambuf.iter.ops","kind":"clause","normative":true,"status":"triaged"}
+{"order":725,"section":"25","title":"Algorithms library","anchor":"lib.algorithms","kind":"clause","normative":true,"status":"triaged"}
 {"order":726,"section":"25.1","title":"Non-modifying sequence operations","anchor":"lib.alg.nonmodifying","kind":"clause","normative":true,"status":"untriaged"}
-{"order":727,"section":"25.1.1","title":"For each","anchor":"lib.alg.foreach","kind":"clause","normative":true,"status":"untriaged"}
-{"order":728,"section":"25.1.2","title":"Find","anchor":"lib.alg.find","kind":"clause","normative":true,"status":"untriaged"}
-{"order":729,"section":"25.1.3","title":"Find End","anchor":"lib.alg.find.end","kind":"clause","normative":true,"status":"untriaged"}
-{"order":730,"section":"25.1.4","title":"Find First","anchor":"lib.alg.find.first.of","kind":"clause","normative":true,"status":"untriaged"}
-{"order":731,"section":"25.1.5","title":"Adjacent find","anchor":"lib.alg.adjacent.find","kind":"clause","normative":true,"status":"untriaged"}
-{"order":732,"section":"25.1.6","title":"Count","anchor":"lib.alg.count","kind":"clause","normative":true,"status":"untriaged"}
-{"order":733,"section":"25.1.7","title":"Mismatch","anchor":"lib.mismatch","kind":"clause","normative":true,"status":"untriaged"}
-{"order":734,"section":"25.1.8","title":"Equal","anchor":"lib.alg.equal","kind":"clause","normative":true,"status":"untriaged"}
-{"order":735,"section":"25.1.9","title":"Search","anchor":"lib.alg.search","kind":"clause","normative":true,"status":"untriaged"}
+{"order":727,"section":"25.1.1","title":"For each","anchor":"lib.alg.foreach","kind":"clause","normative":true,"status":"triaged"}
+{"order":728,"section":"25.1.2","title":"Find","anchor":"lib.alg.find","kind":"clause","normative":true,"status":"triaged"}
+{"order":729,"section":"25.1.3","title":"Find End","anchor":"lib.alg.find.end","kind":"clause","normative":true,"status":"triaged"}
+{"order":730,"section":"25.1.4","title":"Find First","anchor":"lib.alg.find.first.of","kind":"clause","normative":true,"status":"triaged"}
+{"order":731,"section":"25.1.5","title":"Adjacent find","anchor":"lib.alg.adjacent.find","kind":"clause","normative":true,"status":"triaged"}
+{"order":732,"section":"25.1.6","title":"Count","anchor":"lib.alg.count","kind":"clause","normative":true,"status":"triaged"}
+{"order":733,"section":"25.1.7","title":"Mismatch","anchor":"lib.mismatch","kind":"clause","normative":true,"status":"triaged"}
+{"order":734,"section":"25.1.8","title":"Equal","anchor":"lib.alg.equal","kind":"clause","normative":true,"status":"triaged"}
+{"order":735,"section":"25.1.9","title":"Search","anchor":"lib.alg.search","kind":"clause","normative":true,"status":"in-progress"}
 {"order":736,"section":"25.2","title":"Mutating sequence operations","anchor":"lib.alg.modifying.operations","kind":"clause","normative":true,"status":"untriaged"}
 {"order":737,"section":"25.2.1","title":"Copy","anchor":"lib.alg.copy","kind":"clause","normative":true,"status":"untriaged"}
 {"order":738,"section":"25.2.2","title":"Swap","anchor":"lib.alg.swap","kind":"clause","normative":true,"status":"untriaged"}
