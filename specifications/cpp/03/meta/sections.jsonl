@@ -646,25 +646,25 @@
 {"order":646,"section":"23.3.5.2","title":"bitset members","anchor":"lib.bitset.members","kind":"clause","normative":true,"status":"triaged"}
 {"order":647,"section":"23.3.5.3","title":"bitset operators","anchor":"lib.bitset.operators","kind":"clause","normative":true,"status":"triaged"}
 {"order":648,"section":"24","title":"Iterators library","anchor":"lib.iterators","kind":"clause","normative":true,"status":"triaged"}
-{"order":649,"section":"24.1","title":"Iterator requirements","anchor":"lib.iterator.requirements","kind":"clause","normative":true,"status":"in-progress"}
-{"order":650,"section":"24.1.1","title":"Input iterators","anchor":"lib.input.iterators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":651,"section":"24.1.2","title":"Output iterators","anchor":"lib.output.iterators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":652,"section":"24.1.3","title":"Forward iterators","anchor":"lib.forward.iterators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":653,"section":"24.1.4","title":"Bidirectional iterators","anchor":"lib.bidirectional.iterators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":654,"section":"24.1.5","title":"Random access iterators","anchor":"lib.random.access.iterators","kind":"clause","normative":true,"status":"untriaged"}
+{"order":649,"section":"24.1","title":"Iterator requirements","anchor":"lib.iterator.requirements","kind":"clause","normative":true,"status":"triaged"}
+{"order":650,"section":"24.1.1","title":"Input iterators","anchor":"lib.input.iterators","kind":"clause","normative":true,"status":"triaged"}
+{"order":651,"section":"24.1.2","title":"Output iterators","anchor":"lib.output.iterators","kind":"clause","normative":true,"status":"triaged"}
+{"order":652,"section":"24.1.3","title":"Forward iterators","anchor":"lib.forward.iterators","kind":"clause","normative":true,"status":"triaged"}
+{"order":653,"section":"24.1.4","title":"Bidirectional iterators","anchor":"lib.bidirectional.iterators","kind":"clause","normative":true,"status":"triaged"}
+{"order":654,"section":"24.1.5","title":"Random access iterators","anchor":"lib.random.access.iterators","kind":"clause","normative":true,"status":"triaged"}
 {"order":655,"section":"24.2","title":"Header <iterator> synopsis","anchor":"lib.iterator.synopsis","kind":"clause","normative":true,"status":"untriaged"}
-{"order":656,"section":"24.3","title":"Iterator primitives","anchor":"lib.iterator.primitives","kind":"clause","normative":true,"status":"untriaged"}
-{"order":657,"section":"24.3.1","title":"Iterator traits","anchor":"lib.iterator.traits","kind":"clause","normative":true,"status":"untriaged"}
-{"order":658,"section":"24.3.2","title":"Basic iterator","anchor":"lib.iterator.basic","kind":"clause","normative":true,"status":"untriaged"}
-{"order":659,"section":"24.3.3","title":"Standard iterator tags","anchor":"lib.std.iterator.tags","kind":"clause","normative":true,"status":"untriaged"}
-{"order":660,"section":"24.3.4","title":"Iterator operations","anchor":"lib.iterator.operations","kind":"clause","normative":true,"status":"untriaged"}
+{"order":656,"section":"24.3","title":"Iterator primitives","anchor":"lib.iterator.primitives","kind":"clause","normative":true,"status":"triaged"}
+{"order":657,"section":"24.3.1","title":"Iterator traits","anchor":"lib.iterator.traits","kind":"clause","normative":true,"status":"triaged"}
+{"order":658,"section":"24.3.2","title":"Basic iterator","anchor":"lib.iterator.basic","kind":"clause","normative":true,"status":"triaged"}
+{"order":659,"section":"24.3.3","title":"Standard iterator tags","anchor":"lib.std.iterator.tags","kind":"clause","normative":true,"status":"triaged"}
+{"order":660,"section":"24.3.4","title":"Iterator operations","anchor":"lib.iterator.operations","kind":"clause","normative":true,"status":"triaged"}
 {"order":661,"section":"24.4","title":"Predefined iterators","anchor":"lib.predef.iterators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":662,"section":"24.4.1","title":"Reverse iterators","anchor":"lib.reverse.iterators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":663,"section":"24.4.1.1","title":"Class template reverse_iterator","anchor":"lib.reverse.iterator","kind":"clause","normative":true,"status":"untriaged"}
-{"order":664,"section":"24.4.1.2","title":"reverse_iterator requirements","anchor":"lib.reverse.iter.requirements","kind":"clause","normative":true,"status":"untriaged"}
+{"order":662,"section":"24.4.1","title":"Reverse iterators","anchor":"lib.reverse.iterators","kind":"clause","normative":true,"status":"triaged"}
+{"order":663,"section":"24.4.1.1","title":"Class template reverse_iterator","anchor":"lib.reverse.iterator","kind":"clause","normative":true,"status":"triaged"}
+{"order":664,"section":"24.4.1.2","title":"reverse_iterator requirements","anchor":"lib.reverse.iter.requirements","kind":"clause","normative":true,"status":"triaged"}
 {"order":665,"section":"24.4.1.3","title":"reverse_iterator operations","anchor":"lib.reverse.iter.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":666,"section":"24.4.1.3.1","title":"reverse_iterator constructor","anchor":"lib.reverse.iter.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":667,"section":"24.4.1.3.2","title":"Conversion","anchor":"lib.reverse.iter.conv","kind":"clause","normative":true,"status":"untriaged"}
+{"order":666,"section":"24.4.1.3.1","title":"reverse_iterator constructor","anchor":"lib.reverse.iter.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":667,"section":"24.4.1.3.2","title":"Conversion","anchor":"lib.reverse.iter.conv","kind":"clause","normative":true,"status":"in-progress"}
 {"order":668,"section":"24.4.1.3.3","title":"operator*","anchor":"lib.reverse.iter.op.star","kind":"clause","normative":true,"status":"untriaged"}
 {"order":669,"section":"24.4.1.3.4","title":"operator->","anchor":"lib.reverse.iter.opref","kind":"clause","normative":true,"status":"untriaged"}
 {"order":670,"section":"24.4.1.3.5","title":"operator++","anchor":"lib.reverse.iter.op++","kind":"clause","normative":true,"status":"untriaged"}
