@@ -778,12 +778,12 @@
 {"order":778,"section":"26.1","title":"Numeric type requirements","anchor":"lib.numeric.requirements","kind":"clause","normative":true,"status":"triaged"}
 {"order":779,"section":"26.2","title":"Complex numbers","anchor":"lib.complex.numbers","kind":"clause","normative":true,"status":"triaged"}
 {"order":780,"section":"26.2.1","title":"Header <complex> synopsis","anchor":"lib.complex.synopsis","kind":"clause","normative":true,"status":"untriaged"}
-{"order":781,"section":"26.2.2","title":"Class template complex","anchor":"lib.complex","kind":"clause","normative":true,"status":"in-progress"}
-{"order":782,"section":"26.2.3","title":"complex specializations","anchor":"lib.complex.special","kind":"clause","normative":true,"status":"untriaged"}
-{"order":783,"section":"26.2.4","title":"complex member functions","anchor":"lib.complex.members","kind":"clause","normative":true,"status":"untriaged"}
-{"order":784,"section":"26.2.5","title":"complex member operators","anchor":"lib.complex.member.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":785,"section":"26.2.6","title":"complex non-member operations","anchor":"lib.complex.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":786,"section":"26.2.7","title":"complex value operations","anchor":"lib.complex.value.ops","kind":"clause","normative":true,"status":"untriaged"}
+{"order":781,"section":"26.2.2","title":"Class template complex","anchor":"lib.complex","kind":"clause","normative":true,"status":"triaged"}
+{"order":782,"section":"26.2.3","title":"complex specializations","anchor":"lib.complex.special","kind":"clause","normative":true,"status":"triaged"}
+{"order":783,"section":"26.2.4","title":"complex member functions","anchor":"lib.complex.members","kind":"clause","normative":true,"status":"triaged"}
+{"order":784,"section":"26.2.5","title":"complex member operators","anchor":"lib.complex.member.ops","kind":"clause","normative":true,"status":"triaged"}
+{"order":785,"section":"26.2.6","title":"complex non-member operations","anchor":"lib.complex.ops","kind":"clause","normative":true,"status":"triaged"}
+{"order":786,"section":"26.2.7","title":"complex value operations","anchor":"lib.complex.value.ops","kind":"clause","normative":true,"status":"in-progress"}
 {"order":787,"section":"26.2.8","title":"complex transcendentals","anchor":"lib.complex.transcendentals","kind":"clause","normative":true,"status":"untriaged"}
 {"order":788,"section":"26.3","title":"Numeric arrays","anchor":"lib.numarray","kind":"clause","normative":true,"status":"untriaged"}
 {"order":789,"section":"26.3.1","title":"Header <valarray> synopsis","anchor":"lib.valarray.synopsis","kind":"clause","normative":true,"status":"untriaged"}
