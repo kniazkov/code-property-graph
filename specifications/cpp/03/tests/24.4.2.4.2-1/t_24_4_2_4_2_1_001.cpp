@@ -1,0 +1,12 @@
+#include <cassert>
+#include <iterator>
+#include <list>
+
+int main() {
+    std::list<int> l;
+    std::front_insert_iterator<std::list<int> > it(l);
+    it = 7;
+    assert(l.size() == 1);
+    assert(l.front() == 7);
+    return 0;
+}

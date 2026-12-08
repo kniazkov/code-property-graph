@@ -664,43 +664,43 @@
 {"order":664,"section":"24.4.1.2","title":"reverse_iterator requirements","anchor":"lib.reverse.iter.requirements","kind":"clause","normative":true,"status":"triaged"}
 {"order":665,"section":"24.4.1.3","title":"reverse_iterator operations","anchor":"lib.reverse.iter.ops","kind":"clause","normative":true,"status":"untriaged"}
 {"order":666,"section":"24.4.1.3.1","title":"reverse_iterator constructor","anchor":"lib.reverse.iter.cons","kind":"clause","normative":true,"status":"triaged"}
-{"order":667,"section":"24.4.1.3.2","title":"Conversion","anchor":"lib.reverse.iter.conv","kind":"clause","normative":true,"status":"in-progress"}
-{"order":668,"section":"24.4.1.3.3","title":"operator*","anchor":"lib.reverse.iter.op.star","kind":"clause","normative":true,"status":"untriaged"}
-{"order":669,"section":"24.4.1.3.4","title":"operator->","anchor":"lib.reverse.iter.opref","kind":"clause","normative":true,"status":"untriaged"}
-{"order":670,"section":"24.4.1.3.5","title":"operator++","anchor":"lib.reverse.iter.op++","kind":"clause","normative":true,"status":"untriaged"}
-{"order":671,"section":"24.4.1.3.6","title":"operator--","anchor":"lib.reverse.iter.op--","kind":"clause","normative":true,"status":"untriaged"}
-{"order":672,"section":"24.4.1.3.7","title":"operator+","anchor":"lib.reverse.iter.op+","kind":"clause","normative":true,"status":"untriaged"}
-{"order":673,"section":"24.4.1.3.8","title":"operator+=","anchor":"lib.reverse.iter.op+=","kind":"clause","normative":true,"status":"untriaged"}
-{"order":674,"section":"24.4.1.3.9","title":"operator-","anchor":"lib.reverse.iter.op-","kind":"clause","normative":true,"status":"untriaged"}
-{"order":675,"section":"24.4.1.3.10","title":"operator-=","anchor":"lib.reverse.iter.op-=","kind":"clause","normative":true,"status":"untriaged"}
-{"order":676,"section":"24.4.1.3.11","title":"operator[]","anchor":"lib.reverse.iter.opindex","kind":"clause","normative":true,"status":"untriaged"}
-{"order":677,"section":"24.4.1.3.12","title":"operator==","anchor":"lib.reverse.iter.op==","kind":"clause","normative":true,"status":"untriaged"}
-{"order":678,"section":"24.4.1.3.13","title":"operator<","anchor":"lib.reverse.iter.op<","kind":"clause","normative":true,"status":"untriaged"}
-{"order":679,"section":"24.4.1.3.14","title":"operator!=","anchor":"lib.reverse.iter.op!=","kind":"clause","normative":true,"status":"untriaged"}
-{"order":680,"section":"24.4.1.3.15","title":"operator>","anchor":"lib.reverse.iter.op>","kind":"clause","normative":true,"status":"untriaged"}
-{"order":681,"section":"24.4.1.3.16","title":"operator>=","anchor":"lib.reverse.iter.op>=","kind":"clause","normative":true,"status":"untriaged"}
-{"order":682,"section":"24.4.1.3.17","title":"operator<=","anchor":"lib.reverse.iter.op<=","kind":"clause","normative":true,"status":"untriaged"}
-{"order":683,"section":"24.4.1.3.18","title":"operator-","anchor":"lib.reverse.iter.opdiff","kind":"clause","normative":true,"status":"untriaged"}
-{"order":684,"section":"24.4.1.3.19","title":"operator+","anchor":"lib.reverse.iter.opsum","kind":"clause","normative":true,"status":"untriaged"}
-{"order":685,"section":"24.4.2","title":"Insert iterators","anchor":"lib.insert.iterators","kind":"clause","normative":true,"status":"untriaged"}
+{"order":667,"section":"24.4.1.3.2","title":"Conversion","anchor":"lib.reverse.iter.conv","kind":"clause","normative":true,"status":"triaged"}
+{"order":668,"section":"24.4.1.3.3","title":"operator*","anchor":"lib.reverse.iter.op.star","kind":"clause","normative":true,"status":"triaged"}
+{"order":669,"section":"24.4.1.3.4","title":"operator->","anchor":"lib.reverse.iter.opref","kind":"clause","normative":true,"status":"triaged"}
+{"order":670,"section":"24.4.1.3.5","title":"operator++","anchor":"lib.reverse.iter.op++","kind":"clause","normative":true,"status":"triaged"}
+{"order":671,"section":"24.4.1.3.6","title":"operator--","anchor":"lib.reverse.iter.op--","kind":"clause","normative":true,"status":"triaged"}
+{"order":672,"section":"24.4.1.3.7","title":"operator+","anchor":"lib.reverse.iter.op+","kind":"clause","normative":true,"status":"triaged"}
+{"order":673,"section":"24.4.1.3.8","title":"operator+=","anchor":"lib.reverse.iter.op+=","kind":"clause","normative":true,"status":"triaged"}
+{"order":674,"section":"24.4.1.3.9","title":"operator-","anchor":"lib.reverse.iter.op-","kind":"clause","normative":true,"status":"triaged"}
+{"order":675,"section":"24.4.1.3.10","title":"operator-=","anchor":"lib.reverse.iter.op-=","kind":"clause","normative":true,"status":"triaged"}
+{"order":676,"section":"24.4.1.3.11","title":"operator[]","anchor":"lib.reverse.iter.opindex","kind":"clause","normative":true,"status":"triaged"}
+{"order":677,"section":"24.4.1.3.12","title":"operator==","anchor":"lib.reverse.iter.op==","kind":"clause","normative":true,"status":"triaged"}
+{"order":678,"section":"24.4.1.3.13","title":"operator<","anchor":"lib.reverse.iter.op<","kind":"clause","normative":true,"status":"triaged"}
+{"order":679,"section":"24.4.1.3.14","title":"operator!=","anchor":"lib.reverse.iter.op!=","kind":"clause","normative":true,"status":"triaged"}
+{"order":680,"section":"24.4.1.3.15","title":"operator>","anchor":"lib.reverse.iter.op>","kind":"clause","normative":true,"status":"triaged"}
+{"order":681,"section":"24.4.1.3.16","title":"operator>=","anchor":"lib.reverse.iter.op>=","kind":"clause","normative":true,"status":"triaged"}
+{"order":682,"section":"24.4.1.3.17","title":"operator<=","anchor":"lib.reverse.iter.op<=","kind":"clause","normative":true,"status":"triaged"}
+{"order":683,"section":"24.4.1.3.18","title":"operator-","anchor":"lib.reverse.iter.opdiff","kind":"clause","normative":true,"status":"triaged"}
+{"order":684,"section":"24.4.1.3.19","title":"operator+","anchor":"lib.reverse.iter.opsum","kind":"clause","normative":true,"status":"triaged"}
+{"order":685,"section":"24.4.2","title":"Insert iterators","anchor":"lib.insert.iterators","kind":"clause","normative":true,"status":"triaged"}
 {"order":686,"section":"24.4.2.1","title":"Class template back_insert_iterator","anchor":"lib.back.insert.iterator","kind":"clause","normative":true,"status":"untriaged"}
 {"order":687,"section":"24.4.2.2","title":"back_insert_iterator operations","anchor":"lib.back.insert.iter.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":688,"section":"24.4.2.2.1","title":"back_insert_iterator constructor","anchor":"lib.back.insert.iter.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":689,"section":"24.4.2.2.2","title":"back_insert_iterator::operator=","anchor":"lib.back.insert.iter.op=","kind":"clause","normative":true,"status":"untriaged"}
-{"order":690,"section":"24.4.2.2.3","title":"back_insert_iterator::operator*","anchor":"lib.back.insert.iter.op*","kind":"clause","normative":true,"status":"untriaged"}
-{"order":691,"section":"24.4.2.2.4","title":"back_insert_iterator::operator++","anchor":"lib.back.insert.iter.op++","kind":"clause","normative":true,"status":"untriaged"}
-{"order":692,"section":"24.4.2.2.5","title":"back_inserter","anchor":"lib.back.inserter","kind":"clause","normative":true,"status":"untriaged"}
+{"order":688,"section":"24.4.2.2.1","title":"back_insert_iterator constructor","anchor":"lib.back.insert.iter.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":689,"section":"24.4.2.2.2","title":"back_insert_iterator::operator=","anchor":"lib.back.insert.iter.op=","kind":"clause","normative":true,"status":"triaged"}
+{"order":690,"section":"24.4.2.2.3","title":"back_insert_iterator::operator*","anchor":"lib.back.insert.iter.op*","kind":"clause","normative":true,"status":"triaged"}
+{"order":691,"section":"24.4.2.2.4","title":"back_insert_iterator::operator++","anchor":"lib.back.insert.iter.op++","kind":"clause","normative":true,"status":"triaged"}
+{"order":692,"section":"24.4.2.2.5","title":"back_inserter","anchor":"lib.back.inserter","kind":"clause","normative":true,"status":"triaged"}
 {"order":693,"section":"24.4.2.3","title":"Class template front_insert_iterator","anchor":"lib.front.insert.iterator","kind":"clause","normative":true,"status":"untriaged"}
 {"order":694,"section":"24.4.2.4","title":"front_insert_iterator operations","anchor":"lib.front.insert.iter.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":695,"section":"24.4.2.4.1","title":"front_insert_iterator constructor","anchor":"lib.front.insert.iter.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":696,"section":"24.4.2.4.2","title":"front_insert_iterator::operator=","anchor":"lib.front.insert.iter.op=","kind":"clause","normative":true,"status":"untriaged"}
-{"order":697,"section":"24.4.2.4.3","title":"front_insert_iterator::operator*","anchor":"lib.front.insert.iter.op*","kind":"clause","normative":true,"status":"untriaged"}
-{"order":698,"section":"24.4.2.4.4","title":"front_insert_iterator::operator++","anchor":"lib.front.insert.iter.op++","kind":"clause","normative":true,"status":"untriaged"}
-{"order":699,"section":"24.4.2.4.5","title":"front_inserter","anchor":"lib.front.inserter","kind":"clause","normative":true,"status":"untriaged"}
+{"order":695,"section":"24.4.2.4.1","title":"front_insert_iterator constructor","anchor":"lib.front.insert.iter.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":696,"section":"24.4.2.4.2","title":"front_insert_iterator::operator=","anchor":"lib.front.insert.iter.op=","kind":"clause","normative":true,"status":"triaged"}
+{"order":697,"section":"24.4.2.4.3","title":"front_insert_iterator::operator*","anchor":"lib.front.insert.iter.op*","kind":"clause","normative":true,"status":"triaged"}
+{"order":698,"section":"24.4.2.4.4","title":"front_insert_iterator::operator++","anchor":"lib.front.insert.iter.op++","kind":"clause","normative":true,"status":"triaged"}
+{"order":699,"section":"24.4.2.4.5","title":"front_inserter","anchor":"lib.front.inserter","kind":"clause","normative":true,"status":"triaged"}
 {"order":700,"section":"24.4.2.5","title":"Class template insert_iterator","anchor":"lib.insert.iterator","kind":"clause","normative":true,"status":"untriaged"}
 {"order":701,"section":"24.4.2.6","title":"insert_iterator operations","anchor":"lib.insert.iter.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":702,"section":"24.4.2.6.1","title":"insert_iterator constructor","anchor":"lib.insert.iter.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":703,"section":"24.4.2.6.2","title":"insert_iterator::operator=","anchor":"lib.insert.iter.op=","kind":"clause","normative":true,"status":"untriaged"}
+{"order":702,"section":"24.4.2.6.1","title":"insert_iterator constructor","anchor":"lib.insert.iter.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":703,"section":"24.4.2.6.2","title":"insert_iterator::operator=","anchor":"lib.insert.iter.op=","kind":"clause","normative":true,"status":"in-progress"}
 {"order":704,"section":"24.4.2.6.3","title":"insert_iterator::operator*","anchor":"lib.insert.iter.op*","kind":"clause","normative":true,"status":"untriaged"}
 {"order":705,"section":"24.4.2.6.4","title":"insert_iterator::operator++","anchor":"lib.insert.iter.op++","kind":"clause","normative":true,"status":"untriaged"}
 {"order":706,"section":"24.4.2.6.5","title":"inserter","anchor":"lib.inserter","kind":"clause","normative":true,"status":"untriaged"}
