@@ -758,16 +758,16 @@
 {"order":758,"section":"25.3.3.2","title":"upper_bound","anchor":"lib.upper.bound","kind":"clause","normative":true,"status":"triaged"}
 {"order":759,"section":"25.3.3.3","title":"equal_range","anchor":"lib.equal.range","kind":"clause","normative":true,"status":"triaged"}
 {"order":760,"section":"25.3.3.4","title":"binary_search","anchor":"lib.binary.search","kind":"clause","normative":true,"status":"triaged"}
-{"order":761,"section":"25.3.4","title":"Merge","anchor":"lib.alg.merge","kind":"clause","normative":true,"status":"in-progress"}
-{"order":762,"section":"25.3.5","title":"Set operations on sorted structures","anchor":"lib.alg.set.operations","kind":"clause","normative":true,"status":"untriaged"}
-{"order":763,"section":"25.3.5.1","title":"includes","anchor":"lib.includes","kind":"clause","normative":true,"status":"untriaged"}
-{"order":764,"section":"25.3.5.2","title":"set_union","anchor":"lib.set.union","kind":"clause","normative":true,"status":"untriaged"}
-{"order":765,"section":"25.3.5.3","title":"set_intersection","anchor":"lib.set.intersection","kind":"clause","normative":true,"status":"untriaged"}
-{"order":766,"section":"25.3.5.4","title":"set_difference","anchor":"lib.set.difference","kind":"clause","normative":true,"status":"untriaged"}
-{"order":767,"section":"25.3.5.5","title":"set_symmetric_difference","anchor":"lib.set.symmetric.difference","kind":"clause","normative":true,"status":"untriaged"}
-{"order":768,"section":"25.3.6","title":"Heap operations","anchor":"lib.alg.heap.operations","kind":"clause","normative":true,"status":"untriaged"}
-{"order":769,"section":"25.3.6.1","title":"push_heap","anchor":"lib.push.heap","kind":"clause","normative":true,"status":"untriaged"}
-{"order":770,"section":"25.3.6.2","title":"pop_heap","anchor":"lib.pop.heap","kind":"clause","normative":true,"status":"untriaged"}
+{"order":761,"section":"25.3.4","title":"Merge","anchor":"lib.alg.merge","kind":"clause","normative":true,"status":"triaged"}
+{"order":762,"section":"25.3.5","title":"Set operations on sorted structures","anchor":"lib.alg.set.operations","kind":"clause","normative":true,"status":"triaged"}
+{"order":763,"section":"25.3.5.1","title":"includes","anchor":"lib.includes","kind":"clause","normative":true,"status":"triaged"}
+{"order":764,"section":"25.3.5.2","title":"set_union","anchor":"lib.set.union","kind":"clause","normative":true,"status":"triaged"}
+{"order":765,"section":"25.3.5.3","title":"set_intersection","anchor":"lib.set.intersection","kind":"clause","normative":true,"status":"triaged"}
+{"order":766,"section":"25.3.5.4","title":"set_difference","anchor":"lib.set.difference","kind":"clause","normative":true,"status":"triaged"}
+{"order":767,"section":"25.3.5.5","title":"set_symmetric_difference","anchor":"lib.set.symmetric.difference","kind":"clause","normative":true,"status":"triaged"}
+{"order":768,"section":"25.3.6","title":"Heap operations","anchor":"lib.alg.heap.operations","kind":"clause","normative":true,"status":"triaged"}
+{"order":769,"section":"25.3.6.1","title":"push_heap","anchor":"lib.push.heap","kind":"clause","normative":true,"status":"triaged"}
+{"order":770,"section":"25.3.6.2","title":"pop_heap","anchor":"lib.pop.heap","kind":"clause","normative":true,"status":"in-progress"}
 {"order":771,"section":"25.3.6.3","title":"make_heap","anchor":"lib.make.heap","kind":"clause","normative":true,"status":"untriaged"}
 {"order":772,"section":"25.3.6.4","title":"sort_heap","anchor":"lib.sort.heap","kind":"clause","normative":true,"status":"untriaged"}
 {"order":773,"section":"25.3.7","title":"Minimum and maximum","anchor":"lib.alg.min.max","kind":"clause","normative":true,"status":"untriaged"}

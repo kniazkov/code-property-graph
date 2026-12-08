@@ -1,0 +1,11 @@
+#include <algorithm>
+#include <cassert>
+
+int main() {
+    int a[3] = {1, 2, 3};
+    int b[3] = {2, 3, 4};
+    int c[6];
+    int* end = std::set_union(a, a + 3, b, b + 3, c);
+    assert(end - c == 4);
+    return 0;
+}
