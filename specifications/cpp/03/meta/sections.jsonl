@@ -768,17 +768,17 @@
 {"order":768,"section":"25.3.6","title":"Heap operations","anchor":"lib.alg.heap.operations","kind":"clause","normative":true,"status":"triaged"}
 {"order":769,"section":"25.3.6.1","title":"push_heap","anchor":"lib.push.heap","kind":"clause","normative":true,"status":"triaged"}
 {"order":770,"section":"25.3.6.2","title":"pop_heap","anchor":"lib.pop.heap","kind":"clause","normative":true,"status":"in-progress"}
-{"order":771,"section":"25.3.6.3","title":"make_heap","anchor":"lib.make.heap","kind":"clause","normative":true,"status":"untriaged"}
-{"order":772,"section":"25.3.6.4","title":"sort_heap","anchor":"lib.sort.heap","kind":"clause","normative":true,"status":"untriaged"}
-{"order":773,"section":"25.3.7","title":"Minimum and maximum","anchor":"lib.alg.min.max","kind":"clause","normative":true,"status":"untriaged"}
-{"order":774,"section":"25.3.8","title":"Lexicographical comparison","anchor":"lib.alg.lex.comparison","kind":"clause","normative":true,"status":"untriaged"}
-{"order":775,"section":"25.3.9","title":"Permutation generators","anchor":"lib.alg.permutation.generators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":776,"section":"25.4","title":"C library algorithms","anchor":"lib.alg.c.library","kind":"clause","normative":true,"status":"untriaged"}
-{"order":777,"section":"26","title":"Numerics library","anchor":"lib.numerics","kind":"clause","normative":true,"status":"untriaged"}
-{"order":778,"section":"26.1","title":"Numeric type requirements","anchor":"lib.numeric.requirements","kind":"clause","normative":true,"status":"untriaged"}
-{"order":779,"section":"26.2","title":"Complex numbers","anchor":"lib.complex.numbers","kind":"clause","normative":true,"status":"untriaged"}
+{"order":771,"section":"25.3.6.3","title":"make_heap","anchor":"lib.make.heap","kind":"clause","normative":true,"status":"triaged"}
+{"order":772,"section":"25.3.6.4","title":"sort_heap","anchor":"lib.sort.heap","kind":"clause","normative":true,"status":"triaged"}
+{"order":773,"section":"25.3.7","title":"Minimum and maximum","anchor":"lib.alg.min.max","kind":"clause","normative":true,"status":"triaged"}
+{"order":774,"section":"25.3.8","title":"Lexicographical comparison","anchor":"lib.alg.lex.comparison","kind":"clause","normative":true,"status":"triaged"}
+{"order":775,"section":"25.3.9","title":"Permutation generators","anchor":"lib.alg.permutation.generators","kind":"clause","normative":true,"status":"triaged"}
+{"order":776,"section":"25.4","title":"C library algorithms","anchor":"lib.alg.c.library","kind":"clause","normative":true,"status":"triaged"}
+{"order":777,"section":"26","title":"Numerics library","anchor":"lib.numerics","kind":"clause","normative":true,"status":"triaged"}
+{"order":778,"section":"26.1","title":"Numeric type requirements","anchor":"lib.numeric.requirements","kind":"clause","normative":true,"status":"triaged"}
+{"order":779,"section":"26.2","title":"Complex numbers","anchor":"lib.complex.numbers","kind":"clause","normative":true,"status":"triaged"}
 {"order":780,"section":"26.2.1","title":"Header <complex> synopsis","anchor":"lib.complex.synopsis","kind":"clause","normative":true,"status":"untriaged"}
-{"order":781,"section":"26.2.2","title":"Class template complex","anchor":"lib.complex","kind":"clause","normative":true,"status":"untriaged"}
+{"order":781,"section":"26.2.2","title":"Class template complex","anchor":"lib.complex","kind":"clause","normative":true,"status":"in-progress"}
 {"order":782,"section":"26.2.3","title":"complex specializations","anchor":"lib.complex.special","kind":"clause","normative":true,"status":"untriaged"}
 {"order":783,"section":"26.2.4","title":"complex member functions","anchor":"lib.complex.members","kind":"clause","normative":true,"status":"untriaged"}
 {"order":784,"section":"26.2.5","title":"complex member operators","anchor":"lib.complex.member.ops","kind":"clause","normative":true,"status":"untriaged"}
