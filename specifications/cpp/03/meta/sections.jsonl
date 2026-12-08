@@ -700,22 +700,22 @@
 {"order":700,"section":"24.4.2.5","title":"Class template insert_iterator","anchor":"lib.insert.iterator","kind":"clause","normative":true,"status":"untriaged"}
 {"order":701,"section":"24.4.2.6","title":"insert_iterator operations","anchor":"lib.insert.iter.ops","kind":"clause","normative":true,"status":"untriaged"}
 {"order":702,"section":"24.4.2.6.1","title":"insert_iterator constructor","anchor":"lib.insert.iter.cons","kind":"clause","normative":true,"status":"triaged"}
-{"order":703,"section":"24.4.2.6.2","title":"insert_iterator::operator=","anchor":"lib.insert.iter.op=","kind":"clause","normative":true,"status":"in-progress"}
-{"order":704,"section":"24.4.2.6.3","title":"insert_iterator::operator*","anchor":"lib.insert.iter.op*","kind":"clause","normative":true,"status":"untriaged"}
-{"order":705,"section":"24.4.2.6.4","title":"insert_iterator::operator++","anchor":"lib.insert.iter.op++","kind":"clause","normative":true,"status":"untriaged"}
-{"order":706,"section":"24.4.2.6.5","title":"inserter","anchor":"lib.inserter","kind":"clause","normative":true,"status":"untriaged"}
-{"order":707,"section":"24.5","title":"Stream iterators","anchor":"lib.stream.iterators","kind":"clause","normative":true,"status":"untriaged"}
-{"order":708,"section":"24.5.1","title":"Class template istream_iterator","anchor":"lib.istream.iterator","kind":"clause","normative":true,"status":"untriaged"}
-{"order":709,"section":"24.5.1.1","title":"istream_iterator constructors and destructor","anchor":"lib.istream.iterator.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":710,"section":"24.5.1.2","title":"istream_iterator operations","anchor":"lib.istream.iterator.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":711,"section":"24.5.2","title":"Class template ostream_iterator","anchor":"lib.ostream.iterator","kind":"clause","normative":true,"status":"untriaged"}
-{"order":712,"section":"24.5.2.1","title":"ostream_iterator constructors and destructor","anchor":"lib.ostream.iterator.cons.des","kind":"clause","normative":true,"status":"untriaged"}
-{"order":713,"section":"24.5.2.2","title":"ostream_iterator operations","anchor":"lib.ostream.iterator.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":714,"section":"24.5.3","title":"Class template istreambuf_iterator","anchor":"lib.istreambuf.iterator","kind":"clause","normative":true,"status":"untriaged"}
-{"order":715,"section":"24.5.3.1","title":"Class template istreambuf_iterator::proxy","anchor":"lib.istreambuf.iterator::proxy","kind":"clause","normative":true,"status":"untriaged"}
-{"order":716,"section":"24.5.3.2","title":"istreambuf_iterator constructors","anchor":"lib.istreambuf.iterator.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":717,"section":"24.5.3.3","title":"istreambuf_iterator::operator*","anchor":"lib.istreambuf.iterator::op*","kind":"clause","normative":true,"status":"untriaged"}
-{"order":718,"section":"24.5.3.4","title":"istreambuf_iterator::operator++","anchor":"lib.istreambuf.iterator::op++","kind":"clause","normative":true,"status":"untriaged"}
+{"order":703,"section":"24.4.2.6.2","title":"insert_iterator::operator=","anchor":"lib.insert.iter.op=","kind":"clause","normative":true,"status":"triaged"}
+{"order":704,"section":"24.4.2.6.3","title":"insert_iterator::operator*","anchor":"lib.insert.iter.op*","kind":"clause","normative":true,"status":"triaged"}
+{"order":705,"section":"24.4.2.6.4","title":"insert_iterator::operator++","anchor":"lib.insert.iter.op++","kind":"clause","normative":true,"status":"triaged"}
+{"order":706,"section":"24.4.2.6.5","title":"inserter","anchor":"lib.inserter","kind":"clause","normative":true,"status":"triaged"}
+{"order":707,"section":"24.5","title":"Stream iterators","anchor":"lib.stream.iterators","kind":"clause","normative":true,"status":"triaged"}
+{"order":708,"section":"24.5.1","title":"Class template istream_iterator","anchor":"lib.istream.iterator","kind":"clause","normative":true,"status":"triaged"}
+{"order":709,"section":"24.5.1.1","title":"istream_iterator constructors and destructor","anchor":"lib.istream.iterator.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":710,"section":"24.5.1.2","title":"istream_iterator operations","anchor":"lib.istream.iterator.ops","kind":"clause","normative":true,"status":"triaged"}
+{"order":711,"section":"24.5.2","title":"Class template ostream_iterator","anchor":"lib.ostream.iterator","kind":"clause","normative":true,"status":"triaged"}
+{"order":712,"section":"24.5.2.1","title":"ostream_iterator constructors and destructor","anchor":"lib.ostream.iterator.cons.des","kind":"clause","normative":true,"status":"triaged"}
+{"order":713,"section":"24.5.2.2","title":"ostream_iterator operations","anchor":"lib.ostream.iterator.ops","kind":"clause","normative":true,"status":"triaged"}
+{"order":714,"section":"24.5.3","title":"Class template istreambuf_iterator","anchor":"lib.istreambuf.iterator","kind":"clause","normative":true,"status":"triaged"}
+{"order":715,"section":"24.5.3.1","title":"Class template istreambuf_iterator::proxy","anchor":"lib.istreambuf.iterator::proxy","kind":"clause","normative":true,"status":"triaged"}
+{"order":716,"section":"24.5.3.2","title":"istreambuf_iterator constructors","anchor":"lib.istreambuf.iterator.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":717,"section":"24.5.3.3","title":"istreambuf_iterator::operator*","anchor":"lib.istreambuf.iterator::op*","kind":"clause","normative":true,"status":"triaged"}
+{"order":718,"section":"24.5.3.4","title":"istreambuf_iterator::operator++","anchor":"lib.istreambuf.iterator::op++","kind":"clause","normative":true,"status":"in-progress"}
 {"order":719,"section":"24.5.3.5","title":"istreambuf_iterator::equal","anchor":"lib.istreambuf.iterator::equal","kind":"clause","normative":true,"status":"untriaged"}
 {"order":720,"section":"24.5.3.6","title":"operator==","anchor":"lib.istreambuf.iterator::op==","kind":"clause","normative":true,"status":"untriaged"}
 {"order":721,"section":"24.5.3.7","title":"operator!=","anchor":"lib.istreambuf.iterator::op!=","kind":"clause","normative":true,"status":"untriaged"}
