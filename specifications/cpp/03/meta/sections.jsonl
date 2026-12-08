@@ -640,10 +640,10 @@
 {"order":640,"section":"23.3.3.2","title":"set specialized algorithms","anchor":"lib.set.special","kind":"clause","normative":true,"status":"triaged"}
 {"order":641,"section":"23.3.4","title":"Class template multiset","anchor":"lib.multiset","kind":"clause","normative":true,"status":"triaged"}
 {"order":642,"section":"23.3.4.1","title":"multiset constructors","anchor":"lib.multiset.cons","kind":"clause","normative":true,"status":"triaged"}
-{"order":643,"section":"23.3.4.2","title":"multiset specialized algorithms","anchor":"lib.multiset.special","kind":"clause","normative":true,"status":"in-progress"}
-{"order":644,"section":"23.3.5","title":"Class template bitset","anchor":"lib.template.bitset","kind":"clause","normative":true,"status":"untriaged"}
-{"order":645,"section":"23.3.5.1","title":"bitset constructors","anchor":"lib.bitset.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":646,"section":"23.3.5.2","title":"bitset members","anchor":"lib.bitset.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":643,"section":"23.3.4.2","title":"multiset specialized algorithms","anchor":"lib.multiset.special","kind":"clause","normative":true,"status":"triaged"}
+{"order":644,"section":"23.3.5","title":"Class template bitset","anchor":"lib.template.bitset","kind":"clause","normative":true,"status":"triaged"}
+{"order":645,"section":"23.3.5.1","title":"bitset constructors","anchor":"lib.bitset.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":646,"section":"23.3.5.2","title":"bitset members","anchor":"lib.bitset.members","kind":"clause","normative":true,"status":"in-progress"}
 {"order":647,"section":"23.3.5.3","title":"bitset operators","anchor":"lib.bitset.operators","kind":"clause","normative":true,"status":"untriaged"}
 {"order":648,"section":"24","title":"Iterators library","anchor":"lib.iterators","kind":"clause","normative":true,"status":"untriaged"}
 {"order":649,"section":"24.1","title":"Iterator requirements","anchor":"lib.iterator.requirements","kind":"clause","normative":true,"status":"untriaged"}
