@@ -891,11 +891,11 @@
 {"order": 891, "section": "27.6.1.1", "title": "Class template basic_istream", "anchor": "lib.istream", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 892, "section": "27.6.1.1.1", "title": "basic_istream constructors", "anchor": "lib.istream.cons", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 893, "section": "27.6.1.1.2", "title": "Class basic_istream::sentry", "anchor": "lib.istream::sentry", "kind": "clause", "normative": true, "status": "completed"}
-{"order": 894, "section": "27.6.1.2", "title": "Formatted input functions", "anchor": "lib.istream.formatted", "kind": "clause", "normative": true, "status": "in-progress"}
+{"order": 894, "section": "27.6.1.2", "title": "Formatted input functions", "anchor": "lib.istream.formatted", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 895, "section": "27.6.1.2.1", "title": "Common requirements", "anchor": "lib.istream.formatted.reqmts", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 896, "section": "27.6.1.2.2", "title": "Arithmetic Extractors", "anchor": "lib.istream.formatted.arithmetic", "kind": "clause", "normative": true, "status": "completed"}
-{"order": 897, "section": "27.6.1.2.3", "title": "basic_istream::operator>>", "anchor": "lib.istream::extractors", "kind": "clause", "normative": true, "status": "in-progress"}
-{"order": 898, "section": "27.6.1.3", "title": "Unformatted input functions", "anchor": "lib.istream.unformatted", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 897, "section": "27.6.1.2.3", "title": "basic_istream::operator>>", "anchor": "lib.istream::extractors", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 898, "section": "27.6.1.3", "title": "Unformatted input functions", "anchor": "lib.istream.unformatted", "kind": "clause", "normative": true, "status": "in-progress"}
 {"order": 899, "section": "27.6.1.4", "title": "Standard basic_istream manipulators", "anchor": "lib.istream.manip", "kind": "clause", "normative": true, "status": "untriaged"}
 {"order": 900, "section": "27.6.1.5", "title": "Class template basic_iostream", "anchor": "lib.iostreamclass", "kind": "clause", "normative": true, "status": "untriaged"}
 {"order": 901, "section": "27.6.1.5.1", "title": "basic_iostream constructors", "anchor": "lib.iostream.cons", "kind": "clause", "normative": true, "status": "untriaged"}
