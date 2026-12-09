@@ -862,20 +862,20 @@
 {"order": 862, "section": "27.4.4.1", "title": "basic_ios constructors", "anchor": "lib.basic.ios.cons", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 863, "section": "27.4.4.2", "title": "Member functions", "anchor": "lib.basic.ios.members", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 864, "section": "27.4.4.3", "title": "basic_ios iostate flags functions", "anchor": "lib.iostate.flags", "kind": "clause", "normative": true, "status": "completed"}
-{"order": 865, "section": "27.4.5", "title": "ios_base manipulators", "anchor": "lib.std.ios.manip", "kind": "clause", "normative": true, "status": "in-progress"}
+{"order": 865, "section": "27.4.5", "title": "ios_base manipulators", "anchor": "lib.std.ios.manip", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 866, "section": "27.4.5.1", "title": "fmtflags manipulators", "anchor": "lib.fmtflags.manip", "kind": "clause", "normative": true, "status": "completed"}
-{"order": 867, "section": "27.4.5.2", "title": "adjustfield manipulators", "anchor": "lib.adjustfield.manip", "kind": "clause", "normative": true, "status": "in-progress"}
-{"order": 868, "section": "27.4.5.3", "title": "basefield manipulators", "anchor": "lib.basefield.manip", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 869, "section": "27.4.5.4", "title": "floatfield manipulators", "anchor": "lib.floatfield.manip", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 870, "section": "27.5", "title": "Stream buffers", "anchor": "lib.stream.buffers", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 871, "section": "27.5.1", "title": "Stream buffer requirements", "anchor": "lib.streambuf.reqts", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 872, "section": "27.5.2", "title": "Class template basic_streambuf<charT,traits>", "anchor": "lib.streambuf", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 873, "section": "27.5.2.1", "title": "basic_streambuf constructors", "anchor": "lib.streambuf.cons", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 874, "section": "27.5.2.2", "title": "basic_streambuf public member functions", "anchor": "lib.streambuf.members", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 875, "section": "27.5.2.2.1", "title": "Locales", "anchor": "lib.streambuf.locales", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 876, "section": "27.5.2.2.2", "title": "Buffer management and positioning", "anchor": "lib.streambuf.buffer", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 877, "section": "27.5.2.2.3", "title": "Get area", "anchor": "lib.streambuf.pub.get", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 878, "section": "27.5.2.2.4", "title": "Putback", "anchor": "lib.streambuf.pub.pback", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 867, "section": "27.4.5.2", "title": "adjustfield manipulators", "anchor": "lib.adjustfield.manip", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 868, "section": "27.4.5.3", "title": "basefield manipulators", "anchor": "lib.basefield.manip", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 869, "section": "27.4.5.4", "title": "floatfield manipulators", "anchor": "lib.floatfield.manip", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 870, "section": "27.5", "title": "Stream buffers", "anchor": "lib.stream.buffers", "kind": "clause", "normative": true, "status": "in-progress"}
+{"order": 871, "section": "27.5.1", "title": "Stream buffer requirements", "anchor": "lib.streambuf.reqts", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 872, "section": "27.5.2", "title": "Class template basic_streambuf<charT,traits>", "anchor": "lib.streambuf", "kind": "clause", "normative": true, "status": "in-progress"}
+{"order": 873, "section": "27.5.2.1", "title": "basic_streambuf constructors", "anchor": "lib.streambuf.cons", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 874, "section": "27.5.2.2", "title": "basic_streambuf public member functions", "anchor": "lib.streambuf.members", "kind": "clause", "normative": true, "status": "in-progress"}
+{"order": 875, "section": "27.5.2.2.1", "title": "Locales", "anchor": "lib.streambuf.locales", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 876, "section": "27.5.2.2.2", "title": "Buffer management and positioning", "anchor": "lib.streambuf.buffer", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 877, "section": "27.5.2.2.3", "title": "Get area", "anchor": "lib.streambuf.pub.get", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 878, "section": "27.5.2.2.4", "title": "Putback", "anchor": "lib.streambuf.pub.pback", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 879, "section": "27.5.2.2.5", "title": "Put area", "anchor": "lib.streambuf.pub.put", "kind": "clause", "normative": true, "status": "untriaged"}
 {"order": 880, "section": "27.5.2.3", "title": "basic_streambuf protected member functions", "anchor": "lib.streambuf.protected", "kind": "clause", "normative": true, "status": "untriaged"}
 {"order": 881, "section": "27.5.2.3.1", "title": "Get area access", "anchor": "lib.streambuf.get.area", "kind": "clause", "normative": true, "status": "untriaged"}
