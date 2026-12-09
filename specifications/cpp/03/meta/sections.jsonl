@@ -886,7 +886,7 @@
 {"order": 886, "section": "27.5.2.4.3", "title": "Get area", "anchor": "lib.streambuf.virt.get", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 887, "section": "27.5.2.4.4", "title": "Putback", "anchor": "lib.streambuf.virt.pback", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 888, "section": "27.5.2.4.5", "title": "Put area", "anchor": "lib.streambuf.virt.put", "kind": "clause", "normative": true, "status": "completed"}
-{"order": 889, "section": "27.6", "title": "Formatting and manipulators", "anchor": "lib.iostream.format", "kind": "clause", "normative": true, "status": "in-progress"}
+{"order": 889, "section": "27.6", "title": "Formatting and manipulators", "anchor": "lib.iostream.format", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 890, "section": "27.6.1", "title": "Input streams", "anchor": "lib.input.streams", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 891, "section": "27.6.1.1", "title": "Class template basic_istream", "anchor": "lib.istream", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 892, "section": "27.6.1.1.1", "title": "basic_istream constructors", "anchor": "lib.istream.cons", "kind": "clause", "normative": true, "status": "completed"}
@@ -900,21 +900,21 @@
 {"order": 900, "section": "27.6.1.5", "title": "Class template basic_iostream", "anchor": "lib.iostreamclass", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 901, "section": "27.6.1.5.1", "title": "basic_iostream constructors", "anchor": "lib.iostream.cons", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 902, "section": "27.6.1.5.2", "title": "basic_iostream destructor", "anchor": "lib.iostream.dest", "kind": "clause", "normative": true, "status": "completed"}
-{"order": 903, "section": "27.6.2", "title": "Output streams", "anchor": "lib.output.streams", "kind": "clause", "normative": true, "status": "in-progress"}
+{"order": 903, "section": "27.6.2", "title": "Output streams", "anchor": "lib.output.streams", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 904, "section": "27.6.2.1", "title": "Class template basic_ostream", "anchor": "lib.ostream", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 905, "section": "27.6.2.2", "title": "basic_ostream constructors", "anchor": "lib.ostream.cons", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 906, "section": "27.6.2.3", "title": "Class basic_ostream::sentry", "anchor": "lib.ostream::sentry", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 907, "section": "27.6.2.4", "title": "basic_ostream seek members", "anchor": "lib.ostream.seeks", "kind": "clause", "normative": true, "status": "completed"}
-{"order": 908, "section": "27.6.2.5", "title": "Formatted output functions", "anchor": "lib.ostream.formatted", "kind": "clause", "normative": true, "status": "in-progress"}
+{"order": 908, "section": "27.6.2.5", "title": "Formatted output functions", "anchor": "lib.ostream.formatted", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 909, "section": "27.6.2.5.1", "title": "Common requirements", "anchor": "lib.ostream.formatted.reqmts", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 910, "section": "27.6.2.5.2", "title": "Arithmetic Inserters", "anchor": "lib.ostream.inserters.arithmetic", "kind": "clause", "normative": true, "status": "completed"}
-{"order": 911, "section": "27.6.2.5.3", "title": "basic_ostream::operator<<", "anchor": "lib.ostream.inserters", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 912, "section": "27.6.2.5.4", "title": "Character inserter function templates", "anchor": "lib.ostream.inserters.character", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 913, "section": "27.6.2.6", "title": "Unformatted output functions", "anchor": "lib.ostream.unformatted", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 914, "section": "27.6.2.7", "title": "Standard basic_ostream manipulators", "anchor": "lib.ostream.manip", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 915, "section": "27.6.3", "title": "Standard manipulators", "anchor": "lib.std.manip", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 916, "section": "27.7", "title": "String-based streams", "anchor": "lib.string.streams", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 917, "section": "27.7.1", "title": "Class template basic_stringbuf", "anchor": "lib.stringbuf", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 911, "section": "27.6.2.5.3", "title": "basic_ostream::operator<<", "anchor": "lib.ostream.inserters", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 912, "section": "27.6.2.5.4", "title": "Character inserter function templates", "anchor": "lib.ostream.inserters.character", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 913, "section": "27.6.2.6", "title": "Unformatted output functions", "anchor": "lib.ostream.unformatted", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 914, "section": "27.6.2.7", "title": "Standard basic_ostream manipulators", "anchor": "lib.ostream.manip", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 915, "section": "27.6.3", "title": "Standard manipulators", "anchor": "lib.std.manip", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 916, "section": "27.7", "title": "String-based streams", "anchor": "lib.string.streams", "kind": "clause", "normative": true, "status": "in-progress"}
+{"order": 917, "section": "27.7.1", "title": "Class template basic_stringbuf", "anchor": "lib.stringbuf", "kind": "clause", "normative": true, "status": "in-progress"}
 {"order": 918, "section": "27.7.1.1", "title": "basic_stringbuf constructors", "anchor": "lib.stringbuf.cons", "kind": "clause", "normative": true, "status": "untriaged"}
 {"order": 919, "section": "27.7.1.2", "title": "Member functions", "anchor": "lib.stringbuf.members", "kind": "clause", "normative": true, "status": "untriaged"}
 {"order": 920, "section": "27.7.1.3", "title": "Overridden virtual functions", "anchor": "lib.stringbuf.virtuals", "kind": "clause", "normative": true, "status": "untriaged"}
