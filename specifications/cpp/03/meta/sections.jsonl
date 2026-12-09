@@ -302,9 +302,9 @@
 {"order": 302, "section": "14.8.2.5", "title": "Deducing template arguments from a type", "anchor": "temp.deduct.type", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 303, "section": "14.8.3", "title": "Overload resolution", "anchor": "temp.over", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 304, "section": "15", "title": "Exception handling", "anchor": "except", "kind": "clause", "normative": true, "status": "triaged"}
-{"order": 305, "section": "15.1", "title": "Throwing an exception", "anchor": "except.throw", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 306, "section": "15.2", "title": "Constructors and destructors", "anchor": "except.ctor", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 307, "section": "15.3", "title": "Handling an exception", "anchor": "except.handle", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 305, "section": "15.1", "title": "Throwing an exception", "anchor": "except.throw", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 306, "section": "15.2", "title": "Constructors and destructors", "anchor": "except.ctor", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 307, "section": "15.3", "title": "Handling an exception", "anchor": "except.handle", "kind": "clause", "normative": true, "status": "in-progress"}
 {"order": 308, "section": "15.4", "title": "Exception specifications", "anchor": "except.spec", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 309, "section": "15.5", "title": "Special functions", "anchor": "except.special", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 310, "section": "15.5.1", "title": "The std::terminate() function", "anchor": "except.terminate", "kind": "clause", "normative": true, "status": "triaged"}

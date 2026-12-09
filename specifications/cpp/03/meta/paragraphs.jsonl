@@ -3925,3 +3925,17 @@
 {"paragraph": "C/0", "class": "informative", "status": "excluded", "reason": "informative-annex", "file": null, "related": [], "tests": [], "review": "technical", "similarity": "n/a"}
 {"paragraph": "D/0", "class": "informative", "status": "excluded", "reason": "informative-annex", "file": null, "related": [], "tests": [], "review": "technical", "similarity": "n/a"}
 {"paragraph": "E/0", "class": "informative", "status": "excluded", "reason": "informative-annex", "file": null, "related": [], "tests": [], "review": "technical", "similarity": "n/a"}
+{"paragraph": "15.1/1", "class": "behavior", "status": "published", "file": "statements/15.1-1.md", "related": ["15.4/1"], "tests": ["t_15_1_1_001"], "review": "technical", "similarity": "pass"}
+{"paragraph": "15.1/2", "class": "behavior", "status": "published", "file": "statements/15.1-2.md", "related": ["15.1/1"], "tests": ["t_15_1_2_001"], "review": "technical", "similarity": "pass"}
+{"paragraph": "15.1/3", "class": "behavior", "status": "published", "file": "statements/15.1-3.md", "related": ["15.1/2"], "tests": ["t_15_1_3_001"], "review": "technical", "similarity": "pass"}
+{"paragraph": "15.1/4", "class": "behavior", "status": "published", "file": "statements/15.1-4.md", "related": ["15.1/3"], "tests": ["t_15_1_4_001"], "review": "technical", "similarity": "pass"}
+{"paragraph": "15.1/5", "class": "behavior", "status": "published", "file": "statements/15.1-5.md", "related": ["15.1/4"], "tests": ["t_15_1_5_001"], "review": "technical", "similarity": "pass"}
+{"paragraph": "15.1/6", "class": "behavior", "status": "published", "file": "statements/15.1-6.md", "related": ["15.1/5"], "tests": ["t_15_1_6_001"], "review": "technical", "similarity": "pass"}
+{"paragraph": "15.1/7", "class": "behavior", "status": "published", "file": "statements/15.1-7.md", "related": ["15.1/6"], "tests": ["t_15_1_7_001"], "review": "technical", "similarity": "pass"}
+{"paragraph": "15.1/8", "class": "behavior", "status": "published", "file": "statements/15.1-8.md", "related": ["15.1/7"], "tests": ["t_15_1_8_001"], "review": "technical", "similarity": "pass"}
+{"paragraph": "15.2/1", "class": "behavior", "status": "published", "file": "statements/15.2-1.md", "related": ["15.1/1"], "tests": ["t_15_2_1_001"], "review": "technical", "similarity": "pass"}
+{"paragraph": "15.2/2", "class": "behavior", "status": "published", "file": "statements/15.2-2.md", "related": ["15.2/1"], "tests": ["t_15_2_2_001"], "review": "technical", "similarity": "pass"}
+{"paragraph": "15.2/3", "class": "behavior", "status": "published", "file": "statements/15.2-3.md", "related": ["15.2/2"], "tests": ["t_15_2_3_001"], "review": "technical", "similarity": "pass"}
+{"paragraph": "15.3/1", "class": "behavior", "status": "published", "file": "statements/15.3-1.md", "related": ["15.2/1"], "tests": ["t_15_3_1_001"], "review": "technical", "similarity": "pass"}
+{"paragraph": "15.3/2", "class": "behavior", "status": "published", "file": "statements/15.3-2.md", "related": ["15.3/1"], "tests": ["t_15_3_2_001"], "review": "technical", "similarity": "pass"}
+{"paragraph": "15.3/3", "class": "behavior", "status": "published", "file": "statements/15.3-3.md", "related": ["15.3/2"], "tests": ["t_15_3_3_001"], "review": "technical", "similarity": "pass"}
