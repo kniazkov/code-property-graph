@@ -9,3 +9,6 @@ __pycache__/
 # Compiled test binaries
 *.exe
 a.out
+
+# Test scratch files
+tests/**/t_*.txt
