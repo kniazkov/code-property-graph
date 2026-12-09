@@ -840,19 +840,19 @@
 {"order": 840, "section": "27.3.1", "title": "Narrow stream objects", "anchor": "lib.narrow.stream.objects", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 841, "section": "27.3.2", "title": "Wide stream objects", "anchor": "lib.wide.stream.objects", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 842, "section": "27.4", "title": "Iostreams base classes", "anchor": "lib.iostreams.base", "kind": "clause", "normative": true, "status": "in-progress"}
-{"order": 843, "section": "27.4.1", "title": "Types", "anchor": "lib.stream.types", "kind": "clause", "normative": true, "status": "in-progress"}
-{"order": 844, "section": "27.4.2", "title": "Class ios_base", "anchor": "lib.ios.base", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 845, "section": "27.4.2.1", "title": "Types", "anchor": "lib.ios.types", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 846, "section": "27.4.2.1.1", "title": "Class ios_base::failure", "anchor": "lib.ios::failure", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 847, "section": "27.4.2.1.2", "title": "Type ios_base::fmtflags", "anchor": "lib.ios::fmtflags", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 848, "section": "27.4.2.1.3", "title": "Type ios_base::iostate", "anchor": "lib.ios::iostate", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 849, "section": "27.4.2.1.4", "title": "Type ios_base::openmode", "anchor": "lib.ios::openmode", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 850, "section": "27.4.2.1.5", "title": "Type ios_base::seekdir", "anchor": "lib.ios::seekdir", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 851, "section": "27.4.2.1.6", "title": "Class ios_base::Init", "anchor": "lib.ios::Init", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 852, "section": "27.4.2.2", "title": "ios_base fmtflags state functions", "anchor": "lib.fmtflags.state", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 853, "section": "27.4.2.3", "title": "ios_base locale functions", "anchor": "lib.ios.base.locales", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 854, "section": "27.4.2.4", "title": "ios_base static members", "anchor": "lib.ios.members.static", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 855, "section": "27.4.2.5", "title": "ios_base storage functions", "anchor": "lib.ios.base.storage", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 843, "section": "27.4.1", "title": "Types", "anchor": "lib.stream.types", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 844, "section": "27.4.2", "title": "Class ios_base", "anchor": "lib.ios.base", "kind": "clause", "normative": true, "status": "in-progress"}
+{"order": 845, "section": "27.4.2.1", "title": "Types", "anchor": "lib.ios.types", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 846, "section": "27.4.2.1.1", "title": "Class ios_base::failure", "anchor": "lib.ios::failure", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 847, "section": "27.4.2.1.2", "title": "Type ios_base::fmtflags", "anchor": "lib.ios::fmtflags", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 848, "section": "27.4.2.1.3", "title": "Type ios_base::iostate", "anchor": "lib.ios::iostate", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 849, "section": "27.4.2.1.4", "title": "Type ios_base::openmode", "anchor": "lib.ios::openmode", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 850, "section": "27.4.2.1.5", "title": "Type ios_base::seekdir", "anchor": "lib.ios::seekdir", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 851, "section": "27.4.2.1.6", "title": "Class ios_base::Init", "anchor": "lib.ios::Init", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 852, "section": "27.4.2.2", "title": "ios_base fmtflags state functions", "anchor": "lib.fmtflags.state", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 853, "section": "27.4.2.3", "title": "ios_base locale functions", "anchor": "lib.ios.base.locales", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 854, "section": "27.4.2.4", "title": "ios_base static members", "anchor": "lib.ios.members.static", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 855, "section": "27.4.2.5", "title": "ios_base storage functions", "anchor": "lib.ios.base.storage", "kind": "clause", "normative": true, "status": "in-progress"}
 {"order": 856, "section": "27.4.2.6", "title": "ios_base callbacks", "anchor": "lib.ios.base.callback", "kind": "clause", "normative": true, "status": "untriaged"}
 {"order": 857, "section": "27.4.2.7", "title": "ios_base constructors/destructors", "anchor": "lib.ios.base.cons", "kind": "clause", "normative": true, "status": "untriaged"}
 {"order": 858, "section": "27.4.3", "title": "Class template fpos", "anchor": "lib.fpos", "kind": "clause", "normative": true, "status": "untriaged"}
