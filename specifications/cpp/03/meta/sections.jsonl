@@ -871,19 +871,19 @@
 {"order": 871, "section": "27.5.1", "title": "Stream buffer requirements", "anchor": "lib.streambuf.reqts", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 872, "section": "27.5.2", "title": "Class template basic_streambuf<charT,traits>", "anchor": "lib.streambuf", "kind": "clause", "normative": true, "status": "in-progress"}
 {"order": 873, "section": "27.5.2.1", "title": "basic_streambuf constructors", "anchor": "lib.streambuf.cons", "kind": "clause", "normative": true, "status": "completed"}
-{"order": 874, "section": "27.5.2.2", "title": "basic_streambuf public member functions", "anchor": "lib.streambuf.members", "kind": "clause", "normative": true, "status": "in-progress"}
+{"order": 874, "section": "27.5.2.2", "title": "basic_streambuf public member functions", "anchor": "lib.streambuf.members", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 875, "section": "27.5.2.2.1", "title": "Locales", "anchor": "lib.streambuf.locales", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 876, "section": "27.5.2.2.2", "title": "Buffer management and positioning", "anchor": "lib.streambuf.buffer", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 877, "section": "27.5.2.2.3", "title": "Get area", "anchor": "lib.streambuf.pub.get", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 878, "section": "27.5.2.2.4", "title": "Putback", "anchor": "lib.streambuf.pub.pback", "kind": "clause", "normative": true, "status": "completed"}
-{"order": 879, "section": "27.5.2.2.5", "title": "Put area", "anchor": "lib.streambuf.pub.put", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 880, "section": "27.5.2.3", "title": "basic_streambuf protected member functions", "anchor": "lib.streambuf.protected", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 881, "section": "27.5.2.3.1", "title": "Get area access", "anchor": "lib.streambuf.get.area", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 882, "section": "27.5.2.3.2", "title": "Put area access", "anchor": "lib.streambuf.put.area", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 883, "section": "27.5.2.4", "title": "basic_streambuf virtual functions", "anchor": "lib.streambuf.virtuals", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 884, "section": "27.5.2.4.1", "title": "Locales", "anchor": "lib.streambuf.virt.locales", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 885, "section": "27.5.2.4.2", "title": "Buffer management and positioning", "anchor": "lib.streambuf.virt.buffer", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 886, "section": "27.5.2.4.3", "title": "Get area", "anchor": "lib.streambuf.virt.get", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 879, "section": "27.5.2.2.5", "title": "Put area", "anchor": "lib.streambuf.pub.put", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 880, "section": "27.5.2.3", "title": "basic_streambuf protected member functions", "anchor": "lib.streambuf.protected", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 881, "section": "27.5.2.3.1", "title": "Get area access", "anchor": "lib.streambuf.get.area", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 882, "section": "27.5.2.3.2", "title": "Put area access", "anchor": "lib.streambuf.put.area", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 883, "section": "27.5.2.4", "title": "basic_streambuf virtual functions", "anchor": "lib.streambuf.virtuals", "kind": "clause", "normative": true, "status": "in-progress"}
+{"order": 884, "section": "27.5.2.4.1", "title": "Locales", "anchor": "lib.streambuf.virt.locales", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 885, "section": "27.5.2.4.2", "title": "Buffer management and positioning", "anchor": "lib.streambuf.virt.buffer", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 886, "section": "27.5.2.4.3", "title": "Get area", "anchor": "lib.streambuf.virt.get", "kind": "clause", "normative": true, "status": "in-progress"}
 {"order": 887, "section": "27.5.2.4.4", "title": "Putback", "anchor": "lib.streambuf.virt.pback", "kind": "clause", "normative": true, "status": "untriaged"}
 {"order": 888, "section": "27.5.2.4.5", "title": "Put area", "anchor": "lib.streambuf.virt.put", "kind": "clause", "normative": true, "status": "untriaged"}
 {"order": 889, "section": "27.6", "title": "Formatting and manipulators", "anchor": "lib.iostream.format", "kind": "clause", "normative": true, "status": "untriaged"}
