@@ -914,19 +914,19 @@
 {"order": 914, "section": "27.6.2.7", "title": "Standard basic_ostream manipulators", "anchor": "lib.ostream.manip", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 915, "section": "27.6.3", "title": "Standard manipulators", "anchor": "lib.std.manip", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 916, "section": "27.7", "title": "String-based streams", "anchor": "lib.string.streams", "kind": "clause", "normative": true, "status": "in-progress"}
-{"order": 917, "section": "27.7.1", "title": "Class template basic_stringbuf", "anchor": "lib.stringbuf", "kind": "clause", "normative": true, "status": "in-progress"}
-{"order": 918, "section": "27.7.1.1", "title": "basic_stringbuf constructors", "anchor": "lib.stringbuf.cons", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 919, "section": "27.7.1.2", "title": "Member functions", "anchor": "lib.stringbuf.members", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 920, "section": "27.7.1.3", "title": "Overridden virtual functions", "anchor": "lib.stringbuf.virtuals", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 921, "section": "27.7.2", "title": "Class template basic_istringstream", "anchor": "lib.istringstream", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 922, "section": "27.7.2.1", "title": "basic_istringstream constructors", "anchor": "lib.istringstream.cons", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 923, "section": "27.7.2.2", "title": "Member functions", "anchor": "lib.istringstream.members", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 924, "section": "27.7.3", "title": "Class basic_ostringstream", "anchor": "lib.ostringstream", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 925, "section": "27.7.3.1", "title": "basic_ostringstream constructors", "anchor": "lib.ostringstream.cons", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 926, "section": "27.7.3.2", "title": "Member functions", "anchor": "lib.ostringstream.members", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 927, "section": "27.7.4", "title": "Class template basic_stringstream", "anchor": "lib.stringstream", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 928, "section": "27.7.5", "title": "basic_stringstream constructors", "anchor": "lib.stringstream.cons", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 929, "section": "27.7.6", "title": "Member functions", "anchor": "lib.stringstream.members", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 917, "section": "27.7.1", "title": "Class template basic_stringbuf", "anchor": "lib.stringbuf", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 918, "section": "27.7.1.1", "title": "basic_stringbuf constructors", "anchor": "lib.stringbuf.cons", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 919, "section": "27.7.1.2", "title": "Member functions", "anchor": "lib.stringbuf.members", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 920, "section": "27.7.1.3", "title": "Overridden virtual functions", "anchor": "lib.stringbuf.virtuals", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 921, "section": "27.7.2", "title": "Class template basic_istringstream", "anchor": "lib.istringstream", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 922, "section": "27.7.2.1", "title": "basic_istringstream constructors", "anchor": "lib.istringstream.cons", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 923, "section": "27.7.2.2", "title": "Member functions", "anchor": "lib.istringstream.members", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 924, "section": "27.7.3", "title": "Class basic_ostringstream", "anchor": "lib.ostringstream", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 925, "section": "27.7.3.1", "title": "basic_ostringstream constructors", "anchor": "lib.ostringstream.cons", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 926, "section": "27.7.3.2", "title": "Member functions", "anchor": "lib.ostringstream.members", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 927, "section": "27.7.4", "title": "Class template basic_stringstream", "anchor": "lib.stringstream", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 928, "section": "27.7.5", "title": "basic_stringstream constructors", "anchor": "lib.stringstream.cons", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 929, "section": "27.7.6", "title": "Member functions", "anchor": "lib.stringstream.members", "kind": "clause", "normative": true, "status": "in-progress"}
 {"order": 930, "section": "27.8", "title": "File-based streams", "anchor": "lib.file.streams", "kind": "clause", "normative": true, "status": "untriaged"}
 {"order": 931, "section": "27.8.1", "title": "File streams", "anchor": "lib.fstreams", "kind": "clause", "normative": true, "status": "untriaged"}
 {"order": 932, "section": "27.8.1.1", "title": "Class template basic_filebuf", "anchor": "lib.filebuf", "kind": "clause", "normative": true, "status": "untriaged"}
