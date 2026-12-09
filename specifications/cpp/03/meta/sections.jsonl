@@ -783,14 +783,14 @@
 {"order":783,"section":"26.2.4","title":"complex member functions","anchor":"lib.complex.members","kind":"clause","normative":true,"status":"triaged"}
 {"order":784,"section":"26.2.5","title":"complex member operators","anchor":"lib.complex.member.ops","kind":"clause","normative":true,"status":"triaged"}
 {"order":785,"section":"26.2.6","title":"complex non-member operations","anchor":"lib.complex.ops","kind":"clause","normative":true,"status":"triaged"}
-{"order":786,"section":"26.2.7","title":"complex value operations","anchor":"lib.complex.value.ops","kind":"clause","normative":true,"status":"in-progress"}
-{"order":787,"section":"26.2.8","title":"complex transcendentals","anchor":"lib.complex.transcendentals","kind":"clause","normative":true,"status":"untriaged"}
-{"order":788,"section":"26.3","title":"Numeric arrays","anchor":"lib.numarray","kind":"clause","normative":true,"status":"untriaged"}
-{"order":789,"section":"26.3.1","title":"Header <valarray> synopsis","anchor":"lib.valarray.synopsis","kind":"clause","normative":true,"status":"untriaged"}
-{"order":790,"section":"26.3.2","title":"Class template valarray","anchor":"lib.template.valarray","kind":"clause","normative":true,"status":"untriaged"}
-{"order":791,"section":"26.3.2.1","title":"valarray constructors","anchor":"lib.valarray.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":792,"section":"26.3.2.2","title":"valarray assignment","anchor":"lib.valarray.assign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":793,"section":"26.3.2.3","title":"valarray element access","anchor":"lib.valarray.access","kind":"clause","normative":true,"status":"untriaged"}
+{"order":786,"section":"26.2.7","title":"complex value operations","anchor":"lib.complex.value.ops","kind":"clause","normative":true,"status":"triaged"}
+{"order":787,"section":"26.2.8","title":"complex transcendentals","anchor":"lib.complex.transcendentals","kind":"clause","normative":true,"status":"triaged"}
+{"order":788,"section":"26.3","title":"Numeric arrays","anchor":"lib.numarray","kind":"clause","normative":true,"status":"triaged"}
+{"order":789,"section":"26.3.1","title":"Header <valarray> synopsis","anchor":"lib.valarray.synopsis","kind":"clause","normative":true,"status":"triaged"}
+{"order":790,"section":"26.3.2","title":"Class template valarray","anchor":"lib.template.valarray","kind":"clause","normative":true,"status":"triaged"}
+{"order":791,"section":"26.3.2.1","title":"valarray constructors","anchor":"lib.valarray.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":792,"section":"26.3.2.2","title":"valarray assignment","anchor":"lib.valarray.assign","kind":"clause","normative":true,"status":"triaged"}
+{"order":793,"section":"26.3.2.3","title":"valarray element access","anchor":"lib.valarray.access","kind":"clause","normative":true,"status":"in-progress"}
 {"order":794,"section":"26.3.2.4","title":"valarray subset operations","anchor":"lib.valarray.sub","kind":"clause","normative":true,"status":"untriaged"}
 {"order":795,"section":"26.3.2.5","title":"valarray unary operators","anchor":"lib.valarray.unary","kind":"clause","normative":true,"status":"untriaged"}
 {"order":796,"section":"26.3.2.6","title":"valarray computed assignment","anchor":"lib.valarray.cassign","kind":"clause","normative":true,"status":"untriaged"}
