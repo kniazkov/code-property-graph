@@ -804,32 +804,32 @@
 {"order":804,"section":"26.3.4.2","title":"slice access functions","anchor":"lib.slice.access","kind":"clause","normative":true,"status":"triaged"}
 {"order":805,"section":"26.3.5","title":"Class template slice_array","anchor":"lib.template.slice.array","kind":"clause","normative":true,"status":"triaged"}
 {"order":806,"section":"26.3.5.1","title":"slice_array constructors","anchor":"lib.cons.slice.arr","kind":"clause","normative":true,"status":"triaged"}
-{"order":807,"section":"26.3.5.2","title":"slice_array assignment","anchor":"lib.slice.arr.assign","kind":"clause","normative":true,"status":"in-progress"}
-{"order":808,"section":"26.3.5.3","title":"slice_array computed assignment","anchor":"lib.slice.arr.comp.assign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":809,"section":"26.3.5.4","title":"slice_array fill function","anchor":"lib.slice.arr.fill","kind":"clause","normative":true,"status":"untriaged"}
-{"order":810,"section":"26.3.6","title":"The gslice class","anchor":"lib.class.gslice","kind":"clause","normative":true,"status":"untriaged"}
-{"order":811,"section":"26.3.6.1","title":"gslice constructors","anchor":"lib.gslice.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":812,"section":"26.3.6.2","title":"gslice access functions","anchor":"lib.gslice.access","kind":"clause","normative":true,"status":"untriaged"}
-{"order":813,"section":"26.3.7","title":"Class template gslice_array","anchor":"lib.template.gslice.array","kind":"clause","normative":true,"status":"untriaged"}
-{"order":814,"section":"26.3.7.1","title":"gslice_array constructors","anchor":"lib.gslice.array.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":815,"section":"26.3.7.2","title":"gslice_array assignment","anchor":"lib.gslice.array.assign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":816,"section":"26.3.7.3","title":"gslice_array computed assignment","anchor":"lib.gslice.array.comp.assign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":817,"section":"26.3.7.4","title":"gslice_array fill function","anchor":"lib.gslice.array.fill","kind":"clause","normative":true,"status":"untriaged"}
-{"order":818,"section":"26.3.8","title":"Class template mask_array","anchor":"lib.template.mask.array","kind":"clause","normative":true,"status":"untriaged"}
-{"order":819,"section":"26.3.8.1","title":"mask_array constructors","anchor":"lib.mask.array.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":820,"section":"26.3.8.2","title":"mask_array assignment","anchor":"lib.mask.array.assign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":821,"section":"26.3.8.3","title":"mask_array computed assignment","anchor":"lib.mask.array.comp.assign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":822,"section":"26.3.8.4","title":"mask_array fill function","anchor":"lib.mask.array.fill","kind":"clause","normative":true,"status":"untriaged"}
-{"order":823,"section":"26.3.9","title":"Class template indirect_array","anchor":"lib.template.indirect.array","kind":"clause","normative":true,"status":"untriaged"}
-{"order":824,"section":"26.3.9.1","title":"indirect_array constructors","anchor":"lib.indirect.array.cons","kind":"clause","normative":true,"status":"untriaged"}
-{"order":825,"section":"26.3.9.2","title":"indirect_array assignment","anchor":"lib.indirect.array.assign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":826,"section":"26.3.9.3","title":"indirect_array computed assignment","anchor":"lib.indirect.array.comp.assign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":827,"section":"26.3.9.4","title":"indirect_array fill function","anchor":"lib.indirect.array.fill","kind":"clause","normative":true,"status":"untriaged"}
-{"order":828,"section":"26.4","title":"Generalized numeric operations","anchor":"lib.numeric.ops","kind":"clause","normative":true,"status":"untriaged"}
-{"order":829,"section":"26.4.1","title":"Accumulate","anchor":"lib.accumulate","kind":"clause","normative":true,"status":"untriaged"}
-{"order":830,"section":"26.4.2","title":"Inner product","anchor":"lib.inner.product","kind":"clause","normative":true,"status":"untriaged"}
-{"order":831,"section":"26.4.3","title":"Partial sum","anchor":"lib.partial.sum","kind":"clause","normative":true,"status":"untriaged"}
-{"order":832,"section":"26.4.4","title":"Adjacent difference","anchor":"lib.adjacent.difference","kind":"clause","normative":true,"status":"untriaged"}
+{"order":807,"section":"26.3.5.2","title":"slice_array assignment","anchor":"lib.slice.arr.assign","kind":"clause","normative":true,"status":"triaged"}
+{"order":808,"section":"26.3.5.3","title":"slice_array computed assignment","anchor":"lib.slice.arr.comp.assign","kind":"clause","normative":true,"status":"triaged"}
+{"order":809,"section":"26.3.5.4","title":"slice_array fill function","anchor":"lib.slice.arr.fill","kind":"clause","normative":true,"status":"triaged"}
+{"order":810,"section":"26.3.6","title":"The gslice class","anchor":"lib.class.gslice","kind":"clause","normative":true,"status":"triaged"}
+{"order":811,"section":"26.3.6.1","title":"gslice constructors","anchor":"lib.gslice.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":812,"section":"26.3.6.2","title":"gslice access functions","anchor":"lib.gslice.access","kind":"clause","normative":true,"status":"triaged"}
+{"order":813,"section":"26.3.7","title":"Class template gslice_array","anchor":"lib.template.gslice.array","kind":"clause","normative":true,"status":"triaged"}
+{"order":814,"section":"26.3.7.1","title":"gslice_array constructors","anchor":"lib.gslice.array.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":815,"section":"26.3.7.2","title":"gslice_array assignment","anchor":"lib.gslice.array.assign","kind":"clause","normative":true,"status":"triaged"}
+{"order":816,"section":"26.3.7.3","title":"gslice_array computed assignment","anchor":"lib.gslice.array.comp.assign","kind":"clause","normative":true,"status":"triaged"}
+{"order":817,"section":"26.3.7.4","title":"gslice_array fill function","anchor":"lib.gslice.array.fill","kind":"clause","normative":true,"status":"triaged"}
+{"order":818,"section":"26.3.8","title":"Class template mask_array","anchor":"lib.template.mask.array","kind":"clause","normative":true,"status":"triaged"}
+{"order":819,"section":"26.3.8.1","title":"mask_array constructors","anchor":"lib.mask.array.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":820,"section":"26.3.8.2","title":"mask_array assignment","anchor":"lib.mask.array.assign","kind":"clause","normative":true,"status":"triaged"}
+{"order":821,"section":"26.3.8.3","title":"mask_array computed assignment","anchor":"lib.mask.array.comp.assign","kind":"clause","normative":true,"status":"triaged"}
+{"order":822,"section":"26.3.8.4","title":"mask_array fill function","anchor":"lib.mask.array.fill","kind":"clause","normative":true,"status":"triaged"}
+{"order":823,"section":"26.3.9","title":"Class template indirect_array","anchor":"lib.template.indirect.array","kind":"clause","normative":true,"status":"triaged"}
+{"order":824,"section":"26.3.9.1","title":"indirect_array constructors","anchor":"lib.indirect.array.cons","kind":"clause","normative":true,"status":"triaged"}
+{"order":825,"section":"26.3.9.2","title":"indirect_array assignment","anchor":"lib.indirect.array.assign","kind":"clause","normative":true,"status":"triaged"}
+{"order":826,"section":"26.3.9.3","title":"indirect_array computed assignment","anchor":"lib.indirect.array.comp.assign","kind":"clause","normative":true,"status":"triaged"}
+{"order":827,"section":"26.3.9.4","title":"indirect_array fill function","anchor":"lib.indirect.array.fill","kind":"clause","normative":true,"status":"triaged"}
+{"order":828,"section":"26.4","title":"Generalized numeric operations","anchor":"lib.numeric.ops","kind":"clause","normative":true,"status":"triaged"}
+{"order":829,"section":"26.4.1","title":"Accumulate","anchor":"lib.accumulate","kind":"clause","normative":true,"status":"triaged"}
+{"order":830,"section":"26.4.2","title":"Inner product","anchor":"lib.inner.product","kind":"clause","normative":true,"status":"triaged"}
+{"order":831,"section":"26.4.3","title":"Partial sum","anchor":"lib.partial.sum","kind":"clause","normative":true,"status":"triaged"}
+{"order":832,"section":"26.4.4","title":"Adjacent difference","anchor":"lib.adjacent.difference","kind":"clause","normative":true,"status":"in-progress"}
 {"order":833,"section":"26.5","title":"C Library","anchor":"lib.c.math","kind":"clause","normative":true,"status":"untriaged"}
 {"order":834,"section":"27","title":"Input/output library","anchor":"lib.input.output","kind":"clause","normative":true,"status":"untriaged"}
 {"order":835,"section":"27.1","title":"Iostreams requirements","anchor":"lib.iostreams.requirements","kind":"clause","normative":true,"status":"untriaged"}
