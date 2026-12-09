@@ -790,21 +790,21 @@
 {"order":790,"section":"26.3.2","title":"Class template valarray","anchor":"lib.template.valarray","kind":"clause","normative":true,"status":"triaged"}
 {"order":791,"section":"26.3.2.1","title":"valarray constructors","anchor":"lib.valarray.cons","kind":"clause","normative":true,"status":"triaged"}
 {"order":792,"section":"26.3.2.2","title":"valarray assignment","anchor":"lib.valarray.assign","kind":"clause","normative":true,"status":"triaged"}
-{"order":793,"section":"26.3.2.3","title":"valarray element access","anchor":"lib.valarray.access","kind":"clause","normative":true,"status":"in-progress"}
-{"order":794,"section":"26.3.2.4","title":"valarray subset operations","anchor":"lib.valarray.sub","kind":"clause","normative":true,"status":"untriaged"}
-{"order":795,"section":"26.3.2.5","title":"valarray unary operators","anchor":"lib.valarray.unary","kind":"clause","normative":true,"status":"untriaged"}
-{"order":796,"section":"26.3.2.6","title":"valarray computed assignment","anchor":"lib.valarray.cassign","kind":"clause","normative":true,"status":"untriaged"}
-{"order":797,"section":"26.3.2.7","title":"valarray member functions","anchor":"lib.valarray.members","kind":"clause","normative":true,"status":"untriaged"}
+{"order":793,"section":"26.3.2.3","title":"valarray element access","anchor":"lib.valarray.access","kind":"clause","normative":true,"status":"triaged"}
+{"order":794,"section":"26.3.2.4","title":"valarray subset operations","anchor":"lib.valarray.sub","kind":"clause","normative":true,"status":"triaged"}
+{"order":795,"section":"26.3.2.5","title":"valarray unary operators","anchor":"lib.valarray.unary","kind":"clause","normative":true,"status":"triaged"}
+{"order":796,"section":"26.3.2.6","title":"valarray computed assignment","anchor":"lib.valarray.cassign","kind":"clause","normative":true,"status":"triaged"}
+{"order":797,"section":"26.3.2.7","title":"valarray member functions","anchor":"lib.valarray.members","kind":"clause","normative":true,"status":"triaged"}
 {"order":798,"section":"26.3.3","title":"valarray non-member operations","anchor":"lib.valarray.nonmembers","kind":"clause","normative":true,"status":"untriaged"}
-{"order":799,"section":"26.3.3.1","title":"valarray binary operators","anchor":"lib.valarray.binary","kind":"clause","normative":true,"status":"untriaged"}
-{"order":800,"section":"26.3.3.2","title":"valarray logical operators","anchor":"lib.valarray.comparison","kind":"clause","normative":true,"status":"untriaged"}
-{"order":801,"section":"26.3.3.3","title":"valarray transcendentals","anchor":"lib.valarray.transcend","kind":"clause","normative":true,"status":"untriaged"}
-{"order":802,"section":"26.3.4","title":"Class slice","anchor":"lib.class.slice","kind":"clause","normative":true,"status":"untriaged"}
-{"order":803,"section":"26.3.4.1","title":"slice constructors","anchor":"lib.cons.slice","kind":"clause","normative":true,"status":"untriaged"}
-{"order":804,"section":"26.3.4.2","title":"slice access functions","anchor":"lib.slice.access","kind":"clause","normative":true,"status":"untriaged"}
-{"order":805,"section":"26.3.5","title":"Class template slice_array","anchor":"lib.template.slice.array","kind":"clause","normative":true,"status":"untriaged"}
-{"order":806,"section":"26.3.5.1","title":"slice_array constructors","anchor":"lib.cons.slice.arr","kind":"clause","normative":true,"status":"untriaged"}
-{"order":807,"section":"26.3.5.2","title":"slice_array assignment","anchor":"lib.slice.arr.assign","kind":"clause","normative":true,"status":"untriaged"}
+{"order":799,"section":"26.3.3.1","title":"valarray binary operators","anchor":"lib.valarray.binary","kind":"clause","normative":true,"status":"triaged"}
+{"order":800,"section":"26.3.3.2","title":"valarray logical operators","anchor":"lib.valarray.comparison","kind":"clause","normative":true,"status":"triaged"}
+{"order":801,"section":"26.3.3.3","title":"valarray transcendentals","anchor":"lib.valarray.transcend","kind":"clause","normative":true,"status":"triaged"}
+{"order":802,"section":"26.3.4","title":"Class slice","anchor":"lib.class.slice","kind":"clause","normative":true,"status":"triaged"}
+{"order":803,"section":"26.3.4.1","title":"slice constructors","anchor":"lib.cons.slice","kind":"clause","normative":true,"status":"triaged"}
+{"order":804,"section":"26.3.4.2","title":"slice access functions","anchor":"lib.slice.access","kind":"clause","normative":true,"status":"triaged"}
+{"order":805,"section":"26.3.5","title":"Class template slice_array","anchor":"lib.template.slice.array","kind":"clause","normative":true,"status":"triaged"}
+{"order":806,"section":"26.3.5.1","title":"slice_array constructors","anchor":"lib.cons.slice.arr","kind":"clause","normative":true,"status":"triaged"}
+{"order":807,"section":"26.3.5.2","title":"slice_array assignment","anchor":"lib.slice.arr.assign","kind":"clause","normative":true,"status":"in-progress"}
 {"order":808,"section":"26.3.5.3","title":"slice_array computed assignment","anchor":"lib.slice.arr.comp.assign","kind":"clause","normative":true,"status":"untriaged"}
 {"order":809,"section":"26.3.5.4","title":"slice_array fill function","anchor":"lib.slice.arr.fill","kind":"clause","normative":true,"status":"untriaged"}
 {"order":810,"section":"26.3.6","title":"The gslice class","anchor":"lib.class.gslice","kind":"clause","normative":true,"status":"untriaged"}
