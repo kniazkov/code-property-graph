@@ -1,0 +1,57 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.tree;
+
+import java.util.List;
+
+/**
+ * A builder that creates nodes of a particular {@link Type}.
+ */
+public interface Builder {
+
+    /**
+     * Sets the source fragment for the node being built.
+     *
+     * @param fragment the source fragment
+     */
+    void setFragment(Fragment fragment);
+
+    /**
+     * Sets a property for the node being built.
+     *
+     * @param name  the property name
+     * @param value the property value
+     * @return {@code true} if the property is applicable to this node type,
+     *         {@code false} otherwise
+     */
+    boolean setProperty(String name, String value);
+
+    /**
+     * Sets the child nodes with the given tag.
+     *
+     * @param tag   the child tag
+     * @param nodes the child nodes
+     * @return {@code true} if the children are applicable to this node type,
+     *         {@code false} otherwise
+     */
+    boolean setChildren(String tag, List<Node> nodes);
+
+    /**
+     * Tells whether the builder is in a valid state and can produce a node.
+     *
+     * @return {@code true} if the builder can produce a node
+     */
+    boolean valid();
+
+    /**
+     * Creates a node.
+     *
+     * @return the created node
+     * @throws IllegalStateException if the builder is not in a valid state
+     */
+    Node create();
+}

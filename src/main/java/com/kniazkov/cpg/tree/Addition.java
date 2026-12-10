@@ -1,0 +1,116 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.tree;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * An addition expression.
+ */
+public final class Addition extends BinaryOperator {
+
+    /**
+     * The type of an addition expression.
+     */
+    public static final Type TYPE = new AdditionType();
+
+    /**
+     * Creates an addition expression.
+     *
+     * @param fragment the source fragment
+     * @param left     the left operand
+     * @param right    the right operand
+     */
+    public Addition(final Fragment fragment, final Expression left, final Expression right) {
+        super(fragment, left, right);
+    }
+
+    @Override
+    public Type type() {
+        return TYPE;
+    }
+
+    /**
+     * The type descriptor of an addition expression.
+     */
+    private static final class AdditionType implements Type {
+
+        private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
+            .required(ExpressionType.INSTANCE, "left")
+            .required(ExpressionType.INSTANCE, "right")
+            .create();
+
+        @Override
+        public String name() {
+            return "addition";
+        }
+
+        @Override
+        public Set<ChildDescriptor> children() {
+            return CHILDREN;
+        }
+
+        @Override
+        public Builder builder() {
+            return new AdditionBuilder();
+        }
+    }
+
+    /**
+     * Builds an addition expression.
+     */
+    private static final class AdditionBuilder implements Builder {
+
+        private Fragment fragment = Fragment.EMPTY;
+        private Expression left;
+        private Expression right;
+
+        @Override
+        public void setFragment(final Fragment fragment) {
+            this.fragment = Objects.requireNonNull(fragment, "fragment");
+        }
+
+        @Override
+        public boolean setProperty(final String name, final String value) {
+            return false;
+        }
+
+        @Override
+        public boolean setChildren(final String tag, final List<Node> nodes) {
+            if (!"left".equals(tag) && !"right".equals(tag)) {
+                return false;
+            }
+            if (nodes.size() != 1) {
+                return false;
+            }
+            if (!(nodes.get(0) instanceof Expression expression)) {
+                return false;
+            }
+            if ("left".equals(tag)) {
+                left = expression;
+            } else {
+                right = expression;
+            }
+            return true;
+        }
+
+        @Override
+        public boolean valid() {
+            return left != null && right != null;
+        }
+
+        @Override
+        public Node create() {
+            if (!valid()) {
+                throw new IllegalStateException("Addition requires both left and right operands");
+            }
+            return new Addition(fragment, left, right);
+        }
+    }
+}
