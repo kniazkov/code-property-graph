@@ -1,12 +1,12 @@
 # Progress
 
-- Last processed paragraph: **15.3/3** (clause 27 complete; annexes A-E excluded; gap remediation started)
-- Next paragraph: **15.3/4** (gap remediation continues)
+- Last processed paragraph: **15.3/19** (all clauses and annexes triaged; corpus complete)
+- Next paragraph: **none**
 - Total paragraph units: 3961
-- Units processed: 3941
-- Published statements: 3548
-- Units remaining: 20 (gap remediation)
-- Manifest rows: 3941
+- Units processed: 3957
+- Published statements: 3561
+- Units remaining: 0
+- Manifest rows: 3957
 - Clause 1: complete
 - Clause 2: complete
 - Clause 3: complete
@@ -116,7 +116,8 @@
   - 27.8, 27.8.1, 27.8.1.5-27.8.1.13, 27.8.2: complete
   - Annex A-E: complete (informative, excluded)
   - 15.1, 15.2: complete (gap remediation)
-  - 15.3: in progress (gap remediation)
+  - 15.3: complete (gap remediation)
+  - 3.6, 20.4, 20.4.1, 21.3.5, 24.2, 24.4, 24.4.1.3, 24.4.2.1-24.4.2.6, 25.1, 25.2, 25.3.1, 26.2.1, 26.3.3: complete (containers/synopses)
 
 Each step processes the next forty unprocessed paragraph-level units in document
 order.

@@ -63,7 +63,7 @@
 {"order": 63, "section": "3.4.5", "title": "Class member access", "anchor": "basic.lookup.classref", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 64, "section": "3.4.6", "title": "Using-directives and namespace aliases", "anchor": "basic.lookup.udir", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 65, "section": "3.5", "title": "Program and linkage", "anchor": "basic.link", "kind": "clause", "normative": true, "status": "triaged"}
-{"order": 66, "section": "3.6", "title": "Start and termination", "anchor": "basic.start", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 66, "section": "3.6", "title": "Start and termination", "anchor": "basic.start", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 67, "section": "3.6.1", "title": "Main function", "anchor": "basic.start.main", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 68, "section": "3.6.2", "title": "Initialization of non-local objects", "anchor": "basic.start.init", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 69, "section": "3.6.3", "title": "Termination", "anchor": "basic.start.term", "kind": "clause", "normative": true, "status": "triaged"}
@@ -304,7 +304,7 @@
 {"order": 304, "section": "15", "title": "Exception handling", "anchor": "except", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 305, "section": "15.1", "title": "Throwing an exception", "anchor": "except.throw", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 306, "section": "15.2", "title": "Constructors and destructors", "anchor": "except.ctor", "kind": "clause", "normative": true, "status": "completed"}
-{"order": 307, "section": "15.3", "title": "Handling an exception", "anchor": "except.handle", "kind": "clause", "normative": true, "status": "in-progress"}
+{"order": 307, "section": "15.3", "title": "Handling an exception", "anchor": "except.handle", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 308, "section": "15.4", "title": "Exception specifications", "anchor": "except.spec", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 309, "section": "15.5", "title": "Special functions", "anchor": "except.special", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 310, "section": "15.5.1", "title": "The std::terminate() function", "anchor": "except.terminate", "kind": "clause", "normative": true, "status": "triaged"}
@@ -465,8 +465,8 @@
 {"order": 465, "section": "20.3.6.4", "title": "bind2nd", "anchor": "lib.bind.2nd", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 466, "section": "20.3.7", "title": "Adaptors for pointers to functions", "anchor": "lib.function.pointer.adaptors", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 467, "section": "20.3.8", "title": "Adaptors for pointers to members", "anchor": "lib.member.pointer.adaptors", "kind": "clause", "normative": true, "status": "triaged"}
-{"order": 468, "section": "20.4", "title": "Memory", "anchor": "lib.memory", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 469, "section": "20.4.1", "title": "The default allocator", "anchor": "lib.default.allocator", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 468, "section": "20.4", "title": "Memory", "anchor": "lib.memory", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 469, "section": "20.4.1", "title": "The default allocator", "anchor": "lib.default.allocator", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 470, "section": "20.4.1.1", "title": "allocator members", "anchor": "lib.allocator.members", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 471, "section": "20.4.1.2", "title": "allocator globals", "anchor": "lib.allocator.globals", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 472, "section": "20.4.2", "title": "Raw storage iterator", "anchor": "lib.storage.iterator", "kind": "clause", "normative": true, "status": "triaged"}
@@ -494,7 +494,7 @@
 {"order": 494, "section": "21.3.2", "title": "basic_string iterator support", "anchor": "lib.string.iterators", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 495, "section": "21.3.3", "title": "basic_string capacity", "anchor": "lib.string.capacity", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 496, "section": "21.3.4", "title": "basic_string element access", "anchor": "lib.string.access", "kind": "clause", "normative": true, "status": "triaged"}
-{"order": 497, "section": "21.3.5", "title": "basic_string modifiers", "anchor": "lib.string.modifiers", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 497, "section": "21.3.5", "title": "basic_string modifiers", "anchor": "lib.string.modifiers", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 498, "section": "21.3.5.1", "title": "basic_string::operator+=", "anchor": "lib.string::op+=", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 499, "section": "21.3.5.2", "title": "basic_string::append", "anchor": "lib.string::append", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 500, "section": "21.3.5.3", "title": "basic_string::assign", "anchor": "lib.string::assign", "kind": "clause", "normative": true, "status": "triaged"}
@@ -652,17 +652,17 @@
 {"order": 652, "section": "24.1.3", "title": "Forward iterators", "anchor": "lib.forward.iterators", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 653, "section": "24.1.4", "title": "Bidirectional iterators", "anchor": "lib.bidirectional.iterators", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 654, "section": "24.1.5", "title": "Random access iterators", "anchor": "lib.random.access.iterators", "kind": "clause", "normative": true, "status": "triaged"}
-{"order": 655, "section": "24.2", "title": "Header <iterator> synopsis", "anchor": "lib.iterator.synopsis", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 655, "section": "24.2", "title": "Header <iterator> synopsis", "anchor": "lib.iterator.synopsis", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 656, "section": "24.3", "title": "Iterator primitives", "anchor": "lib.iterator.primitives", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 657, "section": "24.3.1", "title": "Iterator traits", "anchor": "lib.iterator.traits", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 658, "section": "24.3.2", "title": "Basic iterator", "anchor": "lib.iterator.basic", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 659, "section": "24.3.3", "title": "Standard iterator tags", "anchor": "lib.std.iterator.tags", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 660, "section": "24.3.4", "title": "Iterator operations", "anchor": "lib.iterator.operations", "kind": "clause", "normative": true, "status": "triaged"}
-{"order": 661, "section": "24.4", "title": "Predefined iterators", "anchor": "lib.predef.iterators", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 661, "section": "24.4", "title": "Predefined iterators", "anchor": "lib.predef.iterators", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 662, "section": "24.4.1", "title": "Reverse iterators", "anchor": "lib.reverse.iterators", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 663, "section": "24.4.1.1", "title": "Class template reverse_iterator", "anchor": "lib.reverse.iterator", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 664, "section": "24.4.1.2", "title": "reverse_iterator requirements", "anchor": "lib.reverse.iter.requirements", "kind": "clause", "normative": true, "status": "triaged"}
-{"order": 665, "section": "24.4.1.3", "title": "reverse_iterator operations", "anchor": "lib.reverse.iter.ops", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 665, "section": "24.4.1.3", "title": "reverse_iterator operations", "anchor": "lib.reverse.iter.ops", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 666, "section": "24.4.1.3.1", "title": "reverse_iterator constructor", "anchor": "lib.reverse.iter.cons", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 667, "section": "24.4.1.3.2", "title": "Conversion", "anchor": "lib.reverse.iter.conv", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 668, "section": "24.4.1.3.3", "title": "operator*", "anchor": "lib.reverse.iter.op.star", "kind": "clause", "normative": true, "status": "triaged"}
@@ -683,22 +683,22 @@
 {"order": 683, "section": "24.4.1.3.18", "title": "operator-", "anchor": "lib.reverse.iter.opdiff", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 684, "section": "24.4.1.3.19", "title": "operator+", "anchor": "lib.reverse.iter.opsum", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 685, "section": "24.4.2", "title": "Insert iterators", "anchor": "lib.insert.iterators", "kind": "clause", "normative": true, "status": "triaged"}
-{"order": 686, "section": "24.4.2.1", "title": "Class template back_insert_iterator", "anchor": "lib.back.insert.iterator", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 687, "section": "24.4.2.2", "title": "back_insert_iterator operations", "anchor": "lib.back.insert.iter.ops", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 686, "section": "24.4.2.1", "title": "Class template back_insert_iterator", "anchor": "lib.back.insert.iterator", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 687, "section": "24.4.2.2", "title": "back_insert_iterator operations", "anchor": "lib.back.insert.iter.ops", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 688, "section": "24.4.2.2.1", "title": "back_insert_iterator constructor", "anchor": "lib.back.insert.iter.cons", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 689, "section": "24.4.2.2.2", "title": "back_insert_iterator::operator=", "anchor": "lib.back.insert.iter.op=", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 690, "section": "24.4.2.2.3", "title": "back_insert_iterator::operator*", "anchor": "lib.back.insert.iter.op*", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 691, "section": "24.4.2.2.4", "title": "back_insert_iterator::operator++", "anchor": "lib.back.insert.iter.op++", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 692, "section": "24.4.2.2.5", "title": "back_inserter", "anchor": "lib.back.inserter", "kind": "clause", "normative": true, "status": "triaged"}
-{"order": 693, "section": "24.4.2.3", "title": "Class template front_insert_iterator", "anchor": "lib.front.insert.iterator", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 694, "section": "24.4.2.4", "title": "front_insert_iterator operations", "anchor": "lib.front.insert.iter.ops", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 693, "section": "24.4.2.3", "title": "Class template front_insert_iterator", "anchor": "lib.front.insert.iterator", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 694, "section": "24.4.2.4", "title": "front_insert_iterator operations", "anchor": "lib.front.insert.iter.ops", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 695, "section": "24.4.2.4.1", "title": "front_insert_iterator constructor", "anchor": "lib.front.insert.iter.cons", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 696, "section": "24.4.2.4.2", "title": "front_insert_iterator::operator=", "anchor": "lib.front.insert.iter.op=", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 697, "section": "24.4.2.4.3", "title": "front_insert_iterator::operator*", "anchor": "lib.front.insert.iter.op*", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 698, "section": "24.4.2.4.4", "title": "front_insert_iterator::operator++", "anchor": "lib.front.insert.iter.op++", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 699, "section": "24.4.2.4.5", "title": "front_inserter", "anchor": "lib.front.inserter", "kind": "clause", "normative": true, "status": "triaged"}
-{"order": 700, "section": "24.4.2.5", "title": "Class template insert_iterator", "anchor": "lib.insert.iterator", "kind": "clause", "normative": true, "status": "untriaged"}
-{"order": 701, "section": "24.4.2.6", "title": "insert_iterator operations", "anchor": "lib.insert.iter.ops", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 700, "section": "24.4.2.5", "title": "Class template insert_iterator", "anchor": "lib.insert.iterator", "kind": "clause", "normative": true, "status": "completed"}
+{"order": 701, "section": "24.4.2.6", "title": "insert_iterator operations", "anchor": "lib.insert.iter.ops", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 702, "section": "24.4.2.6.1", "title": "insert_iterator constructor", "anchor": "lib.insert.iter.cons", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 703, "section": "24.4.2.6.2", "title": "insert_iterator::operator=", "anchor": "lib.insert.iter.op=", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 704, "section": "24.4.2.6.3", "title": "insert_iterator::operator*", "anchor": "lib.insert.iter.op*", "kind": "clause", "normative": true, "status": "triaged"}
@@ -723,7 +723,7 @@
 {"order": 723, "section": "24.5.4.1", "title": "ostreambuf_iterator constructors", "anchor": "lib.ostreambuf.iter.cons", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 724, "section": "24.5.4.2", "title": "ostreambuf_iterator operations", "anchor": "lib.ostreambuf.iter.ops", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 725, "section": "25", "title": "Algorithms library", "anchor": "lib.algorithms", "kind": "clause", "normative": true, "status": "triaged"}
-{"order": 726, "section": "25.1", "title": "Non-modifying sequence operations", "anchor": "lib.alg.nonmodifying", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 726, "section": "25.1", "title": "Non-modifying sequence operations", "anchor": "lib.alg.nonmodifying", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 727, "section": "25.1.1", "title": "For each", "anchor": "lib.alg.foreach", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 728, "section": "25.1.2", "title": "Find", "anchor": "lib.alg.find", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 729, "section": "25.1.3", "title": "Find End", "anchor": "lib.alg.find.end", "kind": "clause", "normative": true, "status": "triaged"}
@@ -733,7 +733,7 @@
 {"order": 733, "section": "25.1.7", "title": "Mismatch", "anchor": "lib.mismatch", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 734, "section": "25.1.8", "title": "Equal", "anchor": "lib.alg.equal", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 735, "section": "25.1.9", "title": "Search", "anchor": "lib.alg.search", "kind": "clause", "normative": true, "status": "triaged"}
-{"order": 736, "section": "25.2", "title": "Mutating sequence operations", "anchor": "lib.alg.modifying.operations", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 736, "section": "25.2", "title": "Mutating sequence operations", "anchor": "lib.alg.modifying.operations", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 737, "section": "25.2.1", "title": "Copy", "anchor": "lib.alg.copy", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 738, "section": "25.2.2", "title": "Swap", "anchor": "lib.alg.swap", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 739, "section": "25.2.3", "title": "Transform", "anchor": "lib.alg.transform", "kind": "clause", "normative": true, "status": "triaged"}
@@ -747,7 +747,7 @@
 {"order": 747, "section": "25.2.11", "title": "Random shuffle", "anchor": "lib.alg.random.shuffle", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 748, "section": "25.2.12", "title": "Partitions", "anchor": "lib.alg.partitions", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 749, "section": "25.3", "title": "Sorting and related operations", "anchor": "lib.alg.sorting", "kind": "clause", "normative": true, "status": "triaged"}
-{"order": 750, "section": "25.3.1", "title": "Sorting", "anchor": "lib.alg.sort", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 750, "section": "25.3.1", "title": "Sorting", "anchor": "lib.alg.sort", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 751, "section": "25.3.1.1", "title": "sort", "anchor": "lib.sort", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 752, "section": "25.3.1.2", "title": "stable_sort", "anchor": "lib.stable.sort", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 753, "section": "25.3.1.3", "title": "partial_sort", "anchor": "lib.partial.sort", "kind": "clause", "normative": true, "status": "triaged"}
@@ -777,7 +777,7 @@
 {"order": 777, "section": "26", "title": "Numerics library", "anchor": "lib.numerics", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 778, "section": "26.1", "title": "Numeric type requirements", "anchor": "lib.numeric.requirements", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 779, "section": "26.2", "title": "Complex numbers", "anchor": "lib.complex.numbers", "kind": "clause", "normative": true, "status": "triaged"}
-{"order": 780, "section": "26.2.1", "title": "Header <complex> synopsis", "anchor": "lib.complex.synopsis", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 780, "section": "26.2.1", "title": "Header <complex> synopsis", "anchor": "lib.complex.synopsis", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 781, "section": "26.2.2", "title": "Class template complex", "anchor": "lib.complex", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 782, "section": "26.2.3", "title": "complex specializations", "anchor": "lib.complex.special", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 783, "section": "26.2.4", "title": "complex member functions", "anchor": "lib.complex.members", "kind": "clause", "normative": true, "status": "triaged"}
@@ -795,7 +795,7 @@
 {"order": 795, "section": "26.3.2.5", "title": "valarray unary operators", "anchor": "lib.valarray.unary", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 796, "section": "26.3.2.6", "title": "valarray computed assignment", "anchor": "lib.valarray.cassign", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 797, "section": "26.3.2.7", "title": "valarray member functions", "anchor": "lib.valarray.members", "kind": "clause", "normative": true, "status": "triaged"}
-{"order": 798, "section": "26.3.3", "title": "valarray non-member operations", "anchor": "lib.valarray.nonmembers", "kind": "clause", "normative": true, "status": "untriaged"}
+{"order": 798, "section": "26.3.3", "title": "valarray non-member operations", "anchor": "lib.valarray.nonmembers", "kind": "clause", "normative": true, "status": "completed"}
 {"order": 799, "section": "26.3.3.1", "title": "valarray binary operators", "anchor": "lib.valarray.binary", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 800, "section": "26.3.3.2", "title": "valarray logical operators", "anchor": "lib.valarray.comparison", "kind": "clause", "normative": true, "status": "triaged"}
 {"order": 801, "section": "26.3.3.3", "title": "valarray transcendentals", "anchor": "lib.valarray.transcend", "kind": "clause", "normative": true, "status": "triaged"}
