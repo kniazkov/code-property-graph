@@ -65,11 +65,33 @@ public final class Addition extends BinaryOperator {
     /**
      * Builds an addition expression.
      */
-    private static final class AdditionBuilder implements Builder {
+    public static final class AdditionBuilder implements Builder {
 
         private Fragment fragment = Fragment.EMPTY;
         private Expression left;
         private Expression right;
+
+        /**
+         * Sets the left operand.
+         *
+         * @param left the left operand
+         * @return this builder
+         */
+        public AdditionBuilder setLeft(final Expression left) {
+            this.left = Objects.requireNonNull(left, "left");
+            return this;
+        }
+
+        /**
+         * Sets the right operand.
+         *
+         * @param right the right operand
+         * @return this builder
+         */
+        public AdditionBuilder setRight(final Expression right) {
+            this.right = Objects.requireNonNull(right, "right");
+            return this;
+        }
 
         @Override
         public void setFragment(final Fragment fragment) {
