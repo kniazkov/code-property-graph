@@ -1,0 +1,178 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.algorithms;
+
+import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.Relation;
+import com.kniazkov.cpg.tree.Builder;
+import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Type;
+import com.kniazkov.cpg.tree.TypeFactory;
+import com.kniazkov.json.Json;
+import com.kniazkov.json.JsonArray;
+import com.kniazkov.json.JsonElement;
+import com.kniazkov.json.JsonException;
+import com.kniazkov.json.JsonObject;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * Deserializes a {@link Graph} from JSON produced by {@link GraphSerializer}.
+ *
+ * <p>Node types are resolved through the {@link TypeFactory} singleton. If the
+ * document is malformed or the graph cannot be assembled, the result is an
+ * empty {@link Optional}.</p>
+ *
+ * <p>Source fragments are not part of the JSON format, so deserialized nodes
+ * use an empty fragment.</p>
+ */
+public final class GraphDeserializer {
+
+    private final Map<Integer, Node> nodes = new HashMap<>();
+    private final Graph.Builder graph = Graph.builder();
+
+    private GraphDeserializer() {
+    }
+
+    /**
+     * Deserializes a graph from JSON.
+     *
+     * @param json the JSON text
+     * @return the graph, or an empty {@link Optional} if it cannot be built
+     */
+    public static Optional<Graph> deserialize(final String json) {
+        Objects.requireNonNull(json, "json");
+        try {
+            final JsonObject object = Json.parse(json).objectValueOrThrow();
+            return Optional.of(new GraphDeserializer().build(object));
+        } catch (final JsonException | RuntimeException exception) {
+            return Optional.empty();
+        }
+    }
+
+    private Graph build(final JsonObject json) {
+        final JsonObject rootObject = object(json.element("root").orElseThrow());
+        final Node root = deserializeNode(rootObject);
+
+        // Detached nodes are not nested in the root tree, so they are built
+        // separately before relations and properties are resolved.
+        final Optional<JsonElement> detachedElement = json.element("detached");
+        if (detachedElement.isPresent()) {
+            final JsonArray detached = array(detachedElement.get());
+            for (int index = 0; index < detached.size(); index++) {
+                deserializeNode(object(detached.get(index)));
+            }
+        }
+
+        graph.setRoot(root);
+
+        final Optional<JsonElement> edgesElement = json.element("edges");
+        if (edgesElement.isPresent()) {
+            final JsonArray edges = array(edgesElement.get());
+            for (int index = 0; index < edges.size(); index++) {
+                final JsonObject edge = object(edges.get(index));
+                final int sourceId = integer(edge.element("source").orElseThrow());
+                final int targetId = integer(edge.element("target").orElseThrow());
+                final String relationName = string(edge.element("relation").orElseThrow());
+                final Relation relation;
+                try {
+                    relation = Relation.valueOf(relationName);
+                } catch (final IllegalArgumentException exception) {
+                    throw new IllegalArgumentException("unknown relation: " + relationName);
+                }
+                graph.addEdge(requireNode(sourceId), requireNode(targetId), relation);
+            }
+        }
+
+        final Optional<JsonElement> propertiesElement = json.element("properties");
+        if (propertiesElement.isPresent()) {
+            final JsonObject properties = object(propertiesElement.get());
+            for (final Map.Entry<String, JsonElement> entry : properties.entrySet()) {
+                final int id = Integer.parseInt(entry.getKey());
+                final Node node = requireNode(id);
+                final JsonObject values = object(entry.getValue());
+                for (final Map.Entry<String, JsonElement> value : values.entrySet()) {
+                    graph.addProperty(node, value.getKey(), string(value.getValue()));
+                }
+            }
+        }
+
+        if (!graph.valid()) {
+            throw new IllegalStateException("graph is not valid");
+        }
+        return graph.create();
+    }
+
+    private Node deserializeNode(final JsonObject object) {
+        final int id = integer(object.element("id").orElseThrow());
+        final String typeName = string(object.element("type").orElseThrow());
+        final Type type = TypeFactory.instance().byName(typeName)
+            .orElseThrow(() -> new IllegalArgumentException("unknown type: " + typeName));
+        final Builder builder = type.builder();
+
+        final Optional<JsonElement> propertiesElement = object.element("properties");
+        if (propertiesElement.isPresent()) {
+            final JsonObject properties = object(propertiesElement.get());
+            for (final Map.Entry<String, JsonElement> entry : properties.entrySet()) {
+                if (!builder.setProperty(entry.getKey(), string(entry.getValue()))) {
+                    throw new IllegalArgumentException("rejected property: " + entry.getKey());
+                }
+            }
+        }
+
+        final Optional<JsonElement> childrenElement = object.element("children");
+        if (childrenElement.isPresent()) {
+            final JsonObject children = object(childrenElement.get());
+            for (final Map.Entry<String, JsonElement> entry : children.entrySet()) {
+                final JsonArray array = array(entry.getValue());
+                final List<Node> list = new ArrayList<>(array.size());
+                for (int index = 0; index < array.size(); index++) {
+                    list.add(deserializeNode(object(array.get(index))));
+                }
+                if (!builder.setChildren(entry.getKey(), list)) {
+                    throw new IllegalArgumentException("rejected children: " + entry.getKey());
+                }
+            }
+        }
+
+        if (!builder.valid()) {
+            throw new IllegalStateException("incomplete node: " + typeName);
+        }
+        final Node node = builder.create();
+        // Keep the first node for a given id; shared subtrees may repeat an id.
+        nodes.putIfAbsent(id, node);
+        return node;
+    }
+
+    private Node requireNode(final int id) {
+        final Node node = nodes.get(id);
+        if (node == null) {
+            throw new IllegalArgumentException("unknown node id: " + id);
+        }
+        return node;
+    }
+
+    private static JsonObject object(final JsonElement element) {
+        return element.objectValueOrThrow();
+    }
+
+    private static JsonArray array(final JsonElement element) {
+        return element.arrayValueOrThrow();
+    }
+
+    private static int integer(final JsonElement element) {
+        return element.intValueOrThrow();
+    }
+
+    private static String string(final JsonElement element) {
+        return element.stringValueOrThrow();
+    }
+}
