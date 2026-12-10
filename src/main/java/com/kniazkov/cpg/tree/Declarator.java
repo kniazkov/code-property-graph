@@ -23,9 +23,11 @@ public final class Declarator implements Node {
     public static final Type TYPE = new DeclaratorType();
 
     private static final String NAME = "name";
+    private static final List<Node> NO_CHILDREN = Collections.emptyList();
 
     private final Fragment fragment;
     private final String name;
+    private final Map<String, String> properties;
 
     /**
      * Creates a declarator.
@@ -36,6 +38,7 @@ public final class Declarator implements Node {
     public Declarator(final Fragment fragment, final String name) {
         this.fragment = Objects.requireNonNull(fragment, "fragment");
         this.name = Objects.requireNonNull(name, "name");
+        this.properties = Map.of(NAME, name);
     }
 
     /**
@@ -59,18 +62,21 @@ public final class Declarator implements Node {
 
     @Override
     public Map<String, String> properties() {
-        return Map.of(NAME, name);
+        return properties;
     }
 
     @Override
     public List<Node> children(final String tag) {
-        return List.of();
+        return NO_CHILDREN;
     }
 
     /**
      * The type descriptor of a declarator.
      */
     private static final class DeclaratorType implements Type {
+
+        private static final Set<ChildDescriptor> CHILDREN = Collections.emptySet();
+        private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
 
         @Override
         public String name() {
@@ -79,7 +85,12 @@ public final class Declarator implements Node {
 
         @Override
         public Set<ChildDescriptor> children() {
-            return Collections.emptySet();
+            return CHILDREN;
+        }
+
+        @Override
+        public Set<AbstractType> parents() {
+            return PARENTS;
         }
 
         @Override

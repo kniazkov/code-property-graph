@@ -19,22 +19,26 @@ import java.util.Set;
  */
 public final class ChildDescriptor {
 
-    private final Type type;
+    private final AbstractType type;
     private final Cardinality cardinality;
     private final String tag;
 
-    private ChildDescriptor(final Type type, final Cardinality cardinality, final String tag) {
+    private ChildDescriptor(
+        final AbstractType type,
+        final Cardinality cardinality,
+        final String tag
+    ) {
         this.type = Objects.requireNonNull(type, "type");
         this.cardinality = Objects.requireNonNull(cardinality, "cardinality");
         this.tag = Objects.requireNonNull(tag, "tag");
     }
 
     /**
-     * Returns the child node type.
+     * Returns the expected child type.
      *
      * @return the child type
      */
-    public Type type() {
+    public AbstractType type() {
         return type;
     }
 
@@ -107,7 +111,7 @@ public final class ChildDescriptor {
          * @param tag  the child tag
          * @return this builder
          */
-        public Builder required(final Type type, final String tag) {
+        public Builder required(final AbstractType type, final String tag) {
             items.add(new ChildDescriptor(type, Cardinality.REQUIRED, tag));
             return this;
         }
@@ -119,7 +123,7 @@ public final class ChildDescriptor {
          * @param tag  the child tag
          * @return this builder
          */
-        public Builder optional(final Type type, final String tag) {
+        public Builder optional(final AbstractType type, final String tag) {
             items.add(new ChildDescriptor(type, Cardinality.OPTIONAL, tag));
             return this;
         }
@@ -131,7 +135,7 @@ public final class ChildDescriptor {
          * @param tag  the child tag
          * @return this builder
          */
-        public Builder list(final Type type, final String tag) {
+        public Builder list(final AbstractType type, final String tag) {
             items.add(new ChildDescriptor(type, Cardinality.LIST, tag));
             return this;
         }

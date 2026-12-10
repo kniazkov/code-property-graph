@@ -20,6 +20,8 @@ import java.util.Objects;
  */
 public abstract class Literal implements Expression {
 
+    private static final List<Node> NO_CHILDREN = Collections.emptyList();
+
     private final Fragment fragment;
     private final Map<String, String> properties;
 
@@ -48,6 +50,6 @@ public abstract class Literal implements Expression {
 
     @Override
     public final List<Node> children(final String tag) {
-        return List.of();
+        return NO_CHILDREN;
     }
 }

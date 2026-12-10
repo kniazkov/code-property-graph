@@ -16,9 +16,14 @@ import java.util.Objects;
  */
 public abstract class BinaryOperator implements Expression {
 
+    private static final Map<String, String> NO_PROPERTIES = Collections.emptyMap();
+    private static final List<Node> NO_CHILDREN = Collections.emptyList();
+
     private final Fragment fragment;
     private final Expression left;
     private final Expression right;
+    private final List<Node> leftChildren;
+    private final List<Node> rightChildren;
 
     /**
      * Creates a binary operator expression.
@@ -31,6 +36,8 @@ public abstract class BinaryOperator implements Expression {
         this.fragment = Objects.requireNonNull(fragment, "fragment");
         this.left = Objects.requireNonNull(left, "left");
         this.right = Objects.requireNonNull(right, "right");
+        this.leftChildren = List.of(left);
+        this.rightChildren = List.of(right);
     }
 
     @Override
@@ -40,18 +47,18 @@ public abstract class BinaryOperator implements Expression {
 
     @Override
     public Map<String, String> properties() {
-        return Collections.emptyMap();
+        return NO_PROPERTIES;
     }
 
     @Override
     public List<Node> children(final String tag) {
         if ("left".equals(tag)) {
-            return List.of(left);
+            return leftChildren;
         }
         if ("right".equals(tag)) {
-            return List.of(right);
+            return rightChildren;
         }
-        return List.of();
+        return NO_CHILDREN;
     }
 
     /**

@@ -27,9 +27,13 @@ import java.util.Set;
  */
 public final class Graph {
 
+    private static final Set<Edge> NO_EDGES = Collections.emptySet();
+    private static final Map<String, String> NO_PROPERTIES = Collections.emptyMap();
+
     private final Node root;
     private final Map<Node, Set<Edge>> edges;
     private final Map<Node, Map<String, String>> properties;
+    private final Set<Node> nodes;
 
     private Graph(
         final Node root,
@@ -57,6 +61,11 @@ public final class Graph {
             );
         }
         this.properties = Collections.unmodifiableMap(propertyCopy);
+
+        // Nodes that have outgoing relations or extra properties.
+        final Set<Node> nodeSet = new LinkedHashSet<>(this.edges.keySet());
+        nodeSet.addAll(this.properties.keySet());
+        this.nodes = Collections.unmodifiableSet(nodeSet);
     }
 
     /**
@@ -85,7 +94,7 @@ public final class Graph {
      */
     public Set<Edge> edges(final Node node) {
         final Set<Edge> result = edges.get(node);
-        return result == null ? Collections.emptySet() : result;
+        return result == null ? NO_EDGES : result;
     }
 
     /**
@@ -96,7 +105,7 @@ public final class Graph {
      */
     public Map<String, String> properties(final Node node) {
         final Map<String, String> result = properties.get(node);
-        return result == null ? Collections.emptyMap() : result;
+        return result == null ? NO_PROPERTIES : result;
     }
 
     /**
@@ -105,9 +114,7 @@ public final class Graph {
      * @return an immutable set of nodes
      */
     public Set<Node> nodes() {
-        final Set<Node> result = new LinkedHashSet<>(edges.keySet());
-        result.addAll(properties.keySet());
-        return Collections.unmodifiableSet(result);
+        return nodes;
     }
 
     /**

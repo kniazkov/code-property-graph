@@ -46,6 +46,8 @@ public final class Addition extends BinaryOperator {
             .required(ExpressionType.INSTANCE, "right")
             .create();
 
+        private static final Set<AbstractType> PARENTS = Set.of(ExpressionType.INSTANCE);
+
         @Override
         public String name() {
             return "addition";
@@ -54,6 +56,11 @@ public final class Addition extends BinaryOperator {
         @Override
         public Set<ChildDescriptor> children() {
             return CHILDREN;
+        }
+
+        @Override
+        public Set<AbstractType> parents() {
+            return PARENTS;
         }
 
         @Override

@@ -6,19 +6,13 @@
 
 package com.kniazkov.cpg.tree;
 
+import java.util.Objects;
 import java.util.Set;
 
 /**
- * The type of a {@link Node}.
+ * A concrete node type that can describe children and build nodes.
  */
-public interface Type {
-
-    /**
-     * Returns the name of this type.
-     *
-     * @return the type name
-     */
-    String name();
+public interface Type extends AbstractType {
 
     /**
      * Returns the descriptors of all possible child nodes of this type.
@@ -28,6 +22,37 @@ public interface Type {
      * @return an immutable set of child descriptors
      */
     Set<ChildDescriptor> children();
+
+    /**
+     * Tells whether this type is the given type or one of its subtypes.
+     *
+     * @param type the type to test against
+     * @return {@code true} if this type equals {@code type} or is derived from it
+     */
+    default boolean isSubtypeOf(final AbstractType type) {
+        Objects.requireNonNull(type, "type");
+        return isSubtype(this, type);
+    }
+
+    /**
+     * Recursively checks the type hierarchy.
+     *
+     * @param candidate the type being tested
+     * @param target    the type to test against
+     * @return {@code true} if {@code candidate} equals {@code target} or has it
+     *         among its ancestors
+     */
+    private static boolean isSubtype(final AbstractType candidate, final AbstractType target) {
+        if (candidate.equals(target)) {
+            return true;
+        }
+        for (final AbstractType parent : candidate.parents()) {
+            if (isSubtype(parent, target)) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /**
      * Creates a builder suitable for nodes of this type.

@@ -7,6 +7,7 @@
 package com.kniazkov.cpg.tree;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -24,10 +25,13 @@ public final class Declaration implements Statement {
 
     private static final String TYPE_NAME = "type";
     private static final String DECLARATOR = "declarator";
+    private static final List<Node> NO_CHILDREN = Collections.emptyList();
 
     private final Fragment fragment;
     private final String typeName;
     private final List<Declarator> declarators;
+    private final List<Node> childNodes;
+    private final Map<String, String> properties;
 
     /**
      * Creates a declaration.
@@ -44,6 +48,10 @@ public final class Declaration implements Statement {
         this.fragment = Objects.requireNonNull(fragment, "fragment");
         this.typeName = Objects.requireNonNull(typeName, "typeName");
         this.declarators = List.copyOf(Objects.requireNonNull(declarators, "declarators"));
+        final List<Node> nodes = new ArrayList<>(this.declarators.size());
+        nodes.addAll(this.declarators);
+        this.childNodes = Collections.unmodifiableList(nodes);
+        this.properties = Map.of(TYPE_NAME, typeName);
     }
 
     /**
@@ -76,15 +84,15 @@ public final class Declaration implements Statement {
 
     @Override
     public Map<String, String> properties() {
-        return Map.of(TYPE_NAME, typeName);
+        return properties;
     }
 
     @Override
     public List<Node> children(final String tag) {
         if (DECLARATOR.equals(tag)) {
-            return List.copyOf(declarators);
+            return childNodes;
         }
-        return List.of();
+        return NO_CHILDREN;
     }
 
     /**
@@ -96,6 +104,8 @@ public final class Declaration implements Statement {
             .list(Declarator.TYPE, DECLARATOR)
             .create();
 
+        private static final Set<AbstractType> PARENTS = Set.of(StatementType.INSTANCE);
+
         @Override
         public String name() {
             return "declaration";
@@ -104,6 +114,11 @@ public final class Declaration implements Statement {
         @Override
         public Set<ChildDescriptor> children() {
             return CHILDREN;
+        }
+
+        @Override
+        public Set<AbstractType> parents() {
+            return PARENTS;
         }
 
         @Override
