@@ -1,123 +1,22 @@
-# Progress
+# C++03 corpus inventory
 
-- Last processed paragraph: **15.3/19** (all clauses and annexes triaged; corpus complete)
-- Next paragraph: **none**
-- Total paragraph units: 3961
-- Units processed: 3957
-- Published statements: 3561
-- Units remaining: 0
-- Manifest rows: 3957
-- Clause 1: complete
-- Clause 2: complete
-- Clause 3: complete
-- Clause 4: complete
-- Clause 5: in progress
-  - 5/1, 5/2: excluded notes
-  - 5/3, 5/4: triaged
-  - 5.1, 5.2, 5.2.1, 5.2.2: triaged
-  - 5.2.3, 5.2.4, 5.2.5, 5.2.6, 5.2.7: triaged
-  - 5.2.8, 5.2.9: triaged
-  - 5.2.10, 5.2.11: triaged
-  - 5.3, 5.3.1, 5.3.2, 5.3.3: triaged
-  - 5.3.4: triaged (5.3.3/3 and 5.3.3/6 were already in the corpus)
-  - 5.3.5, 5.4: triaged
-  - 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11: triaged
-  - 5.12, 5.13, 5.14, 5.15, 5.16, 5.17: triaged
-  - 5.18, 5.19: triaged
-  - 6, 6.1, 6.2, 6.3, 6.4, 6.4.1, 6.4.2: triaged
-  - 6.5, 6.5.1, 6.5.2, 6.5.3, 6.6, 6.6.1, 6.6.2: triaged
-  - 6.6.3, 6.6.4, 6.7, 6.8: triaged
-  - 7, 7.1: triaged
-  - 7.1.1, 7.1.2, 7.1.3: triaged
-  - 7.1.4, 7.1.5, 7.1.5.1, 7.1.5.2, 7.1.5.3: triaged
-  - 7.2, 7.3, 7.3.1, 7.3.1.1, 7.3.1.2: triaged
-  - 7.3.2, 7.3.3, 7.3.4, 7.4, 7.5: triaged
-  - 8: in progress
-  - 8.1, 8.2, 8.3, 8.3.1, 8.3.2, 8.3.3, 8.3.4, 8.3.5, 8.3.6, 8.4, 8.5: triaged
-  - 8.5.1, 8.5.2, 8.5.3: triaged
-  - 9, 9.1: triaged
-  - 9.2: triaged
-  - 9.3, 9.3.1, 9.3.2, 9.4, 9.4.1, 9.4.2: triaged
-  - 9.5, 9.6, 9.7, 9.8, 9.9: triaged
-  - 10, 10.1, 10.2, 10.3, 10.4: triaged
-  - 11, 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8: triaged
-  - 12, 12.1, 12.2, 12.3, 12.3.1, 12.3.2: triaged
-  - 12.4, 12.5, 12.6, 12.6.1, 12.6.2: triaged
-  - 12.7, 12.8: triaged
-  - 13, 13.1, 13.2, 13.3, 13.3.1: triaged
-  - 13.3.1.1, 13.3.1.1.1, 13.3.1.1.2, 13.3.1.2-13.3.1.6: triaged
-  - 13.3.2, 13.3.3, 13.3.3.1: triaged
-  - 13.3.3.1.1, 13.3.3.1.2, 13.3.3.1.3, 13.3.3.1.4: triaged
-  - 13.3.3.2, 13.4, 13.5, 13.5.1: triaged
-  - 13.5.2, 13.5.3, 13.5.4, 13.5.5, 13.5.6, 13.5.7: triaged
-  - 13.6, 14: triaged
-  - 14.1, 14.2, 14.3, 14.3.1, 14.3.2: triaged
-  - 14.3.3, 14.4, 14.5, 14.5.1-14.5.4: triaged
-  - 14.5.4.1-14.5.4.3, 14.5.5, 14.5.5.1, 14.5.5.2: triaged
-  - 14.6, 14.6.1: triaged
-  - 14.6.2-14.6.5: triaged
-  - 14.7, 14.7.1, 14.7.2, 14.7.3: triaged
-  - 14.8, 14.8.1, 14.8.2, 14.8.2.1, 14.8.2.2, 14.8.2.3, 14.8.2.4: triaged
-  - 14.8.2.5, 14.8.3, 15: triaged
-  - 15.4, 15.5, 15.5.1, 15.5.2, 15.5.3, 15.6, 16, 16.1: triaged
-  - 16.2, 16.3, 16.3.1, 16.3.2, 16.3.3, 16.3.4, 16.3.5, 16.4, 16.5: triaged
-  - 16.6, 16.7, 16.8, 17, 17.1, 17.1.1-17.1.19, 17.2, 17.3, 17.3.1, 17.3.1.1: triaged
-  - 17.3.1.2-17.4: triaged
-  - 17.4-17.4.3.4: triaged
-  - 17.4.3.5-18.2.1.1: triaged
-  - 18.2.1.1/2, 18.2.1.2/1-39: triaged
-  - 18.2.1.2/40-64, 18.2.1.3, 18.2.1.4, 18.2.1.5, 18.2.2, 18.3/1-6: triaged
-  - 18.3/7-9, 18.4, 18.4.1, 18.4.1.1, 18.4.1.2, 18.4.1.3/1-9: triaged
-  - 18.4.1.3/10, 18.4.2, 18.4.2.1-3, 18.5, 18.5.1-3, 18.6, 18.6.1/1-6: triaged
-  - 18.6.1/7-9, 18.6.2-4, 18.7, 19, 19.1, 19.1.1: triaged
-  - 19.1.2-9, 19.2, 19.3, 20, 20.1, 20.1.1-6: triaged
-  - 20.1.6: triaged
-  - 20.2, 20.2.1, 20.2.2, 20.3, 20.3.1, 20.3.2: triaged
-  - 20.3.3: triaged
-  - 20.3.4, 20.3.5, 20.3.6, 20.3.6.1-20.3.6.4, 20.3.7, 20.3.8: triaged
-  - 20.4.1.1, 20.4.1.2, 20.4.2, 20.4.3: triaged
-  - 20.4.4, 20.4.4.1, 20.4.4.2, 20.4.4.3, 20.4.5: triaged
-  - 20.4.5.1, 20.4.5.2, 20.4.5.3, 20.4.6, 20.5: triaged
-  - 21, 21.1, 21.1.1: triaged
-  - 21.1.2, 21.1.3, 21.1.3.1, 21.1.3.2, 21.2, 21.3: triaged
-  - 21.3.1, 21.3.2, 21.3.3, 21.3.4, 21.3.5.1: triaged
-  - 21.3.5.2, 21.3.5.3, 21.3.5.4, 21.3.5.5: triaged
-  - 21.3.5.6, 21.3.5.7, 21.3.5.8, 21.3.6: triaged
-  - 21.3.6.1, 21.3.6.2, 21.3.6.3, 21.3.6.4, 21.3.6.5, 21.3.6.6: triaged
-  - 21.3.6.7, 21.3.6.8, 21.3.7, 21.3.7.1-21.3.7.8: triaged
-  - 21.3.7.9, 21.4, 22, 22.1: triaged
-  - 22.1.1, 22.1.1.1, 22.1.1.1.1, 22.1.1.1.2, 22.1.1.1.3, 22.1.1.2, 22.1.1.3, 22.1.1.4: triaged
-  - 22.1.1.5, 22.1.2, 22.1.3, 22.1.3.1, 22.1.3.2, 22.2, 22.2.1, 22.2.1.1, 22.2.1.1.1: triaged
-  - 22.2.1.1.2, 22.2.1.2, 22.2.1.3, 22.2.1.3.1, 22.2.1.3.2, 22.2.1.3.3, 22.2.1.3.4, 22.2.1.4, 22.2.1.4.1: triaged
-  - 22.2.1.4.2/1-13: triaged
-  - 22.2.1.5, 22.2.2, 22.2.2.1, 22.2.2.1.1, 22.2.2.1.2, 22.2.2.2, 22.2.2.2.1: triaged
-  - 22.2.2.2.2/1-23: triaged
-  - 22.2.3.1, 22.2.3.1.1, 22.2.3.1.2, 22.2.3.2, 22.2.4, 22.2.4.1, 22.2.4.1.1, 22.2.4.1.2, 22.2.4.2, 22.2.5, 22.2.5.1, 22.2.5.1.1: triaged
-  - 22.2.5.1.2/1-9, 22.2.5.2, 22.2.5.3, 22.2.5.3.1, 22.2.5.3.2, 22.2.5.4, 22.2.6, 22.2.6.1, 22.2.6.1.1, 22.2.6.1.2, 22.2.6.2, 22.2.6.2.1, 22.2.6.2.2, 22.2.6.3, 22.2.6.3.1: triaged
-  - 22.2.6.3.2/1-7, 22.2.6.4, 22.2.7, 22.2.7.1, 22.2.7.1.1, 22.2.7.1.2, 22.2.7.2, 22.2.8 (10 units excluded: notes/examples), 22.3, 23: triaged
-  - 23.1/1-12, 23.1.1 (2 units excluded: notes), 23.1.2, 23.2, 23.2.1, 23.2.1.1: triaged
-  - 23.2.1.2, 23.2.1.3, 23.2.1.4, 23.2.2, 23.2.2.1, 23.2.2.2, 23.2.2.3: triaged
-  - 23.2.2.4/1-32, 23.2.2.5, 23.2.3, 23.2.3.1, 23.2.3.2, 23.2.3.2.1, 23.2.3.2.2, 23.2.3.3, 23.2.4, 23.2.4.1: triaged
-  - 23.2.4.2/1-8, 23.2.4.3, 23.2.4.4, 23.2.5, 23.3, 23.3.1, 23.3.1.1, 23.3.1.2, 23.3.1.3, 23.3.1.4, 23.3.2, 23.3.2.1, 23.3.2.2, 23.3.2.3, 23.3.3, 23.3.3.1, 23.3.3.2, 23.3.4, 23.3.4.1: triaged
-  - 23.3.4.1/1-4, 23.3.4.2, 23.3.5, 23.3.5.1: triaged
-  - 23.3.5.2/1-51, 23.3.5.3, 24: triaged
-  - 24.1/1-11, 24.1.1-24.1.5, 24.3-24.3.4, 24.4.1-24.4.2.6.1: triaged
-  - 24.4.2.6.2-26.4.3: triaged
-  - 26.4.4, 26.5: complete
-  - 27, 27.1, 27.1.1, 27.1.2, 27.2, 27.3, 27.3.1, 27.3.2: complete
-  - 27.4.1: complete
-  - 27.4.2, 27.4.3: complete
-  - 27.4.4, 27.4.5.1: complete
-  - 27.4.5: complete
-  - 27.5, 27.5.2, 27.5.2.4: complete
-  - 27.7.1-27.7.5: complete
-  - 27.7, 27.7.6: complete
-  - 27.8.1.1-27.8.1.4: complete
-  - 27.8, 27.8.1, 27.8.1.5-27.8.1.13, 27.8.2: complete
-  - Annex A-E: complete (informative, excluded)
-  - 15.1, 15.2: complete (gap remediation)
-  - 15.3: complete (gap remediation)
-  - 3.6, 20.4, 20.4.1, 21.3.5, 24.2, 24.4, 24.4.1.3, 24.4.2.1-24.4.2.6, 25.1, 25.2, 25.3.1, 26.2.1, 26.3.3: complete (containers/synopses)
+The counts below describe the checked-in manifest, not CPG feature coverage.
 
-Each step processes the next forty unprocessed paragraph-level units in document
-order.
+| Inventory measure | Count |
+| --- | ---: |
+| Recorded paragraph units | 3957 |
+| Published statements, clauses 1–16 | 1378 |
+| Published statements, clauses 17–27 | 2183 |
+| Published statements, annexes | 0 |
+| Published statements, total | 3561 |
+| Excluded units | 396 |
+| Linked C++ examples | 3693 |
+
+All recorded units are published or explicitly excluded; exclusions are not
+pending work. The older 3961 total was a planning counter carried forward
+from an intermediate progress update (commit `4c125df`). It is four higher
+than the verified inventory (3561 + 396), and the manifest and files do not
+identify four additional records. This reconciles the repository counters;
+it does not assert completeness against the untracked source text.
+See [the corpus README](../README.md#validate-and-export-the-inventory)
+for the command that recalculates these totals.

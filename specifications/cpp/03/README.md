@@ -15,8 +15,28 @@ C++03 specification and the plan that governs their production.
 
 ## Status
 
-The corpus is under construction. The 20-statement pilot is complete; see
-[`meta/pilot-report.md`](meta/pilot-report.md).
+The checked-in [inventory](meta/progress.md) distinguishes published
+statements from recorded exclusions. Corpus examples are not evidence that
+the CPG implements the corresponding language features.
+
+## Validate and export the inventory
+
+From the repository root:
+
+```sh
+python specifications/cpp/03/tools/check_coverage.py --index-out /tmp/cpp03-index.json
+python -m unittest discover -s specifications/cpp/03/tools -p test_check_coverage.py -v
+```
+
+The check reconciles manifest locators with Markdown and example paths in
+both directions. The JSON index contains only published locators with their
+English titles, statement paths, and example IDs and paths; the summary
+also reports exclusions. Example IDs are unique across the corpus and
+resolve directly inside the locator's directory (for example
+`tests/5.3-1/t_5_3_1_001.cpp`). The `.fail.cpp` suffix denotes a negative
+example; supporting headers are not separately counted as examples.
+The second command includes the synthetic collision between `5/3` and
+`5.3/1` and a unique example moved to the wrong directory.
 
 ## Source and licensing
 
