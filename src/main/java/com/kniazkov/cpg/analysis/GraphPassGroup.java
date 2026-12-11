@@ -13,7 +13,9 @@ import com.kniazkov.cpg.tree.Property;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -46,6 +48,12 @@ public final class GraphPassGroup {
     public static Graph run(
         final Graph input, final List<? extends Pass> passes, final ExecutorService executor
     ) throws InterruptedException, ExecutionException {
+        return runGroup(input, passes, executor);
+    }
+
+    static Graph runGroup(
+        final Graph input, final List<? extends Pass> passes, final ExecutorService executor
+    ) throws InterruptedException, GroupFailure {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(executor, "executor");
         final List<? extends Pass> group = List.copyOf(passes);
@@ -71,11 +79,37 @@ public final class GraphPassGroup {
         }
 
         final List<Node> order = new ArrayList<>(input.nodes());
-        for (final var finished : executor.invokeAll(jobs)) {
-            order.addAll(finished.get());
+        final Map<Integer, Throwable> failures = new LinkedHashMap<>();
+        final var finished = executor.invokeAll(jobs);
+        // Inspect every outcome before discarding a failed group, in declared pass order.
+        for (int index = 0; index < finished.size(); index++) {
+            try {
+                order.addAll(finished.get(index).get());
+            } catch (final ExecutionException failure) {
+                failures.put(index, failure.getCause());
+            }
         }
-        // Unsuccessful groups never reach create(); the private builder is discarded.
+        if (!failures.isEmpty()) {
+            throw new GroupFailure(failures);
+        }
         return result.create(order);
+    }
+
+    /** Keeps pass positions available to the orchestrator without changing the public exception type. */
+    static final class GroupFailure extends ExecutionException {
+
+        private static final long serialVersionUID = 1L;
+
+        private final Map<Integer, Throwable> causes;
+
+        private GroupFailure(final Map<Integer, Throwable> causes) {
+            super(causes.values().iterator().next());
+            this.causes = Map.copyOf(causes);
+        }
+
+        Map<Integer, Throwable> causes() {
+            return causes;
+        }
     }
 
     private static final class PassWriter implements Writer {
