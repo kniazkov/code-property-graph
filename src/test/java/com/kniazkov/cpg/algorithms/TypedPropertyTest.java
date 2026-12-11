@@ -15,8 +15,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.tree.AbstractType;
+import com.kniazkov.cpg.tree.Addition;
 import com.kniazkov.cpg.tree.Builder;
 import com.kniazkov.cpg.tree.ChildDescriptor;
+import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.ExpressionType;
 import com.kniazkov.cpg.tree.Fragment;
@@ -34,6 +36,14 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class TypedPropertyTest {
+
+    @Test
+    void reusesImmutablePropertyDescriptorsAcrossLookups() {
+        for (final Type type : List.of(Addition.TYPE, Declaration.TYPE, Declarator.TYPE,
+            IntegerLiteral.TYPE, Variable.TYPE)) {
+            assertSame(type.properties(), type.properties(), type.name());
+        }
+    }
 
     @Test
     void zeroAndEmptyStringArePresentWhileAnIncompatibleKeyIsAbsent() {
@@ -118,6 +128,10 @@ class TypedPropertyTest {
         }
 
         private static final class CountedType implements Type {
+            private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
+                .required(ExpressionType.INSTANCE, "child").create();
+            private static final Set<Property<?>> PROPERTIES = Set.of(COUNT_PROPERTY);
+
 
             @Override
             public String name() {
@@ -131,12 +145,12 @@ class TypedPropertyTest {
 
             @Override
             public Set<ChildDescriptor> children() {
-                return ChildDescriptor.builder().required(ExpressionType.INSTANCE, "child").create();
+                return CHILDREN;
             }
 
             @Override
             public Set<Property<?>> properties() {
-                return Set.of(COUNT_PROPERTY);
+                return PROPERTIES;
             }
 
             @Override

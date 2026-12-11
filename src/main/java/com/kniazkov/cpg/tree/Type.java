@@ -6,6 +6,7 @@
 
 package com.kniazkov.cpg.tree;
 
+import java.util.Collections;
 import java.util.Objects;
 import java.util.Set;
 
@@ -30,7 +31,7 @@ public interface Type extends AbstractType {
      * @return the property keys, possibly empty
      */
     default Set<Property<?>> properties() {
-        return Set.of();
+        return Collections.emptySet();
     }
 
     /**

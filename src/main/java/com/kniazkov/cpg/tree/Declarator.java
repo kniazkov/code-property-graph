@@ -19,14 +19,14 @@ import java.util.Set;
 public final class Declarator implements Node {
 
     /**
-     * The type of a declarator.
-     */
-    public static final Type TYPE = new DeclaratorType();
-
-    /**
      * The name property of the node.
      */
     public static final Property<String> NAME_PROPERTY = new Property<>("name", String.class);
+
+    /**
+     * The type of a declarator.
+     */
+    public static final Type TYPE = new DeclaratorType();
     private static final List<Node> NO_CHILDREN = Collections.emptyList();
 
     private final Fragment fragment;
@@ -81,6 +81,7 @@ public final class Declarator implements Node {
 
         private static final Set<ChildDescriptor> CHILDREN = Collections.emptySet();
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
+        private static final Set<Property<?>> PROPERTIES = Set.of(NAME_PROPERTY);
 
         @Override
         public String name() {
@@ -94,7 +95,7 @@ public final class Declarator implements Node {
 
         @Override
         public Set<Property<?>> properties() {
-            return Set.of(NAME_PROPERTY);
+            return PROPERTIES;
         }
 
         @Override

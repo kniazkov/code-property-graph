@@ -18,14 +18,14 @@ import java.util.Set;
 public final class IntegerLiteral extends Literal {
 
     /**
-     * The type of an integer literal.
-     */
-    public static final Type TYPE = new IntegerLiteralType();
-
-    /**
      * The value property of the node.
      */
     public static final Property<Integer> VALUE_PROPERTY = new Property<>("value", Integer.class);
+
+    /**
+     * The type of an integer literal.
+     */
+    public static final Type TYPE = new IntegerLiteralType();
 
     private final int value;
 
@@ -61,6 +61,7 @@ public final class IntegerLiteral extends Literal {
 
         private static final Set<ChildDescriptor> CHILDREN = Collections.emptySet();
         private static final Set<AbstractType> PARENTS = Set.of(ExpressionType.INSTANCE);
+        private static final Set<Property<?>> PROPERTIES = Set.of(VALUE_PROPERTY);
 
         @Override
         public String name() {
@@ -74,7 +75,7 @@ public final class IntegerLiteral extends Literal {
 
         @Override
         public Set<Property<?>> properties() {
-            return Set.of(VALUE_PROPERTY);
+            return PROPERTIES;
         }
 
         @Override

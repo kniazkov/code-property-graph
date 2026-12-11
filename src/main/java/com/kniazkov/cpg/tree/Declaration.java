@@ -20,14 +20,14 @@ import java.util.Set;
 public final class Declaration implements Statement {
 
     /**
-     * The type of a declaration statement.
-     */
-    public static final Type TYPE = new DeclarationType();
-
-    /**
      * The type property of the node.
      */
     public static final Property<String> TYPE_NAME_PROPERTY = new Property<>("type", String.class);
+
+    /**
+     * The type of a declaration statement.
+     */
+    public static final Type TYPE = new DeclarationType();
     private static final String DECLARATOR = "declarator";
     private static final List<Node> NO_CHILDREN = Collections.emptyList();
 
@@ -109,6 +109,7 @@ public final class Declaration implements Statement {
             .create();
 
         private static final Set<AbstractType> PARENTS = Set.of(StatementType.INSTANCE);
+        private static final Set<Property<?>> PROPERTIES = Set.of(TYPE_NAME_PROPERTY);
 
         @Override
         public String name() {
@@ -122,7 +123,7 @@ public final class Declaration implements Statement {
 
         @Override
         public Set<Property<?>> properties() {
-            return Set.of(TYPE_NAME_PROPERTY);
+            return PROPERTIES;
         }
 
         @Override

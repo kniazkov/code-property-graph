@@ -19,14 +19,14 @@ import java.util.Set;
 public final class Variable implements Expression {
 
     /**
-     * The type of a variable usage.
-     */
-    public static final Type TYPE = new VariableType();
-
-    /**
      * The name property of the node.
      */
     public static final Property<String> NAME_PROPERTY = Declarator.NAME_PROPERTY;
+
+    /**
+     * The type of a variable usage.
+     */
+    public static final Type TYPE = new VariableType();
     private static final List<Node> NO_CHILDREN = Collections.emptyList();
 
     private final Fragment fragment;
@@ -81,6 +81,7 @@ public final class Variable implements Expression {
 
         private static final Set<ChildDescriptor> CHILDREN = Collections.emptySet();
         private static final Set<AbstractType> PARENTS = Set.of(ExpressionType.INSTANCE);
+        private static final Set<Property<?>> PROPERTIES = Set.of(NAME_PROPERTY);
 
         @Override
         public String name() {
@@ -94,7 +95,7 @@ public final class Variable implements Expression {
 
         @Override
         public Set<Property<?>> properties() {
-            return Set.of(NAME_PROPERTY);
+            return PROPERTIES;
         }
 
         @Override
