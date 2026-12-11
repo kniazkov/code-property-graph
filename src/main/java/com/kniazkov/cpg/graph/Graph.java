@@ -32,6 +32,7 @@ import java.util.Set;
 public final class Graph {
 
     private final Node root;
+    private final TreeParentIndex parents;
     private final Map<Node, Set<Edge>> edges;
     private final Map<Node, Map<Property<?>, Object>> properties;
     private final Set<Node> nodes;
@@ -42,6 +43,7 @@ public final class Graph {
         final Map<Node, ? extends Map<Property<?>, Object>> properties
     ) {
         this.root = Objects.requireNonNull(root, "root");
+        this.parents = new TreeParentIndex(root);
 
         // Defensive copy: each outgoing edge set becomes immutable.
         final Map<Node, Set<Edge>> edgeCopy = new LinkedHashMap<>();
@@ -85,6 +87,17 @@ public final class Graph {
      */
     public Node root() {
         return root;
+    }
+
+    /**
+     * Returns the structural parent of a node in the tree rooted at {@link #root()}.
+     * Semantic edges do not participate in this lookup.
+     *
+     * @param node the node to look up by instance identity
+     * @return the parent, or empty for the root or a node outside the tree
+     */
+    public Optional<Node> parent(final Node node) {
+        return parents.parent(Objects.requireNonNull(node, "node"));
     }
 
     /**
@@ -265,6 +278,7 @@ public final class Graph {
          *
          * @return the graph
          * @throws IllegalStateException if the builder is not in a valid state
+         * @throws IllegalArgumentException if the root tree contains a cycle or repeated node
          */
         public Graph create() {
             if (!valid()) {

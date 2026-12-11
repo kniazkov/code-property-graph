@@ -65,3 +65,16 @@ and check the exact range. Quoted digits are not accepted as integers.
 `GraphDeserializer.deserializeOrThrow(json)` reports invalid property values
 with the property name. `deserialize(json)` still returns an empty result
 when the document is invalid.
+
+## Structural parents
+
+`graph.parent(node)` finds a node's immediate parent by instance identity in
+the tree rooted at `graph.root()`. The root and nodes outside that tree have
+no structural parent. The index is not a set of semantic edges and is rebuilt
+when a graph is created, including after reading JSON.
+
+Graph creation rejects cycles and repeated instances in the root tree and
+reports both structural paths (with zero-based child indices). If a syntax
+tree intentionally shares nodes, use `TreeCloner.clone(root)` before building
+the graph and attaching analysis results. Sharing unchanged syntax between
+different graphs is allowed.
