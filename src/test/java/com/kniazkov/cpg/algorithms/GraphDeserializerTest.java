@@ -115,7 +115,8 @@ class GraphDeserializerTest {
         final Declarator child = root.declarators().getFirst();
         assertSame(root, graph.parent(child).orElseThrow());
         assertTrue(graph.edges(root).isEmpty());
-        final Variable usage = assertInstanceOf(Variable.class, graph.nodes().iterator().next());
+        final Variable usage = graph.nodes().stream().filter(Variable.class::isInstance)
+            .map(Variable.class::cast).findFirst().orElseThrow();
         assertEquals(Set.of(new Edge(child, Relation.REFERS_TO)), graph.edges(usage));
     }
 

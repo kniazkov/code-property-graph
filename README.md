@@ -99,3 +99,14 @@ On import, a legacy `DECLARES` edge from a declaration to its own child
 declarator is dropped, rather than treated as scope membership. The child
 remains in the tree. Obsolete relation names (`BODY`, `CONDITION`, `RETURNS`,
 and `INITIALIZES`) are not accepted as analysis edges.
+
+## Graph vertices and incoming relations
+
+`graph.treeNodes()` enumerates only the root syntax tree; `graph.nodes()` also
+includes semantic edge endpoints and nodes carrying pass results, along with
+their structural descendants. Both sets are immutable and compare nodes by
+instance identity. Iteration order is not specified.
+
+`graph.incoming(target, relation)` returns the immutable set of source nodes
+with that exact target instance and relation kind. The index is built for
+each graph snapshot and does not include structural parents.

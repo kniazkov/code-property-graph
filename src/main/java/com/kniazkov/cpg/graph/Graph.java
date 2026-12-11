@@ -6,17 +6,22 @@
 
 package com.kniazkov.cpg.graph;
 
+import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Property;
+import java.util.ArrayDeque;
 import java.util.Collections;
+import java.util.Deque;
+import java.util.EnumMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import java.util.Set;
 
 /**
  * An immutable code property graph.
@@ -26,49 +31,76 @@ import java.util.Set;
  * node; the source is the key of the map and each {@link Edge} stores the
  * target node and the relation kind.</p>
  *
- * <p>Node keys are matched by identity, because {@link Node} does not define
- * value equality.</p>
+ * <p>Vertices and edge endpoints are matched by instance identity.</p>
  */
 public final class Graph {
 
     private final Node root;
     private final TreeParentIndex parents;
     private final Map<Node, Set<Edge>> edges;
+    private final Map<Node, Map<Relation, Set<Node>>> incoming;
     private final Map<Node, Map<Property<?>, Object>> properties;
     private final Set<Node> nodes;
 
     private Graph(
         final Node root,
-        final Map<Node, Set<Edge>> edges,
-        final Map<Node, ? extends Map<Property<?>, Object>> properties
+        final Map<NodeKey, Set<Edge>> edges,
+        final Map<NodeKey, ? extends Map<Property<?>, Object>> properties
     ) {
         this.root = Objects.requireNonNull(root, "root");
         this.parents = new TreeParentIndex(root);
 
         // Defensive copy: each outgoing edge set becomes immutable.
-        final Map<Node, Set<Edge>> edgeCopy = new LinkedHashMap<>();
-        for (final Map.Entry<Node, Set<Edge>> entry : edges.entrySet()) {
+        final Map<Node, Set<Edge>> edgeCopy = new IdentityHashMap<>();
+        for (final var entry : edges.entrySet()) {
             edgeCopy.put(
-                Objects.requireNonNull(entry.getKey(), "source"),
+                entry.getKey().node(),
                 Collections.unmodifiableSet(new LinkedHashSet<>(entry.getValue()))
             );
         }
         this.edges = Collections.unmodifiableMap(edgeCopy);
 
         // Defensive copy: each property map becomes immutable.
-        final Map<Node, Map<Property<?>, Object>> propertyCopy = new LinkedHashMap<>();
+        final Map<Node, Map<Property<?>, Object>> propertyCopy = new IdentityHashMap<>();
         for (final var entry : properties.entrySet()) {
             propertyCopy.put(
-                Objects.requireNonNull(entry.getKey(), "node"),
+                entry.getKey().node(),
                 Collections.unmodifiableMap(new LinkedHashMap<>(entry.getValue()))
             );
         }
         this.properties = Collections.unmodifiableMap(propertyCopy);
 
-        // Nodes that have outgoing relations or extra properties.
-        final Set<Node> nodeSet = new LinkedHashSet<>(this.edges.keySet());
-        nodeSet.addAll(this.properties.keySet());
-        this.nodes = Collections.unmodifiableSet(nodeSet);
+        this.incoming = new IdentityHashMap<>();
+        for (final var outgoing : this.edges.entrySet()) {
+            for (final Edge edge : outgoing.getValue()) {
+                incoming.computeIfAbsent(edge.node(), ignored -> new EnumMap<>(Relation.class))
+                    .computeIfAbsent(edge.relation(), ignored -> identitySet())
+                    .add(outgoing.getKey());
+            }
+        }
+        incoming.values().forEach(kinds -> kinds.replaceAll(
+            (kind, sources) -> Collections.unmodifiableSet(sources)
+        ));
+
+        final Set<Node> vertices = identitySet();
+        final Deque<Node> pending = new ArrayDeque<>();
+        vertices.addAll(treeNodes());
+        pending.addAll(this.edges.keySet());
+        pending.addAll(this.incoming.keySet());
+        pending.addAll(this.properties.keySet());
+        while (!pending.isEmpty()) {
+            final Node node = pending.removeFirst();
+            if (vertices.add(node)) {
+                for (final ChildDescriptor descriptor : node.type().children()) {
+                    pending.addAll(node.children(descriptor.tag()));
+                }
+            }
+        }
+        this.nodes = Collections.unmodifiableSet(vertices);
+    }
+
+    private static Set<Node> identitySet() {
+        return Collections.newSetFromMap(new IdentityHashMap<>());
     }
 
     /**
@@ -112,6 +144,22 @@ public final class Graph {
     }
 
     /**
+     * Returns the sources of incoming edges of the given kind.
+     * Structural parent links are not edges.
+     *
+     * @param target the target node, matched by instance identity
+     * @param relation the relation kind to match
+     * @return an immutable set of source nodes, possibly empty
+     */
+    public Set<Node> incoming(final Node target, final Relation relation) {
+        Objects.requireNonNull(target, "target");
+        Objects.requireNonNull(relation, "relation");
+        final Map<Relation, Set<Node>> kinds = incoming.get(target);
+        return kinds == null ? Collections.emptySet()
+            : kinds.getOrDefault(relation, Collections.emptySet());
+    }
+
+    /**
      * Reads an own property first, falling back to pass results.
      *
      * @param node the node
@@ -150,9 +198,19 @@ public final class Graph {
     }
 
     /**
-     * Returns all nodes that have outgoing relations or extra properties.
+     * Enumerates just the root and its structural descendants.
      *
-     * @return an immutable set of nodes
+     * @return an immutable, unordered set of nodes matched by identity
+     */
+    public Set<Node> treeNodes() {
+        return parents.nodes();
+    }
+
+    /**
+     * Enumerates all vertices: the tree, endpoints of edges, nodes with extra
+     * properties, and structural descendants of detached vertices.
+     *
+     * @return an immutable, unordered set of nodes matched by identity
      */
     public Set<Node> nodes() {
         return nodes;
@@ -170,10 +228,10 @@ public final class Graph {
         final Builder builder = new Builder();
         builder.root = root;
         for (final Map.Entry<Node, Set<Edge>> entry : edges.entrySet()) {
-            builder.edges.put(entry.getKey(), new LinkedHashSet<>(entry.getValue()));
+            builder.edges.put(new NodeKey(entry.getKey()), new LinkedHashSet<>(entry.getValue()));
         }
         for (final var entry : properties.entrySet()) {
-            builder.properties.put(entry.getKey(), new ConcurrentHashMap<>(entry.getValue()));
+            builder.properties.put(new NodeKey(entry.getKey()), new ConcurrentHashMap<>(entry.getValue()));
         }
         return builder;
     }
@@ -184,8 +242,8 @@ public final class Graph {
     public static final class Builder {
 
         private Node root;
-        private final Map<Node, Set<Edge>> edges = new LinkedHashMap<>();
-        private final ConcurrentMap<Node, ConcurrentMap<Property<?>, Object>> properties =
+        private final Map<NodeKey, Set<Edge>> edges = new LinkedHashMap<>();
+        private final ConcurrentMap<NodeKey, ConcurrentMap<Property<?>, Object>> properties =
             new ConcurrentHashMap<>();
 
         private Builder() {
@@ -212,7 +270,7 @@ public final class Graph {
         public Builder addEdge(final Node source, final Edge edge) {
             Objects.requireNonNull(source, "source");
             Objects.requireNonNull(edge, "edge");
-            edges.computeIfAbsent(source, key -> new LinkedHashSet<>()).add(edge);
+            edges.computeIfAbsent(new NodeKey(source), key -> new LinkedHashSet<>()).add(edge);
             return this;
         }
 
@@ -256,7 +314,7 @@ public final class Graph {
             }
             PropertyRegistry.instance().register(key);
             final Object previous = properties
-                .computeIfAbsent(node, ignored -> new ConcurrentHashMap<>())
+                .computeIfAbsent(new NodeKey(node), ignored -> new ConcurrentHashMap<>())
                 .putIfAbsent(key, value);
             if (previous != null && !previous.equals(value)) {
                 throw new IllegalStateException("conflicting values for property: " + key.name());
@@ -285,6 +343,22 @@ public final class Graph {
                 throw new IllegalStateException("Graph requires a root node");
             }
             return new Graph(root, edges, properties);
+        }
+    }
+
+    /**
+     * Preserves identity semantics in builder maps that do not support identity keys directly.
+     */
+    private record NodeKey(Node node) {
+
+        @Override
+        public boolean equals(final Object other) {
+            return other instanceof NodeKey key && node == key.node;
+        }
+
+        @Override
+        public int hashCode() {
+            return System.identityHashCode(node);
         }
     }
 }
