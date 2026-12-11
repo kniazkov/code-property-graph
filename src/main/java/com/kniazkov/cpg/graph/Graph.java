@@ -228,7 +228,9 @@ public final class Graph {
         final Builder builder = new Builder();
         builder.root = root;
         for (final Map.Entry<Node, Set<Edge>> entry : edges.entrySet()) {
-            builder.edges.put(new NodeKey(entry.getKey()), new LinkedHashSet<>(entry.getValue()));
+            final Set<Edge> copy = ConcurrentHashMap.newKeySet(entry.getValue().size());
+            copy.addAll(entry.getValue());
+            builder.edges.put(new NodeKey(entry.getKey()), copy);
         }
         for (final var entry : properties.entrySet()) {
             builder.properties.put(new NodeKey(entry.getKey()), new ConcurrentHashMap<>(entry.getValue()));
@@ -238,11 +240,16 @@ public final class Graph {
 
     /**
      * Builds an immutable {@link Graph}.
+     *
+     * <p>Set the root before launching passes. Passes may add edges and properties
+     * concurrently, including to the same node. Wait for all writes to finish
+     * before creating a snapshot. Setting the root and creating a snapshot
+     * are not part of the concurrent write phase.</p>
      */
     public static final class Builder {
 
         private Node root;
-        private final Map<NodeKey, Set<Edge>> edges = new LinkedHashMap<>();
+        private final ConcurrentMap<NodeKey, Set<Edge>> edges = new ConcurrentHashMap<>();
         private final ConcurrentMap<NodeKey, ConcurrentMap<Property<?>, Object>> properties =
             new ConcurrentHashMap<>();
 
@@ -261,7 +268,7 @@ public final class Graph {
         }
 
         /**
-         * Adds an outgoing relation from a source node.
+         * Adds an outgoing relation from a source node. Exact duplicates are ignored.
          *
          * @param source the source node
          * @param edge   the relation
@@ -270,7 +277,7 @@ public final class Graph {
         public Builder addEdge(final Node source, final Edge edge) {
             Objects.requireNonNull(source, "source");
             Objects.requireNonNull(edge, "edge");
-            edges.computeIfAbsent(new NodeKey(source), key -> new LinkedHashSet<>()).add(edge);
+            edges.computeIfAbsent(new NodeKey(source), ignored -> ConcurrentHashMap.newKeySet()).add(edge);
             return this;
         }
 
