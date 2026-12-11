@@ -183,3 +183,14 @@ locator**: identical locators in different corpora are independent.
 
 Harness fixtures use the `spec-fixture` tag and are excluded from real
 statement tests and language coverage.
+
+The statement run writes `target/statement-coverage.json` before reporting
+failures to Maven. It includes every published locator, scenario outcomes
+and outstanding requirements, plus totals per corpus and section (and
+language/library divisions for C++03). Exclusions are counted separately.
+The percentage is fully covered locators divided by published locators,
+not the proportion of passing test methods or compiled examples.
+
+No successful scenario means **Uncovered**. Some success with a failure,
+skip, abort, unrun test, or listed requirement means **Partial**. **Full**
+requires at least one successful scenario and no gaps.

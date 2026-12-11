@@ -10,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectPackage;
 
 import java.io.PrintWriter;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -34,15 +36,19 @@ class StatementSuiteTest {
                 TagFilter.excludeTags("spec-fixture"))
             .build();
         final var output = new PrintWriter(System.out, true);
-        final var summary = execute(request, StatementCatalog.load(), output);
+        final var result = execute(request, StatementCatalog.inventory(), output);
+        final Path path = Path.of("target", "statement-coverage.json");
+        Files.createDirectories(path.getParent());
+        Files.writeString(path, result.coverage().json());
+        final var summary = result.summary();
         if (summary.getTotalFailureCount() != 0) {
             summary.printFailuresTo(output);
         }
         assertEquals(0, summary.getTotalFailureCount(), "Specification statement suite failures");
     }
 
-    static TestExecutionSummary execute(
-        final LauncherDiscoveryRequest request, final Map<String, Map<String, String>> catalogs,
+    static SuiteRun execute(
+        final LauncherDiscoveryRequest request, final Map<String, StatementCatalog.Corpus> inventory,
         final PrintWriter output
     ) {
         final var launcher = LauncherFactory.create();
@@ -55,18 +61,20 @@ class StatementSuiteTest {
             .map(ClassSource::getJavaClass)
             .distinct()
             .toList();
-        final var groups = StatementValidator.validate(classes, catalogs);
+        final var groups = StatementValidator.validate(classes, StatementCatalog.titles(inventory));
         if (groups.isEmpty()) {
             output.println("No specification statement groups selected.");
         }
-        for (final var group : groups) {
-            output.println(group.label());
-            group.missing().forEach(requirement -> output.println("  Missing: " + requirement));
-        }
         final var listener = new SummaryGeneratingListener();
-        launcher.execute(plan, listener);
+        final var outcomes = new StatementOutcomes();
+        launcher.execute(plan, listener, outcomes);
+        final var coverage = new StatementCoverage(inventory, groups, outcomes.count(plan));
+        coverage.print(output);
         listener.getSummary().printTo(output);
         output.flush();
-        return listener.getSummary();
+        return new SuiteRun(listener.getSummary(), coverage);
+    }
+
+    record SuiteRun(TestExecutionSummary summary, StatementCoverage coverage) {
     }
 }
