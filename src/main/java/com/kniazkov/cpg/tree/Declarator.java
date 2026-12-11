@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -32,11 +33,11 @@ public final class Declarator implements Node {
     /**
      * Creates a declarator.
      *
-     * @param fragment the source fragment
+     * @param fragment the source fragment, or {@code null} if absent
      * @param name     the variable name
      */
     public Declarator(final Fragment fragment, final String name) {
-        this.fragment = Objects.requireNonNull(fragment, "fragment");
+        this.fragment = fragment;
         this.name = Objects.requireNonNull(name, "name");
         this.properties = Map.of(NAME, name);
     }
@@ -56,8 +57,8 @@ public final class Declarator implements Node {
     }
 
     @Override
-    public Fragment fragment() {
-        return fragment;
+    public Optional<Fragment> fragment() {
+        return Optional.ofNullable(fragment);
     }
 
     @Override
@@ -104,7 +105,7 @@ public final class Declarator implements Node {
      */
     public static final class DeclaratorBuilder implements Builder {
 
-        private Fragment fragment = Fragment.EMPTY;
+        private Fragment fragment;
         private String name;
 
         /**

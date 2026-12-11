@@ -72,7 +72,6 @@ class SourceTest {
         assertEquals(start, saved.begin());
         assertEquals(end, saved.end());
         assertEquals("", new MetadataSource("").name());
-        assertEquals("", Fragment.EMPTY.source().text(Fragment.EMPTY));
     }
 
     @Test

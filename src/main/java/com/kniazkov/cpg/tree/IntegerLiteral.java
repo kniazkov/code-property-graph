@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -29,7 +30,7 @@ public final class IntegerLiteral extends Literal {
     /**
      * Creates an integer literal.
      *
-     * @param fragment the source fragment
+     * @param fragment the source fragment, or {@code null} if absent
      * @param value    the integer value
      */
     public IntegerLiteral(final Fragment fragment, final int value) {
@@ -85,7 +86,7 @@ public final class IntegerLiteral extends Literal {
      */
     public static final class IntegerLiteralBuilder implements Builder {
 
-        private Fragment fragment = Fragment.EMPTY;
+        private Fragment fragment;
         private Integer value;
 
         /**

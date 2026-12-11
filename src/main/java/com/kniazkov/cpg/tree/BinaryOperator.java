@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * An abstract binary operator expression with a left and a right operand.
@@ -28,12 +29,12 @@ public abstract class BinaryOperator implements Expression {
     /**
      * Creates a binary operator expression.
      *
-     * @param fragment the source fragment
+     * @param fragment the source fragment, or {@code null} if absent
      * @param left     the left operand
      * @param right    the right operand
      */
     protected BinaryOperator(final Fragment fragment, final Expression left, final Expression right) {
-        this.fragment = Objects.requireNonNull(fragment, "fragment");
+        this.fragment = fragment;
         this.left = Objects.requireNonNull(left, "left");
         this.right = Objects.requireNonNull(right, "right");
         this.leftChildren = List.of(left);
@@ -41,8 +42,8 @@ public abstract class BinaryOperator implements Expression {
     }
 
     @Override
-    public Fragment fragment() {
-        return fragment;
+    public Optional<Fragment> fragment() {
+        return Optional.ofNullable(fragment);
     }
 
     @Override

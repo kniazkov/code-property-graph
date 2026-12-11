@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -36,7 +37,7 @@ public final class Declaration implements Statement {
     /**
      * Creates a declaration.
      *
-     * @param fragment    the source fragment
+     * @param fragment    the source fragment, or {@code null} if absent
      * @param typeName    the declared type name
      * @param declarators the declarators
      */
@@ -45,7 +46,7 @@ public final class Declaration implements Statement {
         final String typeName,
         final List<Declarator> declarators
     ) {
-        this.fragment = Objects.requireNonNull(fragment, "fragment");
+        this.fragment = fragment;
         this.typeName = Objects.requireNonNull(typeName, "typeName");
         this.declarators = List.copyOf(Objects.requireNonNull(declarators, "declarators"));
         final List<Node> nodes = new ArrayList<>(this.declarators.size());
@@ -78,8 +79,8 @@ public final class Declaration implements Statement {
     }
 
     @Override
-    public Fragment fragment() {
-        return fragment;
+    public Optional<Fragment> fragment() {
+        return Optional.ofNullable(fragment);
     }
 
     @Override
@@ -132,7 +133,7 @@ public final class Declaration implements Statement {
      */
     public static final class DeclarationBuilder implements Builder {
 
-        private Fragment fragment = Fragment.EMPTY;
+        private Fragment fragment;
         private String typeName;
         private List<Declarator> declarators;
 

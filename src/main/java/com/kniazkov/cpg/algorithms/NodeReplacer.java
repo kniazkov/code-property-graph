@@ -100,7 +100,7 @@ public final class NodeReplacer {
         // Otherwise create a new node of the same type, copying the fragment
         // and properties, and attach the rebuilt children.
         final Builder builder = node.type().builder();
-        builder.setFragment(node.fragment());
+        node.fragment().ifPresent(builder::setFragment);
         for (final Map.Entry<String, String> property : node.properties().entrySet()) {
             // A property the type cannot represent also breaks the result.
             if (!builder.setProperty(property.getKey(), property.getValue())) {

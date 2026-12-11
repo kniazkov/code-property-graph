@@ -18,6 +18,7 @@ import com.kniazkov.cpg.graph.Graph;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -56,9 +57,9 @@ class TypeFactoryTest {
         assertSame(Addition.TYPE, factory.byName("addition").orElseThrow());
         assertSame(IntegerLiteral.TYPE, factory.byName("integer").orElseThrow());
 
-        final var nested = new Addition(Fragment.EMPTY, new JavaSample(Fragment.EMPTY),
-            new IntegerLiteral(Fragment.EMPTY, 42));
-        final var root = new Addition(Fragment.EMPTY, new CppSample(Fragment.EMPTY), nested);
+        final var nested = new Addition(null, new JavaSample(null),
+            new IntegerLiteral(null, 42));
+        final var root = new Addition(null, new CppSample(null), nested);
         final var json = GraphSerializer.serialize(Graph.builder().setRoot(root).create());
         assertTrue(json.contains("\"cpp.sample\""));
         assertTrue(json.contains("\"java.sample\""));
@@ -146,11 +147,11 @@ class TypeFactoryTest {
                 throw new UnsupportedOperationException("Registry-only test type");
             }
             return new Builder() {
-                private Fragment fragment = Fragment.EMPTY;
+                private Fragment fragment;
 
                 @Override
                 public void setFragment(final Fragment value) {
-                    fragment = value;
+                    fragment = Objects.requireNonNull(value, "fragment");
                 }
 
                 @Override
