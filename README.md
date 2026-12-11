@@ -110,3 +110,12 @@ instance identity. Iteration order is not specified.
 `graph.incoming(target, relation)` returns the immutable set of source nodes
 with that exact target instance and relation kind. The index is built for
 each graph snapshot and does not include structural parents.
+
+## Node identities in graph JSON
+
+Each node instance is defined once, either in the root tree or in a detached
+component. IDs are local to the document. Edges and pass properties refer to
+those definitions by ID; repeated references share the same restored object.
+Different IDs keep same-named nodes separate. Unknown IDs and duplicate
+definitions are rejected, even when the duplicate text is identical.
+Semantic cycles are valid and do not create structural parent links.

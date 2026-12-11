@@ -53,6 +53,7 @@ public final class GraphSerializer {
      *
      * @param graph the graph to serialize
      * @return the JSON text
+     * @throws IllegalArgumentException if the graph repeats a structural node instance
      */
     public static String serialize(final Graph graph) {
         return serialize(graph, "  ");
@@ -65,6 +66,7 @@ public final class GraphSerializer {
      * @param indentation the indentation string, or an empty string for compact
      *                    output
      * @return the JSON text
+     * @throws IllegalArgumentException if the graph repeats a structural node instance
      */
     public static String serialize(final Graph graph, final String indentation) {
         Objects.requireNonNull(graph, "graph");
@@ -142,10 +144,13 @@ public final class GraphSerializer {
      * @param node the node to visit
      */
     private void assignSubtree(final Node node) {
-        if (ids.containsKey(node)) {
-            return;
+        final Integer previous = ids.putIfAbsent(node, counter);
+        if (previous != null) {
+            throw new IllegalArgumentException(
+                "repeated structural node instance: " + node.type().name() + " (id " + previous + ")"
+            );
         }
-        ids.put(node, counter++);
+        counter++;
         for (final ChildDescriptor descriptor : node.type().children()) {
             for (final Node child : node.children(descriptor.tag())) {
                 assignSubtree(child);
@@ -156,9 +161,7 @@ public final class GraphSerializer {
     private int idOf(final Node node) {
         final Integer id = ids.get(node);
         if (id == null) {
-            final int value = counter++;
-            ids.put(node, value);
-            return value;
+            throw new IllegalStateException("node has no assigned JSON id: " + node.type().name());
         }
         return id;
     }
