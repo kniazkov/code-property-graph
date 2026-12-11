@@ -9,7 +9,11 @@ package com.kniazkov.cpg.algorithms;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Builder;
+import com.kniazkov.cpg.tree.Fragment;
+import com.kniazkov.cpg.tree.MetadataSource;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Position;
+import com.kniazkov.cpg.tree.Source;
 import com.kniazkov.cpg.tree.Type;
 import com.kniazkov.cpg.tree.TypeFactory;
 import com.kniazkov.json.Json;
@@ -31,8 +35,9 @@ import java.util.Optional;
  * document is malformed or the graph cannot be assembled, the result is an
  * empty {@link Optional}.</p>
  *
- * <p>Source fragments are not part of the JSON format, so deserialized nodes
- * use an empty fragment.</p>
+ * <p>Fragments restore their coordinates and source names without loading any
+ * source text. Nodes without a fragment pass the inherited context through
+ * unchanged.</p>
  */
 public final class GraphDeserializer {
 
@@ -60,7 +65,7 @@ public final class GraphDeserializer {
 
     private Graph build(final JsonObject json) {
         final JsonObject rootObject = object(json.element("root").orElseThrow());
-        final Node root = deserializeNode(rootObject);
+        final Node root = deserializeNode(rootObject, null);
 
         // Detached nodes are not nested in the root tree, so they are built
         // separately before relations and properties are resolved.
@@ -68,7 +73,7 @@ public final class GraphDeserializer {
         if (detachedElement.isPresent()) {
             final JsonArray detached = array(detachedElement.get());
             for (int index = 0; index < detached.size(); index++) {
-                deserializeNode(object(detached.get(index)));
+                deserializeNode(object(detached.get(index)), null);
             }
         }
 
@@ -111,12 +116,30 @@ public final class GraphDeserializer {
         return graph.create();
     }
 
-    private Node deserializeNode(final JsonObject object) {
+    private Node deserializeNode(final JsonObject object, final Source inheritedSource) {
         final int id = integer(object.element("id").orElseThrow());
         final String typeName = string(object.element("type").orElseThrow());
         final Type type = TypeFactory.instance().byName(typeName)
             .orElseThrow(() -> new IllegalArgumentException("unknown type: " + typeName));
         final Builder builder = type.builder();
+
+        final Optional<JsonElement> fragmentElement = object.element("fragment");
+        final Source source;
+        if (fragmentElement.isPresent()) {
+            final JsonObject range = object(fragmentElement.orElseThrow());
+            final Optional<JsonElement> name = range.element("source");
+            source = name.isPresent()
+                ? new MetadataSource(string(name.orElseThrow()))
+                : inheritedSource;
+            if (source == null) {
+                throw new IllegalArgumentException("fragment has no source context");
+            }
+            builder.setFragment(new Fragment(source,
+                deserializePosition(object(range.element("begin").orElseThrow())),
+                deserializePosition(object(range.element("end").orElseThrow()))));
+        } else {
+            source = inheritedSource;
+        }
 
         final Optional<JsonElement> propertiesElement = object.element("properties");
         if (propertiesElement.isPresent()) {
@@ -135,7 +158,7 @@ public final class GraphDeserializer {
                 final JsonArray array = array(entry.getValue());
                 final List<Node> list = new ArrayList<>(array.size());
                 for (int index = 0; index < array.size(); index++) {
-                    list.add(deserializeNode(object(array.get(index))));
+                    list.add(deserializeNode(object(array.get(index)), source));
                 }
                 if (!builder.setChildren(entry.getKey(), list)) {
                     throw new IllegalArgumentException("rejected children: " + entry.getKey());
@@ -150,6 +173,14 @@ public final class GraphDeserializer {
         // Keep the first node for a given id; shared subtrees may repeat an id.
         nodes.putIfAbsent(id, node);
         return node;
+    }
+
+    private static Position deserializePosition(final JsonObject object) {
+        return new Position(
+            object.element("line").orElseThrow().decimalValueOrThrow().intValueExact(),
+            object.element("column").orElseThrow().decimalValueOrThrow().intValueExact(),
+            object.element("offset").orElseThrow().decimalValueOrThrow().intValueExact()
+        );
     }
 
     private Node requireNode(final int id) {
