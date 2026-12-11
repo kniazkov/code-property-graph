@@ -89,7 +89,7 @@ class AdditionTest {
     @Test
     void setPropertyReturnsFalse() {
         final Addition.AdditionBuilder builder = new Addition.AdditionBuilder();
-        assertFalse(builder.setProperty("x", "y"));
+        assertFalse(builder.setProperty(new Property<>("x", String.class), "y"));
     }
 
     @Test

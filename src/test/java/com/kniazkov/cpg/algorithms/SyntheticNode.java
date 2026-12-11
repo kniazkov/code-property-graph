@@ -11,6 +11,7 @@ import com.kniazkov.cpg.tree.Builder;
 import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Property;
 import com.kniazkov.cpg.tree.Type;
 import java.util.Collections;
 import java.util.List;
@@ -25,9 +26,6 @@ import java.util.Set;
  * node is rejected by the tree assembler.</p>
  */
 final class SyntheticNode implements Node {
-
-    private static final Map<String, String> NO_PROPERTIES = Collections.emptyMap();
-    private static final List<Node> NO_CHILDREN = Collections.emptyList();
 
     private final Fragment fragment;
 
@@ -46,13 +44,13 @@ final class SyntheticNode implements Node {
     }
 
     @Override
-    public Map<String, String> properties() {
-        return NO_PROPERTIES;
+    public Map<Property<?>, Object> properties() {
+        return Collections.emptyMap();
     }
 
     @Override
     public List<Node> children(final String tag) {
-        return NO_CHILDREN;
+        return Collections.emptyList();
     }
 
     /**
@@ -62,9 +60,6 @@ final class SyntheticNode implements Node {
 
         static final SyntheticType INSTANCE = new SyntheticType();
 
-        private static final Set<ChildDescriptor> CHILDREN = Collections.emptySet();
-        private static final Set<AbstractType> PARENTS = Collections.emptySet();
-
         @Override
         public String name() {
             return "synthetic";
@@ -72,12 +67,12 @@ final class SyntheticNode implements Node {
 
         @Override
         public Set<ChildDescriptor> children() {
-            return CHILDREN;
+            return Collections.emptySet();
         }
 
         @Override
         public Set<AbstractType> parents() {
-            return PARENTS;
+            return Collections.emptySet();
         }
 
         @Override

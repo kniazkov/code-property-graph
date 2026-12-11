@@ -15,6 +15,7 @@ import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.MetadataSource;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Position;
+import com.kniazkov.cpg.tree.Property;
 import com.kniazkov.cpg.tree.Source;
 import com.kniazkov.cpg.tree.Type;
 import com.kniazkov.cpg.tree.TypeFactory;
@@ -147,7 +148,11 @@ public final class GraphDeserializer {
         if (propertiesElement.isPresent()) {
             final JsonObject properties = object(propertiesElement.get());
             for (final Map.Entry<String, JsonElement> entry : properties.entrySet()) {
-                if (!builder.setProperty(entry.getKey(), string(entry.getValue()))) {
+                final Property<?> key = type.properties().stream()
+                    .filter(property -> property.name().equals(entry.getKey()))
+                    .findFirst().orElseThrow(() ->
+                        new IllegalArgumentException("unknown property: " + entry.getKey()));
+                if (!setStringProperty(builder, key, string(entry.getValue()))) {
                     throw new IllegalArgumentException("rejected property: " + entry.getKey());
                 }
             }
@@ -180,6 +185,20 @@ public final class GraphDeserializer {
         // Keep the first node for a given id; shared subtrees may repeat an id.
         nodes.putIfAbsent(id, node);
         return node;
+    }
+
+    // The existing JSON format still stores own properties as strings.
+    private static <T> boolean setStringProperty(
+        final Builder builder, final Property<T> key, final String value
+    ) {
+        final Class<T> valueType = key.valueType();
+        if (valueType.equals(String.class)) {
+            return builder.setProperty(key, valueType.cast(value));
+        }
+        if (valueType.equals(Integer.class)) {
+            return builder.setProperty(key, valueType.cast(Integer.valueOf(value)));
+        }
+        return false;
     }
 
     private static void setChildren(

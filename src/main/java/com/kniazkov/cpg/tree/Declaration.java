@@ -20,19 +20,21 @@ import java.util.Set;
 public final class Declaration implements Statement {
 
     /**
+     * The type property of the node.
+     */
+    public static final Property<String> TYPE_NAME_PROPERTY = new Property<>("type", String.class);
+
+    /**
      * The type of a declaration statement.
      */
     public static final Type TYPE = new DeclarationType();
-
-    private static final String TYPE_NAME = "type";
     private static final String DECLARATOR = "declarator";
-    private static final List<Node> NO_CHILDREN = Collections.emptyList();
 
     private final Fragment fragment;
     private final String typeName;
     private final List<Declarator> declarators;
     private final List<Node> childNodes;
-    private final Map<String, String> properties;
+    private final Map<Property<?>, Object> properties;
 
     /**
      * Creates a declaration.
@@ -52,7 +54,7 @@ public final class Declaration implements Statement {
         final List<Node> nodes = new ArrayList<>(this.declarators.size());
         nodes.addAll(this.declarators);
         this.childNodes = Collections.unmodifiableList(nodes);
-        this.properties = Map.of(TYPE_NAME, typeName);
+        this.properties = Map.of(TYPE_NAME_PROPERTY, typeName);
     }
 
     /**
@@ -84,7 +86,7 @@ public final class Declaration implements Statement {
     }
 
     @Override
-    public Map<String, String> properties() {
+    public Map<Property<?>, Object> properties() {
         return properties;
     }
 
@@ -93,7 +95,7 @@ public final class Declaration implements Statement {
         if (DECLARATOR.equals(tag)) {
             return childNodes;
         }
-        return NO_CHILDREN;
+        return Collections.emptyList();
     }
 
     /**
@@ -106,6 +108,7 @@ public final class Declaration implements Statement {
             .create();
 
         private static final Set<AbstractType> PARENTS = Set.of(StatementType.INSTANCE);
+        private static final Set<Property<?>> PROPERTIES = Set.of(TYPE_NAME_PROPERTY);
 
         @Override
         public String name() {
@@ -115,6 +118,11 @@ public final class Declaration implements Statement {
         @Override
         public Set<ChildDescriptor> children() {
             return CHILDREN;
+        }
+
+        @Override
+        public Set<Property<?>> properties() {
+            return PROPERTIES;
         }
 
         @Override
@@ -165,11 +173,11 @@ public final class Declaration implements Statement {
         }
 
         @Override
-        public boolean setProperty(final String key, final String value) {
-            if (!TYPE_NAME.equals(key) || value == null) {
+        public <T> boolean setProperty(final Property<T> key, final T value) {
+            if (!TYPE_NAME_PROPERTY.equals(key) || !TYPE_NAME_PROPERTY.valueType().isInstance(value)) {
                 return false;
             }
-            this.typeName = value;
+            this.typeName = TYPE_NAME_PROPERTY.valueType().cast(value);
             return true;
         }
 

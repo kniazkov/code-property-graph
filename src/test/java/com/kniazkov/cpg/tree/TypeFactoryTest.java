@@ -155,7 +155,7 @@ class TypeFactoryTest {
                 }
 
                 @Override
-                public boolean setProperty(final String name, final String value) {
+                public <T> boolean setProperty(final Property<T> key, final T value) {
                     return false;
                 }
 

@@ -19,16 +19,18 @@ import java.util.Set;
 public final class Declarator implements Node {
 
     /**
+     * The name property of the node.
+     */
+    public static final Property<String> NAME_PROPERTY = new Property<>("name", String.class);
+
+    /**
      * The type of a declarator.
      */
     public static final Type TYPE = new DeclaratorType();
 
-    private static final String NAME = "name";
-    private static final List<Node> NO_CHILDREN = Collections.emptyList();
-
     private final Fragment fragment;
     private final String name;
-    private final Map<String, String> properties;
+    private final Map<Property<?>, Object> properties;
 
     /**
      * Creates a declarator.
@@ -39,7 +41,7 @@ public final class Declarator implements Node {
     public Declarator(final Fragment fragment, final String name) {
         this.fragment = fragment;
         this.name = Objects.requireNonNull(name, "name");
-        this.properties = Map.of(NAME, name);
+        this.properties = Map.of(NAME_PROPERTY, name);
     }
 
     /**
@@ -62,13 +64,13 @@ public final class Declarator implements Node {
     }
 
     @Override
-    public Map<String, String> properties() {
+    public Map<Property<?>, Object> properties() {
         return properties;
     }
 
     @Override
     public List<Node> children(final String tag) {
-        return NO_CHILDREN;
+        return Collections.emptyList();
     }
 
     /**
@@ -76,8 +78,8 @@ public final class Declarator implements Node {
      */
     private static final class DeclaratorType implements Type {
 
-        private static final Set<ChildDescriptor> CHILDREN = Collections.emptySet();
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
+        private static final Set<Property<?>> PROPERTIES = Set.of(NAME_PROPERTY);
 
         @Override
         public String name() {
@@ -86,7 +88,12 @@ public final class Declarator implements Node {
 
         @Override
         public Set<ChildDescriptor> children() {
-            return CHILDREN;
+            return Collections.emptySet();
+        }
+
+        @Override
+        public Set<Property<?>> properties() {
+            return PROPERTIES;
         }
 
         @Override
@@ -125,11 +132,11 @@ public final class Declarator implements Node {
         }
 
         @Override
-        public boolean setProperty(final String key, final String value) {
-            if (!NAME.equals(key) || value == null) {
+        public <T> boolean setProperty(final Property<T> key, final T value) {
+            if (!NAME_PROPERTY.equals(key) || !NAME_PROPERTY.valueType().isInstance(value)) {
                 return false;
             }
-            this.name = value;
+            this.name = NAME_PROPERTY.valueType().cast(value);
             return true;
         }
 

@@ -32,3 +32,12 @@ The writer omits empty child arrays. The reader treats an omitted child tag
 declared as a list as an empty list, just like an explicit `[]`. Nonempty
 arrays retain their order. Missing required singleton children are still
 invalid, and explicit arrays are checked by the node's builder.
+
+## Own properties of tree nodes
+
+Each node type declares its own property keys. A `Property<T>` identifies
+a property by name and Java value class. Use `node.property(key)` to read a
+typed value or `node.properties()` to enumerate an immutable snapshot. A
+missing value is distinct from zero or an empty string. The graph JSON still
+encodes own properties as strings during the transition; the reader restores
+their Java types using the node type's descriptors.

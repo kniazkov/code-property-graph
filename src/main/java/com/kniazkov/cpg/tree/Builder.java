@@ -24,12 +24,12 @@ public interface Builder {
     /**
      * Sets a property for the node being built.
      *
-     * @param name  the property name
-     * @param value the property value
-     * @return {@code true} if the property is applicable to this node type,
-     *         {@code false} otherwise
+     * @param key the property key
+     * @param value the non-null, immutable property value
+     * @param <T> the value type
+     * @return {@code true} if this builder accepted the key and value
      */
-    boolean setProperty(String name, String value);
+    <T> boolean setProperty(Property<T> key, T value);
 
     /**
      * Sets the child nodes with the given tag.

@@ -12,6 +12,7 @@ import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Position;
+import com.kniazkov.cpg.tree.Property;
 import com.kniazkov.cpg.tree.Source;
 import com.kniazkov.json.Json;
 import com.kniazkov.json.JsonArray;
@@ -203,8 +204,9 @@ public final class GraphSerializer {
         }
 
         final JsonObject properties = object.createObject("properties");
-        for (final Map.Entry<String, String> entry : node.properties().entrySet()) {
-            properties.addString(entry.getKey(), entry.getValue());
+        // Keep the existing string-valued wire format during the transition.
+        for (final Map.Entry<Property<?>, Object> entry : node.properties().entrySet()) {
+            properties.addString(entry.getKey().name(), entry.getValue().toString());
         }
 
         final JsonObject children = object.createObject("children");

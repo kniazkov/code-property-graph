@@ -9,6 +9,7 @@ package com.kniazkov.cpg.algorithms;
 import com.kniazkov.cpg.tree.Builder;
 import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Property;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,6 +29,12 @@ import java.util.Set;
  * type), the whole operation fails and returns an empty {@link Optional}.</p>
  */
 public final class NodeReplacer {
+
+    private static <T> boolean copyProperty(
+        final Builder builder, final Property<T> key, final Object value
+    ) {
+        return builder.setProperty(key, key.valueType().cast(value));
+    }
 
     private NodeReplacer() {
     }
@@ -101,9 +108,9 @@ public final class NodeReplacer {
         // and properties, and attach the rebuilt children.
         final Builder builder = node.type().builder();
         node.fragment().ifPresent(builder::setFragment);
-        for (final Map.Entry<String, String> property : node.properties().entrySet()) {
+        for (final Map.Entry<Property<?>, Object> property : node.properties().entrySet()) {
             // A property the type cannot represent also breaks the result.
-            if (!builder.setProperty(property.getKey(), property.getValue())) {
+            if (!copyProperty(builder, property.getKey(), property.getValue())) {
                 return Optional.empty();
             }
         }
