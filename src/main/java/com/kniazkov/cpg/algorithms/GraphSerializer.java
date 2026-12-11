@@ -43,7 +43,6 @@ import java.util.Set;
 public final class GraphSerializer {
 
     private final Map<Node, Integer> ids = new IdentityHashMap<>();
-    private final Set<Node> tree = Collections.newSetFromMap(new IdentityHashMap<>());
     private int counter;
 
     private GraphSerializer() {
@@ -74,24 +73,27 @@ public final class GraphSerializer {
     }
 
     private String toJson(final Graph graph, final String indentation) {
-        // Assign identifiers to the root tree first, then to any nodes that
-        // are only referenced by relations or properties.
-        assignTree(graph.root());
+        assignSubtree(graph.root());
 
-        final List<Node> referenced = new ArrayList<>();
+        // A detached child is nested under its detached parent, not emitted again at top level.
+        final Set<Node> detachedChildren = Collections.newSetFromMap(new IdentityHashMap<>());
         for (final Node node : graph.nodes()) {
-            referenced.add(node);
-        }
-        for (final Node node : graph.nodes()) {
-            for (final Edge edge : graph.edges(node)) {
-                referenced.add(edge.node());
+            if (!ids.containsKey(node)) {
+                for (final ChildDescriptor descriptor : node.type().children()) {
+                    detachedChildren.addAll(node.children(descriptor.tag()));
+                }
             }
         }
         final List<Node> detached = new ArrayList<>();
-        for (final Node node : referenced) {
-            if (!ids.containsKey(node)) {
+        for (final Node node : graph.nodes()) {
+            if (!ids.containsKey(node) && !detachedChildren.contains(node)) {
                 assignSubtree(node);
                 detached.add(node);
+            }
+        }
+        for (final Node node : graph.nodes()) {
+            if (!ids.containsKey(node)) {
+                throw new IllegalArgumentException("Detached component has no structural root");
             }
         }
 
@@ -135,26 +137,7 @@ public final class GraphSerializer {
     }
 
     /**
-     * Assigns identifiers to a node and its descendants reachable from the
-     * root, marking them as part of the tree.
-     *
-     * @param node the node to visit
-     */
-    private void assignTree(final Node node) {
-        if (ids.containsKey(node)) {
-            return;
-        }
-        ids.put(node, counter++);
-        tree.add(node);
-        for (final ChildDescriptor descriptor : node.type().children()) {
-            for (final Node child : node.children(descriptor.tag())) {
-                assignTree(child);
-            }
-        }
-    }
-
-    /**
-     * Assigns identifiers to a detached node and its descendants.
+     * Assigns identifiers to a node and its structural descendants.
      *
      * @param node the node to visit
      */

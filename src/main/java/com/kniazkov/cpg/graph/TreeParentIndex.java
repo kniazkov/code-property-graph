@@ -9,12 +9,14 @@ package com.kniazkov.cpg.graph;
 import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.Node;
 import java.util.ArrayDeque;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * An identity index of structural parents within one graph's root tree.
@@ -22,6 +24,7 @@ import java.util.Optional;
 final class TreeParentIndex {
 
     private final Map<Node, Node> parents = new IdentityHashMap<>();
+    private final Set<Node> nodes = Collections.unmodifiableSet(parents.keySet());
 
     TreeParentIndex(final Node root) {
         final Map<Node, Position> seen = new IdentityHashMap<>();
@@ -37,9 +40,7 @@ final class TreeParentIndex {
                     problem + ": " + previous.path() + " and " + current.path()
                 );
             }
-            if (current.parent() != null) {
-                parents.put(current.node(), current.parent().node());
-            }
+            parents.put(current.node(), current.parent() == null ? null : current.parent().node());
             for (final ChildDescriptor descriptor : current.node().type().children()) {
                 final String tag = descriptor.tag();
                 final List<Node> children = current.node().children(tag);
@@ -50,6 +51,10 @@ final class TreeParentIndex {
                 }
             }
         }
+    }
+
+    Set<Node> nodes() {
+        return nodes;
     }
 
     Optional<Node> parent(final Node node) {
