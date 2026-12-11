@@ -27,13 +27,13 @@ public record Fragment(Source source, Position begin, Position end) {
      * {@code (1, 1, 0)}.</p>
      */
     public static final Fragment EMPTY = new Fragment(
-        fragment -> "",
+        new MetadataSource(""),
         new Position(1, 1, 0),
         new Position(1, 1, 0)
     );
 
     /**
-     * Creates a fragment, rejecting {@code null} components.
+     * Creates a fragment, rejecting {@code null} components and reversed offsets.
      *
      * @param source the source of the code
      * @param begin  the first position, inclusive
@@ -43,5 +43,8 @@ public record Fragment(Source source, Position begin, Position end) {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(begin, "begin");
         Objects.requireNonNull(end, "end");
+        if (begin.offset() > end.offset()) {
+            throw new IllegalArgumentException("begin offset must not exceed end offset");
+        }
     }
 }

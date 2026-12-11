@@ -12,8 +12,8 @@ package com.kniazkov.cpg.tree;
  * <p>This is an immutable value object.</p>
  *
  * @param line   the line number, starting at 1
- * @param column the column number, starting at 1
- * @param offset the absolute offset from the start of the source, starting at 0
+ * @param column the column in UTF-16 code units, starting at 1
+ * @param offset the absolute offset in UTF-16 code units, starting at 0
  */
 public record Position(int line, int column, int offset) {
 
@@ -21,8 +21,8 @@ public record Position(int line, int column, int offset) {
      * Creates a position, validating the coordinate ranges.
      *
      * @param line   the line number, starting at 1
-     * @param column the column number, starting at 1
-     * @param offset the absolute offset from the start of the source, starting at 0
+     * @param column the column in UTF-16 code units, starting at 1
+     * @param offset the absolute offset in UTF-16 code units, starting at 0
      */
     public Position {
         if (line < 1) {
