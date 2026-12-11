@@ -48,7 +48,9 @@ record PassPlan(List<Step> steps) {
             }
         }
 
+        // Use an explicit DFS stack so deeply nested calls do not consume the Java call stack.
         final Deque<Frame> path = new ArrayDeque<>();
+        // Track producers, not outputs: one pass can provide several results.
         final Set<PassContract> active = Collections.newSetFromMap(new IdentityHashMap<>());
         final Set<PassContract> completed = Collections.newSetFromMap(new IdentityHashMap<>());
         final List<Step> steps = new ArrayList<>();
@@ -59,11 +61,14 @@ record PassPlan(List<Step> steps) {
                 if (frame.requires.hasNext()) {
                     final ScopedResult requirement = frame.requires.next();
                     final PassContract producer = push(requirement, producers, path, active, completed);
+                    // Record the dependency even when the producer was already planned.
+                    // Two required outputs of the same producer still mean one prerequisite.
                     frame.prerequisites.add(producer);
                 } else {
                     path.removeLast();
                     active.remove(frame.contract);
                     completed.add(frame.contract);
+                    // Postorder puts every producer before the passes that need it.
                     steps.add(new Step(frame.contract, List.copyOf(frame.prerequisites)));
                 }
             }
@@ -80,6 +85,7 @@ record PassPlan(List<Step> steps) {
             throw new IllegalArgumentException("No producer for " + describe(path, result));
         }
         if (!completed.contains(producer)) {
+            // Only re-entry on the current path is a cycle; completed paths may converge.
             if (!active.add(producer)) {
                 throw new IllegalArgumentException("Dependency cycle: " + describe(path, result)
                     + " (" + producer.name() + ")");

@@ -13,7 +13,8 @@ import java.util.Set;
 
 /**
  * A named stage of analysis and the graph relations and properties it produces.
- * Different stages may write the same kind of relation.
+ * Argument typing and call-result typing both write HAS_TYPE, but become ready
+ * at different points in the plan and must remain separate products.
  */
 record AnalysisProduct(String name, Set<Relation> relations, Set<Property<?>> properties) {
 

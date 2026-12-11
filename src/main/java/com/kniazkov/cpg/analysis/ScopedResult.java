@@ -22,6 +22,7 @@ record ScopedResult(AnalysisProduct product, Node scope) {
 
     @Override
     public boolean equals(final Object other) {
+        // Equal-looking syntax nodes can represent distinct analysis scopes.
         return other instanceof ScopedResult result
             && product.equals(result.product) && scope == result.scope;
     }
