@@ -7,6 +7,7 @@
 package com.kniazkov.cpg.algorithms;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -103,6 +104,63 @@ class GraphDeserializerTest {
             }
         }
         assertTrue(found);
+    }
+
+    @Test
+    void roundTripsADeclarationWithAnEmptyList() {
+        final Graph graph = Graph.builder().setRoot(declaration()).create();
+
+        final String json = GraphSerializer.serialize(graph);
+        assertFalse(json.contains("\"declarator\""));
+        final var root = assertInstanceOf(Declaration.class,
+            GraphDeserializer.deserialize(json).orElseThrow().root());
+        assertEquals("int", root.typeName());
+        assertEquals(List.of(), root.declarators());
+    }
+
+    @Test
+    void acceptsAnOmittedChildrenObjectOrAnExplicitEmptyList() {
+        final String root = "{\"root\":{\"id\":0,\"type\":\"declaration\","
+            + "\"properties\":{\"type\":\"float\"}";
+        for (final String children : List.of("", ",\"children\":{\"declarator\":[]}")) {
+            final var restored = assertInstanceOf(Declaration.class,
+                GraphDeserializer.deserialize(root + children + "}}").orElseThrow().root());
+            assertEquals("float", restored.typeName());
+            assertTrue(restored.declarators().isEmpty());
+        }
+    }
+
+    @Test
+    void preservesTheOrderOfANonEmptyList() {
+        final var root = declaration(declarator("z"), declarator("a"), declarator("m"));
+        final var json = GraphSerializer.serialize(Graph.builder().setRoot(root).create());
+        final var restored = assertInstanceOf(Declaration.class,
+            GraphDeserializer.deserialize(json).orElseThrow().root());
+        assertEquals("int", restored.typeName());
+        assertEquals(List.of("z", "a", "m"),
+            restored.declarators().stream().map(Declarator::name).toList());
+    }
+
+    @Test
+    void rejectsWrongListTypesAndUnknownTags() {
+        final String integer = "{\"id\":1,\"type\":\"integer\",\"properties\":{\"value\":\"1\"}}";
+        final String root = "{\"root\":{\"id\":0,\"type\":\"declaration\","
+            + "\"properties\":{\"type\":\"int\"},\"children\":{";
+        for (final String children : List.of("\"declarator\":[" + integer + "]",
+            "\"declarator\":null", "\"undeclared\":[]")) {
+            assertTrue(GraphDeserializer.deserialize(root + children + "}}}").isEmpty(), children);
+        }
+    }
+
+    @Test
+    void rejectsEmptyWrongTypeAndMultiElementRequiredChildSlots() {
+        final String integer = "{\"id\":1,\"type\":\"integer\",\"properties\":{\"value\":\"1\"}}";
+        final String declarator = "{\"id\":2,\"type\":\"declarator\",\"properties\":{\"name\":\"x\"}}";
+        final String root = "{\"root\":{\"id\":0,\"type\":\"addition\","
+            + "\"children\":{\"left\":[" + integer + "],\"right\":[";
+        for (final String right : List.of("", declarator, integer + "," + integer)) {
+            assertTrue(GraphDeserializer.deserialize(root + right + "]}}}").isEmpty(), right);
+        }
     }
 
     @Test

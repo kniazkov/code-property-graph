@@ -34,10 +34,12 @@ public interface Builder {
     /**
      * Sets the child nodes with the given tag.
      *
+     * <p>For a {@link Cardinality#LIST} child, an empty list is a valid value.
+     * Implementations must reject invalid tags, cardinalities or child types.</p>
+     *
      * @param tag   the child tag
      * @param nodes the child nodes
-     * @return {@code true} if the children are applicable to this node type,
-     *         {@code false} otherwise
+     * @return {@code true} if the builder accepted the children, {@code false} otherwise
      */
     boolean setChildren(String tag, List<Node> nodes);
 

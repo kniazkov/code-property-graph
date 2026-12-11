@@ -25,3 +25,10 @@ and graph edges never carry source context.
 
 The JSON contains no source text. Reading it restores coordinates and source
 names without opening source files.
+
+## Empty child lists in graph JSON
+
+The writer omits empty child arrays. The reader treats an omitted child tag
+declared as a list as an empty list, just like an explicit `[]`. Nonempty
+arrays retain their order. Missing required singleton children are still
+invalid, and explicit arrays are checked by the node's builder.
