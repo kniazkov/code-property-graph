@@ -6,19 +6,23 @@
 
 package com.kniazkov.cpg.tree;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
 /**
- * A singleton registry of node types that looks them up by name.
+ * A thread-safe singleton registry of node types keyed by their full names.
+ *
+ * <p>Common types use unqualified names (for example, {@code integer}).
+ * Language-specific types use qualified names (for example, {@code cpp.sizeof}).
+ * The same full name is used for registration, lookup, and JSON.</p>
  */
 public final class TypeFactory {
 
     private static final TypeFactory INSTANCE = new TypeFactory();
 
-    private final Map<String, Type> types = new LinkedHashMap<>();
+    private final ConcurrentMap<String, Type> types = new ConcurrentHashMap<>();
 
     private TypeFactory() {
         register(Addition.TYPE);
@@ -38,19 +42,25 @@ public final class TypeFactory {
     }
 
     /**
-     * Registers a type, replacing any type with the same name.
+     * Registers a type under its full, stable name. Registering the same
+     * instance again has no effect; a different instance cannot replace it.
      *
      * @param type the type to register
+     * @throws IllegalStateException if another instance already owns the name
      */
     public void register(final Type type) {
         Objects.requireNonNull(type, "type");
-        types.put(type.name(), type);
+        final String name = Objects.requireNonNull(type.name(), "type name");
+        final Type existing = types.putIfAbsent(name, type);
+        if (existing != null && existing != type) {
+            throw new IllegalStateException("Type name already registered: " + name);
+        }
     }
 
     /**
      * Looks up a type by its name.
      *
-     * @param name the type name
+     * @param name the exact full type name
      * @return the type, or an empty {@link Optional} if no type has this name
      */
     public Optional<Type> byName(final String name) {
