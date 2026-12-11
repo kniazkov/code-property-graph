@@ -52,3 +52,9 @@ original restatements produced under the independent-restatement rules in
 
 Follow the statement template and the checklist in `C++03_PLAN.md`. Do not copy
 source text, examples, tables, or grammar blocks.
+
+## JUnit statement suite
+
+Use the [shared statement suite](../../../README.md#specification-statement-tests)
+with `corpus = "cpp/03"`. Other language corpora use the same annotation and
+Maven profiles.
