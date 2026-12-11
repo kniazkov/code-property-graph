@@ -1,0 +1,155 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.parser.cpp;
+
+import com.kniazkov.cpg.parser.BaseLexer;
+import com.kniazkov.cpg.parser.SourceCursor;
+import com.kniazkov.cpg.parser.cpp.CppToken.Kind;
+import com.kniazkov.cpg.tree.Fragment;
+import com.kniazkov.cpg.tree.StringSource;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Lexes the C++03 prototype subset: basic identifiers, selected keywords,
+ * decimal digit sequences, comments and punctuators. It does not execute
+ * preprocessor directives, expand macros, or implement other literal forms.
+ */
+public final class CppLexer extends BaseLexer<CppToken> {
+
+    private static final Map<String, Kind> KEYWORDS = fixedKinds(true);
+    private static final Map<String, Kind> PUNCTUATORS = fixedKinds(false);
+    private static final int MAX_PUNCTUATOR_LENGTH =
+        PUNCTUATORS.keySet().stream().mapToInt(String::length).max().orElseThrow();
+
+    private final SplicedSource input;
+    private final List<Diagnostic> diagnostics = new ArrayList<>();
+
+    private CppLexer(final StringSource source) {
+        this(new SplicedSource(source));
+    }
+
+    private CppLexer(final SplicedSource input) {
+        super(input);
+        this.input = input;
+    }
+
+    /** Returns immutable tokens (including EOF) and any lexical diagnostics. */
+    public static Result lex(final StringSource source) {
+        return new CppLexer(source).scan();
+    }
+
+    private Result scan() {
+        return new Result(scanTokens(), diagnostics);
+    }
+
+    @Override
+    protected CppToken endToken() {
+        final SourceCursor.Mark end = mark();
+        return new CppToken(Kind.EOF, "", fragmentFrom(end));
+    }
+
+    @Override
+    protected void skipTrivia() {
+        while (true) {
+            final int unit = peek();
+            if (isWhitespace(unit)) {
+                skipWhile(CppLexer::isWhitespace);
+            } else if (unit == '/' && peek(1) == '/') {
+                skipLineComment();
+            } else if (unit == '/' && peek(1) == '*') {
+                skipBlockComment();
+            } else {
+                return;
+            }
+        }
+    }
+
+    private void skipLineComment() {
+        advance();
+        advance();
+        // A spliced physical newline does not end the logical comment.
+        skipWhile(unit -> unit != '\r' && unit != '\n');
+    }
+
+    private void skipBlockComment() {
+        final SourceCursor.Mark start = mark();
+        advance();
+        advance();
+        if (!skipThrough("*/")) {
+            // This diagnostic covers the remainder of the physical source, even a trailing splice.
+            input.skipSplices();
+            diagnostics.add(new Diagnostic(ErrorKind.UNTERMINATED_BLOCK_COMMENT, fragmentFrom(start)));
+        }
+    }
+
+    @Override
+    protected CppToken readToken() {
+        final SourceCursor.Mark start = mark();
+        final int unit = peek();
+        if (isIdentifierStart(unit)) {
+            final String spelling = readWhile(next -> isIdentifierStart(next) || isDigit(next));
+            return new CppToken(KEYWORDS.getOrDefault(spelling, Kind.IDENTIFIER), spelling, fragmentFrom(start));
+        }
+        if (isDigit(unit)) {
+            final String spelling = readWhile(CppLexer::isDigit);
+            return new CppToken(Kind.DECIMAL_INTEGER, spelling, fragmentFrom(start));
+        }
+
+        final String punctuator = readLongest(PUNCTUATORS.keySet(), MAX_PUNCTUATOR_LENGTH);
+        if (!punctuator.isEmpty()) {
+            return new CppToken(PUNCTUATORS.get(punctuator), punctuator, fragmentFrom(start));
+        }
+
+        final String spelling = readCharacter();
+        final Fragment invalid = fragmentFrom(start);
+        diagnostics.add(new Diagnostic(ErrorKind.UNKNOWN_SYMBOL, invalid));
+        return new CppToken(Kind.INVALID, spelling, invalid);
+    }
+
+    private static boolean isWhitespace(final int unit) {
+        return unit == ' ' || (unit >= '\t' && unit <= '\r');
+    }
+
+    private static boolean isIdentifierStart(final int unit) {
+        return unit == '_' || (unit >= 'a' && unit <= 'z') || (unit >= 'A' && unit <= 'Z');
+    }
+
+    private static boolean isDigit(final int unit) {
+        return unit >= '0' && unit <= '9';
+    }
+
+    private static Map<String, Kind> fixedKinds(final boolean keywords) {
+        final Map<String, Kind> result = new HashMap<>();
+        for (final Kind kind : Kind.values()) {
+            final String spelling = kind.fixedSpelling();
+            if (!spelling.isEmpty() && isIdentifierStart(spelling.charAt(0)) == keywords) {
+                result.put(spelling, kind);
+            }
+        }
+        return Map.copyOf(result);
+    }
+
+    /** The lexical errors recoverable by this lexer. */
+    public enum ErrorKind {
+        UNKNOWN_SYMBOL, UNTERMINATED_BLOCK_COMMENT
+    }
+
+    /** A classified error in a physical source range. */
+    public record Diagnostic(ErrorKind kind, Fragment fragment) {
+    }
+
+    /** An immutable snapshot of a lexical run. */
+    public record Result(List<CppToken> tokens, List<Diagnostic> diagnostics) {
+        public Result {
+            tokens = List.copyOf(tokens);
+            diagnostics = List.copyOf(diagnostics);
+        }
+    }
+}
