@@ -30,10 +30,10 @@ public final class IntegerLiteral extends Literal {
     /**
      * Creates an integer literal.
      *
-     * @param fragment the optional source fragment
+     * @param fragment the source fragment, or {@code null} if absent
      * @param value    the integer value
      */
-    public IntegerLiteral(final Optional<Fragment> fragment, final int value) {
+    public IntegerLiteral(final Fragment fragment, final int value) {
         super(fragment, Map.of(VALUE, Integer.toString(value)));
         this.value = value;
     }
@@ -86,7 +86,7 @@ public final class IntegerLiteral extends Literal {
      */
     public static final class IntegerLiteralBuilder implements Builder {
 
-        private Optional<Fragment> fragment = Optional.empty();
+        private Fragment fragment;
         private Integer value;
 
         /**
@@ -102,7 +102,7 @@ public final class IntegerLiteral extends Literal {
 
         @Override
         public void setFragment(final Fragment fragment) {
-            this.fragment = Optional.of(fragment);
+            this.fragment = Objects.requireNonNull(fragment, "fragment");
         }
 
         @Override

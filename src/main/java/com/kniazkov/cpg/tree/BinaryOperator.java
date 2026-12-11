@@ -20,7 +20,7 @@ public abstract class BinaryOperator implements Expression {
     private static final Map<String, String> NO_PROPERTIES = Collections.emptyMap();
     private static final List<Node> NO_CHILDREN = Collections.emptyList();
 
-    private final Optional<Fragment> fragment;
+    private final Fragment fragment;
     private final Expression left;
     private final Expression right;
     private final List<Node> leftChildren;
@@ -29,12 +29,12 @@ public abstract class BinaryOperator implements Expression {
     /**
      * Creates a binary operator expression.
      *
-     * @param fragment the optional source fragment
+     * @param fragment the source fragment, or {@code null} if absent
      * @param left     the left operand
      * @param right    the right operand
      */
-    protected BinaryOperator(final Optional<Fragment> fragment, final Expression left, final Expression right) {
-        this.fragment = Objects.requireNonNull(fragment, "fragment");
+    protected BinaryOperator(final Fragment fragment, final Expression left, final Expression right) {
+        this.fragment = fragment;
         this.left = Objects.requireNonNull(left, "left");
         this.right = Objects.requireNonNull(right, "right");
         this.leftChildren = List.of(left);
@@ -43,7 +43,7 @@ public abstract class BinaryOperator implements Expression {
 
     @Override
     public Optional<Fragment> fragment() {
-        return fragment;
+        return Optional.ofNullable(fragment);
     }
 
     @Override

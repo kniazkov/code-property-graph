@@ -26,11 +26,11 @@ import org.junit.jupiter.api.Test;
 class NodeReplacerTest {
 
     private static IntegerLiteral integer(final int value) {
-        return new IntegerLiteral(Optional.empty(), value);
+        return new IntegerLiteral(null, value);
     }
 
     private static Addition add(final Expression left, final Expression right) {
-        return new Addition(Optional.empty(), left, right);
+        return new Addition(null, left, right);
     }
 
     @Test
@@ -107,7 +107,7 @@ class NodeReplacerTest {
         final Fragment fragment = new StringSource("test.cpp", "1 + 2").fragment(0, 0);
         final Expression one = integer(1);
         final Expression two = integer(2);
-        final Addition root = new Addition(Optional.of(fragment), one, two);
+        final Addition root = new Addition(fragment, one, two);
         final Map<Node, Node> replacements = new HashMap<>();
         replacements.put(one, integer(10));
 
@@ -124,7 +124,7 @@ class NodeReplacerTest {
         final Map<Node, Node> replacements = new HashMap<>();
         // A synthetic node is a Node but not an Expression, so the addition
         // builder must reject it and the whole replacement must fail.
-        replacements.put(one, new SyntheticNode(Optional.empty()));
+        replacements.put(one, new SyntheticNode(null));
 
         final Optional<Node> result = NodeReplacer.replace(root, replacements);
 
@@ -134,7 +134,7 @@ class NodeReplacerTest {
     @Test
     void allowsNonExpressionReplacementAtRoot() {
         final Expression root = add(integer(1), integer(2));
-        final SyntheticNode synthetic = new SyntheticNode(Optional.empty());
+        final SyntheticNode synthetic = new SyntheticNode(null);
         final Map<Node, Node> replacements = new HashMap<>();
         replacements.put(root, synthetic);
 

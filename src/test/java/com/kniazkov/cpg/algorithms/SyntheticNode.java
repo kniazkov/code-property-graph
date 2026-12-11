@@ -15,7 +15,6 @@ import com.kniazkov.cpg.tree.Type;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -30,10 +29,10 @@ final class SyntheticNode implements Node {
     private static final Map<String, String> NO_PROPERTIES = Collections.emptyMap();
     private static final List<Node> NO_CHILDREN = Collections.emptyList();
 
-    private final Optional<Fragment> fragment;
+    private final Fragment fragment;
 
-    SyntheticNode(final Optional<Fragment> fragment) {
-        this.fragment = Objects.requireNonNull(fragment, "fragment");
+    SyntheticNode(final Fragment fragment) {
+        this.fragment = fragment;
     }
 
     @Override
@@ -43,7 +42,7 @@ final class SyntheticNode implements Node {
 
     @Override
     public Optional<Fragment> fragment() {
-        return fragment;
+        return Optional.ofNullable(fragment);
     }
 
     @Override

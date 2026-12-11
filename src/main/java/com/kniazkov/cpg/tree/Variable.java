@@ -26,18 +26,18 @@ public final class Variable implements Expression {
     private static final String NAME = "name";
     private static final List<Node> NO_CHILDREN = Collections.emptyList();
 
-    private final Optional<Fragment> fragment;
+    private final Fragment fragment;
     private final String name;
     private final Map<String, String> properties;
 
     /**
      * Creates a variable usage.
      *
-     * @param fragment the optional source fragment
+     * @param fragment the source fragment, or {@code null} if absent
      * @param name     the variable name
      */
-    public Variable(final Optional<Fragment> fragment, final String name) {
-        this.fragment = Objects.requireNonNull(fragment, "fragment");
+    public Variable(final Fragment fragment, final String name) {
+        this.fragment = fragment;
         this.name = Objects.requireNonNull(name, "name");
         this.properties = Map.of(NAME, name);
     }
@@ -58,7 +58,7 @@ public final class Variable implements Expression {
 
     @Override
     public Optional<Fragment> fragment() {
-        return fragment;
+        return Optional.ofNullable(fragment);
     }
 
     @Override
@@ -105,7 +105,7 @@ public final class Variable implements Expression {
      */
     public static final class VariableBuilder implements Builder {
 
-        private Optional<Fragment> fragment = Optional.empty();
+        private Fragment fragment;
         private String name;
 
         /**
@@ -121,7 +121,7 @@ public final class Variable implements Expression {
 
         @Override
         public void setFragment(final Fragment fragment) {
-            this.fragment = Optional.of(fragment);
+            this.fragment = Objects.requireNonNull(fragment, "fragment");
         }
 
         @Override

@@ -28,7 +28,7 @@ public final class Declaration implements Statement {
     private static final String DECLARATOR = "declarator";
     private static final List<Node> NO_CHILDREN = Collections.emptyList();
 
-    private final Optional<Fragment> fragment;
+    private final Fragment fragment;
     private final String typeName;
     private final List<Declarator> declarators;
     private final List<Node> childNodes;
@@ -37,16 +37,16 @@ public final class Declaration implements Statement {
     /**
      * Creates a declaration.
      *
-     * @param fragment    the optional source fragment
+     * @param fragment    the source fragment, or {@code null} if absent
      * @param typeName    the declared type name
      * @param declarators the declarators
      */
     public Declaration(
-        final Optional<Fragment> fragment,
+        final Fragment fragment,
         final String typeName,
         final List<Declarator> declarators
     ) {
-        this.fragment = Objects.requireNonNull(fragment, "fragment");
+        this.fragment = fragment;
         this.typeName = Objects.requireNonNull(typeName, "typeName");
         this.declarators = List.copyOf(Objects.requireNonNull(declarators, "declarators"));
         final List<Node> nodes = new ArrayList<>(this.declarators.size());
@@ -80,7 +80,7 @@ public final class Declaration implements Statement {
 
     @Override
     public Optional<Fragment> fragment() {
-        return fragment;
+        return Optional.ofNullable(fragment);
     }
 
     @Override
@@ -133,7 +133,7 @@ public final class Declaration implements Statement {
      */
     public static final class DeclarationBuilder implements Builder {
 
-        private Optional<Fragment> fragment = Optional.empty();
+        private Fragment fragment;
         private String typeName;
         private List<Declarator> declarators;
 
@@ -161,7 +161,7 @@ public final class Declaration implements Statement {
 
         @Override
         public void setFragment(final Fragment fragment) {
-            this.fragment = Optional.of(fragment);
+            this.fragment = Objects.requireNonNull(fragment, "fragment");
         }
 
         @Override

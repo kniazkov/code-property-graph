@@ -12,7 +12,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class NodeFragmentTest {
@@ -20,8 +19,8 @@ class NodeFragmentTest {
     @Test
     void allBuildersDistinguishAbsentFragmentsFromRealZeroLengthRanges() {
         final var point = new StringSource("example.cpp", "1 + 2").fragment(0, 0);
-        final var declarator = new Declarator(Optional.empty(), "x");
-        final var operand = new IntegerLiteral(Optional.empty(), 1);
+        final var declarator = new Declarator(null, "x");
+        final var operand = new IntegerLiteral(null, 1);
         final List<Builder> builders = List.of(
             new Addition.AdditionBuilder().setLeft(operand).setRight(operand),
             new Declaration.DeclarationBuilder().setTypeName("int")
@@ -48,8 +47,8 @@ class NodeFragmentTest {
     void keepsChildFragmentsWhenTheParentHasNoSingleSourceRange() {
         final var leftFragment = new StringSource("main.cpp", "1").fragment(0, 1);
         final var rightFragment = new StringSource("value.h", "42").fragment(0, 2);
-        final var left = new IntegerLiteral(Optional.of(leftFragment), 1);
-        final var right = new IntegerLiteral(Optional.of(rightFragment), 42);
+        final var left = new IntegerLiteral(leftFragment, 1);
+        final var right = new IntegerLiteral(rightFragment, 42);
         final var parent = (Addition) new Addition.AdditionBuilder()
             .setLeft(left).setRight(right).create();
 

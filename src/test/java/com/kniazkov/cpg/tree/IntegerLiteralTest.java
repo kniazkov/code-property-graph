@@ -14,7 +14,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Set;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class IntegerLiteralTest {
@@ -37,13 +36,13 @@ class IntegerLiteralTest {
 
     @Test
     void propertiesContainValue() {
-        final IntegerLiteral literal = new IntegerLiteral(Optional.empty(), 7);
+        final IntegerLiteral literal = new IntegerLiteral(null, 7);
         assertEquals("7", literal.properties().get("value"));
     }
 
     @Test
     void hasNoChildren() {
-        final IntegerLiteral literal = new IntegerLiteral(Optional.empty(), 1);
+        final IntegerLiteral literal = new IntegerLiteral(null, 1);
         assertTrue(literal.children("anything").isEmpty());
         assertTrue(literal.type().children().isEmpty());
     }

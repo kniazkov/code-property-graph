@@ -23,17 +23,17 @@ public abstract class Literal implements Expression {
 
     private static final List<Node> NO_CHILDREN = Collections.emptyList();
 
-    private final Optional<Fragment> fragment;
+    private final Fragment fragment;
     private final Map<String, String> properties;
 
     /**
      * Creates a literal expression.
      *
-     * @param fragment   the optional source fragment
+     * @param fragment   the source fragment, or {@code null} if absent
      * @param properties the literal properties
      */
-    protected Literal(final Optional<Fragment> fragment, final Map<String, String> properties) {
-        this.fragment = Objects.requireNonNull(fragment, "fragment");
+    protected Literal(final Fragment fragment, final Map<String, String> properties) {
+        this.fragment = fragment;
         this.properties = Collections.unmodifiableMap(
             new LinkedHashMap<>(Objects.requireNonNull(properties, "properties"))
         );
@@ -41,7 +41,7 @@ public abstract class Literal implements Expression {
 
     @Override
     public final Optional<Fragment> fragment() {
-        return fragment;
+        return Optional.ofNullable(fragment);
     }
 
     @Override

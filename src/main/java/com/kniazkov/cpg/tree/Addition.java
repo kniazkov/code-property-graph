@@ -24,11 +24,11 @@ public final class Addition extends BinaryOperator {
     /**
      * Creates an addition expression.
      *
-     * @param fragment the optional source fragment
+     * @param fragment the source fragment, or {@code null} if absent
      * @param left     the left operand
      * @param right    the right operand
      */
-    public Addition(final Optional<Fragment> fragment, final Expression left, final Expression right) {
+    public Addition(final Fragment fragment, final Expression left, final Expression right) {
         super(fragment, left, right);
     }
 
@@ -75,7 +75,7 @@ public final class Addition extends BinaryOperator {
      */
     public static final class AdditionBuilder implements Builder {
 
-        private Optional<Fragment> fragment = Optional.empty();
+        private Fragment fragment;
         private Expression left;
         private Expression right;
 
@@ -103,7 +103,7 @@ public final class Addition extends BinaryOperator {
 
         @Override
         public void setFragment(final Fragment fragment) {
-            this.fragment = Optional.of(fragment);
+            this.fragment = Objects.requireNonNull(fragment, "fragment");
         }
 
         @Override
