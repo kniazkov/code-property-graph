@@ -112,12 +112,15 @@ public final class GraphSerializer {
         // Extra graph properties are stored separately, keyed by node id.
         final JsonObject properties = json.createObject("properties");
         for (final Node node : graph.nodes()) {
-            final Map<String, String> values = graph.properties(node);
-            if (!values.isEmpty()) {
-                final JsonObject item = properties.createObject(String.valueOf(idOf(node)));
-                for (final Map.Entry<String, String> entry : values.entrySet()) {
-                    item.addString(entry.getKey(), entry.getValue());
+            JsonObject item = null;
+            for (final Map.Entry<Property<?>, Object> entry : graph.properties(node).entrySet()) {
+                if (node.type().properties().contains(entry.getKey())) {
+                    continue;
                 }
+                if (item == null) {
+                    item = properties.createObject(String.valueOf(idOf(node)));
+                }
+                item.addString(entry.getKey().name(), entry.getValue().toString());
             }
         }
 

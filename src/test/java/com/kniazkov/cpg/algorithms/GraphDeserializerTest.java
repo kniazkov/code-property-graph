@@ -19,12 +19,15 @@ import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Property;
 import com.kniazkov.cpg.tree.Variable;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class GraphDeserializerTest {
+
+    private static final Property<Integer> LINE_PROPERTY = new Property<>("line", Integer.class);
 
     private static Declarator declarator(final String name) {
         return (Declarator) new Declarator.DeclaratorBuilder().setName(name).create();
@@ -48,7 +51,7 @@ class GraphDeserializerTest {
         final Graph original = Graph.builder()
             .setRoot(declaration)
             .addEdge(declaration, declarator, Relation.DECLARES)
-            .addProperty(declarator, "line", "10")
+            .addProperty(declarator, LINE_PROPERTY, 10)
             .create();
 
         final Graph restored = GraphDeserializer.deserialize(
@@ -60,7 +63,8 @@ class GraphDeserializerTest {
         assertEquals(1, root.declarators().size());
         final Declarator restoredDeclarator = root.declarators().get(0);
         assertEquals("x", restoredDeclarator.name());
-        assertEquals(Map.of("line", "10"), restored.properties(restoredDeclarator));
+        assertEquals(Map.of(Declarator.NAME_PROPERTY, "x", LINE_PROPERTY, 10),
+            restored.properties(restoredDeclarator));
 
         final var edges = restored.edges(root);
         assertEquals(1, edges.size());

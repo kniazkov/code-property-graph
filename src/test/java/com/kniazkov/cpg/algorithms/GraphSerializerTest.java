@@ -13,16 +13,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
+import com.kniazkov.cpg.tree.Addition;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
+import com.kniazkov.cpg.tree.IntegerLiteral;
+import com.kniazkov.cpg.tree.Property;
 import com.kniazkov.cpg.tree.Variable;
 import com.kniazkov.json.Json;
 import com.kniazkov.json.JsonArray;
 import com.kniazkov.json.JsonObject;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class GraphSerializerTest {
+
+    private static final Property<Integer> LINE_PROPERTY = new Property<>("line", Integer.class);
 
     private static Declarator declarator(final String name) {
         return (Declarator) new Declarator.DeclaratorBuilder().setName(name).create();
@@ -50,7 +56,7 @@ class GraphSerializerTest {
         final Graph graph = Graph.builder()
             .setRoot(declaration)
             .addEdge(declaration, declarator, Relation.DECLARES)
-            .addProperty(declarator, "line", "10")
+            .addProperty(declarator, LINE_PROPERTY, 10)
             .create();
 
         final JsonObject json = parse(GraphSerializer.serialize(graph));
@@ -95,6 +101,45 @@ class GraphSerializerTest {
         assertEquals("10", extra.element("line").orElseThrow().stringValueOrThrow());
 
         assertTrue(json.element("detached").isEmpty());
+    }
+
+    @Test
+    void writesTheSameKeyAtOnlyTheCorrectLevelForEachNode() throws Exception {
+        final var own = variable("own");
+        final var derived = new IntegerLiteral(null, 42);
+        final var root = new Addition(null, own, derived);
+        final var flag = new Property<>("test.json.flag", Boolean.class);
+        final Graph graph = Graph.builder().setRoot(root)
+            .addEdge(own, derived, Relation.HAS_TYPE)
+            .addProperty(derived, Variable.NAME_PROPERTY, "derived")
+            .addProperty(derived, flag, false).create();
+        final String text = GraphSerializer.serialize(graph);
+        final JsonObject json = parse(text);
+        final JsonObject children = json.element("root").orElseThrow().objectValueOrThrow()
+            .element("children").orElseThrow().objectValueOrThrow();
+        final JsonObject left = children.element("left").orElseThrow().arrayValueOrThrow()
+            .get(0).objectValueOrThrow();
+        final JsonObject right = children.element("right").orElseThrow().arrayValueOrThrow()
+            .get(0).objectValueOrThrow();
+        final JsonObject extras = json.element("properties").orElseThrow().objectValueOrThrow();
+        assertEquals("own", left.element("properties").orElseThrow().objectValueOrThrow()
+            .element("name").orElseThrow().stringValueOrThrow());
+        assertTrue(extras.element(Integer.toString(
+            left.element("id").orElseThrow().intValueOrThrow())).isEmpty());
+        assertTrue(right.element("properties").orElseThrow().objectValueOrThrow()
+            .element("name").isEmpty());
+        final JsonObject rightExtras = extras.element(Integer.toString(
+            right.element("id").orElseThrow().intValueOrThrow())).orElseThrow().objectValueOrThrow();
+        assertEquals("derived", rightExtras.element("name").orElseThrow().stringValueOrThrow());
+        assertEquals("false", rightExtras.element(flag.name()).orElseThrow().stringValueOrThrow());
+
+        final Graph restored = GraphDeserializer.deserialize(text).orElseThrow();
+        final var restoredRoot = (Addition) restored.root();
+        assertEquals(Optional.of("own"), restored.property(restoredRoot.left(), Variable.NAME_PROPERTY));
+        assertEquals(Optional.of("derived"),
+            restored.property(restoredRoot.right(), Variable.NAME_PROPERTY));
+        assertEquals(Optional.of(false), restored.property(restoredRoot.right(), flag));
+        assertTrue(restored.property(restoredRoot.left(), flag).isEmpty());
     }
 
     @Test

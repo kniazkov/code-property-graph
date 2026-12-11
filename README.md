@@ -41,3 +41,19 @@ typed value or `node.properties()` to enumerate an immutable snapshot. A
 missing value is distinct from zero or an empty string. The graph JSON still
 encodes own properties as strings during the transition; the reader restores
 their Java types using the node type's descriptors.
+
+## Graph properties
+
+Pass results use the same `Property<T>` keys as tree nodes but are stored
+separately. `graph.property(node, key)` prefers the node's value;
+`graph.properties(node)` enumerates both sources without duplicate keys.
+A pass cannot write a key declared by that node's type, even if unset.
+Graph builders accept immutable String, Boolean, Integer and Long values.
+Concurrent writes of equal values are idempotent; a conflicting write
+throws without replacing the accepted value. Build the immutable snapshot
+after the passes finish.
+
+Writing a pass result registers its description in `PropertyRegistry`.
+Register the descriptions before loading JSON from another process. For
+now graph property values still travel as strings in a separate JSON
+section, and the registry restores their Java types.
