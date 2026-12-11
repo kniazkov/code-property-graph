@@ -16,18 +16,42 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Reads published titles from the checked-in C++03 corpus.
+ * Reads published titles using the shared specification corpus layout.
  */
 final class StatementCatalog {
 
-    private static final Path CORPUS = Path.of("specifications", "cpp", "03");
+    private static final Path SPECIFICATIONS = Path.of("specifications");
 
     private StatementCatalog() {
     }
 
-    static Map<String, String> load() throws IOException, JsonException {
+    static Map<String, Map<String, String>> load() throws IOException, JsonException {
+        return load(SPECIFICATIONS);
+    }
+
+    static Map<String, Map<String, String>> load(final Path root) throws IOException, JsonException {
+        final Map<String, Map<String, String>> catalogs = new LinkedHashMap<>();
+        try (var manifests = Files.find(root, 4, (path, attributes) ->
+            attributes.isRegularFile() && path.endsWith("meta/paragraphs.jsonl")
+                && root.relativize(path).getNameCount() == 4
+        )) {
+            for (final Path manifest : manifests.sorted().toList()) {
+                final Path corpus = manifest.getParent().getParent();
+                final Path relative = root.relativize(corpus);
+                final String id = relative.getName(0) + "/" + relative.getName(1);
+                catalogs.put(id, readCorpus(corpus, manifest));
+            }
+        }
+        if (catalogs.isEmpty()) {
+            throw new IllegalArgumentException("No specification corpora found under " + root);
+        }
+        return Map.copyOf(catalogs);
+    }
+
+    private static Map<String, String> readCorpus(final Path corpus, final Path manifest)
+        throws IOException, JsonException {
         final Map<String, String> catalog = new LinkedHashMap<>();
-        for (final String raw : Files.readAllLines(CORPUS.resolve("meta/paragraphs.jsonl"))) {
+        for (final String raw : Files.readAllLines(manifest)) {
             final String line = raw.startsWith("\uFEFF") ? raw.substring(1) : raw;
             if (line.isBlank()) {
                 continue;
@@ -38,8 +62,8 @@ final class StatementCatalog {
                 continue;
             }
             final String id = get(entry, "paragraph");
-            final Path file = CORPUS.resolve(get(entry, "file")).normalize();
-            if (!file.getParent().equals(CORPUS.resolve("statements"))) {
+            final Path file = corpus.resolve(get(entry, "file")).normalize();
+            if (!file.getParent().equals(corpus.resolve("statements"))) {
                 throw new IllegalArgumentException("Invalid corpus statement path for " + id);
             }
             final String title;
@@ -52,7 +76,7 @@ final class StatementCatalog {
                         new IllegalArgumentException("Missing statement title for " + id));
             }
             if (catalog.putIfAbsent(id, title) != null) {
-                throw new IllegalArgumentException("Duplicate catalog locator " + id);
+                throw new IllegalArgumentException("Duplicate catalog locator " + id + " in " + corpus);
             }
         }
         return Map.copyOf(catalog);

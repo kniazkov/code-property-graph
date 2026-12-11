@@ -157,3 +157,29 @@ Detached analysis vertices are not carried over. This conservative policy
 also invalidates results on reused nodes: their dependencies may have changed.
 Rerun the needed passes on the new snapshot. An invalid replacement publishes
 nothing and leaves the input untouched.
+
+## Specification statement tests
+
+Run from the repository root on JDK 21:
+
+```sh
+mvn -B test                    # ordinary unit tests
+mvn -B -Pspec-statements test   # specification groups and their harness smoke test
+mvn -B -Pall-tests test         # both
+```
+
+The shared runner discovers corpora at
+`specifications/<language>/<version>/meta/paragraphs.jsonl` with published
+statement files under the same corpus's `statements/` directory. Adding a
+corpus under this layout does not require new tags or Maven profiles.
+
+In one JUnit class for a statement, use the class-level
+`com.kniazkov.cpg.coverage.Statement` annotation, for example
+`@Statement(corpus = "cpp/03", id = "6.5.3/1", title = "The for Statement")`.
+Use the exact English Markdown heading and list outstanding requirements
+in English in the optional `missing` array. Give each scenario a separate
+test name. The runner validates and prints each group by **corpus and
+locator**: identical locators in different corpora are independent.
+
+Harness fixtures use the `spec-fixture` tag and are excluded from real
+statement tests and language coverage.

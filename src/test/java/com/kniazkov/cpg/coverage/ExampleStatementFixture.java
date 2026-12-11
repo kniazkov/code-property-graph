@@ -15,11 +15,12 @@ import org.junit.jupiter.api.Test;
  * Exercises the suite wiring only. These are not tests of a C++03 analyzer.
  */
 @Statement(
+    corpus = "cpp/03",
     id = "6.5.3/1",
     title = "The for Statement",
     missing = {"Check the continue target.", "Check the initializer scope."}
 )
-@Tag("cpp03-fixture")
+@Tag("spec-fixture")
 class ExampleStatementFixture {
 
     @Test

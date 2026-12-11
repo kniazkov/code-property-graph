@@ -22,7 +22,7 @@ import org.junit.platform.launcher.core.LauncherFactory;
 import org.junit.platform.launcher.listeners.SummaryGeneratingListener;
 import org.junit.platform.launcher.listeners.TestExecutionSummary;
 
-@Tag("cpp03-suite")
+@Tag("spec-suite")
 class StatementSuiteTest {
 
     @Test
@@ -30,19 +30,20 @@ class StatementSuiteTest {
         final var request = LauncherDiscoveryRequestBuilder.request()
             .selectors(selectPackage("com.kniazkov.cpg"))
             .filters(ClassNameFilter.includeClassNamePatterns(".*"),
-                TagFilter.includeTags("cpp03-statement"),
-                TagFilter.excludeTags("cpp03-fixture"))
+                TagFilter.includeTags("spec-statement"),
+                TagFilter.excludeTags("spec-fixture"))
             .build();
         final var output = new PrintWriter(System.out, true);
         final var summary = execute(request, StatementCatalog.load(), output);
         if (summary.getTotalFailureCount() != 0) {
             summary.printFailuresTo(output);
         }
-        assertEquals(0, summary.getTotalFailureCount(), "C++03 statement suite failures");
+        assertEquals(0, summary.getTotalFailureCount(), "Specification statement suite failures");
     }
 
     static TestExecutionSummary execute(
-        final LauncherDiscoveryRequest request, final Map<String, String> titles, final PrintWriter output
+        final LauncherDiscoveryRequest request, final Map<String, Map<String, String>> catalogs,
+        final PrintWriter output
     ) {
         final var launcher = LauncherFactory.create();
         final var plan = launcher.discover(request);
@@ -54,12 +55,12 @@ class StatementSuiteTest {
             .map(ClassSource::getJavaClass)
             .distinct()
             .toList();
-        final var groups = StatementValidator.validate(classes, titles);
+        final var groups = StatementValidator.validate(classes, catalogs);
         if (groups.isEmpty()) {
-            output.println("No C++03 statement groups selected.");
+            output.println("No specification statement groups selected.");
         }
         for (final var group : groups) {
-            output.println(group.id() + " " + group.title());
+            output.println(group.label());
             group.missing().forEach(requirement -> output.println("  Missing: " + requirement));
         }
         final var listener = new SummaryGeneratingListener();

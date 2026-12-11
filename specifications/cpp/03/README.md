@@ -55,24 +55,6 @@ source text, examples, tables, or grammar blocks.
 
 ## JUnit statement suite
 
-From the repository root, on JDK 21:
-
-```sh
-mvn -B test                       # ordinary unit tests
-mvn -B -Pcpp03-statements test     # statement groups and their harness smoke test
-mvn -B -Pall-tests test            # both
-```
-
-Put each statement's scenarios in one JUnit class in `com.kniazkov.cpg` or
-a subpackage. Annotate the class with
-`com.kniazkov.cpg.coverage.Statement`: use the published locator as `id`
-and copy the exact English Markdown heading into `title`. Describe any
-requirements not yet checked in the English `missing` list. Give each
-scenario a distinct test name. One locator may have several scenarios, but
-not several annotated classes.
-
-The dedicated suite validates groups before running them and prints the
-locator, title and outstanding requirements once per group. Harness
-fixtures are tagged `cpp03-fixture`, run separately, and are never counted
-as language coverage. No C++03 language groups are implemented by the
-harness itself.
+Use the [shared statement suite](../../../README.md#specification-statement-tests)
+with `corpus = "cpp/03"`. Other language corpora use the same annotation and
+Maven profiles.
