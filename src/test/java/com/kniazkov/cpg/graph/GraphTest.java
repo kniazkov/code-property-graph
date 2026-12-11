@@ -126,6 +126,20 @@ class GraphTest {
     }
 
     @Test
+    void preferredOrderChangesIterationButNotGraphMembership() {
+        final Declarator target = declarator("x");
+        final Variable root = variable("x");
+        final Variable unrelated = variable("x");
+        final Graph graph = Graph.builder().setRoot(root)
+            .addEdge(root, target, Relation.REFERS_TO)
+            .create(List.of(unrelated, target, target));
+
+        assertEquals(List.of(target, root), List.copyOf(graph.nodes()));
+        assertFalse(graph.nodes().contains(unrelated));
+        assertEquals(Set.of(root), graph.treeNodes());
+    }
+
+    @Test
     void createRequiresRoot() {
         final Graph.Builder builder = Graph.builder();
         assertFalse(builder.valid());

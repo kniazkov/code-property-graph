@@ -4,7 +4,7 @@
  * Licensed under the MIT License.
  */
 
-package com.kniazkov.cpg.graph;
+package com.kniazkov.cpg.analysis;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -14,6 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.kniazkov.cpg.algorithms.GraphSerializer;
+import com.kniazkov.cpg.graph.Edge;
+import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Property;
@@ -44,8 +47,8 @@ class GraphPassGroupTest {
         final var target = new Declarator(null, "x");
         final var wrote = new CountDownLatch(1);
         final var release = new CountDownLatch(1);
-        final var savedWriter = new AtomicReference<GraphPassGroup.Writer>();
-        final List<GraphPassGroup.Pass> jobs = List.of(
+        final var savedWriter = new AtomicReference<Writer>();
+        final List<Pass> jobs = List.of(
             (graph, writer) -> {
                 assertSame(input, graph);
                 writer.addEdge(root, target, Relation.REFERS_TO);
@@ -88,7 +91,7 @@ class GraphPassGroupTest {
         final var root = new Variable(null, "root");
         final var target = new Declarator(null, "x");
         final var input = Graph.builder().setRoot(root).create();
-        final GraphPassGroup.Pass edge = (graph, writer) -> {
+        final Pass edge = (graph, writer) -> {
             writer.addEdge(root, target, Relation.REFERS_TO);
             writer.addProperty(root, MARK_PROPERTY, 1);
         };
@@ -117,7 +120,7 @@ class GraphPassGroupTest {
         final var root = new Variable(null, "root");
         final var input = Graph.builder().setRoot(root)
             .addProperty(root, MARK_PROPERTY, 1).create();
-        final GraphPassGroup.Pass catching = (graph, writer) -> {
+        final Pass catching = (graph, writer) -> {
             writer.addProperty(root, EXTRA_PROPERTY, 7);
             assertThrows(IllegalStateException.class,
                 () -> writer.addProperty(root, MARK_PROPERTY, 2));
@@ -168,7 +171,7 @@ class GraphPassGroupTest {
         final var ready = new CountDownLatch(2);
         final var firstDone = new CountDownLatch(1);
         final List<Integer> finishOrder = Collections.synchronizedList(new ArrayList<>());
-        final List<GraphPassGroup.Pass> jobs = List.of(
+        final List<Pass> jobs = List.of(
             orderedPass(0, first, ready, firstDone, finishOrder),
             orderedPass(1, first, ready, firstDone, finishOrder)
         );
@@ -179,7 +182,7 @@ class GraphPassGroupTest {
         }
     }
 
-    private static GraphPassGroup.Pass orderedPass(
+    private static Pass orderedPass(
         final int index, final int first, final CountDownLatch ready,
         final CountDownLatch firstDone, final List<Integer> finishOrder
     ) {

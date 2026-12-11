@@ -91,7 +91,6 @@ public final class Graph {
         final List<Node> ordered = new ArrayList<>();
         final Deque<Node> pending = new ArrayDeque<>();
         pending.add(root);
-        pending.addAll(preferredOrder);
         pending.addAll(this.edges.keySet());
         pending.addAll(this.incoming.keySet());
         pending.addAll(this.properties.keySet());
@@ -104,15 +103,16 @@ public final class Graph {
                 }
             }
         }
+        final List<Node> iterationOrder = orderVertices(ordered, vertices, preferredOrder);
         this.nodes = Collections.unmodifiableSet(new AbstractSet<>() {
             @Override
             public Iterator<Node> iterator() {
-                return ordered.iterator();
+                return iterationOrder.iterator();
             }
 
             @Override
             public int size() {
-                return ordered.size();
+                return iterationOrder.size();
             }
 
             @Override
@@ -120,6 +120,28 @@ public final class Graph {
                 return vertices.contains(node);
             }
         });
+    }
+
+    private static List<Node> orderVertices(
+        final List<Node> vertices, final Set<Node> membership, final List<Node> preferredOrder
+    ) {
+        if (preferredOrder.isEmpty()) {
+            return vertices;
+        }
+        final Set<Node> remaining = identitySet();
+        remaining.addAll(membership);
+        final List<Node> result = new ArrayList<>(vertices.size());
+        for (final Node node : preferredOrder) {
+            if (remaining.remove(node)) {
+                result.add(node);
+            }
+        }
+        for (final Node node : vertices) {
+            if (remaining.remove(node)) {
+                result.add(node);
+            }
+        }
+        return result;
     }
 
     private static Set<Node> identitySet() {
@@ -232,7 +254,7 @@ public final class Graph {
     /**
      * Enumerates all vertices: the tree, endpoints of edges, nodes with extra
      * properties, and structural descendants of detached vertices.
-     * Each snapshot retains its encounter order; grouped passes use declared pass order.
+     * Each snapshot retains its iteration order.
      *
      * @return an immutable set of nodes matched by identity
      */
@@ -373,7 +395,19 @@ public final class Graph {
             return create(Collections.emptyList());
         }
 
-        Graph create(final List<Node> preferredOrder) {
+        /**
+         * Creates an immutable graph with a preferred vertex iteration order.
+         * The preference matches vertices by identity and does not change membership.
+         * Unknown vertices and repeated entries are ignored; unlisted vertices follow
+         * in their default order.
+         *
+         * @param preferredOrder the vertices to enumerate first
+         * @return the graph
+         * @throws IllegalStateException if the builder has no root
+         * @throws IllegalArgumentException if the root tree contains a cycle or repeated node
+         */
+        public Graph create(final List<Node> preferredOrder) {
+            Objects.requireNonNull(preferredOrder, "preferredOrder");
             if (!valid()) {
                 throw new IllegalStateException("Graph requires a root node");
             }

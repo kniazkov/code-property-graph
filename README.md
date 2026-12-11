@@ -131,6 +131,10 @@ indexes do not change if the builder is edited later.
 
 ## Publishing a group of analysis passes
 
+The `com.kniazkov.cpg.analysis` package contains the separate `Pass` and
+`Writer` interfaces and the `GraphPassGroup` runner. The graph package only
+stores and builds snapshots; it does not depend on the analysis package.
+
 Use `GraphPassGroup.run(input, passes, executor)` for independent passes.
 Each pass reads the same immutable input and writes edges and properties
 through a write-only handle valid only during that pass. The group returns

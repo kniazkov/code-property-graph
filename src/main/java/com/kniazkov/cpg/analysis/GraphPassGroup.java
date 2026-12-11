@@ -4,8 +4,10 @@
  * Licensed under the MIT License.
  */
 
-package com.kniazkov.cpg.graph;
+package com.kniazkov.cpg.analysis;
 
+import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Property;
 import java.util.ArrayList;
@@ -24,47 +26,6 @@ import java.util.concurrent.ExecutorService;
 public final class GraphPassGroup {
 
     private GraphPassGroup() {
-    }
-
-    /**
-     * An independent pass with read access to the input and write access to shared results.
-     */
-    @FunctionalInterface
-    public interface Pass {
-
-        /**
-         * Runs this pass. Use the writer on this thread and only during this call.
-         *
-         * @param input the unchanged input graph
-         * @param writer the write-only destination for pass results
-         * @throws Exception if the pass cannot finish
-         */
-        void run(Graph input, Writer writer) throws Exception;
-    }
-
-    /**
-     * Adds analysis results, without access to the root or to snapshot creation.
-     */
-    public interface Writer {
-
-        /**
-         * Adds a semantic relation from source to target.
-         *
-         * @param source the relation source
-         * @param target the relation target
-         * @param relation the relation kind
-         */
-        void addEdge(Node source, Node target, Relation relation);
-
-        /**
-         * Adds a graph property, using the same conflict rules as {@link Graph.Builder}.
-         *
-         * @param node the property owner
-         * @param key the property key
-         * @param value the property value
-         * @param <T> the property value type
-         */
-        <T> void addProperty(Node node, Property<T> key, T value);
     }
 
     /**
