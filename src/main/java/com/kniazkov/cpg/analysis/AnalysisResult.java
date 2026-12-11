@@ -1,0 +1,28 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.analysis;
+
+/**
+ * A result category that can be requested through the parser configuration.
+ * Categories are not internal pass outputs: one category may need several scoped products.
+ */
+public enum AnalysisResult {
+    /** Analysis diagnostics. */
+    DIAGNOSTICS,
+    /** Scopes and their declarations. */
+    SCOPES,
+    /** Resolved name references. */
+    REFERS_TO,
+    /** Computed types. */
+    HAS_TYPE,
+    /** Resolved call targets. */
+    CALLS,
+    /** Control flow graph. */
+    CFG,
+    /** Data flow graph. */
+    DFG
+}
