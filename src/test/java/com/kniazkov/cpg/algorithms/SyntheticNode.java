@@ -11,6 +11,7 @@ import com.kniazkov.cpg.tree.Builder;
 import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Property;
 import com.kniazkov.cpg.tree.Type;
 import java.util.Collections;
 import java.util.List;
@@ -26,7 +27,7 @@ import java.util.Set;
  */
 final class SyntheticNode implements Node {
 
-    private static final Map<String, String> NO_PROPERTIES = Collections.emptyMap();
+    private static final Map<Property<?>, Object> NO_PROPERTIES = Collections.emptyMap();
     private static final List<Node> NO_CHILDREN = Collections.emptyList();
 
     private final Fragment fragment;
@@ -46,7 +47,7 @@ final class SyntheticNode implements Node {
     }
 
     @Override
-    public Map<String, String> properties() {
+    public Map<Property<?>, Object> properties() {
         return NO_PROPERTIES;
     }
 

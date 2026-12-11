@@ -10,7 +10,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -23,7 +22,10 @@ public final class IntegerLiteral extends Literal {
      */
     public static final Type TYPE = new IntegerLiteralType();
 
-    private static final String VALUE = "value";
+    /**
+     * The value property of the node.
+     */
+    public static final Property<Integer> VALUE = new Property<>("value", Integer.class);
 
     private final int value;
 
@@ -34,7 +36,7 @@ public final class IntegerLiteral extends Literal {
      * @param value    the integer value
      */
     public IntegerLiteral(final Fragment fragment, final int value) {
-        super(fragment, Map.of(VALUE, Integer.toString(value)));
+        super(fragment, Map.of(VALUE, value));
         this.value = value;
     }
 
@@ -68,6 +70,11 @@ public final class IntegerLiteral extends Literal {
         @Override
         public Set<ChildDescriptor> children() {
             return CHILDREN;
+        }
+
+        @Override
+        public Set<Property<?>> properties() {
+            return Set.of(VALUE);
         }
 
         @Override
@@ -106,16 +113,12 @@ public final class IntegerLiteral extends Literal {
         }
 
         @Override
-        public boolean setProperty(final String name, final String text) {
-            if (!VALUE.equals(name)) {
+        public <T> boolean setProperty(final Property<T> key, final T value) {
+            if (!VALUE.equals(key) || !VALUE.valueType().isInstance(value)) {
                 return false;
             }
-            try {
-                value = Integer.valueOf(text);
-                return true;
-            } catch (final NumberFormatException exception) {
-                return false;
-            }
+            this.value = VALUE.valueType().cast(value);
+            return true;
         }
 
         @Override

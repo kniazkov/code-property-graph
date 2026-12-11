@@ -10,7 +10,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * A concrete node type that can describe children and build nodes.
+ * A concrete node type that describes children and own properties and builds nodes.
  */
 public interface Type extends AbstractType {
 
@@ -22,6 +22,16 @@ public interface Type extends AbstractType {
      * @return an immutable set of child descriptors
      */
     Set<ChildDescriptor> children();
+
+    /**
+     * Returns an immutable set of the own properties that this type can hold.
+     * Each name is unique within this type, even if a value is absent.
+     *
+     * @return the property keys, possibly empty
+     */
+    default Set<Property<?>> properties() {
+        return Set.of();
+    }
 
     /**
      * Tells whether this type is the given type or one of its subtypes.

@@ -23,12 +23,15 @@ public final class Variable implements Expression {
      */
     public static final Type TYPE = new VariableType();
 
-    private static final String NAME = "name";
+    /**
+     * The name property of the node.
+     */
+    public static final Property<String> NAME = Declarator.NAME;
     private static final List<Node> NO_CHILDREN = Collections.emptyList();
 
     private final Fragment fragment;
     private final String name;
-    private final Map<String, String> properties;
+    private final Map<Property<?>, Object> properties;
 
     /**
      * Creates a variable usage.
@@ -62,7 +65,7 @@ public final class Variable implements Expression {
     }
 
     @Override
-    public Map<String, String> properties() {
+    public Map<Property<?>, Object> properties() {
         return properties;
     }
 
@@ -87,6 +90,11 @@ public final class Variable implements Expression {
         @Override
         public Set<ChildDescriptor> children() {
             return CHILDREN;
+        }
+
+        @Override
+        public Set<Property<?>> properties() {
+            return Set.of(NAME);
         }
 
         @Override
@@ -125,11 +133,11 @@ public final class Variable implements Expression {
         }
 
         @Override
-        public boolean setProperty(final String key, final String value) {
-            if (!NAME.equals(key) || value == null) {
+        public <T> boolean setProperty(final Property<T> key, final T value) {
+            if (!NAME.equals(key) || !NAME.valueType().isInstance(value)) {
                 return false;
             }
-            this.name = value;
+            this.name = NAME.valueType().cast(value);
             return true;
         }
 

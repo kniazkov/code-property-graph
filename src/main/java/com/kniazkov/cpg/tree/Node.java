@@ -8,6 +8,7 @@ package com.kniazkov.cpg.tree;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -38,12 +39,24 @@ public interface Node {
     /**
      * Returns the properties of this node as an immutable map.
      *
-     * <p>Every property value is represented as a string, even when the
-     * underlying value is not a string. The set of properties may be empty.</p>
+     * <p>All values are non-null, immutable and match the Java class of their
+     * property key. A node may have no properties.</p>
      *
-     * @return an immutable map of property names to values
+     * @return an immutable map of property keys to values
      */
-    Map<String, String> properties();
+    Map<Property<?>, Object> properties();
+
+    /**
+     * Returns the value of one own property, if set.
+     *
+     * @param key the property key
+     * @param <T> the value type
+     * @return the typed value, or empty if absent
+     */
+    default <T> Optional<T> property(final Property<T> key) {
+        Objects.requireNonNull(key, "key");
+        return Optional.ofNullable(key.valueType().cast(properties().get(key)));
+    }
 
     /**
      * Returns the child nodes with the given tag.
