@@ -6,6 +6,7 @@
 
 package com.kniazkov.cpg.parser.cpp;
 
+import com.kniazkov.cpg.parser.BaseLexer;
 import com.kniazkov.cpg.parser.SourceCursor;
 import com.kniazkov.cpg.parser.cpp.CppToken.Kind;
 import com.kniazkov.cpg.tree.Fragment;
@@ -20,7 +21,7 @@ import java.util.Map;
  * decimal digit sequences, comments and punctuators. It does not execute
  * preprocessor directives, expand macros, or implement other literal forms.
  */
-public final class CppLexer {
+public final class CppLexer extends BaseLexer<CppToken> {
 
     private static final Map<String, Kind> KEYWORDS = fixedKinds(true);
     private static final Map<String, Kind> PUNCTUATORS = fixedKinds(false);
@@ -28,11 +29,15 @@ public final class CppLexer {
         PUNCTUATORS.keySet().stream().mapToInt(String::length).max().orElseThrow();
 
     private final SplicedSource input;
-    private final List<CppToken> tokens = new ArrayList<>();
     private final List<Diagnostic> diagnostics = new ArrayList<>();
 
     private CppLexer(final StringSource source) {
-        input = new SplicedSource(source);
+        this(new SplicedSource(source));
+    }
+
+    private CppLexer(final SplicedSource input) {
+        super(input);
+        this.input = input;
     }
 
     /** Returns immutable tokens (including EOF) and any lexical diagnostics. */
@@ -41,24 +46,24 @@ public final class CppLexer {
     }
 
     private Result scan() {
-        skipTrivia();
-        while (input.peek() != SourceCursor.EOF) {
-            tokens.add(token());
-            skipTrivia();
-        }
-        final SourceCursor.Mark end = input.mark();
-        tokens.add(new CppToken(Kind.EOF, "", input.fragmentFrom(end)));
-        return new Result(tokens, diagnostics);
+        return new Result(scanTokens(), diagnostics);
     }
 
-    private void skipTrivia() {
+    @Override
+    protected CppToken endToken() {
+        final SourceCursor.Mark end = mark();
+        return new CppToken(Kind.EOF, "", fragmentFrom(end));
+    }
+
+    @Override
+    protected void skipTrivia() {
         while (true) {
-            final int unit = input.peek();
+            final int unit = peek();
             if (isWhitespace(unit)) {
-                input.advance();
-            } else if (unit == '/' && input.peek(1) == '/') {
+                skipWhile(CppLexer::isWhitespace);
+            } else if (unit == '/' && peek(1) == '/') {
                 skipLineComment();
-            } else if (unit == '/' && input.peek(1) == '*') {
+            } else if (unit == '/' && peek(1) == '*') {
                 skipBlockComment();
             } else {
                 return;
@@ -67,70 +72,43 @@ public final class CppLexer {
     }
 
     private void skipLineComment() {
-        input.advance();
-        input.advance();
-        int unit;
-        // Look through splices first: a spliced physical newline does not end the comment.
-        while ((unit = input.peek()) != SourceCursor.EOF && unit != '\r' && unit != '\n') {
-            input.advance();
-        }
+        advance();
+        advance();
+        // A spliced physical newline does not end the logical comment.
+        skipWhile(unit -> unit != '\r' && unit != '\n');
     }
 
     private void skipBlockComment() {
-        final SourceCursor.Mark start = input.mark();
-        input.advance();
-        input.advance();
-        while (input.peek() != SourceCursor.EOF) {
-            if (input.advance() == '*' && input.peek() == '/') {
-                input.advance();
-                return;
-            }
+        final SourceCursor.Mark start = mark();
+        advance();
+        advance();
+        if (!skipThrough("*/")) {
+            // This diagnostic covers the remainder of the physical source, even a trailing splice.
+            input.skipSplices();
+            diagnostics.add(new Diagnostic(ErrorKind.UNTERMINATED_BLOCK_COMMENT, fragmentFrom(start)));
         }
-        // This diagnostic covers the remainder of the physical source, even a trailing splice.
-        input.skipSplices();
-        diagnostics.add(new Diagnostic(ErrorKind.UNTERMINATED_BLOCK_COMMENT, input.fragmentFrom(start)));
     }
 
-    private CppToken token() {
-        final SourceCursor.Mark start = input.mark();
-        final int unit = input.peek();
-        if (isIdentifierStart(unit) || isDigit(unit)) {
-            final boolean identifier = isIdentifierStart(unit);
-            final StringBuilder text = new StringBuilder();
-            do {
-                text.append((char) input.advance());
-            } while (isDigit(input.peek()) || (identifier && isIdentifierStart(input.peek())));
-            final String spelling = text.toString();
-            final Kind kind = identifier ? KEYWORDS.getOrDefault(spelling, Kind.IDENTIFIER) : Kind.DECIMAL_INTEGER;
-            return new CppToken(kind, spelling, input.fragmentFrom(start));
+    @Override
+    protected CppToken readToken() {
+        final SourceCursor.Mark start = mark();
+        final int unit = peek();
+        if (isIdentifierStart(unit)) {
+            final String spelling = readWhile(next -> isIdentifierStart(next) || isDigit(next));
+            return new CppToken(KEYWORDS.getOrDefault(spelling, Kind.IDENTIFIER), spelling, fragmentFrom(start));
+        }
+        if (isDigit(unit)) {
+            final String spelling = readWhile(CppLexer::isDigit);
+            return new CppToken(Kind.DECIMAL_INTEGER, spelling, fragmentFrom(start));
         }
 
-        final StringBuilder prefix = new StringBuilder();
-        for (int index = 0; index < MAX_PUNCTUATOR_LENGTH; index++) {
-            final int next = input.peek(index);
-            if (next == SourceCursor.EOF) {
-                break;
-            }
-            prefix.append((char) next);
-        }
-        // Find the longest accepted punctuator before advancing the physical cursor.
-        for (int length = prefix.length(); length > 0; length--) {
-            final String spelling = prefix.substring(0, length);
-            final Kind kind = PUNCTUATORS.get(spelling);
-            if (kind != null) {
-                for (int index = 0; index < length; index++) {
-                    input.advance();
-                }
-                return new CppToken(kind, spelling, input.fragmentFrom(start));
-            }
+        final String punctuator = readLongest(PUNCTUATORS.keySet(), MAX_PUNCTUATOR_LENGTH);
+        if (!punctuator.isEmpty()) {
+            return new CppToken(PUNCTUATORS.get(punctuator), punctuator, fragmentFrom(start));
         }
 
-        // Consume a supplementary character as one invalid token so recovery always advances.
-        final char first = (char) input.advance();
-        final String spelling = Character.isHighSurrogate(first) && Character.isLowSurrogate((char) input.peek())
-            ? new String(new char[]{first, (char) input.advance()})
-            : String.valueOf(first);
-        final Fragment invalid = input.fragmentFrom(start);
+        final String spelling = readCharacter();
+        final Fragment invalid = fragmentFrom(start);
         diagnostics.add(new Diagnostic(ErrorKind.UNKNOWN_SYMBOL, invalid));
         return new CppToken(Kind.INVALID, spelling, invalid);
     }

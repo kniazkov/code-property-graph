@@ -6,12 +6,13 @@
 
 package com.kniazkov.cpg.parser.cpp;
 
+import com.kniazkov.cpg.parser.BaseLexer;
 import com.kniazkov.cpg.parser.SourceCursor;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.StringSource;
 
 /** Presents logical C++ characters while keeping the cursor in physical source coordinates. */
-final class SplicedSource {
+final class SplicedSource implements BaseLexer.Input {
 
     private final SourceCursor<Void> cursor;
 
@@ -19,11 +20,8 @@ final class SplicedSource {
         cursor = new SourceCursor<>(source);
     }
 
-    int peek() {
-        return peek(0);
-    }
-
-    int peek(final int distance) {
+    @Override
+    public int peek(final int distance) {
         int offset = 0;
         for (int index = 0; index <= distance; index++) {
             int length;
@@ -39,18 +37,21 @@ final class SplicedSource {
         throw new AssertionError("Negative logical lookahead");
     }
 
-    int advance() {
+    @Override
+    public int advance() {
         skipSplices();
         return cursor.advance();
     }
 
-    SourceCursor.Mark mark() {
+    @Override
+    public SourceCursor.Mark mark() {
         // A splice between tokens belongs to neither token.
         skipSplices();
         return cursor.mark();
     }
 
-    Fragment fragmentFrom(final SourceCursor.Mark start) {
+    @Override
+    public Fragment fragmentFrom(final SourceCursor.Mark start) {
         return cursor.fragmentFrom(start);
     }
 
