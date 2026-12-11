@@ -6,10 +6,8 @@
 
 package com.kniazkov.cpg.algorithms;
 
-import com.kniazkov.cpg.tree.Builder;
 import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.Node;
-import com.kniazkov.cpg.tree.Property;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,12 +27,6 @@ import java.util.Set;
  * type), the whole operation fails and returns an empty {@link Optional}.</p>
  */
 public final class NodeReplacer {
-
-    private static <T> boolean copyProperty(
-        final Builder builder, final Property<T> key, final Object value
-    ) {
-        return builder.setProperty(key, key.valueType().cast(value));
-    }
 
     private NodeReplacer() {
     }
@@ -104,32 +96,6 @@ public final class NodeReplacer {
             return Optional.of(node);
         }
 
-        // Otherwise create a new node of the same type, copying the fragment
-        // and properties, and attach the rebuilt children.
-        final Builder builder = node.type().builder();
-        node.fragment().ifPresent(builder::setFragment);
-        for (final Map.Entry<Property<?>, Object> property : node.properties().entrySet()) {
-            // A property the type cannot represent also breaks the result.
-            if (!copyProperty(builder, property.getKey(), property.getValue())) {
-                return Optional.empty();
-            }
-        }
-        for (final Map.Entry<String, List<Node>> entry : rebuilt.entrySet()) {
-            // Here the type checks its child slots, rejecting incompatible
-            // nodes such as a non-expression in an expression slot.
-            if (!builder.setChildren(entry.getKey(), entry.getValue())) {
-                return Optional.empty();
-            }
-        }
-        // The builder may still be incomplete (for example, a required child
-        // is missing), in which case no node can be produced.
-        if (!builder.valid()) {
-            return Optional.empty();
-        }
-        try {
-            return Optional.of(builder.create());
-        } catch (final IllegalStateException exception) {
-            return Optional.empty();
-        }
+        return NodeAssembler.rebuild(node, rebuilt);
     }
 }
