@@ -9,7 +9,6 @@ package com.kniazkov.cpg.algorithms;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -18,11 +17,11 @@ import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
-import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Property;
 import com.kniazkov.cpg.tree.Variable;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class GraphDeserializerTest {
@@ -45,12 +44,11 @@ class GraphDeserializerTest {
     }
 
     @Test
-    void roundTripsGraph() {
+    void roundTripsStructuralChildrenAndProperties() {
         final Declarator declarator = declarator("x");
         final Declaration declaration = declaration(declarator);
         final Graph original = Graph.builder()
             .setRoot(declaration)
-            .addEdge(declaration, declarator, Relation.DECLARES)
             .addProperty(declarator, LINE_PROPERTY, 10)
             .create();
 
@@ -65,49 +63,60 @@ class GraphDeserializerTest {
         assertEquals("x", restoredDeclarator.name());
         assertEquals(Map.of(Declarator.NAME_PROPERTY, "x", LINE_PROPERTY, 10),
             restored.properties(restoredDeclarator));
-
-        final var edges = restored.edges(root);
-        assertEquals(1, edges.size());
-        final Edge edge = edges.iterator().next();
-        assertSame(restoredDeclarator, edge.node());
-        assertEquals(Relation.DECLARES, edge.relation());
+        assertSame(root, restored.parent(restoredDeclarator).orElseThrow());
+        assertTrue(restored.edges(root).isEmpty());
     }
 
     @Test
-    void roundTripsDetachedNode() {
-        final Declarator declarator = declarator("x");
-        final Declaration declaration = declaration(declarator);
+    void roundTripsDistinctRelationKindsToTheSameDetachedTarget() {
+        final Declarator target = declarator("x");
         final Variable usage = variable("x");
+        // The extra kind exercises generic edge storage rather than semantic resolution.
         final Graph original = Graph.builder()
-            .setRoot(declaration)
-            .addEdge(declaration, declarator, Relation.DECLARES)
-            .addEdge(usage, declarator, Relation.REFERS_TO)
+            .setRoot(usage)
+            .addEdge(usage, target, Relation.REFERS_TO)
+            .addEdge(usage, target, Relation.HAS_TYPE)
+            .addEdge(usage, target, Relation.REFERS_TO)
             .create();
 
         final Graph restored = GraphDeserializer.deserialize(
             GraphSerializer.serialize(original)
         ).orElseThrow();
 
-        final Declaration root = (Declaration) restored.root();
-        final Declarator restoredDeclarator = root.declarators().get(0);
+        final Variable root = assertInstanceOf(Variable.class, restored.root());
+        final var edges = restored.edges(root);
+        assertEquals("x", root.name());
+        assertEquals(2, edges.size());
+        final Declarator restoredTarget = assertInstanceOf(Declarator.class,
+            edges.iterator().next().node());
+        assertEquals("x", restoredTarget.name());
+        assertEquals(Set.of(new Edge(restoredTarget, Relation.REFERS_TO),
+            new Edge(restoredTarget, Relation.HAS_TYPE)), edges);
+    }
 
-        Variable restoredUsage = null;
-        for (final Node node : restored.nodes()) {
-            if (node instanceof Variable candidate) {
-                restoredUsage = candidate;
+    @Test
+    void doesNotReadLegacyStructuralDeclaresAsAScopeEdge() {
+        final String json = """
+            {
+              "root": {"id": 0, "type": "declaration", "properties": {"type": "int"},
+                "children": {"declarator": [
+                  {"id": 1, "type": "declarator", "properties": {"name": "x"}}
+                ]}
+              },
+              "detached": [{"id": 2, "type": "variable", "properties": {"name": "x"}}],
+              "edges": [
+                {"source": 0, "target": 1, "relation": "DECLARES"},
+                {"source": 2, "target": 1, "relation": "REFERS_TO"}
+              ]
             }
-        }
-        assertNotNull(restoredUsage);
-        assertEquals("x", restoredUsage.name());
-
-        boolean found = false;
-        for (final Edge edge : restored.edges(restoredUsage)) {
-            if (edge.relation() == Relation.REFERS_TO) {
-                assertSame(restoredDeclarator, edge.node());
-                found = true;
-            }
-        }
-        assertTrue(found);
+            """;
+        final Graph graph = GraphDeserializer.deserialize(json).orElseThrow();
+        final Declaration root = assertInstanceOf(Declaration.class, graph.root());
+        final Declarator child = root.declarators().getFirst();
+        assertSame(root, graph.parent(child).orElseThrow());
+        assertTrue(graph.edges(root).isEmpty());
+        final Variable usage = assertInstanceOf(Variable.class, graph.nodes().iterator().next());
+        assertEquals(Set.of(new Edge(child, Relation.REFERS_TO)), graph.edges(usage));
     }
 
     @Test
@@ -190,12 +199,14 @@ class GraphDeserializerTest {
     }
 
     @Test
-    void returnsEmptyForUnknownRelation() {
+    void rejectsUnknownAndRemovedRelationKinds() {
         final String json = "{\"root\":{\"id\":0,\"type\":\"declaration\","
             + "\"properties\":{\"type\":\"int\"},\"children\":{\"declarator\":["
             + "{\"id\":1,\"type\":\"declarator\",\"properties\":{\"name\":\"x\"},"
             + "\"children\":{}}]}},\"edges\":[{\"source\":0,\"target\":1,"
-            + "\"relation\":\"NOPE\"}]}";
-        assertTrue(GraphDeserializer.deserialize(json).isEmpty());
+            + "\"relation\":\"%s\"}]}";
+        for (final String relation : List.of("NOPE", "BODY", "CONDITION", "RETURNS", "INITIALIZES")) {
+            assertTrue(GraphDeserializer.deserialize(json.formatted(relation)).isEmpty(), relation);
+        }
     }
 }

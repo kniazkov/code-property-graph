@@ -78,3 +78,24 @@ reports both structural paths (with zero-based child indices). If a syntax
 tree intentionally shares nodes, use `TreeCloner.clone(root)` before building
 the graph and attaching analysis results. Sharing unchanged syntax between
 different graphs is allowed.
+
+## Analysis relations
+
+The tree owns structural roles, including declaration children and explicit
+initializers. The graph stores only additional relationships:
+
+| Relation | Direction |
+| --- | --- |
+| `DECLARES` | Scope → each entity directly declared there, not a nested scope's declarations |
+| `REFERS_TO` | Name use → the declaration resolved by name lookup |
+| `CALLS` | Call site → the resolved callable declaration |
+| `HAS_TYPE` | Node → its computed type |
+
+Passes emit only established relationships; an unresolved name, call or type
+does not get a placeholder edge. Two kinds of relation between the same
+source and target are distinct. Repeating the exact same edge adds no copy.
+
+On import, a legacy `DECLARES` edge from a declaration to its own child
+declarator is dropped, rather than treated as scope membership. The child
+remains in the tree. Obsolete relation names (`BODY`, `CONDITION`, `RETURNS`,
+and `INITIALIZES`) are not accepted as analysis edges.
