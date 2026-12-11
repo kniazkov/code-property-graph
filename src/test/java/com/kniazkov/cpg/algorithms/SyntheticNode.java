@@ -27,9 +27,6 @@ import java.util.Set;
  */
 final class SyntheticNode implements Node {
 
-    private static final Map<Property<?>, Object> NO_PROPERTIES = Collections.emptyMap();
-    private static final List<Node> NO_CHILDREN = Collections.emptyList();
-
     private final Fragment fragment;
 
     SyntheticNode(final Fragment fragment) {
@@ -48,12 +45,12 @@ final class SyntheticNode implements Node {
 
     @Override
     public Map<Property<?>, Object> properties() {
-        return NO_PROPERTIES;
+        return Collections.emptyMap();
     }
 
     @Override
     public List<Node> children(final String tag) {
-        return NO_CHILDREN;
+        return Collections.emptyList();
     }
 
     /**
@@ -63,9 +60,6 @@ final class SyntheticNode implements Node {
 
         static final SyntheticType INSTANCE = new SyntheticType();
 
-        private static final Set<ChildDescriptor> CHILDREN = Collections.emptySet();
-        private static final Set<AbstractType> PARENTS = Collections.emptySet();
-
         @Override
         public String name() {
             return "synthetic";
@@ -73,12 +67,12 @@ final class SyntheticNode implements Node {
 
         @Override
         public Set<ChildDescriptor> children() {
-            return CHILDREN;
+            return Collections.emptySet();
         }
 
         @Override
         public Set<AbstractType> parents() {
-            return PARENTS;
+            return Collections.emptySet();
         }
 
         @Override

@@ -19,8 +19,6 @@ public final class NodeType implements AbstractType {
      */
     public static final NodeType INSTANCE = new NodeType();
 
-    private static final Set<AbstractType> PARENTS = Collections.emptySet();
-
     private NodeType() {
     }
 
@@ -31,6 +29,6 @@ public final class NodeType implements AbstractType {
 
     @Override
     public Set<AbstractType> parents() {
-        return PARENTS;
+        return Collections.emptySet();
     }
 }

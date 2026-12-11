@@ -21,8 +21,6 @@ import java.util.Optional;
  */
 public abstract class Literal implements Expression {
 
-    private static final List<Node> NO_CHILDREN = Collections.emptyList();
-
     private final Fragment fragment;
     private final Map<Property<?>, Object> properties;
 
@@ -51,6 +49,6 @@ public abstract class Literal implements Expression {
 
     @Override
     public final List<Node> children(final String tag) {
-        return NO_CHILDREN;
+        return Collections.emptyList();
     }
 }

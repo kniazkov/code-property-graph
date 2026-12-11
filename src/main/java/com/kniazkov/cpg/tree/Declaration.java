@@ -29,7 +29,6 @@ public final class Declaration implements Statement {
      */
     public static final Type TYPE = new DeclarationType();
     private static final String DECLARATOR = "declarator";
-    private static final List<Node> NO_CHILDREN = Collections.emptyList();
 
     private final Fragment fragment;
     private final String typeName;
@@ -96,7 +95,7 @@ public final class Declaration implements Statement {
         if (DECLARATOR.equals(tag)) {
             return childNodes;
         }
-        return NO_CHILDREN;
+        return Collections.emptyList();
     }
 
     /**

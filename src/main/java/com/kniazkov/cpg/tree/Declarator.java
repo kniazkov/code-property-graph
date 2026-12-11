@@ -27,7 +27,6 @@ public final class Declarator implements Node {
      * The type of a declarator.
      */
     public static final Type TYPE = new DeclaratorType();
-    private static final List<Node> NO_CHILDREN = Collections.emptyList();
 
     private final Fragment fragment;
     private final String name;
@@ -71,7 +70,7 @@ public final class Declarator implements Node {
 
     @Override
     public List<Node> children(final String tag) {
-        return NO_CHILDREN;
+        return Collections.emptyList();
     }
 
     /**
@@ -79,7 +78,6 @@ public final class Declarator implements Node {
      */
     private static final class DeclaratorType implements Type {
 
-        private static final Set<ChildDescriptor> CHILDREN = Collections.emptySet();
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
         private static final Set<Property<?>> PROPERTIES = Set.of(NAME_PROPERTY);
 
@@ -90,7 +88,7 @@ public final class Declarator implements Node {
 
         @Override
         public Set<ChildDescriptor> children() {
-            return CHILDREN;
+            return Collections.emptySet();
         }
 
         @Override

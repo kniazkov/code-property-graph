@@ -27,9 +27,6 @@ import java.util.Set;
  */
 public final class Graph {
 
-    private static final Set<Edge> NO_EDGES = Collections.emptySet();
-    private static final Map<String, String> NO_PROPERTIES = Collections.emptyMap();
-
     private final Node root;
     private final Map<Node, Set<Edge>> edges;
     private final Map<Node, Map<String, String>> properties;
@@ -94,7 +91,7 @@ public final class Graph {
      */
     public Set<Edge> edges(final Node node) {
         final Set<Edge> result = edges.get(node);
-        return result == null ? NO_EDGES : result;
+        return result == null ? Collections.emptySet() : result;
     }
 
     /**
@@ -105,7 +102,7 @@ public final class Graph {
      */
     public Map<String, String> properties(final Node node) {
         final Map<String, String> result = properties.get(node);
-        return result == null ? NO_PROPERTIES : result;
+        return result == null ? Collections.emptyMap() : result;
     }
 
     /**

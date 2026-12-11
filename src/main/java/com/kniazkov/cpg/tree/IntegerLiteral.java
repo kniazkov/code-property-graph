@@ -59,7 +59,6 @@ public final class IntegerLiteral extends Literal {
      */
     private static final class IntegerLiteralType implements Type {
 
-        private static final Set<ChildDescriptor> CHILDREN = Collections.emptySet();
         private static final Set<AbstractType> PARENTS = Set.of(ExpressionType.INSTANCE);
         private static final Set<Property<?>> PROPERTIES = Set.of(VALUE_PROPERTY);
 
@@ -70,7 +69,7 @@ public final class IntegerLiteral extends Literal {
 
         @Override
         public Set<ChildDescriptor> children() {
-            return CHILDREN;
+            return Collections.emptySet();
         }
 
         @Override

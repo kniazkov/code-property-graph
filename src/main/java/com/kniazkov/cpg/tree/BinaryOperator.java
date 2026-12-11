@@ -17,9 +17,6 @@ import java.util.Optional;
  */
 public abstract class BinaryOperator implements Expression {
 
-    private static final Map<Property<?>, Object> NO_PROPERTIES = Collections.emptyMap();
-    private static final List<Node> NO_CHILDREN = Collections.emptyList();
-
     private final Fragment fragment;
     private final Expression left;
     private final Expression right;
@@ -48,7 +45,7 @@ public abstract class BinaryOperator implements Expression {
 
     @Override
     public Map<Property<?>, Object> properties() {
-        return NO_PROPERTIES;
+        return Collections.emptyMap();
     }
 
     @Override
@@ -59,7 +56,7 @@ public abstract class BinaryOperator implements Expression {
         if ("right".equals(tag)) {
             return rightChildren;
         }
-        return NO_CHILDREN;
+        return Collections.emptyList();
     }
 
     /**
