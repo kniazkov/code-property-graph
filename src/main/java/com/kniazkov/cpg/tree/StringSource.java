@@ -45,6 +45,15 @@ public final class StringSource implements Source {
         return name;
     }
 
+    /**
+     * Returns the complete original text, for consumers that have not yet created fragments.
+     *
+     * @return the original source text
+     */
+    public String text() {
+        return contents;
+    }
+
     @Override
     public String text(final Fragment fragment) {
         if (fragment.source() != this) {
