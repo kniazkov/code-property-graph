@@ -16,6 +16,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -29,9 +30,9 @@ final class SyntheticNode implements Node {
     private static final Map<String, String> NO_PROPERTIES = Collections.emptyMap();
     private static final List<Node> NO_CHILDREN = Collections.emptyList();
 
-    private final Fragment fragment;
+    private final Optional<Fragment> fragment;
 
-    SyntheticNode(final Fragment fragment) {
+    SyntheticNode(final Optional<Fragment> fragment) {
         this.fragment = Objects.requireNonNull(fragment, "fragment");
     }
 
@@ -41,7 +42,7 @@ final class SyntheticNode implements Node {
     }
 
     @Override
-    public Fragment fragment() {
+    public Optional<Fragment> fragment() {
         return fragment;
     }
 

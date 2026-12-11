@@ -18,6 +18,7 @@ import com.kniazkov.cpg.graph.Graph;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -56,9 +57,9 @@ class TypeFactoryTest {
         assertSame(Addition.TYPE, factory.byName("addition").orElseThrow());
         assertSame(IntegerLiteral.TYPE, factory.byName("integer").orElseThrow());
 
-        final var nested = new Addition(Fragment.EMPTY, new JavaSample(Fragment.EMPTY),
-            new IntegerLiteral(Fragment.EMPTY, 42));
-        final var root = new Addition(Fragment.EMPTY, new CppSample(Fragment.EMPTY), nested);
+        final var nested = new Addition(Optional.empty(), new JavaSample(Optional.empty()),
+            new IntegerLiteral(Optional.empty(), 42));
+        final var root = new Addition(Optional.empty(), new CppSample(Optional.empty()), nested);
         final var json = GraphSerializer.serialize(Graph.builder().setRoot(root).create());
         assertTrue(json.contains("\"cpp.sample\""));
         assertTrue(json.contains("\"java.sample\""));
@@ -123,7 +124,7 @@ class TypeFactoryTest {
         assertSame(second, factory.byName(second.name()).orElseThrow());
     }
 
-    private record SampleType(String name, Function<Fragment, Expression> createNode)
+    private record SampleType(String name, Function<Optional<Fragment>, Expression> createNode)
         implements Type {
 
         private SampleType(final String name) {
@@ -146,11 +147,11 @@ class TypeFactoryTest {
                 throw new UnsupportedOperationException("Registry-only test type");
             }
             return new Builder() {
-                private Fragment fragment = Fragment.EMPTY;
+                private Optional<Fragment> fragment = Optional.empty();
 
                 @Override
                 public void setFragment(final Fragment value) {
-                    fragment = value;
+                    fragment = Optional.of(value);
                 }
 
                 @Override
@@ -177,7 +178,7 @@ class TypeFactoryTest {
     }
 
     private static final class CppSample extends Literal {
-        CppSample(final Fragment fragment) {
+        CppSample(final Optional<Fragment> fragment) {
             super(fragment, Map.of());
         }
 
@@ -188,7 +189,7 @@ class TypeFactoryTest {
     }
 
     private static final class JavaSample extends Literal {
-        JavaSample(final Fragment fragment) {
+        JavaSample(final Optional<Fragment> fragment) {
             super(fragment, Map.of());
         }
 

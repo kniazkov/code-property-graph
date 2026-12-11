@@ -14,9 +14,10 @@ import java.util.List;
 public interface Builder {
 
     /**
-     * Sets the source fragment for the node being built.
+     * Sets the source fragment for the node being built. A new builder has no fragment.
      *
-     * @param fragment the source fragment
+     * @param fragment the non-null source fragment
+     * @throws NullPointerException if the fragment is null
      */
     void setFragment(Fragment fragment);
 

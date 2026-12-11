@@ -13,13 +13,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class AdditionTest {
 
     private static Expression expression(final int value) {
-        return new IntegerLiteral(Fragment.EMPTY, value);
+        return new IntegerLiteral(Optional.empty(), value);
     }
 
     @Test
@@ -54,7 +55,7 @@ class AdditionTest {
     void childrenByTag() {
         final Expression left = expression(3);
         final Expression right = expression(4);
-        final Addition addition = new Addition(Fragment.EMPTY, left, right);
+        final Addition addition = new Addition(Optional.empty(), left, right);
         assertEquals(List.of(left), addition.children("left"));
         assertEquals(List.of(right), addition.children("right"));
         assertTrue(addition.children("unknown").isEmpty());
@@ -100,12 +101,8 @@ class AdditionTest {
 
     @Test
     void fragmentIsPreserved() {
-        final Fragment fragment = new Fragment(
-            Fragment.EMPTY.source(),
-            new Position(1, 1, 0),
-            new Position(1, 2, 1)
-        );
-        final Addition addition = new Addition(fragment, expression(1), expression(2));
-        assertSame(fragment, addition.fragment());
+        final Fragment fragment = new StringSource("test.cpp", "1 + 2").fragment(0, 5);
+        final Addition addition = new Addition(Optional.of(fragment), expression(1), expression(2));
+        assertSame(fragment, addition.fragment().orElseThrow());
     }
 }

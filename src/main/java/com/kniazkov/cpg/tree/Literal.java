@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * An abstract literal expression.
@@ -22,16 +23,16 @@ public abstract class Literal implements Expression {
 
     private static final List<Node> NO_CHILDREN = Collections.emptyList();
 
-    private final Fragment fragment;
+    private final Optional<Fragment> fragment;
     private final Map<String, String> properties;
 
     /**
      * Creates a literal expression.
      *
-     * @param fragment   the source fragment
+     * @param fragment   the optional source fragment
      * @param properties the literal properties
      */
-    protected Literal(final Fragment fragment, final Map<String, String> properties) {
+    protected Literal(final Optional<Fragment> fragment, final Map<String, String> properties) {
         this.fragment = Objects.requireNonNull(fragment, "fragment");
         this.properties = Collections.unmodifiableMap(
             new LinkedHashMap<>(Objects.requireNonNull(properties, "properties"))
@@ -39,7 +40,7 @@ public abstract class Literal implements Expression {
     }
 
     @Override
-    public final Fragment fragment() {
+    public final Optional<Fragment> fragment() {
         return fragment;
     }
 

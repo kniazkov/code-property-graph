@@ -10,6 +10,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -29,10 +30,10 @@ public final class IntegerLiteral extends Literal {
     /**
      * Creates an integer literal.
      *
-     * @param fragment the source fragment
+     * @param fragment the optional source fragment
      * @param value    the integer value
      */
-    public IntegerLiteral(final Fragment fragment, final int value) {
+    public IntegerLiteral(final Optional<Fragment> fragment, final int value) {
         super(fragment, Map.of(VALUE, Integer.toString(value)));
         this.value = value;
     }
@@ -85,7 +86,7 @@ public final class IntegerLiteral extends Literal {
      */
     public static final class IntegerLiteralBuilder implements Builder {
 
-        private Fragment fragment = Fragment.EMPTY;
+        private Optional<Fragment> fragment = Optional.empty();
         private Integer value;
 
         /**
@@ -101,7 +102,7 @@ public final class IntegerLiteral extends Literal {
 
         @Override
         public void setFragment(final Fragment fragment) {
-            this.fragment = Objects.requireNonNull(fragment, "fragment");
+            this.fragment = Optional.of(fragment);
         }
 
         @Override

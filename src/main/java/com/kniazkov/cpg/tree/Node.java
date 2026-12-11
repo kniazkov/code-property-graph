@@ -8,6 +8,7 @@ package com.kniazkov.cpg.tree;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * A node of the code property graph.
@@ -27,9 +28,12 @@ public interface Node {
     /**
      * Returns the source fragment covered by this node.
      *
-     * @return the source fragment
+     * <p>A range of zero length is still present. A node spanning multiple sources
+     * has no single fragment; its children can still have their own fragments.</p>
+     *
+     * @return the source fragment, or empty if absent
      */
-    Fragment fragment();
+    Optional<Fragment> fragment();
 
     /**
      * Returns the properties of this node as an immutable map.

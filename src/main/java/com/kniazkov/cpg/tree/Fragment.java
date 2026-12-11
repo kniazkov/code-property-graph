@@ -21,18 +21,6 @@ import java.util.Objects;
 public record Fragment(Source source, Position begin, Position end) {
 
     /**
-     * A fragment that represents a non-existent source fragment.
-     *
-     * <p>Its source always returns an empty string, and both positions are
-     * {@code (1, 1, 0)}.</p>
-     */
-    public static final Fragment EMPTY = new Fragment(
-        new MetadataSource(""),
-        new Position(1, 1, 0),
-        new Position(1, 1, 0)
-    );
-
-    /**
      * Creates a fragment, rejecting {@code null} components and reversed offsets.
      *
      * @param source the source of the code

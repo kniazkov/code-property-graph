@@ -8,6 +8,7 @@ package com.kniazkov.cpg.tree;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -23,11 +24,11 @@ public final class Addition extends BinaryOperator {
     /**
      * Creates an addition expression.
      *
-     * @param fragment the source fragment
+     * @param fragment the optional source fragment
      * @param left     the left operand
      * @param right    the right operand
      */
-    public Addition(final Fragment fragment, final Expression left, final Expression right) {
+    public Addition(final Optional<Fragment> fragment, final Expression left, final Expression right) {
         super(fragment, left, right);
     }
 
@@ -74,7 +75,7 @@ public final class Addition extends BinaryOperator {
      */
     public static final class AdditionBuilder implements Builder {
 
-        private Fragment fragment = Fragment.EMPTY;
+        private Optional<Fragment> fragment = Optional.empty();
         private Expression left;
         private Expression right;
 
@@ -102,7 +103,7 @@ public final class Addition extends BinaryOperator {
 
         @Override
         public void setFragment(final Fragment fragment) {
-            this.fragment = Objects.requireNonNull(fragment, "fragment");
+            this.fragment = Optional.of(fragment);
         }
 
         @Override

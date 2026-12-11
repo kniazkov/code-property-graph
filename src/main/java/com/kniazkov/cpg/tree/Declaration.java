@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -27,7 +28,7 @@ public final class Declaration implements Statement {
     private static final String DECLARATOR = "declarator";
     private static final List<Node> NO_CHILDREN = Collections.emptyList();
 
-    private final Fragment fragment;
+    private final Optional<Fragment> fragment;
     private final String typeName;
     private final List<Declarator> declarators;
     private final List<Node> childNodes;
@@ -36,12 +37,12 @@ public final class Declaration implements Statement {
     /**
      * Creates a declaration.
      *
-     * @param fragment    the source fragment
+     * @param fragment    the optional source fragment
      * @param typeName    the declared type name
      * @param declarators the declarators
      */
     public Declaration(
-        final Fragment fragment,
+        final Optional<Fragment> fragment,
         final String typeName,
         final List<Declarator> declarators
     ) {
@@ -78,7 +79,7 @@ public final class Declaration implements Statement {
     }
 
     @Override
-    public Fragment fragment() {
+    public Optional<Fragment> fragment() {
         return fragment;
     }
 
@@ -132,7 +133,7 @@ public final class Declaration implements Statement {
      */
     public static final class DeclarationBuilder implements Builder {
 
-        private Fragment fragment = Fragment.EMPTY;
+        private Optional<Fragment> fragment = Optional.empty();
         private String typeName;
         private List<Declarator> declarators;
 
@@ -160,7 +161,7 @@ public final class Declaration implements Statement {
 
         @Override
         public void setFragment(final Fragment fragment) {
-            this.fragment = Objects.requireNonNull(fragment, "fragment");
+            this.fragment = Optional.of(fragment);
         }
 
         @Override
