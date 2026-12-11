@@ -9,13 +9,17 @@ package com.kniazkov.cpg.graph;
 import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Property;
+import java.util.AbstractSet;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.EnumMap;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -45,7 +49,8 @@ public final class Graph {
     private Graph(
         final Node root,
         final Map<NodeKey, Set<Edge>> edges,
-        final Map<NodeKey, ? extends Map<Property<?>, Object>> properties
+        final Map<NodeKey, ? extends Map<Property<?>, Object>> properties,
+        final List<Node> preferredOrder
     ) {
         this.root = Objects.requireNonNull(root, "root");
         this.parents = new TreeParentIndex(root);
@@ -83,20 +88,38 @@ public final class Graph {
         ));
 
         final Set<Node> vertices = identitySet();
+        final List<Node> ordered = new ArrayList<>();
         final Deque<Node> pending = new ArrayDeque<>();
-        vertices.addAll(treeNodes());
+        pending.add(root);
+        pending.addAll(preferredOrder);
         pending.addAll(this.edges.keySet());
         pending.addAll(this.incoming.keySet());
         pending.addAll(this.properties.keySet());
         while (!pending.isEmpty()) {
             final Node node = pending.removeFirst();
             if (vertices.add(node)) {
+                ordered.add(node);
                 for (final ChildDescriptor descriptor : node.type().children()) {
                     pending.addAll(node.children(descriptor.tag()));
                 }
             }
         }
-        this.nodes = Collections.unmodifiableSet(vertices);
+        this.nodes = Collections.unmodifiableSet(new AbstractSet<>() {
+            @Override
+            public Iterator<Node> iterator() {
+                return ordered.iterator();
+            }
+
+            @Override
+            public int size() {
+                return ordered.size();
+            }
+
+            @Override
+            public boolean contains(final Object node) {
+                return vertices.contains(node);
+            }
+        });
     }
 
     private static Set<Node> identitySet() {
@@ -209,8 +232,9 @@ public final class Graph {
     /**
      * Enumerates all vertices: the tree, endpoints of edges, nodes with extra
      * properties, and structural descendants of detached vertices.
+     * Each snapshot retains its encounter order; grouped passes use declared pass order.
      *
-     * @return an immutable, unordered set of nodes matched by identity
+     * @return an immutable set of nodes matched by identity
      */
     public Set<Node> nodes() {
         return nodes;
@@ -346,10 +370,14 @@ public final class Graph {
          * @throws IllegalArgumentException if the root tree contains a cycle or repeated node
          */
         public Graph create() {
+            return create(Collections.emptyList());
+        }
+
+        Graph create(final List<Node> preferredOrder) {
             if (!valid()) {
                 throw new IllegalStateException("Graph requires a root node");
             }
-            return new Graph(root, edges, properties);
+            return new Graph(root, edges, properties, preferredOrder);
         }
     }
 

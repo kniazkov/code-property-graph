@@ -19,6 +19,7 @@ import com.kniazkov.json.JsonArray;
 import com.kniazkov.json.JsonObject;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -105,7 +106,11 @@ public final class GraphSerializer {
         // Relations are stored separately from the node tree.
         final JsonArray edges = json.createArray("edges");
         for (final Node source : graph.nodes()) {
-            for (final Edge edge : graph.edges(source)) {
+            final List<Edge> outgoing = graph.edges(source).stream()
+                .sorted(Comparator.comparingInt((Edge edge) -> idOf(edge.node()))
+                    .thenComparing(edge -> edge.relation().name()))
+                .toList();
+            for (final Edge edge : outgoing) {
                 final JsonObject item = edges.createObject();
                 item.addNumber("source", idOf(source));
                 item.addNumber("target", idOf(edge.node()));
@@ -117,7 +122,7 @@ public final class GraphSerializer {
         final JsonObject properties = json.createObject("properties");
         for (final Node node : graph.nodes()) {
             JsonObject item = null;
-            for (final Map.Entry<Property<?>, Object> entry : graph.properties(node).entrySet()) {
+            for (final Map.Entry<Property<?>, Object> entry : orderedProperties(graph.properties(node))) {
                 if (node.type().properties().contains(entry.getKey())) {
                     continue;
                 }
@@ -193,7 +198,7 @@ public final class GraphSerializer {
         }
 
         final JsonObject properties = object.createObject("properties");
-        for (final Map.Entry<Property<?>, Object> entry : node.properties().entrySet()) {
+        for (final Map.Entry<Property<?>, Object> entry : orderedProperties(node.properties())) {
             serializeProperty(properties, entry.getKey(), entry.getValue());
         }
 
@@ -208,6 +213,14 @@ public final class GraphSerializer {
             }
         }
         return object;
+    }
+
+    private static List<Map.Entry<Property<?>, Object>> orderedProperties(
+        final Map<Property<?>, Object> properties
+    ) {
+        return properties.entrySet().stream()
+            .sorted(Comparator.comparing(entry -> entry.getKey().name()))
+            .toList();
     }
 
     private static void serializeProperty(

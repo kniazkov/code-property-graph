@@ -105,7 +105,7 @@ and `INITIALIZES`) are not accepted as analysis edges.
 `graph.treeNodes()` enumerates only the root syntax tree; `graph.nodes()` also
 includes semantic edge endpoints and nodes carrying pass results, along with
 their structural descendants. Both sets are immutable and compare nodes by
-instance identity. Iteration order is not specified.
+instance identity. Full-graph iteration retains the snapshot encounter order.
 
 `graph.incoming(target, relation)` returns the immutable set of source nodes
 with that exact target instance and relation kind. The index is built for
@@ -128,3 +128,16 @@ Duplicate edges and repeated equal property values are idempotent.
 A different value for an existing property fails without replacing it.
 Call `create()` only after all writers finish. The resulting graph and its
 indexes do not change if the builder is edited later.
+
+## Publishing a group of analysis passes
+
+Use `GraphPassGroup.run(input, passes, executor)` for independent passes.
+Each pass reads the same immutable input and writes edges and properties
+through a write-only handle valid only during that pass. The group returns
+a new snapshot after all passes succeed; a failure leaves the input intact
+and permits a retry from the same graph.
+
+A successful non-empty group copies graph data twice: into the shared
+builder and into the published snapshot. Syntax nodes are reused. The JSON
+writer orders newly encountered detached vertices by pass list and then by
+each pass's write order; thread completion order never decides their IDs.
