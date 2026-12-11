@@ -119,3 +119,12 @@ those definitions by ID; repeated references share the same restored object.
 Different IDs keep same-named nodes separate. Unknown IDs and duplicate
 definitions are rejected, even when the duplicate text is identical.
 Semantic cycles are valid and do not create structural parent links.
+
+## Concurrent graph construction
+
+Set the root before launching analysis passes. Passes can add outgoing
+edges and graph properties concurrently, including to the same node.
+Duplicate edges and repeated equal property values are idempotent.
+A different value for an existing property fails without replacing it.
+Call `create()` only after all writers finish. The resulting graph and its
+indexes do not change if the builder is edited later.
