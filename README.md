@@ -214,3 +214,27 @@ directory as `current.json` and, optionally, `baseline.json`, and run
 `python3 .github/scripts/statement_coverage_summary.py <report-directory>`.
 Run the comparison regression tests with
 `python3 -m unittest discover -s .github/scripts`.
+
+## In-memory parser inputs
+
+Parser input preparation does not require a working directory, a compilation
+database, or an SDK. Use an unnamed string, a named string, or an existing
+resource in an in-memory store:
+
+```java
+import com.kniazkov.cpg.parser.SourceInputs;
+import com.kniazkov.cpg.parser.SourceProvider;
+import java.util.Map;
+
+var unnamed = SourceInputs.fromText("int x;");
+var named = SourceInputs.fromText("example.cpp", "int x;");
+var resources = SourceProvider.inMemory(Map.of("virtual/example.cpp", "int x;"));
+var source = SourceInputs.fromPath("virtual/example.cpp", resources).orElseThrow();
+var text = source.text();
+```
+
+An empty resource is a present source. A missing resource is an empty
+`Optional`, and a read failure is an `IOException`. Providers are shared by
+parallel reads and must be thread-safe; the in-memory provider snapshots its
+input map and matches paths exactly. The provider does not choose which paths
+to try for an include.
