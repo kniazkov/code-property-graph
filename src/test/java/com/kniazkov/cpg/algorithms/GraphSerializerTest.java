@@ -98,7 +98,7 @@ class GraphSerializerTest {
             json.element("properties").orElseThrow().objectValueOrThrow();
         final JsonObject extra = properties.element(String.valueOf(childId))
             .orElseThrow().objectValueOrThrow();
-        assertEquals("10", extra.element("line").orElseThrow().stringValueOrThrow());
+        assertEquals(10, extra.element("line").orElseThrow().intValueOrThrow());
 
         assertTrue(json.element("detached").isEmpty());
     }
@@ -131,7 +131,7 @@ class GraphSerializerTest {
         final JsonObject rightExtras = extras.element(Integer.toString(
             right.element("id").orElseThrow().intValueOrThrow())).orElseThrow().objectValueOrThrow();
         assertEquals("derived", rightExtras.element("name").orElseThrow().stringValueOrThrow());
-        assertEquals("false", rightExtras.element(flag.name()).orElseThrow().stringValueOrThrow());
+        assertFalse(rightExtras.element(flag.name()).orElseThrow().booleanValueOrThrow());
 
         final Graph restored = GraphDeserializer.deserialize(text).orElseThrow();
         final var restoredRoot = (Addition) restored.root();

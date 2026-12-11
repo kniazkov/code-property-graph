@@ -120,7 +120,7 @@ public final class GraphSerializer {
                 if (item == null) {
                     item = properties.createObject(String.valueOf(idOf(node)));
                 }
-                item.addString(entry.getKey().name(), entry.getValue().toString());
+                serializeProperty(item, entry.getKey(), entry.getValue());
             }
         }
 
@@ -207,9 +207,8 @@ public final class GraphSerializer {
         }
 
         final JsonObject properties = object.createObject("properties");
-        // Keep the existing string-valued wire format during the transition.
         for (final Map.Entry<Property<?>, Object> entry : node.properties().entrySet()) {
-            properties.addString(entry.getKey().name(), entry.getValue().toString());
+            serializeProperty(properties, entry.getKey(), entry.getValue());
         }
 
         final JsonObject children = object.createObject("children");
@@ -223,6 +222,18 @@ public final class GraphSerializer {
             }
         }
         return object;
+    }
+
+    private static void serializeProperty(
+        final JsonObject object, final Property<?> key, final Object value
+    ) {
+        switch (key.valueType().cast(value)) {
+            case String text -> object.addString(key.name(), text);
+            case Boolean flag -> object.addBoolean(key.name(), flag);
+            case Integer number -> object.addNumber(key.name(), number.longValue());
+            case Long number -> object.addNumber(key.name(), number.longValue());
+            default -> throw new IllegalArgumentException("unsupported property type: " + key.name());
+        }
     }
 
     private static void serializePosition(final JsonObject object, final Position position) {

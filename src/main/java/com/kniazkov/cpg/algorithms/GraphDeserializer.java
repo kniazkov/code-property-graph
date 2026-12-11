@@ -60,10 +60,29 @@ public final class GraphDeserializer {
     public static Optional<Graph> deserialize(final String json) {
         Objects.requireNonNull(json, "json");
         try {
-            final JsonObject object = Json.parse(json).objectValueOrThrow();
-            return Optional.of(new GraphDeserializer().build(object));
+            return Optional.of(deserializeOrThrow(json));
         } catch (final JsonException | RuntimeException exception) {
             return Optional.empty();
+        }
+    }
+
+    /**
+     * Deserializes a graph and reports invalid data to the caller.
+     *
+     * @param json the JSON text
+     * @return the decoded graph
+     * @throws JsonException if JSON parsing fails
+     * @throws IllegalArgumentException if graph data is invalid
+     */
+    public static Graph deserializeOrThrow(final String json) throws JsonException {
+        Objects.requireNonNull(json, "json");
+        try {
+            final JsonObject object = Json.parse(json).objectValueOrThrow();
+            return new GraphDeserializer().build(object);
+        } catch (final IllegalArgumentException exception) {
+            throw exception;
+        } catch (final RuntimeException exception) {
+            throw new IllegalArgumentException("invalid graph: " + exception.getMessage(), exception);
         }
     }
 
@@ -112,7 +131,7 @@ public final class GraphDeserializer {
                     final Property<?> key = PropertyRegistry.instance().byName(value.getKey())
                         .orElseThrow(() ->
                             new IllegalArgumentException("unknown graph property: " + value.getKey()));
-                    addGraphProperty(node, key, string(value.getValue()));
+                    addGraphProperty(node, key, value.getValue());
                 }
             }
         }
@@ -156,7 +175,7 @@ public final class GraphDeserializer {
                     .filter(property -> property.name().equals(entry.getKey()))
                     .findFirst().orElseThrow(() ->
                         new IllegalArgumentException("unknown property: " + entry.getKey()));
-                if (!setStringProperty(builder, key, string(entry.getValue()))) {
+                if (!setNodeProperty(builder, key, entry.getValue())) {
                     throw new IllegalArgumentException("rejected property: " + entry.getKey());
                 }
             }
@@ -192,33 +211,37 @@ public final class GraphDeserializer {
     }
 
     private <T> void addGraphProperty(
-        final Node node, final Property<T> key, final String value
+        final Node node, final Property<T> key, final JsonElement value
     ) {
-        graph.addProperty(node, key, readStringProperty(key, value));
+        graph.addProperty(node, key, readProperty(key, value));
     }
 
-    private static <T> boolean setStringProperty(
-        final Builder builder, final Property<T> key, final String value
+    private static <T> boolean setNodeProperty(
+        final Builder builder, final Property<T> key, final JsonElement value
     ) {
-        return builder.setProperty(key, readStringProperty(key, value));
+        return builder.setProperty(key, readProperty(key, value));
     }
 
-    // The existing JSON format still stores properties as strings.
-    private static <T> T readStringProperty(final Property<T> key, final String value) {
+    private static <T> T readProperty(final Property<T> key, final JsonElement value) {
         final Class<T> valueType = key.valueType();
-        if (valueType.equals(String.class)) {
-            return valueType.cast(value);
+        try {
+            if (valueType.equals(String.class)) {
+                return valueType.cast(value.stringValueOrThrow());
+            }
+            if (valueType.equals(Boolean.class)) {
+                return valueType.cast(value.booleanValueOrThrow());
+            }
+            if (valueType.equals(Integer.class)) {
+                return valueType.cast(value.intValueOrThrow());
+            }
+            if (valueType.equals(Long.class)) {
+                return valueType.cast(value.longValueOrThrow());
+            }
+        } catch (final RuntimeException exception) {
+            throw new IllegalArgumentException("invalid value for property '" + key.name()
+                + "': expected " + valueType.getSimpleName(), exception);
         }
-        if (valueType.equals(Integer.class)) {
-            return valueType.cast(Integer.valueOf(value));
-        }
-        if (valueType.equals(Long.class)) {
-            return valueType.cast(Long.valueOf(value));
-        }
-        if (valueType.equals(Boolean.class) && ("true".equals(value) || "false".equals(value))) {
-            return valueType.cast(Boolean.valueOf(value));
-        }
-        throw new IllegalArgumentException("unsupported property value: " + key.name());
+        throw new IllegalArgumentException("unsupported property type: " + key.name());
     }
 
     private static void setChildren(

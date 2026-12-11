@@ -135,7 +135,7 @@ class GraphFragmentJsonTest {
 
     @Test
     void readsOldNodesWithoutFragmentsButRejectsMalformedRanges() {
-        final String prefix = "{\"root\":{\"id\":0,\"type\":\"integer\",\"properties\":{\"value\":\"1\"}";
+        final String prefix = "{\"root\":{\"id\":0,\"type\":\"integer\",\"properties\":{\"value\":1}";
         final String begin = "\"begin\":{\"line\":1,\"column\":1,\"offset\":0}";
         final String end = "\"end\":{\"line\":1,\"column\":2,\"offset\":1}";
         assertTrue(restore(prefix + "}}").root().fragment().isEmpty());
