@@ -9,7 +9,10 @@ package com.kniazkov.cpg.algorithms;
 import com.kniazkov.cpg.graph.Edge;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.tree.ChildDescriptor;
+import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Position;
+import com.kniazkov.cpg.tree.Source;
 import com.kniazkov.json.Json;
 import com.kniazkov.json.JsonArray;
 import com.kniazkov.json.JsonObject;
@@ -31,6 +34,10 @@ import java.util.Set;
  *
  * <p>Nodes that are referenced by relations or properties but are not reachable
  * from the root are emitted in an additional {@code detached} array.</p>
+ *
+ * <p>Source fragments store coordinates, not source text. A fragment names
+ * its source only when introducing it or switching from its parent's context.
+ * An explicit empty name introduces an unnamed source.</p>
  */
 public final class GraphSerializer {
 
@@ -88,7 +95,7 @@ public final class GraphSerializer {
         }
 
         final JsonObject json = new JsonObject();
-        json.put("root", serializeNode(graph.root()));
+        json.put("root", serializeNode(graph.root(), null));
 
         // Relations are stored separately from the node tree.
         final JsonArray edges = json.createArray("edges");
@@ -116,7 +123,7 @@ public final class GraphSerializer {
         if (!detached.isEmpty()) {
             final JsonArray array = json.createArray("detached");
             for (final Node node : detached) {
-                array.addElement(serializeNode(node));
+                array.addElement(serializeNode(node, null));
             }
         }
 
@@ -173,12 +180,27 @@ public final class GraphSerializer {
      * Serializes a single node with its nested children.
      *
      * @param node the node to serialize
+     * @param inheritedSource the source inherited from ancestors, or null
      * @return the JSON object describing the node
      */
-    private JsonObject serializeNode(final Node node) {
+    private JsonObject serializeNode(final Node node, final Source inheritedSource) {
         final JsonObject object = new JsonObject();
         object.addNumber("id", idOf(node));
         object.addString("type", node.type().name());
+
+        final Fragment fragment = node.fragment().orElse(null);
+        final Source source;
+        if (fragment == null) {
+            source = inheritedSource;
+        } else {
+            source = fragment.source();
+            final JsonObject range = object.createObject("fragment");
+            if (source != inheritedSource) {
+                range.addString("source", source.name());
+            }
+            serializePosition(range.createObject("begin"), fragment.begin());
+            serializePosition(range.createObject("end"), fragment.end());
+        }
 
         final JsonObject properties = object.createObject("properties");
         for (final Map.Entry<String, String> entry : node.properties().entrySet()) {
@@ -191,10 +213,16 @@ public final class GraphSerializer {
             if (!list.isEmpty()) {
                 final JsonArray array = children.createArray(descriptor.tag());
                 for (final Node child : list) {
-                    array.addElement(serializeNode(child));
+                    array.addElement(serializeNode(child, source));
                 }
             }
         }
         return object;
+    }
+
+    private static void serializePosition(final JsonObject object, final Position position) {
+        object.addNumber("line", position.line());
+        object.addNumber("column", position.column());
+        object.addNumber("offset", position.offset());
     }
 }
