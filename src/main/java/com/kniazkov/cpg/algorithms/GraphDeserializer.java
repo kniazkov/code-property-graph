@@ -12,6 +12,7 @@ import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Builder;
 import com.kniazkov.cpg.tree.Cardinality;
 import com.kniazkov.cpg.tree.ChildDescriptor;
+import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.MetadataSource;
 import com.kniazkov.cpg.tree.Node;
@@ -116,7 +117,14 @@ public final class GraphDeserializer {
                 } catch (final IllegalArgumentException exception) {
                     throw new IllegalArgumentException("unknown relation: " + relationName);
                 }
-                graph.addEdge(requireNode(sourceId), requireNode(targetId), relation);
+                final Node source = requireNode(sourceId);
+                final Node target = requireNode(targetId);
+                // Old files duplicated the declaration's child role as a DECLARES edge.
+                if (relation == Relation.DECLARES && source instanceof Declaration declaration
+                    && declaration.declarators().stream().anyMatch(child -> child == target)) {
+                    continue;
+                }
+                graph.addEdge(source, target, relation);
             }
         }
 

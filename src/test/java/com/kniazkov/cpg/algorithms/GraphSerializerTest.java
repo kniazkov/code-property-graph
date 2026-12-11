@@ -53,9 +53,10 @@ class GraphSerializerTest {
     void serializesNestedTreeEdgesAndProperties() throws Exception {
         final Declarator declarator = declarator("x");
         final Declaration declaration = declaration(declarator);
+        final Variable usage = variable("x");
         final Graph graph = Graph.builder()
             .setRoot(declaration)
-            .addEdge(declaration, declarator, Relation.DECLARES)
+            .addEdge(usage, declarator, Relation.REFERS_TO)
             .addProperty(declarator, LINE_PROPERTY, 10)
             .create();
 
@@ -63,7 +64,6 @@ class GraphSerializerTest {
 
         final JsonObject root = json.element("root").orElseThrow().objectValueOrThrow();
         assertEquals("declaration", root.element("type").orElseThrow().stringValueOrThrow());
-        final int rootId = root.element("id").orElseThrow().intValueOrThrow();
         final JsonObject rootProperties =
             root.element("properties").orElseThrow().objectValueOrThrow();
         assertEquals(
@@ -87,10 +87,13 @@ class GraphSerializerTest {
         final JsonArray edges = json.element("edges").orElseThrow().arrayValueOrThrow();
         assertEquals(1, edges.size());
         final JsonObject edge = edges.get(0).objectValueOrThrow();
-        assertEquals(rootId, edge.element("source").orElseThrow().intValueOrThrow());
+        final JsonObject detachedUsage = json.element("detached").orElseThrow()
+            .arrayValueOrThrow().get(0).objectValueOrThrow();
+        final int usageId = detachedUsage.element("id").orElseThrow().intValueOrThrow();
+        assertEquals(usageId, edge.element("source").orElseThrow().intValueOrThrow());
         assertEquals(childId, edge.element("target").orElseThrow().intValueOrThrow());
         assertEquals(
-            "DECLARES",
+            "REFERS_TO",
             edge.element("relation").orElseThrow().stringValueOrThrow()
         );
 
@@ -100,7 +103,6 @@ class GraphSerializerTest {
             .orElseThrow().objectValueOrThrow();
         assertEquals(10, extra.element("line").orElseThrow().intValueOrThrow());
 
-        assertTrue(json.element("detached").isEmpty());
     }
 
     @Test
@@ -144,41 +146,25 @@ class GraphSerializerTest {
 
     @Test
     void serializesDetachedReferencedNodes() throws Exception {
-        final Declarator declarator = declarator("x");
-        final Declaration declaration = declaration(declarator);
+        final Declarator target = declarator("x");
         final Variable usage = variable("x");
         final Graph graph = Graph.builder()
-            .setRoot(declaration)
-            .addEdge(declaration, declarator, Relation.DECLARES)
-            .addEdge(usage, declarator, Relation.REFERS_TO)
+            .setRoot(usage)
+            .addEdge(usage, target, Relation.REFERS_TO)
             .create();
 
         final JsonObject json = parse(GraphSerializer.serialize(graph));
-
         final JsonArray detached = json.element("detached").orElseThrow().arrayValueOrThrow();
         assertEquals(1, detached.size());
-        final JsonObject detachedNode = detached.get(0).objectValueOrThrow();
-        assertEquals(
-            "variable",
-            detachedNode.element("type").orElseThrow().stringValueOrThrow()
-        );
-        final int usageId = detachedNode.element("id").orElseThrow().intValueOrThrow();
+        final JsonObject targetNode = detached.get(0).objectValueOrThrow();
+        assertEquals("declarator", targetNode.element("type").orElseThrow().stringValueOrThrow());
+        final int targetId = targetNode.element("id").orElseThrow().intValueOrThrow();
 
         final JsonArray edges = json.element("edges").orElseThrow().arrayValueOrThrow();
-        boolean found = false;
-        for (int index = 0; index < edges.size(); index++) {
-            final JsonObject edge = edges.get(index).objectValueOrThrow();
-            if ("REFERS_TO".equals(
-                edge.element("relation").orElseThrow().stringValueOrThrow()
-            )) {
-                assertEquals(
-                    usageId,
-                    edge.element("source").orElseThrow().intValueOrThrow()
-                );
-                found = true;
-            }
-        }
-        assertTrue(found);
+        assertEquals(1, edges.size());
+        final JsonObject edge = edges.get(0).objectValueOrThrow();
+        assertEquals("REFERS_TO", edge.element("relation").orElseThrow().stringValueOrThrow());
+        assertEquals(targetId, edge.element("target").orElseThrow().intValueOrThrow());
     }
 
     @Test

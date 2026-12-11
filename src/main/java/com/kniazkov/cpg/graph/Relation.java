@@ -7,50 +7,27 @@
 package com.kniazkov.cpg.graph;
 
 /**
- * The type of a relation (edge) between two nodes of the graph.
- *
- * <p>These are anticipated relation kinds; the set may grow as more language
- * constructs are supported.</p>
+ * A directed relation produced by analysis, separate from the syntax tree's child roles.
  */
 public enum Relation {
 
     /**
-     * A declaration declares one of its declarators.
+     * A scope declares an entity directly in that scope (for example, a declarator).
      */
     DECLARES,
 
     /**
-     * A variable usage refers to the declaration it resolves to.
+     * A name use refers to the declaration resolved by name lookup.
      */
     REFERS_TO,
 
     /**
-     * A declarator is initialized by an expression.
-     */
-    INITIALIZES,
-
-    /**
-     * A call refers to the declaration of the called function.
+     * A call site refers to the resolved callable declaration.
      */
     CALLS,
 
     /**
-     * A node has a type.
+     * A node refers to its computed type.
      */
-    HAS_TYPE,
-
-    /**
-     * A function or block has a body statement.
-     */
-    BODY,
-
-    /**
-     * A control statement has a condition expression.
-     */
-    CONDITION,
-
-    /**
-     * A return statement returns an expression.
-     */
-    RETURNS
+    HAS_TYPE
 }

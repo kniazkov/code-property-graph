@@ -60,13 +60,13 @@ class GraphTest {
 
         final Graph graph = Graph.builder()
             .setRoot(declaration)
-            .addEdge(declaration, declarator, Relation.DECLARES)
             .addEdge(usage, new Edge(declarator, Relation.REFERS_TO))
             .addProperty(usage, LINE_PROPERTY, 10)
             .create();
 
         assertSame(declaration, graph.root());
-        assertEquals(Set.of(new Edge(declarator, Relation.DECLARES)), graph.edges(declaration));
+        assertSame(declaration, graph.parent(declarator).orElseThrow());
+        assertTrue(graph.edges(declaration).isEmpty());
         assertEquals(Set.of(new Edge(declarator, Relation.REFERS_TO)), graph.edges(usage));
         assertEquals(Map.of(Variable.NAME_PROPERTY, "x", LINE_PROPERTY, 10),
             graph.properties(usage));
@@ -83,42 +83,44 @@ class GraphTest {
 
     @Test
     void nodesReturnsUnionOfKeys() {
-        final Declarator declarator = declarator("x");
-        final Declaration declaration = declaration(declarator);
+        final Declarator target = declarator("x");
         final Variable usage = variable("x");
         final Graph graph = Graph.builder()
-            .setRoot(declaration)
-            .addEdge(declaration, declarator, Relation.DECLARES)
-            .addProperty(usage, LINE_PROPERTY, 1)
+            .setRoot(usage)
+            .addEdge(usage, target, Relation.REFERS_TO)
+            .addProperty(target, LINE_PROPERTY, 1)
             .create();
-        assertEquals(Set.of(declaration, usage), graph.nodes());
+        assertEquals(Set.of(usage, target), graph.nodes());
     }
 
     @Test
-    void edgesAreDeduplicated() {
-        final Declarator declarator = declarator("x");
-        final Declaration declaration = declaration(declarator);
+    void edgesDeduplicateExactMatchesButKeepDistinctRelationKinds() {
+        final Variable source = variable("x");
+        final Declarator target = declarator("x");
+        // Use the same endpoints to verify that storage distinguishes relation kinds.
         final Graph graph = Graph.builder()
-            .setRoot(declaration)
-            .addEdge(declaration, declarator, Relation.DECLARES)
-            .addEdge(declaration, declarator, Relation.DECLARES)
+            .setRoot(source)
+            .addEdge(source, target, Relation.REFERS_TO)
+            .addEdge(source, target, Relation.HAS_TYPE)
+            .addEdge(source, target, Relation.REFERS_TO)
             .create();
-        assertEquals(1, graph.edges(declaration).size());
+        assertEquals(Set.of(new Edge(target, Relation.REFERS_TO),
+            new Edge(target, Relation.HAS_TYPE)), graph.edges(source));
     }
 
     @Test
     void viewsAreImmutable() {
-        final Declarator declarator = declarator("x");
-        final Declaration declaration = declaration(declarator);
+        final Declarator target = declarator("x");
+        final Variable usage = variable("x");
         final Graph graph = Graph.builder()
-            .setRoot(declaration)
-            .addEdge(declaration, declarator, Relation.DECLARES)
-            .addProperty(declaration, KIND_PROPERTY, "local")
+            .setRoot(usage)
+            .addEdge(usage, target, Relation.REFERS_TO)
+            .addProperty(usage, KIND_PROPERTY, "local")
             .create();
-        assertThrows(UnsupportedOperationException.class, () -> graph.edges(declaration).clear());
+        assertThrows(UnsupportedOperationException.class, () -> graph.edges(usage).clear());
         assertThrows(
             UnsupportedOperationException.class,
-            () -> graph.properties(declaration).put(KIND_PROPERTY, "b")
+            () -> graph.properties(usage).put(KIND_PROPERTY, "b")
         );
         assertThrows(UnsupportedOperationException.class, () -> graph.nodes().clear());
     }
@@ -135,9 +137,10 @@ class GraphTest {
         final Declarator declarator = declarator("x");
         final Declaration declaration = declaration(declarator);
         final Variable usage = variable("x");
+        final Variable anotherUsage = variable("x");
         final Graph original = Graph.builder()
             .setRoot(declaration)
-            .addEdge(declaration, declarator, Relation.DECLARES)
+            .addEdge(anotherUsage, declarator, Relation.REFERS_TO)
             .addProperty(usage, LINE_PROPERTY, 10)
             .create();
 
@@ -146,7 +149,7 @@ class GraphTest {
             .addProperty(declaration, KIND_PROPERTY, "local")
             .create();
 
-        assertEquals(original.edges(declaration), derived.edges(declaration));
+        assertEquals(original.edges(anotherUsage), derived.edges(anotherUsage));
         assertEquals(original.properties(usage), derived.properties(usage));
         assertEquals(1, derived.edges(usage).size());
         assertEquals(Optional.of("local"), derived.property(declaration, KIND_PROPERTY));
@@ -159,9 +162,7 @@ class GraphTest {
     void editingBuilderDoesNotAffectCreatedGraph() {
         final Declarator declarator = declarator("x");
         final Declaration declaration = declaration(declarator);
-        final Graph.Builder builder = Graph.builder()
-            .setRoot(declaration)
-            .addEdge(declaration, declarator, Relation.DECLARES);
+        final Graph.Builder builder = Graph.builder().setRoot(declaration);
         final Graph graph = builder.create();
         final Variable usage = variable("x");
         builder.addEdge(usage, declarator, Relation.REFERS_TO).addProperty(usage, FLAG_PROPERTY, false);
