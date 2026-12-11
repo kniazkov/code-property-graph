@@ -38,9 +38,7 @@ invalid, and explicit arrays are checked by the node's builder.
 Each node type declares its own property keys. A `Property<T>` identifies
 a property by name and Java value class. Use `node.property(key)` to read a
 typed value or `node.properties()` to enumerate an immutable snapshot. A
-missing value is distinct from zero or an empty string. The graph JSON still
-encodes own properties as strings during the transition; the reader restores
-their Java types using the node type's descriptors.
+missing value is distinct from zero or an empty string.
 
 ## Graph properties
 
@@ -54,6 +52,16 @@ throws without replacing the accepted value. Build the immutable snapshot
 after the passes finish.
 
 Writing a pass result registers its description in `PropertyRegistry`.
-Register the descriptions before loading JSON from another process. For
-now graph property values still travel as strings in a separate JSON
-section, and the registry restores their Java types.
+Register the descriptions before loading JSON from another process.
+
+## Property values in graph JSON
+
+Own properties are written with their node, and pass results are written
+in a separate section keyed by node ID. JSON strings, booleans and integers
+are written without converting them to other JSON types. The reader uses the
+node type or the property registry to distinguish Java `Integer` and `Long`
+and check the exact range. Quoted digits are not accepted as integers.
+
+`GraphDeserializer.deserializeOrThrow(json)` reports invalid property values
+with the property name. `deserialize(json)` still returns an empty result
+when the document is invalid.

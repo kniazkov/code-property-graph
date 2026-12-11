@@ -147,7 +147,7 @@ class GraphDeserializerTest {
 
     @Test
     void rejectsWrongListTypesAndUnknownTags() {
-        final String integer = "{\"id\":1,\"type\":\"integer\",\"properties\":{\"value\":\"1\"}}";
+        final String integer = "{\"id\":1,\"type\":\"integer\",\"properties\":{\"value\":1}}";
         final String root = "{\"root\":{\"id\":0,\"type\":\"declaration\","
             + "\"properties\":{\"type\":\"int\"},\"children\":{";
         for (final String children : List.of("\"declarator\":[" + integer + "]",
@@ -158,7 +158,7 @@ class GraphDeserializerTest {
 
     @Test
     void rejectsEmptyWrongTypeAndMultiElementRequiredChildSlots() {
-        final String integer = "{\"id\":1,\"type\":\"integer\",\"properties\":{\"value\":\"1\"}}";
+        final String integer = "{\"id\":1,\"type\":\"integer\",\"properties\":{\"value\":1}}";
         final String declarator = "{\"id\":2,\"type\":\"declarator\",\"properties\":{\"name\":\"x\"}}";
         final String root = "{\"root\":{\"id\":0,\"type\":\"addition\","
             + "\"children\":{\"left\":[" + integer + "],\"right\":[";
@@ -184,7 +184,7 @@ class GraphDeserializerTest {
         // An addition with only the left operand cannot be built.
         final String json = "{\"root\":{\"id\":0,\"type\":\"addition\","
             + "\"properties\":{},\"children\":{\"left\":[{\"id\":1,"
-            + "\"type\":\"integer\",\"properties\":{\"value\":\"1\"},"
+            + "\"type\":\"integer\",\"properties\":{\"value\":1},"
             + "\"children\":{}}]}}}";
         assertTrue(GraphDeserializer.deserialize(json).isEmpty());
     }
