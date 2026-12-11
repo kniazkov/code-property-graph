@@ -9,6 +9,8 @@ package com.kniazkov.cpg.algorithms;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Builder;
+import com.kniazkov.cpg.tree.Cardinality;
+import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.MetadataSource;
 import com.kniazkov.cpg.tree.Node;
@@ -151,18 +153,23 @@ public final class GraphDeserializer {
             }
         }
 
-        final Optional<JsonElement> childrenElement = object.element("children");
-        if (childrenElement.isPresent()) {
-            final JsonObject children = object(childrenElement.get());
-            for (final Map.Entry<String, JsonElement> entry : children.entrySet()) {
-                final JsonArray array = array(entry.getValue());
-                final List<Node> list = new ArrayList<>(array.size());
-                for (int index = 0; index < array.size(); index++) {
-                    list.add(deserializeNode(object(array.get(index)), source));
-                }
-                if (!builder.setChildren(entry.getKey(), list)) {
-                    throw new IllegalArgumentException("rejected children: " + entry.getKey());
-                }
+        final JsonObject children = object.element("children")
+            .map(GraphDeserializer::object).orElseGet(JsonObject::new);
+        for (final Map.Entry<String, JsonElement> entry : children.entrySet()) {
+            final JsonArray array = array(entry.getValue());
+            final List<Node> list = new ArrayList<>(array.size());
+            for (int index = 0; index < array.size(); index++) {
+                list.add(deserializeNode(object(array.get(index)), source));
+            }
+            setChildren(builder, entry.getKey(), list);
+        }
+
+        // The writer omits empty child arrays. Only a declared list gets an
+        // empty value here; singleton slots still follow the builder's rules.
+        for (final ChildDescriptor descriptor : type.children()) {
+            if (descriptor.cardinality() == Cardinality.LIST
+                && children.element(descriptor.tag()).isEmpty()) {
+                setChildren(builder, descriptor.tag(), List.of());
             }
         }
 
@@ -173,6 +180,14 @@ public final class GraphDeserializer {
         // Keep the first node for a given id; shared subtrees may repeat an id.
         nodes.putIfAbsent(id, node);
         return node;
+    }
+
+    private static void setChildren(
+        final Builder builder, final String tag, final List<Node> children
+    ) {
+        if (!builder.setChildren(tag, children)) {
+            throw new IllegalArgumentException("rejected children: " + tag);
+        }
     }
 
     private static Position deserializePosition(final JsonObject object) {
