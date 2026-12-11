@@ -194,3 +194,23 @@ not the proportion of passing test methods or compiled examples.
 No successful scenario means **Uncovered**. Some success with a failure,
 skip, abort, unrun test, or listed requirement means **Partial**. **Full**
 requires at least one successful scenario and no gaps.
+
+In GitHub Actions, **Analyzer statement coverage** runs separately from
+corpus structure validation and ordinary Java tests. Its job summary lists
+coverage totals, covered locators and gaps. The `statement-coverage` artifact
+contains the full current report, the baseline report and change list when
+available, and an unabridged Markdown summary. If a statement scenario fails,
+the workflow stays red and still publishes the report. If failure happens
+before a report can be generated, the summary points to the test logs.
+
+A pull request compares against its base revision. A push compares against
+its previous tip, or the first parent on the initial push of a branch.
+The workflow explicitly identifies revisions that predate reporting. Deltas
+use the corpus and locator together and distinguish added or lost checks
+from changed coverage states and changes to the published inventory.
+
+To render the same summary locally, put copies of the Maven report in a
+directory as `current.json` and, optionally, `baseline.json`, and run
+`python3 .github/scripts/statement_coverage_summary.py <report-directory>`.
+Run the comparison regression tests with
+`python3 -m unittest discover -s .github/scripts`.
