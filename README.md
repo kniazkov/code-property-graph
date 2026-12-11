@@ -238,3 +238,28 @@ An empty resource is a present source. A missing resource is an empty
 parallel reads and must be thread-safe; the in-memory provider snapshots its
 input map and matches paths exactly. The provider does not choose which paths
 to try for an include.
+
+## Parser configuration
+
+Select the language when creating a builder. The default requests all
+analysis results available for that language. Select only the categories you
+need, or use syntax-only mode to request no analysis passes.
+
+```java
+import static com.kniazkov.cpg.analysis.AnalysisResult.CALLS;
+import static com.kniazkov.cpg.analysis.AnalysisResult.HAS_TYPE;
+
+import com.kniazkov.cpg.parser.Language;
+import com.kniazkov.cpg.parser.ParserConfiguration;
+
+var defaults = ParserConfiguration.builder(Language.CPP03).build();
+var selective = ParserConfiguration.builder(Language.CPP03)
+    .maxWorkers(2).analysis(CALLS, HAS_TYPE).build();
+var syntax = ParserConfiguration.builder(Language.CPP03).syntaxOnly().build();
+```
+
+The worker limit defaults to the processor count. Diagnostics default to
+`DiagnosticLevel.INFO` (all levels), and the default provider resolves no
+external paths. A diagnostic threshold does not change analysis selection.
+The last mode setter wins; `fullAnalysis()` restores the default mode.
+Built configurations are immutable and unaffected by later builder edits.
