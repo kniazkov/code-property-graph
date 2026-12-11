@@ -27,11 +27,14 @@ import com.kniazkov.json.JsonElement;
 import com.kniazkov.json.JsonException;
 import com.kniazkov.json.JsonObject;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Deserializes a {@link Graph} from JSON produced by {@link GraphSerializer}.
@@ -47,6 +50,7 @@ import java.util.Optional;
 public final class GraphDeserializer {
 
     private final Map<Integer, Node> nodes = new HashMap<>();
+    private final Set<Node> instances = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Graph.Builder graph = Graph.builder();
 
     private GraphDeserializer() {
@@ -152,6 +156,11 @@ public final class GraphDeserializer {
 
     private Node deserializeNode(final JsonObject object, final Source inheritedSource) {
         final int id = integer(object.element("id").orElseThrow());
+        if (nodes.containsKey(id)) {
+            throw new IllegalArgumentException("duplicate node definition for id: " + id);
+        }
+        // Reserve the id before descending, so a child cannot reuse an ancestor's id.
+        nodes.put(id, null);
         final String typeName = string(object.element("type").orElseThrow());
         final Type type = TypeFactory.instance().byName(typeName)
             .orElseThrow(() -> new IllegalArgumentException("unknown type: " + typeName));
@@ -213,8 +222,10 @@ public final class GraphDeserializer {
             throw new IllegalStateException("incomplete node: " + typeName);
         }
         final Node node = builder.create();
-        // Keep the first node for a given id; shared subtrees may repeat an id.
-        nodes.putIfAbsent(id, node);
+        if (!instances.add(node)) {
+            throw new IllegalArgumentException("builder reused a node instance for id: " + id);
+        }
+        nodes.put(id, node);
         return node;
     }
 
