@@ -145,3 +145,15 @@ A successful non-empty group copies graph data twice: into the shared
 builder and into the published snapshot. Syntax nodes are reused. The JSON
 writer orders newly encountered detached vertices by pass list and then by
 each pass's write order; thread completion order never decides their IDs.
+
+## Editing a syntax tree with analysis results
+
+Use `analysis.GraphTreeReplacer.replace(graph, replacements)` to change the
+syntax tree, not `edit().setRoot(...)`, which copies the existing graph data.
+An unchanged root returns the same graph. A changed root preserves shared
+syntax nodes and their own properties and fragments, rebuilds the parent
+index, and starts with no derived edges, properties or diagnostic markers.
+Detached analysis vertices are not carried over. This conservative policy
+also invalidates results on reused nodes: their dependencies may have changed.
+Rerun the needed passes on the new snapshot. An invalid replacement publishes
+nothing and leaves the input untouched.
