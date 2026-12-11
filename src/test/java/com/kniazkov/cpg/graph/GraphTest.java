@@ -12,15 +12,30 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.kniazkov.cpg.tree.Addition;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
+import com.kniazkov.cpg.tree.Fragment;
+import com.kniazkov.cpg.tree.IntegerLiteral;
+import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Property;
+import com.kniazkov.cpg.tree.Type;
 import com.kniazkov.cpg.tree.Variable;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 class GraphTest {
+
+    private static final Property<Integer> LINE_PROPERTY = new Property<>("line", Integer.class);
+    private static final Property<String> KIND_PROPERTY = new Property<>("kind", String.class);
+    private static final Property<Boolean> FLAG_PROPERTY = new Property<>("test.flag", Boolean.class);
 
     private static Declarator declarator(final String name) {
         return (Declarator) new Declarator.DeclaratorBuilder().setName(name).create();
@@ -47,21 +62,23 @@ class GraphTest {
             .setRoot(declaration)
             .addEdge(declaration, declarator, Relation.DECLARES)
             .addEdge(usage, new Edge(declarator, Relation.REFERS_TO))
-            .addProperty(usage, "line", "10")
+            .addProperty(usage, LINE_PROPERTY, 10)
             .create();
 
         assertSame(declaration, graph.root());
         assertEquals(Set.of(new Edge(declarator, Relation.DECLARES)), graph.edges(declaration));
         assertEquals(Set.of(new Edge(declarator, Relation.REFERS_TO)), graph.edges(usage));
-        assertEquals(Map.of("line", "10"), graph.properties(usage));
+        assertEquals(Map.of(Variable.NAME_PROPERTY, "x", LINE_PROPERTY, 10),
+            graph.properties(usage));
     }
 
     @Test
-    void unknownNodesHaveEmptyViews() {
+    void queriesWithNoGraphDataStillReturnOwnProperties() {
         final Declaration root = declaration(declarator("x"));
         final Graph graph = Graph.builder().setRoot(root).create();
         assertTrue(graph.edges(root).isEmpty());
-        assertTrue(graph.properties(root).isEmpty());
+        assertEquals(Map.of(Declaration.TYPE_NAME_PROPERTY, "int"), graph.properties(root));
+        assertTrue(graph.property(root, LINE_PROPERTY).isEmpty());
     }
 
     @Test
@@ -72,7 +89,7 @@ class GraphTest {
         final Graph graph = Graph.builder()
             .setRoot(declaration)
             .addEdge(declaration, declarator, Relation.DECLARES)
-            .addProperty(usage, "line", "1")
+            .addProperty(usage, LINE_PROPERTY, 1)
             .create();
         assertEquals(Set.of(declaration, usage), graph.nodes());
     }
@@ -96,12 +113,12 @@ class GraphTest {
         final Graph graph = Graph.builder()
             .setRoot(declaration)
             .addEdge(declaration, declarator, Relation.DECLARES)
-            .addProperty(declaration, "kind", "local")
+            .addProperty(declaration, KIND_PROPERTY, "local")
             .create();
         assertThrows(UnsupportedOperationException.class, () -> graph.edges(declaration).clear());
         assertThrows(
             UnsupportedOperationException.class,
-            () -> graph.properties(declaration).put("a", "b")
+            () -> graph.properties(declaration).put(KIND_PROPERTY, "b")
         );
         assertThrows(UnsupportedOperationException.class, () -> graph.nodes().clear());
     }
@@ -121,21 +138,21 @@ class GraphTest {
         final Graph original = Graph.builder()
             .setRoot(declaration)
             .addEdge(declaration, declarator, Relation.DECLARES)
-            .addProperty(usage, "line", "10")
+            .addProperty(usage, LINE_PROPERTY, 10)
             .create();
 
         final Graph derived = original.edit()
             .addEdge(usage, declarator, Relation.REFERS_TO)
-            .addProperty(declaration, "kind", "local")
+            .addProperty(declaration, KIND_PROPERTY, "local")
             .create();
 
         assertEquals(original.edges(declaration), derived.edges(declaration));
         assertEquals(original.properties(usage), derived.properties(usage));
         assertEquals(1, derived.edges(usage).size());
-        assertEquals("local", derived.properties(declaration).get("kind"));
+        assertEquals(Optional.of("local"), derived.property(declaration, KIND_PROPERTY));
         // The original graph must not be affected.
         assertTrue(original.edges(usage).isEmpty());
-        assertTrue(original.properties(declaration).isEmpty());
+        assertTrue(original.property(declaration, KIND_PROPERTY).isEmpty());
     }
 
     @Test
@@ -147,7 +164,124 @@ class GraphTest {
             .addEdge(declaration, declarator, Relation.DECLARES);
         final Graph graph = builder.create();
         final Variable usage = variable("x");
-        builder.addEdge(usage, declarator, Relation.REFERS_TO);
+        builder.addEdge(usage, declarator, Relation.REFERS_TO).addProperty(usage, FLAG_PROPERTY, false);
         assertTrue(graph.edges(usage).isEmpty());
+        assertTrue(graph.property(usage, FLAG_PROPERTY).isEmpty());
+        assertEquals(Optional.of(false), builder.create().property(usage, FLAG_PROPERTY));
+    }
+
+    @Test
+    void oneKeyCanBeOwnOrDerivedDependingOnTheNodeType() {
+        final var own = variable("");
+        final var derived = new IntegerLiteral(null, 0);
+        final var root = new Addition(null, own, derived);
+        final Graph graph = Graph.builder().setRoot(root)
+            .addProperty(derived, Variable.NAME_PROPERTY, "computed")
+            .addProperty(derived, FLAG_PROPERTY, false)
+            .create();
+
+        assertEquals(Optional.of(""), graph.property(own, Variable.NAME_PROPERTY));
+        assertEquals(Optional.of("computed"), graph.property(derived, Variable.NAME_PROPERTY));
+        assertEquals(Optional.of(0), graph.property(derived, IntegerLiteral.VALUE_PROPERTY));
+        assertEquals(Optional.of(false), graph.property(derived, FLAG_PROPERTY));
+        assertTrue(graph.property(own, FLAG_PROPERTY).isEmpty());
+        assertEquals(Map.of(IntegerLiteral.VALUE_PROPERTY, 0,
+            Variable.NAME_PROPERTY, "computed", FLAG_PROPERTY, false), graph.properties(derived));
+    }
+
+    @Test
+    void rejectsAnOwnKeyEvenWhenItsValueIsMissing() {
+        final Node node = new Node() {
+            @Override
+            public Type type() {
+                return Variable.TYPE;
+            }
+
+            @Override
+            public Optional<Fragment> fragment() {
+                return Optional.empty();
+            }
+
+            @Override
+            public Map<Property<?>, Object> properties() {
+                return Map.of();
+            }
+
+            @Override
+            public List<Node> children(final String tag) {
+                return List.of();
+            }
+        };
+        final Graph.Builder builder = Graph.builder().setRoot(node);
+        assertTrue(node.property(Variable.NAME_PROPERTY).isEmpty());
+        assertThrows(IllegalArgumentException.class,
+            () -> builder.addProperty(node, Variable.NAME_PROPERTY, "computed"));
+        assertTrue(builder.create().properties(node).isEmpty());
+    }
+
+    @Test
+    void rejectsMutableValuesBeforePublication() {
+        final var root = variable("x");
+        final var mutable = new ArrayList<String>();
+        final var key = new Property<>("test.mutable", Object.class);
+        final Graph.Builder builder = Graph.builder().setRoot(root);
+        assertThrows(IllegalArgumentException.class, () -> builder.addProperty(root, key, mutable));
+        assertTrue(builder.create().property(root, key).isEmpty());
+    }
+
+    @Test
+    void disallowsConflictingValuesWithoutReplacingTheWinner() {
+        final var root = variable("x");
+        final Graph.Builder builder = Graph.builder().setRoot(root);
+        builder.addProperty(root, FLAG_PROPERTY, false);
+        builder.addProperty(root, FLAG_PROPERTY, false);
+        assertThrows(IllegalStateException.class, () -> builder.addProperty(root, FLAG_PROPERTY, true));
+
+        final Graph original = builder.create();
+        final Graph.Builder editing = original.edit();
+        assertThrows(IllegalStateException.class, () -> editing.addProperty(root, FLAG_PROPERTY, true));
+        editing.addProperty(root, LINE_PROPERTY, 20);
+        assertEquals(Optional.of(false), original.property(root, FLAG_PROPERTY));
+        assertTrue(original.property(root, LINE_PROPERTY).isEmpty());
+        assertEquals(Optional.of(20), editing.create().property(root, LINE_PROPERTY));
+    }
+
+    @Test
+    void concurrentWritesAreIdempotentOrConflictAtomically() throws Exception {
+        assertConcurrentWriters(1, 1);
+        assertConcurrentWriters(1, 2);
+        assertConcurrentWriters(2, 1);
+    }
+
+    private static void assertConcurrentWriters(final int first, final int second) throws Exception {
+        final var root = variable("x");
+        final Graph.Builder builder = Graph.builder().setRoot(root);
+        final var start = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            final var a = pool.submit(() -> tryWrite(builder, root, start, first));
+            final var b = pool.submit(() -> tryWrite(builder, root, start, second));
+            final boolean firstWon = a.get(5, TimeUnit.SECONDS);
+            final boolean secondWon = b.get(5, TimeUnit.SECONDS);
+            if (first == second) {
+                assertTrue(firstWon && secondWon);
+            } else {
+                assertTrue(firstWon != secondWon);
+            }
+            assertEquals(Optional.of(firstWon ? first : second), builder.create()
+                .property(root, LINE_PROPERTY));
+        }
+    }
+
+    private static boolean tryWrite(
+        final Graph.Builder builder, final Node node, final CyclicBarrier start, final int value
+    ) throws Exception {
+        start.await(5, TimeUnit.SECONDS);
+        try {
+            builder.addProperty(node, LINE_PROPERTY, value);
+            return true;
+        } catch (final IllegalStateException conflict) {
+            assertTrue(conflict.getMessage().contains(LINE_PROPERTY.name()));
+            return false;
+        }
     }
 }

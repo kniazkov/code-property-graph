@@ -7,6 +7,7 @@
 package com.kniazkov.cpg.algorithms;
 
 import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.PropertyRegistry;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Builder;
 import com.kniazkov.cpg.tree.Cardinality;
@@ -108,7 +109,10 @@ public final class GraphDeserializer {
                 final Node node = requireNode(id);
                 final JsonObject values = object(entry.getValue());
                 for (final Map.Entry<String, JsonElement> value : values.entrySet()) {
-                    graph.addProperty(node, value.getKey(), string(value.getValue()));
+                    final Property<?> key = PropertyRegistry.instance().byName(value.getKey())
+                        .orElseThrow(() ->
+                            new IllegalArgumentException("unknown graph property: " + value.getKey()));
+                    addGraphProperty(node, key, string(value.getValue()));
                 }
             }
         }
@@ -187,18 +191,34 @@ public final class GraphDeserializer {
         return node;
     }
 
-    // The existing JSON format still stores own properties as strings.
+    private <T> void addGraphProperty(
+        final Node node, final Property<T> key, final String value
+    ) {
+        graph.addProperty(node, key, readStringProperty(key, value));
+    }
+
     private static <T> boolean setStringProperty(
         final Builder builder, final Property<T> key, final String value
     ) {
+        return builder.setProperty(key, readStringProperty(key, value));
+    }
+
+    // The existing JSON format still stores properties as strings.
+    private static <T> T readStringProperty(final Property<T> key, final String value) {
         final Class<T> valueType = key.valueType();
         if (valueType.equals(String.class)) {
-            return builder.setProperty(key, valueType.cast(value));
+            return valueType.cast(value);
         }
         if (valueType.equals(Integer.class)) {
-            return builder.setProperty(key, valueType.cast(Integer.valueOf(value)));
+            return valueType.cast(Integer.valueOf(value));
         }
-        return false;
+        if (valueType.equals(Long.class)) {
+            return valueType.cast(Long.valueOf(value));
+        }
+        if (valueType.equals(Boolean.class) && ("true".equals(value) || "false".equals(value))) {
+            return valueType.cast(Boolean.valueOf(value));
+        }
+        throw new IllegalArgumentException("unsupported property value: " + key.name());
     }
 
     private static void setChildren(

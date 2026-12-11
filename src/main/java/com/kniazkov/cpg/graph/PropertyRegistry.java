@@ -1,0 +1,60 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.graph;
+
+import com.kniazkov.cpg.tree.Property;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+
+/**
+ * Thread-safe registry of the descriptions of properties written by graph passes.
+ * Own properties are described separately by their node types.
+ */
+public final class PropertyRegistry {
+
+    private static final PropertyRegistry INSTANCE = new PropertyRegistry();
+
+    private final ConcurrentMap<String, Property<?>> keys = new ConcurrentHashMap<>();
+
+    private PropertyRegistry() {
+    }
+
+    /**
+     * Returns the shared registry used by graph builders and the JSON reader.
+     *
+     * @return the shared registry
+     */
+    public static PropertyRegistry instance() {
+        return INSTANCE;
+    }
+
+    /**
+     * Registers a key. An identical description can be registered again.
+     *
+     * @param key the property key
+     * @throws IllegalStateException if the name already has a different description
+     */
+    public void register(final Property<?> key) {
+        Objects.requireNonNull(key, "key");
+        final Property<?> previous = keys.putIfAbsent(key.name(), key);
+        if (previous != null && !previous.equals(key)) {
+            throw new IllegalStateException("conflicting descriptions for property: " + key.name());
+        }
+    }
+
+    /**
+     * Finds a key by its full name.
+     *
+     * @param name the full property name
+     * @return the registered key, or empty
+     */
+    public Optional<Property<?>> byName(final String name) {
+        return Optional.ofNullable(keys.get(Objects.requireNonNull(name, "name")));
+    }
+}

@@ -7,11 +7,15 @@
 package com.kniazkov.cpg.graph;
 
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Property;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.Set;
 
 /**
@@ -29,13 +33,13 @@ public final class Graph {
 
     private final Node root;
     private final Map<Node, Set<Edge>> edges;
-    private final Map<Node, Map<String, String>> properties;
+    private final Map<Node, Map<Property<?>, Object>> properties;
     private final Set<Node> nodes;
 
     private Graph(
         final Node root,
         final Map<Node, Set<Edge>> edges,
-        final Map<Node, Map<String, String>> properties
+        final Map<Node, ? extends Map<Property<?>, Object>> properties
     ) {
         this.root = Objects.requireNonNull(root, "root");
 
@@ -50,8 +54,8 @@ public final class Graph {
         this.edges = Collections.unmodifiableMap(edgeCopy);
 
         // Defensive copy: each property map becomes immutable.
-        final Map<Node, Map<String, String>> propertyCopy = new LinkedHashMap<>();
-        for (final Map.Entry<Node, Map<String, String>> entry : properties.entrySet()) {
+        final Map<Node, Map<Property<?>, Object>> propertyCopy = new LinkedHashMap<>();
+        for (final var entry : properties.entrySet()) {
             propertyCopy.put(
                 Objects.requireNonNull(entry.getKey(), "node"),
                 Collections.unmodifiableMap(new LinkedHashMap<>(entry.getValue()))
@@ -95,14 +99,41 @@ public final class Graph {
     }
 
     /**
-     * Returns the extra properties attached to a node.
+     * Reads an own property first, falling back to pass results.
      *
      * @param node the node
-     * @return an immutable map of properties, possibly empty
+     * @param key the property key
+     * @param <T> the value type
+     * @return the typed value, or empty if absent
      */
-    public Map<String, String> properties(final Node node) {
-        final Map<String, String> result = properties.get(node);
-        return result == null ? Collections.emptyMap() : result;
+    public <T> Optional<T> property(final Node node, final Property<T> key) {
+        Objects.requireNonNull(node, "node");
+        Objects.requireNonNull(key, "key");
+        return node.property(key).or(() -> {
+            final Map<Property<?>, Object> extra = properties.get(node);
+            return extra == null ? Optional.empty()
+                : Optional.ofNullable(key.valueType().cast(extra.get(key)));
+        });
+    }
+
+    /**
+     * Returns the union of a node's own properties and pass results.
+     *
+     * @param node the node
+     * @return an immutable map, possibly empty
+     */
+    public Map<Property<?>, Object> properties(final Node node) {
+        final Map<Property<?>, Object> own = node.properties();
+        final Map<Property<?>, Object> extra = properties.get(node);
+        if (extra == null) {
+            return own;
+        }
+        if (own.isEmpty()) {
+            return extra;
+        }
+        final Map<Property<?>, Object> union = new LinkedHashMap<>(extra);
+        union.putAll(own);
+        return Collections.unmodifiableMap(union);
     }
 
     /**
@@ -128,8 +159,8 @@ public final class Graph {
         for (final Map.Entry<Node, Set<Edge>> entry : edges.entrySet()) {
             builder.edges.put(entry.getKey(), new LinkedHashSet<>(entry.getValue()));
         }
-        for (final Map.Entry<Node, Map<String, String>> entry : properties.entrySet()) {
-            builder.properties.put(entry.getKey(), new LinkedHashMap<>(entry.getValue()));
+        for (final var entry : properties.entrySet()) {
+            builder.properties.put(entry.getKey(), new ConcurrentHashMap<>(entry.getValue()));
         }
         return builder;
     }
@@ -141,7 +172,8 @@ public final class Graph {
 
         private Node root;
         private final Map<Node, Set<Edge>> edges = new LinkedHashMap<>();
-        private final Map<Node, Map<String, String>> properties = new LinkedHashMap<>();
+        private final ConcurrentMap<Node, ConcurrentMap<Property<?>, Object>> properties =
+            new ConcurrentHashMap<>();
 
         private Builder() {
         }
@@ -184,18 +216,38 @@ public final class Graph {
         }
 
         /**
-         * Attaches an extra property to a node.
+         * Attaches a pass result to a node. Results can be written concurrently.
+         * Repeating an equal value is allowed; a different value never replaces it.
+         * Values must be immutable scalars: String, Boolean, Integer or Long.
          *
-         * @param node  the node
-         * @param name  the property name
-         * @param value the property value
+         * @param node the node
+         * @param key the property key
+         * @param value the non-null property value
+         * @param <T> the value type
          * @return this builder
+         * @throws IllegalArgumentException if the key is owned by the node type or
+         *         the value has the wrong type or is not a supported immutable scalar
+         * @throws IllegalStateException if the name or value conflicts with an existing entry
          */
-        public Builder addProperty(final Node node, final String name, final String value) {
+        public <T> Builder addProperty(final Node node, final Property<T> key, final T value) {
             Objects.requireNonNull(node, "node");
-            Objects.requireNonNull(name, "name");
+            Objects.requireNonNull(key, "key");
             Objects.requireNonNull(value, "value");
-            properties.computeIfAbsent(node, key -> new LinkedHashMap<>()).put(name, value);
+            if (node.type().properties().stream().anyMatch(own -> own.name().equals(key.name()))) {
+                throw new IllegalArgumentException("property belongs to the node type: " + key.name());
+            }
+            if (!key.valueType().equals(value.getClass())
+                || !(value instanceof String || value instanceof Boolean
+                    || value instanceof Integer || value instanceof Long)) {
+                throw new IllegalArgumentException("unsupported property value: " + key.name());
+            }
+            PropertyRegistry.instance().register(key);
+            final Object previous = properties
+                .computeIfAbsent(node, ignored -> new ConcurrentHashMap<>())
+                .putIfAbsent(key, value);
+            if (previous != null && !previous.equals(value)) {
+                throw new IllegalStateException("conflicting values for property: " + key.name());
+            }
             return this;
         }
 
@@ -209,7 +261,7 @@ public final class Graph {
         }
 
         /**
-         * Creates an immutable graph.
+         * Creates an immutable graph after the passes have finished writing their results.
          *
          * @return the graph
          * @throws IllegalStateException if the builder is not in a valid state
