@@ -37,8 +37,8 @@ class IntegerLiteralTest {
     @Test
     void propertiesContainValue() {
         final IntegerLiteral literal = new IntegerLiteral(null, 7);
-        assertEquals(7, literal.properties().get(IntegerLiteral.VALUE));
-        assertEquals(7, literal.property(IntegerLiteral.VALUE).orElseThrow());
+        assertEquals(7, literal.properties().get(IntegerLiteral.VALUE_PROPERTY));
+        assertEquals(7, literal.property(IntegerLiteral.VALUE_PROPERTY).orElseThrow());
     }
 
     @Test
@@ -52,7 +52,7 @@ class IntegerLiteralTest {
     void setPropertyParsesValue() {
         final IntegerLiteral.IntegerLiteralBuilder builder =
             new IntegerLiteral.IntegerLiteralBuilder();
-        assertTrue(builder.setProperty(IntegerLiteral.VALUE, 15));
+        assertTrue(builder.setProperty(IntegerLiteral.VALUE_PROPERTY, 15));
         assertTrue(builder.valid());
         assertEquals(15, ((IntegerLiteral) builder.create()).value());
     }

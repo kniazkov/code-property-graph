@@ -39,22 +39,22 @@ class TypedPropertyTest {
     void zeroAndEmptyStringArePresentWhileAnIncompatibleKeyIsAbsent() {
         final var literal = new IntegerLiteral(null, 0);
         final var wrongType = new Property<>("value", String.class);
-        assertEquals(Set.of(IntegerLiteral.VALUE), literal.type().properties());
-        assertEquals(Optional.of(literal.value()), literal.property(IntegerLiteral.VALUE));
+        assertEquals(Set.of(IntegerLiteral.VALUE_PROPERTY), literal.type().properties());
+        assertEquals(Optional.of(literal.value()), literal.property(IntegerLiteral.VALUE_PROPERTY));
         assertEquals(Optional.of(0), literal.property(new Property<>("value", Integer.class)));
-        assertEquals(Map.of(IntegerLiteral.VALUE, 0), literal.properties());
+        assertEquals(Map.of(IntegerLiteral.VALUE_PROPERTY, 0), literal.properties());
         assertTrue(literal.property(wrongType).isEmpty());
-        assertTrue(literal.property(Declarator.NAME).isEmpty());
+        assertTrue(literal.property(Declarator.NAME_PROPERTY).isEmpty());
         assertThrows(UnsupportedOperationException.class,
-            () -> literal.properties().put(IntegerLiteral.VALUE, 5));
+            () -> literal.properties().put(IntegerLiteral.VALUE_PROPERTY, 5));
         assertThrows(UnsupportedOperationException.class,
             () -> literal.type().properties().clear());
 
         final Builder builder = Variable.TYPE.builder();
-        assertSame(Declarator.NAME, Variable.NAME);
-        assertFalse(builder.setProperty(Variable.NAME, null));
-        assertTrue(builder.setProperty(Variable.NAME, ""));
-        assertEquals(Optional.of(""), builder.create().property(Declarator.NAME));
+        assertSame(Declarator.NAME_PROPERTY, Variable.NAME_PROPERTY);
+        assertFalse(builder.setProperty(Variable.NAME_PROPERTY, null));
+        assertTrue(builder.setProperty(Variable.NAME_PROPERTY, ""));
+        assertEquals(Optional.of(""), builder.create().property(Declarator.NAME_PROPERTY));
     }
 
     @Test
@@ -67,8 +67,8 @@ class TypedPropertyTest {
 
         assertSame(newChild, rebuilt.child());
         assertSame(oldChild, original.child());
-        assertEquals(Optional.of(0), rebuilt.property(CountedNode.COUNT));
-        assertInstanceOf(Integer.class, rebuilt.properties().get(CountedNode.COUNT));
+        assertEquals(Optional.of(0), rebuilt.property(CountedNode.COUNT_PROPERTY));
+        assertInstanceOf(Integer.class, rebuilt.properties().get(CountedNode.COUNT_PROPERTY));
     }
 
     @Test
@@ -80,7 +80,7 @@ class TypedPropertyTest {
         final var properties = root.element("properties").orElseThrow().objectValueOrThrow();
         assertEquals("0", properties.element("value").orElseThrow().stringValueOrThrow());
         final var restored = GraphDeserializer.deserialize(json).orElseThrow().root();
-        assertEquals(Optional.of(0), restored.property(IntegerLiteral.VALUE));
+        assertEquals(Optional.of(0), restored.property(IntegerLiteral.VALUE_PROPERTY));
         assertTrue(GraphDeserializer.deserialize(json.replace("\"0\"", "\"not an integer\""))
             .isEmpty());
         assertTrue(GraphDeserializer.deserialize(json.replace("\"0\"", "\"2147483648\""))
@@ -89,12 +89,12 @@ class TypedPropertyTest {
         final var emptyName = Graph.builder().setRoot(new Variable(null, "")).create();
         final var restoredName = GraphDeserializer.deserialize(GraphSerializer.serialize(emptyName))
             .orElseThrow().root();
-        assertEquals(Optional.of(""), restoredName.property(Variable.NAME));
+        assertEquals(Optional.of(""), restoredName.property(Variable.NAME_PROPERTY));
     }
 
     private record CountedNode(int count, Node child) implements Node {
 
-        private static final Property<Integer> COUNT = new Property<>("test.count", Integer.class);
+        private static final Property<Integer> COUNT_PROPERTY = new Property<>("test.count", Integer.class);
         private static final Type TYPE = new CountedType();
 
         @Override
@@ -109,7 +109,7 @@ class TypedPropertyTest {
 
         @Override
         public Map<Property<?>, Object> properties() {
-            return Map.of(COUNT, count);
+            return Map.of(COUNT_PROPERTY, count);
         }
 
         @Override
@@ -136,7 +136,7 @@ class TypedPropertyTest {
 
             @Override
             public Set<Property<?>> properties() {
-                return Set.of(COUNT);
+                return Set.of(COUNT_PROPERTY);
             }
 
             @Override
@@ -157,7 +157,7 @@ class TypedPropertyTest {
 
             @Override
             public <T> boolean setProperty(final Property<T> key, final T value) {
-                if (!COUNT.equals(key) || !(value instanceof Integer number)) {
+                if (!COUNT_PROPERTY.equals(key) || !(value instanceof Integer number)) {
                     return false;
                 }
                 count = number;

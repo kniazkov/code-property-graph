@@ -27,7 +27,7 @@ public final class Declaration implements Statement {
     /**
      * The type property of the node.
      */
-    public static final Property<String> TYPE_NAME = new Property<>("type", String.class);
+    public static final Property<String> TYPE_NAME_PROPERTY = new Property<>("type", String.class);
     private static final String DECLARATOR = "declarator";
     private static final List<Node> NO_CHILDREN = Collections.emptyList();
 
@@ -55,7 +55,7 @@ public final class Declaration implements Statement {
         final List<Node> nodes = new ArrayList<>(this.declarators.size());
         nodes.addAll(this.declarators);
         this.childNodes = Collections.unmodifiableList(nodes);
-        this.properties = Map.of(TYPE_NAME, typeName);
+        this.properties = Map.of(TYPE_NAME_PROPERTY, typeName);
     }
 
     /**
@@ -122,7 +122,7 @@ public final class Declaration implements Statement {
 
         @Override
         public Set<Property<?>> properties() {
-            return Set.of(TYPE_NAME);
+            return Set.of(TYPE_NAME_PROPERTY);
         }
 
         @Override
@@ -174,10 +174,10 @@ public final class Declaration implements Statement {
 
         @Override
         public <T> boolean setProperty(final Property<T> key, final T value) {
-            if (!TYPE_NAME.equals(key) || !TYPE_NAME.valueType().isInstance(value)) {
+            if (!TYPE_NAME_PROPERTY.equals(key) || !TYPE_NAME_PROPERTY.valueType().isInstance(value)) {
                 return false;
             }
-            this.typeName = TYPE_NAME.valueType().cast(value);
+            this.typeName = TYPE_NAME_PROPERTY.valueType().cast(value);
             return true;
         }
 

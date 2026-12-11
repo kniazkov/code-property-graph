@@ -25,7 +25,7 @@ public final class IntegerLiteral extends Literal {
     /**
      * The value property of the node.
      */
-    public static final Property<Integer> VALUE = new Property<>("value", Integer.class);
+    public static final Property<Integer> VALUE_PROPERTY = new Property<>("value", Integer.class);
 
     private final int value;
 
@@ -36,7 +36,7 @@ public final class IntegerLiteral extends Literal {
      * @param value    the integer value
      */
     public IntegerLiteral(final Fragment fragment, final int value) {
-        super(fragment, Map.of(VALUE, value));
+        super(fragment, Map.of(VALUE_PROPERTY, value));
         this.value = value;
     }
 
@@ -74,7 +74,7 @@ public final class IntegerLiteral extends Literal {
 
         @Override
         public Set<Property<?>> properties() {
-            return Set.of(VALUE);
+            return Set.of(VALUE_PROPERTY);
         }
 
         @Override
@@ -114,10 +114,10 @@ public final class IntegerLiteral extends Literal {
 
         @Override
         public <T> boolean setProperty(final Property<T> key, final T value) {
-            if (!VALUE.equals(key) || !VALUE.valueType().isInstance(value)) {
+            if (!VALUE_PROPERTY.equals(key) || !VALUE_PROPERTY.valueType().isInstance(value)) {
                 return false;
             }
-            this.value = VALUE.valueType().cast(value);
+            this.value = VALUE_PROPERTY.valueType().cast(value);
             return true;
         }
 
