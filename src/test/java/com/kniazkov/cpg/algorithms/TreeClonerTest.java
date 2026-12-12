@@ -53,8 +53,8 @@ class TreeClonerTest {
         assertNotSame(copy.left(), copy.right());
         assertSame(fragment, copy.left().fragment().orElseThrow());
         assertSame(fragment, copy.right().fragment().orElseThrow());
-        assertEquals(Optional.of("x"), copy.left().property(Properties.NAME_PROPERTY));
-        assertEquals(Optional.of("x"), copy.right().property(Properties.NAME_PROPERTY));
+        assertEquals(Optional.of("x"), copy.left().property(Properties.NAME));
+        assertEquals(Optional.of("x"), copy.right().property(Properties.NAME));
     }
 
     @Test

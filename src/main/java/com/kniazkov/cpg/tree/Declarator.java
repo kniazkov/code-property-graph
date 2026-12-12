@@ -36,7 +36,7 @@ public final class Declarator implements Node {
     public Declarator(final Fragment fragment, final String name) {
         this.fragment = fragment;
         this.name = Objects.requireNonNull(name, "name");
-        this.properties = Map.of(Properties.NAME_PROPERTY, name);
+        this.properties = Map.of(Properties.NAME, name);
     }
 
     /**
@@ -74,7 +74,7 @@ public final class Declarator implements Node {
     private static final class DeclaratorType implements Type {
 
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
-        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.NAME_PROPERTY);
+        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.NAME);
 
         @Override
         public String name() {
@@ -128,10 +128,10 @@ public final class Declarator implements Node {
 
         @Override
         public <T> boolean setProperty(final Property<T> key, final T value) {
-            if (!Properties.NAME_PROPERTY.equals(key) || !Properties.NAME_PROPERTY.valueType().isInstance(value)) {
+            if (!Properties.NAME.equals(key) || !Properties.NAME.valueType().isInstance(value)) {
                 return false;
             }
-            this.name = Properties.NAME_PROPERTY.valueType().cast(value);
+            this.name = Properties.NAME.valueType().cast(value);
             return true;
         }
 

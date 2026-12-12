@@ -31,7 +31,7 @@ public final class IntegerLiteral extends Literal {
      * @param value    the integer value
      */
     public IntegerLiteral(final Fragment fragment, final int value) {
-        super(fragment, Map.of(Properties.VALUE_PROPERTY, value));
+        super(fragment, Map.of(Properties.VALUE, value));
         this.value = value;
     }
 
@@ -55,7 +55,7 @@ public final class IntegerLiteral extends Literal {
     private static final class IntegerLiteralType implements Type {
 
         private static final Set<AbstractType> PARENTS = Set.of(ExpressionType.INSTANCE);
-        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.VALUE_PROPERTY);
+        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.VALUE);
 
         @Override
         public String name() {
@@ -109,10 +109,10 @@ public final class IntegerLiteral extends Literal {
 
         @Override
         public <T> boolean setProperty(final Property<T> key, final T value) {
-            if (!Properties.VALUE_PROPERTY.equals(key) || !Properties.VALUE_PROPERTY.valueType().isInstance(value)) {
+            if (!Properties.VALUE.equals(key) || !Properties.VALUE.valueType().isInstance(value)) {
                 return false;
             }
-            this.value = Properties.VALUE_PROPERTY.valueType().cast(value);
+            this.value = Properties.VALUE.valueType().cast(value);
             return true;
         }
 

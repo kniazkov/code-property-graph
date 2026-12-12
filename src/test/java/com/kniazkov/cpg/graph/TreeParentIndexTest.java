@@ -177,7 +177,7 @@ class TreeParentIndexTest {
 
         @Override
         public Map<Property<?>, Object> properties() {
-            return Map.of(Properties.NAME_PROPERTY, name);
+            return Map.of(Properties.NAME, name);
         }
 
         @Override

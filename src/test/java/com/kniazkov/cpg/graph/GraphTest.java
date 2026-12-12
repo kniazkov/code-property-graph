@@ -69,7 +69,7 @@ class GraphTest {
         assertSame(declaration, graph.parent(declarator).orElseThrow());
         assertTrue(graph.edges(declaration).isEmpty());
         assertEquals(Set.of(new Edge(declarator, Relation.REFERS_TO)), graph.edges(usage));
-        assertEquals(Map.of(Properties.NAME_PROPERTY, "x", LINE_PROPERTY, 10),
+        assertEquals(Map.of(Properties.NAME, "x", LINE_PROPERTY, 10),
             graph.properties(usage));
     }
 
@@ -78,7 +78,7 @@ class GraphTest {
         final Declaration root = declaration(declarator("x"));
         final Graph graph = Graph.builder().setRoot(root).create();
         assertTrue(graph.edges(root).isEmpty());
-        assertEquals(Map.of(Properties.TYPE_NAME_PROPERTY, "int"), graph.properties(root));
+        assertEquals(Map.of(Properties.TYPE_NAME, "int"), graph.properties(root));
         assertTrue(graph.property(root, LINE_PROPERTY).isEmpty());
     }
 
@@ -192,17 +192,17 @@ class GraphTest {
         final var derived = new IntegerLiteral(null, 0);
         final var root = new Addition(null, own, derived);
         final Graph graph = Graph.builder().setRoot(root)
-            .addProperty(derived, Properties.NAME_PROPERTY, "computed")
+            .addProperty(derived, Properties.NAME, "computed")
             .addProperty(derived, FLAG_PROPERTY, false)
             .create();
 
-        assertEquals(Optional.of(""), graph.property(own, Properties.NAME_PROPERTY));
-        assertEquals(Optional.of("computed"), graph.property(derived, Properties.NAME_PROPERTY));
-        assertEquals(Optional.of(0), graph.property(derived, Properties.VALUE_PROPERTY));
+        assertEquals(Optional.of(""), graph.property(own, Properties.NAME));
+        assertEquals(Optional.of("computed"), graph.property(derived, Properties.NAME));
+        assertEquals(Optional.of(0), graph.property(derived, Properties.VALUE));
         assertEquals(Optional.of(false), graph.property(derived, FLAG_PROPERTY));
         assertTrue(graph.property(own, FLAG_PROPERTY).isEmpty());
-        assertEquals(Map.of(Properties.VALUE_PROPERTY, 0,
-            Properties.NAME_PROPERTY, "computed", FLAG_PROPERTY, false), graph.properties(derived));
+        assertEquals(Map.of(Properties.VALUE, 0,
+            Properties.NAME, "computed", FLAG_PROPERTY, false), graph.properties(derived));
     }
 
     @Test
@@ -229,9 +229,9 @@ class GraphTest {
             }
         };
         final Graph.Builder builder = Graph.builder().setRoot(node);
-        assertTrue(node.property(Properties.NAME_PROPERTY).isEmpty());
+        assertTrue(node.property(Properties.NAME).isEmpty());
         assertThrows(IllegalArgumentException.class,
-            () -> builder.addProperty(node, Properties.NAME_PROPERTY, "computed"));
+            () -> builder.addProperty(node, Properties.NAME, "computed"));
         assertTrue(builder.create().properties(node).isEmpty());
     }
 

@@ -40,7 +40,7 @@ public final class Function implements Node {
         this.returnTypeName = Objects.requireNonNull(returnTypeName, "returnTypeName");
         this.body = Objects.requireNonNull(body, "body");
         // The spelling is structural data; resolved types and graph edges are not needed.
-        this.properties = Map.of(Properties.NAME_PROPERTY, name, Properties.RETURN_TYPE_NAME_PROPERTY, returnTypeName);
+        this.properties = Map.of(Properties.NAME, name, Properties.RETURN_TYPE_NAME, returnTypeName);
         this.bodyNodes = List.of(body);
     }
 
@@ -84,7 +84,7 @@ public final class Function implements Node {
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
             .required(Block.TYPE, Identifiers.BODY).create();
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
-        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.NAME_PROPERTY, Properties.RETURN_TYPE_NAME_PROPERTY);
+        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.NAME, Properties.RETURN_TYPE_NAME);
 
         @Override
         public Set<Property<?>> properties() {
@@ -148,9 +148,9 @@ public final class Function implements Node {
             if (!(value instanceof String text)) {
                 return false;
             }
-            if (Properties.NAME_PROPERTY.equals(key)) {
+            if (Properties.NAME.equals(key)) {
                 setName(text);
-            } else if (Properties.RETURN_TYPE_NAME_PROPERTY.equals(key)) {
+            } else if (Properties.RETURN_TYPE_NAME.equals(key)) {
                 setReturnTypeName(text);
             } else {
                 return false;

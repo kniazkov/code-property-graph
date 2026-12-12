@@ -103,7 +103,7 @@ class GraphConcurrentBuilderTest {
         final var snapshot = builder.create();
         assertEquals(TOTAL + 2, snapshot.properties(root).size());
         assertEquals(Optional.of(-1), snapshot.property(root, BASE_PROPERTY));
-        assertEquals(Optional.of("root"), snapshot.property(root, Properties.NAME_PROPERTY));
+        assertEquals(Optional.of("root"), snapshot.property(root, Properties.NAME));
         for (int index = 0; index < TOTAL; index++) {
             assertEquals(Optional.of(index), snapshot.property(root, keys.get(index)));
         }

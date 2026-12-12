@@ -62,7 +62,7 @@ class GraphDeserializerTest {
         assertEquals(1, root.declarators().size());
         final Declarator restoredDeclarator = root.declarators().get(0);
         assertEquals("x", restoredDeclarator.name());
-        assertEquals(Map.of(Properties.NAME_PROPERTY, "x", LINE_PROPERTY, 10),
+        assertEquals(Map.of(Properties.NAME, "x", LINE_PROPERTY, 10),
             restored.properties(restoredDeclarator));
         assertSame(root, restored.parent(restoredDeclarator).orElseThrow());
         assertTrue(restored.edges(root).isEmpty());

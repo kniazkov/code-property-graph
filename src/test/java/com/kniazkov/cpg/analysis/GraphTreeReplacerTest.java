@@ -80,8 +80,8 @@ class GraphTreeReplacerTest {
         assertTrue(edited.property(a, DIAGNOSTIC_PROPERTY).isEmpty());
         assertTrue(edited.property(b, RESULT_PROPERTY).isEmpty());
         assertTrue(edited.property(editedRoot, RESULT_PROPERTY).isEmpty());
-        assertEquals(Optional.of("b"), edited.property(b, Properties.NAME_PROPERTY));
-        assertEquals(Optional.of(7), edited.property(replacement, Properties.VALUE_PROPERTY));
+        assertEquals(Optional.of("b"), edited.property(b, Properties.NAME));
+        assertEquals(Optional.of(7), edited.property(replacement, Properties.VALUE));
 
         assertSame(root, input.root());
         assertSame(root, input.parent(sibling).orElseThrow());

@@ -114,7 +114,7 @@ class GraphSerializerTest {
         final var flag = new Property<>("test.json.flag", Boolean.class);
         final Graph graph = Graph.builder().setRoot(root)
             .addEdge(own, derived, Relation.HAS_TYPE)
-            .addProperty(derived, Properties.NAME_PROPERTY, "derived")
+            .addProperty(derived, Properties.NAME, "derived")
             .addProperty(derived, flag, false).create();
         final String text = GraphSerializer.serialize(graph);
         final JsonObject json = parse(text);
@@ -138,9 +138,9 @@ class GraphSerializerTest {
 
         final Graph restored = GraphDeserializer.deserialize(text).orElseThrow();
         final var restoredRoot = (Addition) restored.root();
-        assertEquals(Optional.of("own"), restored.property(restoredRoot.left(), Properties.NAME_PROPERTY));
+        assertEquals(Optional.of("own"), restored.property(restoredRoot.left(), Properties.NAME));
         assertEquals(Optional.of("derived"),
-            restored.property(restoredRoot.right(), Properties.NAME_PROPERTY));
+            restored.property(restoredRoot.right(), Properties.NAME));
         assertEquals(Optional.of(false), restored.property(restoredRoot.right(), flag));
         assertTrue(restored.property(restoredRoot.left(), flag).isEmpty());
     }

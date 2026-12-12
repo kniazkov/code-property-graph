@@ -40,7 +40,7 @@ class FunctionTreeTest {
             genericFunction("f", "void", List.of()))));
         assertEquals(GraphSerializer.serialize(graph(typed)), GraphSerializer.serialize(graph(unit.create())));
         assertEquals(List.of(main, bare), typed.children("function"));
-        assertEquals("int", main.property(Properties.RETURN_TYPE_NAME_PROPERTY).orElseThrow());
+        assertEquals("int", main.property(Properties.RETURN_TYPE_NAME).orElseThrow());
         assertSame(zero, ((Return) main.body().statements().getFirst()).expression().orElseThrow());
         assertTrue(((Return) bare.body().statements().getFirst()).expression().isEmpty());
 
@@ -116,7 +116,7 @@ class FunctionTreeTest {
             assertTrue(root.functions().getFirst().body().statements().isEmpty());
             final var main = root.functions().getLast();
             assertEquals(List.of(2, 1), main.body().statements().stream().map(statement ->
-                ((Return) statement).expression().orElseThrow().property(Properties.VALUE_PROPERTY).orElseThrow())
+                ((Return) statement).expression().orElseThrow().property(Properties.VALUE).orElseThrow())
                 .toList());
             assertSame(root, copy.parent(main).orElseThrow());
             assertSame(main, copy.parent(main.body()).orElseThrow());
@@ -139,8 +139,8 @@ class FunctionTreeTest {
         final Builder block = builder("block", Block.TYPE);
         assertTrue(block.setChildren("statement", List.of(statement.create())));
         final Builder function = builder("function", Function.TYPE);
-        assertTrue(function.setProperty(Properties.NAME_PROPERTY, name));
-        assertTrue(function.setProperty(Properties.RETURN_TYPE_NAME_PROPERTY, type));
+        assertTrue(function.setProperty(Properties.NAME, name));
+        assertTrue(function.setProperty(Properties.RETURN_TYPE_NAME, type));
         assertTrue(function.setChildren("body", List.of(block.create())));
         return function.create();
     }

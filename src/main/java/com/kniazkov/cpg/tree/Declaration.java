@@ -48,7 +48,7 @@ public final class Declaration implements Statement {
         final List<Node> nodes = new ArrayList<>(this.declarators.size());
         nodes.addAll(this.declarators);
         this.childNodes = Collections.unmodifiableList(nodes);
-        this.properties = Map.of(Properties.TYPE_NAME_PROPERTY, typeName);
+        this.properties = Map.of(Properties.TYPE_NAME, typeName);
     }
 
     /**
@@ -102,7 +102,7 @@ public final class Declaration implements Statement {
             .create();
 
         private static final Set<AbstractType> PARENTS = Set.of(StatementType.INSTANCE);
-        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.TYPE_NAME_PROPERTY);
+        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.TYPE_NAME);
 
         @Override
         public String name() {
@@ -168,10 +168,10 @@ public final class Declaration implements Statement {
 
         @Override
         public <T> boolean setProperty(final Property<T> key, final T value) {
-            if (!Properties.TYPE_NAME_PROPERTY.equals(key) || !Properties.TYPE_NAME_PROPERTY.valueType().isInstance(value)) {
+            if (!Properties.TYPE_NAME.equals(key) || !Properties.TYPE_NAME.valueType().isInstance(value)) {
                 return false;
             }
-            this.typeName = Properties.TYPE_NAME_PROPERTY.valueType().cast(value);
+            this.typeName = Properties.TYPE_NAME.valueType().cast(value);
             return true;
         }
 
