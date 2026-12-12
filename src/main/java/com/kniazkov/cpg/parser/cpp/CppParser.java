@@ -10,14 +10,17 @@ import com.kniazkov.cpg.parser.PrecedenceParser;
 import com.kniazkov.cpg.parser.TokenCursor;
 import com.kniazkov.cpg.parser.cpp.CppToken.Kind;
 import com.kniazkov.cpg.tree.Block;
+import com.kniazkov.cpg.tree.Continue;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.ExpressionCall;
 import com.kniazkov.cpg.tree.ExpressionStatement;
+import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Grouping;
+import com.kniazkov.cpg.tree.If;
 import com.kniazkov.cpg.tree.IntegerLiteral;
 import com.kniazkov.cpg.tree.MemberAccess;
 import com.kniazkov.cpg.tree.MemberAccessKind;
@@ -35,7 +38,7 @@ import java.util.Objects;
 
 /**
  * The initial C++03 syntax parser for parameterless int and void functions, with
- * simple declarations, expression statements, and returns. It builds the shared tree directly.
+ * simple declarations, expressions and control statements. It builds the shared tree directly.
  */
 public final class CppParser {
 
@@ -105,16 +108,65 @@ public final class CppParser {
     }
 
     private Statement statement() {
-        if (tokens.peek().kind() == Kind.RETURN) {
-            return returnStatement();
-        }
-        if (startsDeclaration()) {
-            return declaration();
-        }
+        return switch (tokens.peek().kind()) {
+            case LEFT_BRACE -> block();
+            case RETURN -> returnStatement();
+            case IF -> ifStatement();
+            case FOR -> forStatement();
+            case CONTINUE -> continueStatement();
+            default -> startsDeclaration() ? declaration() : expressionStatement();
+        };
+    }
+
+    private ExpressionStatement expressionStatement() {
         final CppToken start = tokens.peek();
         final Expression value = start.kind() == Kind.SEMICOLON ? null : expression();
         final CppToken end = require(Kind.SEMICOLON);
         return new ExpressionStatement(span(start.fragment(), end.fragment()), value);
+    }
+
+    private If ifStatement() {
+        final CppToken start = require(Kind.IF);
+        require(Kind.LEFT_PAREN);
+        final Expression condition = expression();
+        require(Kind.RIGHT_PAREN);
+        // A nested if parses its own else before returning as this branch.
+        // This attaches an else to the nearest unmatched if without moving tokens back.
+        final Statement thenBranch = statement();
+        final Statement elseBranch;
+        if (tokens.peek().kind() == Kind.ELSE) {
+            tokens.advance();
+            elseBranch = statement();
+        } else {
+            elseBranch = null;
+        }
+        final Statement lastBranch = elseBranch == null ? thenBranch : elseBranch;
+        return new If(span(start.fragment(), lastBranch.fragment().orElseThrow()), condition, thenBranch, elseBranch);
+    }
+
+    private For forStatement() {
+        final CppToken start = require(Kind.FOR);
+        require(Kind.LEFT_PAREN);
+        final Statement initializer;
+        if (tokens.peek().kind() == Kind.SEMICOLON) {
+            tokens.advance();
+            initializer = null;
+        } else {
+            // The initializer owns the first semicolon, unlike the condition or step.
+            initializer = startsDeclaration() ? declaration() : expressionStatement();
+        }
+        final Expression condition = tokens.peek().kind() == Kind.SEMICOLON ? null : expression();
+        require(Kind.SEMICOLON);
+        final Expression step = tokens.peek().kind() == Kind.RIGHT_PAREN ? null : expression();
+        require(Kind.RIGHT_PAREN);
+        final Statement body = statement();
+        return new For(span(start.fragment(), body.fragment().orElseThrow()), initializer, condition, step, body);
+    }
+
+    private Continue continueStatement() {
+        final CppToken start = require(Kind.CONTINUE);
+        final CppToken end = require(Kind.SEMICOLON);
+        return new Continue(span(start.fragment(), end.fragment()));
     }
 
     private boolean startsDeclaration() {

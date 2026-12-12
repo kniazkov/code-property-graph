@@ -1,0 +1,47 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.tree;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/** Common storage for a control statement's fragment and fixed child roles. */
+abstract class ControlStatement implements Statement {
+
+    private final Fragment fragment;
+    private final Map<String, List<Node>> children;
+
+    ControlStatement(final Fragment fragment, final Map<String, List<Node>> children) {
+        this.fragment = fragment;
+        this.children = children;
+    }
+
+    static List<Node> optional(final Node child) {
+        return child == null ? List.of() : List.of(child);
+    }
+
+    final <N extends Node> Optional<N> child(final String tag, final Class<N> type) {
+        final List<Node> nodes = children(tag);
+        return nodes.isEmpty() ? Optional.empty() : Optional.of(type.cast(nodes.getFirst()));
+    }
+
+    @Override
+    public final Optional<Fragment> fragment() {
+        return Optional.ofNullable(fragment);
+    }
+
+    @Override
+    public final Map<Property<?>, Object> properties() {
+        return Map.of();
+    }
+
+    @Override
+    public final List<Node> children(final String tag) {
+        return tag == null ? List.of() : children.getOrDefault(tag, List.of());
+    }
+}

@@ -55,6 +55,9 @@ public final class TypeFactory {
         register(Function.TYPE);
         register(Block.TYPE);
         register(Return.TYPE);
+        register(If.TYPE);
+        register(For.TYPE);
+        register(Continue.TYPE);
         register(ExpressionStatement.TYPE);
     }
 
