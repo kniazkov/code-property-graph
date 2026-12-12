@@ -11,16 +11,26 @@ public final class Identifiers {
 
     // These names are also used by JSON; keep their spellings stable.
     public static final String ADDITION = "addition";
+    public static final String ADDITION_ASSIGNMENT = "additionAssignment";
+    public static final String ASSIGNMENT = "assignment";
     public static final String BLOCK = "block";
     public static final String BODY = "body";
+    public static final String CONDITION = "condition";
+    public static final String CONDITIONAL = "conditional";
     public static final String DECLARATION = "declaration";
     public static final String DECLARATOR = "declarator";
     public static final String DEREFERENCE = "dereference";
+    public static final String EQUAL_TO = "equalTo";
     public static final String EXPRESSION = "expression";
     public static final String FUNCTION = "function";
+    public static final String GREATER_THAN = "greaterThan";
     public static final String GROUPING = "grouping";
     public static final String INTEGER = "integer";
     public static final String LEFT = "left";
+    public static final String LESS_THAN = "lessThan";
+    public static final String LESS_THAN_OR_EQUAL = "lessThanOrEqual";
+    public static final String LOGICAL_AND = "logicalAnd";
+    public static final String LOGICAL_OR = "logicalOr";
     public static final String MULTIPLICATION = "multiplication";
     public static final String NAME = "name";
     public static final String NEGATION = "negation";
@@ -37,6 +47,8 @@ public final class Identifiers {
     public static final String TYPE = "type";
     public static final String VALUE = "value";
     public static final String VARIABLE = "variable";
+    public static final String WHEN_FALSE = "whenFalse";
+    public static final String WHEN_TRUE = "whenTrue";
 
     private Identifiers() {
     }

@@ -45,6 +45,12 @@ final class FixedExpressionType implements Type {
             (fragment, operands) -> factory.apply(fragment, operands[0]));
     }
 
+    static Type ternary(final String name, final String first, final String second, final String third,
+                        final TernaryFactory factory) {
+        return new FixedExpressionType(name, List.of(first, second, third),
+            (fragment, operands) -> factory.create(fragment, operands[0], operands[1], operands[2]));
+    }
+
     @Override
     public String name() {
         return name;
@@ -111,5 +117,11 @@ final class FixedExpressionType implements Type {
     interface BinaryFactory {
 
         Expression create(Fragment fragment, Expression left, Expression right);
+    }
+
+    @FunctionalInterface
+    interface TernaryFactory {
+
+        Expression create(Fragment fragment, Expression first, Expression second, Expression third);
     }
 }

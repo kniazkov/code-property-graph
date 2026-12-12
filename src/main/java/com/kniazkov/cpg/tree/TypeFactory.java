@@ -32,6 +32,15 @@ public final class TypeFactory {
         register(Dereference.TYPE);
         register(PreIncrement.TYPE);
         register(Grouping.TYPE);
+        register(GreaterThan.TYPE);
+        register(LessThan.TYPE);
+        register(LessThanOrEqual.TYPE);
+        register(EqualTo.TYPE);
+        register(LogicalAnd.TYPE);
+        register(LogicalOr.TYPE);
+        register(Assignment.TYPE);
+        register(AdditionAssignment.TYPE);
+        register(Conditional.TYPE);
         register(IntegerLiteral.TYPE);
         register(Variable.TYPE);
         register(Declarator.TYPE);
