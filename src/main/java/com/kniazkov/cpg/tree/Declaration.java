@@ -8,6 +8,7 @@ package com.kniazkov.cpg.tree;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -26,6 +27,8 @@ public final class Declaration implements Statement {
 
     private final Fragment fragment;
     private final String typeName;
+    private final String typeSpelling;
+    private final boolean constQualified;
     private final List<Declarator> declarators;
     private final List<Node> childNodes;
     private final Map<Property<?>, Object> properties;
@@ -42,13 +45,28 @@ public final class Declaration implements Statement {
         final String typeName,
         final List<Declarator> declarators
     ) {
+        this(fragment, typeName, typeName, false, declarators);
+    }
+
+    /** Creates a declaration keeping the parsed name and physical type spelling separately. */
+    public Declaration(final Fragment fragment, final String typeName, final String typeSpelling,
+                       final boolean constQualified, final List<Declarator> declarators) {
         this.fragment = fragment;
         this.typeName = Objects.requireNonNull(typeName, "typeName");
-        this.declarators = List.copyOf(Objects.requireNonNull(declarators, "declarators"));
-        final List<Node> nodes = new ArrayList<>(this.declarators.size());
-        nodes.addAll(this.declarators);
-        this.childNodes = Collections.unmodifiableList(nodes);
-        this.properties = Map.of(Properties.TYPE_NAME, typeName);
+        this.typeSpelling = Objects.requireNonNull(typeSpelling, "typeSpelling");
+        this.constQualified = constQualified;
+        this.declarators = List.copyOf(declarators);
+        this.childNodes = List.copyOf(this.declarators);
+        // Older JSON needs neither a duplicate spelling nor an explicit false qualifier.
+        final Map<Property<?>, Object> values = new HashMap<>();
+        values.put(Properties.TYPE_NAME, typeName);
+        if (!typeName.equals(typeSpelling)) {
+            values.put(Properties.TYPE_SPELLING, typeSpelling);
+        }
+        if (constQualified) {
+            values.put(Properties.CONST, true);
+        }
+        this.properties = Map.copyOf(values);
     }
 
     /**
@@ -58,6 +76,16 @@ public final class Declaration implements Statement {
      */
     public String typeName() {
         return typeName;
+    }
+
+    /** Returns the original base type spelling, including any written qualifier. */
+    public String typeSpelling() {
+        return typeSpelling;
+    }
+
+    /** Returns whether the base type (rather than an individual pointer level) is const-qualified. */
+    public boolean isConst() {
+        return constQualified;
     }
 
     /**
@@ -102,7 +130,7 @@ public final class Declaration implements Statement {
             .create();
 
         private static final Set<AbstractType> PARENTS = Set.of(StatementType.INSTANCE);
-        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.TYPE_NAME);
+        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.TYPE_NAME, Properties.TYPE_SPELLING, Properties.CONST);
 
         @Override
         public String name() {
@@ -137,6 +165,8 @@ public final class Declaration implements Statement {
 
         private Fragment fragment;
         private String typeName;
+        private String typeSpelling;
+        private boolean constQualified;
         private List<Declarator> declarators;
 
         /**
@@ -168,10 +198,15 @@ public final class Declaration implements Statement {
 
         @Override
         public <T> boolean setProperty(final Property<T> key, final T value) {
-            if (!Properties.TYPE_NAME.equals(key) || !Properties.TYPE_NAME.valueType().isInstance(value)) {
+            if (Properties.TYPE_NAME.equals(key) && value instanceof String name) {
+                this.typeName = name;
+            } else if (Properties.TYPE_SPELLING.equals(key) && value instanceof String spelling) {
+                this.typeSpelling = spelling;
+            } else if (Properties.CONST.equals(key) && value instanceof Boolean qualifier) {
+                this.constQualified = qualifier;
+            } else {
                 return false;
             }
-            this.typeName = Properties.TYPE_NAME.valueType().cast(value);
             return true;
         }
 
@@ -203,7 +238,8 @@ public final class Declaration implements Statement {
                     "Declaration requires a type name and declarators"
                 );
             }
-            return new Declaration(fragment, typeName, declarators);
+            return new Declaration(fragment, typeName,
+                typeSpelling == null ? typeName : typeSpelling, constQualified, declarators);
         }
     }
 }

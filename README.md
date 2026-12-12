@@ -23,6 +23,13 @@ automatically; the C++03 prototype does not have production passes yet. Use
 analysis explicitly. Use a `StringSource` to preserve a source name, or
 `parsePath` with a configured `SourceProvider`.
 
+Blocks accept expression statements and local declarations with a built-in or
+named type, a comma-separated declarator list, pointer levels, `const`, and
+an optional initializer introduced by `=`. The declaration keeps the written
+base type spelling and each declarator owns its own pointer levels and
+initializer. This prototype takes the declaration shape for a bare ambiguous
+`T * x;` without looking up `T`; it does not yet retain alternatives.
+
 To parse several independent translation units in one run:
 
 ```java

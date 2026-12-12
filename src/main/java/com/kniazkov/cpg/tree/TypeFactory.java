@@ -43,6 +43,7 @@ public final class TypeFactory {
         register(Conditional.TYPE);
         register(IntegerLiteral.TYPE);
         register(Variable.TYPE);
+        register(PointerSpecifier.TYPE);
         register(Declarator.TYPE);
         register(Declaration.TYPE);
         register(TranslationUnit.TYPE);
@@ -50,6 +51,7 @@ public final class TypeFactory {
         register(Function.TYPE);
         register(Block.TYPE);
         register(Return.TYPE);
+        register(ExpressionStatement.TYPE);
     }
 
     /**
