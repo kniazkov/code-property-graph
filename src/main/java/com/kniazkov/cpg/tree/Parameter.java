@@ -1,0 +1,155 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.tree;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+/** A written parameter declaration. Its name may be omitted. */
+public final class Parameter implements Node {
+
+    /** The shared syntax type of this node. */
+    public static final Type TYPE = new ParameterType();
+
+    private final Fragment fragment;
+    private final String typeName;
+    private final String typeSpelling;
+    private final String name;
+    private final Map<Property<?>, Object> properties;
+
+    /** Creates a parameter with its base name, full type spelling and optional parameter name. */
+    public Parameter(final Fragment fragment, final String typeName, final String typeSpelling, final String name) {
+        this.fragment = fragment;
+        this.typeName = Objects.requireNonNull(typeName, "typeName");
+        this.typeSpelling = Objects.requireNonNull(typeSpelling, "typeSpelling");
+        this.name = name;
+        final Map<Property<?>, Object> values = new HashMap<>();
+        values.put(Properties.TYPE_NAME, typeName);
+        if (!typeName.equals(typeSpelling)) {
+            values.put(Properties.TYPE_SPELLING, typeSpelling);
+        }
+        if (name != null) {
+            values.put(Properties.NAME, name);
+        }
+        this.properties = Map.copyOf(values);
+    }
+
+    /** Returns the written base type name without resolving it. */
+    public String typeName() {
+        return typeName;
+    }
+
+    /** Returns the written type specifiers and pointer operators. */
+    public String typeSpelling() {
+        return typeSpelling;
+    }
+
+    /** Returns the parameter name if one was written. */
+    public Optional<String> name() {
+        return Optional.ofNullable(name);
+    }
+
+    @Override
+    public Type type() {
+        return TYPE;
+    }
+
+    @Override
+    public Optional<Fragment> fragment() {
+        return Optional.ofNullable(fragment);
+    }
+
+    @Override
+    public Map<Property<?>, Object> properties() {
+        return properties;
+    }
+
+    @Override
+    public List<Node> children(final String tag) {
+        return List.of();
+    }
+
+    private static final class ParameterType implements Type {
+
+        private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
+        private static final Set<Property<?>> KEYS = Set.of(Properties.TYPE_NAME, Properties.TYPE_SPELLING, Properties.NAME);
+
+        @Override
+        public String name() {
+            return Identifiers.PARAMETER;
+        }
+
+        @Override
+        public Set<AbstractType> parents() {
+            return PARENTS;
+        }
+
+        @Override
+        public Set<Property<?>> properties() {
+            return KEYS;
+        }
+
+        @Override
+        public Set<ChildDescriptor> children() {
+            return Set.of();
+        }
+
+        @Override
+        public Builder builder() {
+            return new Builder() {
+                private Fragment fragment;
+                private String typeName;
+                private String spelling;
+                private String name;
+
+                @Override
+                public void setFragment(final Fragment value) {
+                    fragment = Objects.requireNonNull(value, "fragment");
+                }
+
+                @Override
+                public <T> boolean setProperty(final Property<T> key, final T value) {
+                    if (!(value instanceof String text)) {
+                        return false;
+                    }
+                    if (Properties.TYPE_NAME.equals(key)) {
+                        typeName = text;
+                    } else if (Properties.TYPE_SPELLING.equals(key)) {
+                        spelling = text;
+                    } else if (Properties.NAME.equals(key)) {
+                        name = text;
+                    } else {
+                        return false;
+                    }
+                    return true;
+                }
+
+                @Override
+                public boolean setChildren(final String tag, final List<Node> nodes) {
+                    return false;
+                }
+
+                @Override
+                public boolean valid() {
+                    return typeName != null;
+                }
+
+                @Override
+                public Node create() {
+                    if (!valid()) {
+                        throw new IllegalStateException("Parameter requires a written type");
+                    }
+                    return new Parameter(fragment, typeName, spelling == null ? typeName : spelling, name);
+                }
+            };
+        }
+    }
+}

@@ -50,12 +50,14 @@ public final class Identifiers {
     public static final String LOGICAL_OR = "logicalOr";
     public static final String MEMBER_ACCESS = "memberAccess";
     public static final String MEMBER_CALL = "memberCall";
+    public static final String METHOD_CONST = "methodConst";
     public static final String MULTIPLICATION = "multiplication";
     public static final String NAME = "name";
     public static final String NAMED_CALL = "namedCall";
     public static final String NEGATION = "negation";
     public static final String NODE = "node";
     public static final String OPERAND = "operand";
+    public static final String PARAMETER = "parameter";
     public static final String POINTER = "pointer";
     public static final String PRE_INCREMENT = "preIncrement";
     public static final String PROJECT = "project";

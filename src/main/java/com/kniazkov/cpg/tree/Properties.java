@@ -37,6 +37,9 @@ public final class Properties {
     /** Whether a declaration uses the written typedef specifier. */
     public static final Property<Boolean> TYPEDEF = new Property<>(Identifiers.TYPEDEF, Boolean.class);
 
+    /** Whether a function header has a trailing method const qualifier. */
+    public static final Property<Boolean> METHOD_CONST = new Property<>(Identifiers.METHOD_CONST, Boolean.class);
+
     private Properties() {
     }
 }

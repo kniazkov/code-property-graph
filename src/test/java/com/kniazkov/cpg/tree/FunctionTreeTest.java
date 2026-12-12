@@ -45,7 +45,8 @@ class FunctionTreeTest {
         assertTrue(((Return) bare.body().statements().getFirst()).expression().isEmpty());
 
         assertRole(TranslationUnit.TYPE, "function", Function.TYPE, Cardinality.LIST);
-        assertRole(Function.TYPE, "body", Block.TYPE, Cardinality.REQUIRED);
+        assertRole(Function.TYPE, "body", Block.TYPE, Cardinality.OPTIONAL);
+        assertRole(Function.TYPE, "parameter", Parameter.TYPE, Cardinality.LIST);
         assertRole(Block.TYPE, "statement", StatementType.INSTANCE, Cardinality.LIST);
         assertRole(Return.TYPE, "expression", ExpressionType.INSTANCE, Cardinality.OPTIONAL);
         assertTrue(Block.TYPE.isSubtypeOf(StatementType.INSTANCE));
@@ -64,14 +65,15 @@ class FunctionTreeTest {
         assertEquals(List.of(function), unit.create().functions());
 
         final var definition = new Function.FunctionBuilder().setName("f").setReturnTypeName("int");
-        assertFalse(definition.valid());
-        assertThrows(IllegalStateException.class, definition::create);
+        assertTrue(definition.valid());
+        assertTrue(definition.create().bodyOptional().isEmpty());
         assertTrue(definition.setChildren("body", List.of(block)));
         assertFalse(definition.setChildren("body", List.of(statement)));
-        assertFalse(definition.setChildren("body", List.of()));
         assertFalse(definition.setChildren("body", List.of(block, block)));
         assertFalse(definition.setChildren("expression", List.of(expression)));
         assertSame(block, definition.create().body());
+        assertTrue(definition.setChildren("body", List.of()));
+        assertTrue(definition.create().bodyOptional().isEmpty());
 
         final var statements = new Block.BlockBuilder().setStatements(List.of(statement));
         assertFalse(statements.setChildren("statement", List.of(statement, expression)));
