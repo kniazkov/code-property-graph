@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Property;
 import com.kniazkov.cpg.tree.Variable;
 import java.util.ArrayList;
@@ -102,7 +103,7 @@ class GraphConcurrentBuilderTest {
         final var snapshot = builder.create();
         assertEquals(TOTAL + 2, snapshot.properties(root).size());
         assertEquals(Optional.of(-1), snapshot.property(root, BASE_PROPERTY));
-        assertEquals(Optional.of("root"), snapshot.property(root, Variable.NAME_PROPERTY));
+        assertEquals(Optional.of("root"), snapshot.property(root, Properties.NAME_PROPERTY));
         for (int index = 0; index < TOTAL; index++) {
             assertEquals(Optional.of(index), snapshot.property(root, keys.get(index)));
         }

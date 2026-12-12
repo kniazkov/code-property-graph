@@ -20,6 +20,7 @@ import com.kniazkov.cpg.tree.Addition;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.IntegerLiteral;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Property;
 import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.tree.Variable;
@@ -79,8 +80,8 @@ class GraphTreeReplacerTest {
         assertTrue(edited.property(a, DIAGNOSTIC_PROPERTY).isEmpty());
         assertTrue(edited.property(b, RESULT_PROPERTY).isEmpty());
         assertTrue(edited.property(editedRoot, RESULT_PROPERTY).isEmpty());
-        assertEquals(Optional.of("b"), edited.property(b, Variable.NAME_PROPERTY));
-        assertEquals(Optional.of(7), edited.property(replacement, IntegerLiteral.VALUE_PROPERTY));
+        assertEquals(Optional.of("b"), edited.property(b, Properties.NAME_PROPERTY));
+        assertEquals(Optional.of(7), edited.property(replacement, Properties.VALUE_PROPERTY));
 
         assertSame(root, input.root());
         assertSame(root, input.parent(sibling).orElseThrow());

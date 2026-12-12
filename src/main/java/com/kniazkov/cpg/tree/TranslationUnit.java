@@ -17,9 +17,6 @@ import java.util.Set;
 /** A translation unit containing top-level function definitions. */
 public final class TranslationUnit implements Node {
 
-    /** The role for functions. */
-    public static final String FUNCTION = "function";
-
     /** The shared syntax type of this node. */
     public static final Type TYPE = new TranslationUnitType();
 
@@ -51,7 +48,7 @@ public final class TranslationUnit implements Node {
 
     @Override
     public List<Node> children(final String tag) {
-        return FUNCTION.equals(tag) ? childNodes : Collections.emptyList();
+        return Identifiers.FUNCTION.equals(tag) ? childNodes : Collections.emptyList();
     }
 
     @Override
@@ -67,12 +64,12 @@ public final class TranslationUnit implements Node {
     private static final class TranslationUnitType implements Type {
 
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
-            .list(Function.TYPE, FUNCTION).create();
+            .list(Function.TYPE, Identifiers.FUNCTION).create();
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
 
         @Override
         public String name() {
-            return "translationUnit";
+            return Identifiers.TRANSLATION_UNIT;
         }
 
         @Override
@@ -115,7 +112,7 @@ public final class TranslationUnit implements Node {
 
         @Override
         public boolean setChildren(final String tag, final List<Node> nodes) {
-            if (!FUNCTION.equals(tag)) {
+            if (!Identifiers.FUNCTION.equals(tag)) {
                 return false;
             }
             final var ordered = new ArrayList<Function>(nodes.size());

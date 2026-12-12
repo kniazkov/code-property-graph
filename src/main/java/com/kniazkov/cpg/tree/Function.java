@@ -16,13 +16,6 @@ import java.util.Set;
 /** A named function definition with a written return type and a body. */
 public final class Function implements Node {
 
-    /** The declared function name. */
-    public static final Property<String> NAME_PROPERTY = Declarator.NAME_PROPERTY;
-    /** The return type spelling from source. */
-    public static final Property<String> RETURN_TYPE_NAME_PROPERTY = new Property<>("returnType", String.class);
-    /** The role for the function's body. */
-    public static final String BODY = "body";
-
     /** The shared syntax type of this node. */
     public static final Type TYPE = new FunctionType();
 
@@ -47,7 +40,7 @@ public final class Function implements Node {
         this.returnTypeName = Objects.requireNonNull(returnTypeName, "returnTypeName");
         this.body = Objects.requireNonNull(body, "body");
         // The spelling is structural data; resolved types and graph edges are not needed.
-        this.properties = Map.of(NAME_PROPERTY, name, RETURN_TYPE_NAME_PROPERTY, returnTypeName);
+        this.properties = Map.of(Properties.NAME_PROPERTY, name, Properties.RETURN_TYPE_NAME_PROPERTY, returnTypeName);
         this.bodyNodes = List.of(body);
     }
 
@@ -73,7 +66,7 @@ public final class Function implements Node {
 
     @Override
     public List<Node> children(final String tag) {
-        return BODY.equals(tag) ? bodyNodes : Collections.emptyList();
+        return Identifiers.BODY.equals(tag) ? bodyNodes : Collections.emptyList();
     }
 
     @Override
@@ -89,9 +82,9 @@ public final class Function implements Node {
     private static final class FunctionType implements Type {
 
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
-            .required(Block.TYPE, BODY).create();
+            .required(Block.TYPE, Identifiers.BODY).create();
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
-        private static final Set<Property<?>> PROPERTIES = Set.of(NAME_PROPERTY, RETURN_TYPE_NAME_PROPERTY);
+        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.NAME_PROPERTY, Properties.RETURN_TYPE_NAME_PROPERTY);
 
         @Override
         public Set<Property<?>> properties() {
@@ -100,7 +93,7 @@ public final class Function implements Node {
 
         @Override
         public String name() {
-            return "function";
+            return Identifiers.FUNCTION;
         }
 
         @Override
@@ -155,9 +148,9 @@ public final class Function implements Node {
             if (!(value instanceof String text)) {
                 return false;
             }
-            if (NAME_PROPERTY.equals(key)) {
+            if (Properties.NAME_PROPERTY.equals(key)) {
                 setName(text);
-            } else if (RETURN_TYPE_NAME_PROPERTY.equals(key)) {
+            } else if (Properties.RETURN_TYPE_NAME_PROPERTY.equals(key)) {
                 setReturnTypeName(text);
             } else {
                 return false;
@@ -167,7 +160,7 @@ public final class Function implements Node {
 
         @Override
         public boolean setChildren(final String tag, final List<Node> nodes) {
-            if (!BODY.equals(tag) || nodes.size() != 1 || !(nodes.getFirst() instanceof Block block)) {
+            if (!Identifiers.BODY.equals(tag) || nodes.size() != 1 || !(nodes.getFirst() instanceof Block block)) {
                 return false;
             }
             setBody(block);

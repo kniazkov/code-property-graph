@@ -24,7 +24,7 @@ public final class NodeType implements AbstractType {
 
     @Override
     public String name() {
-        return "node";
+        return Identifiers.NODE;
     }
 
     @Override

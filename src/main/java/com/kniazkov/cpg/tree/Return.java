@@ -16,9 +16,6 @@ import java.util.Set;
 /** A return statement with an optional expression. */
 public final class Return implements Statement {
 
-    /** The role for the optional return expression. */
-    public static final String EXPRESSION = "expression";
-
     /** The shared syntax type of this node. */
     public static final Type TYPE = new ReturnType();
 
@@ -50,7 +47,7 @@ public final class Return implements Statement {
 
     @Override
     public List<Node> children(final String tag) {
-        return EXPRESSION.equals(tag) ? expressionNodes : Collections.emptyList();
+        return Identifiers.EXPRESSION.equals(tag) ? expressionNodes : Collections.emptyList();
     }
 
     @Override
@@ -66,12 +63,12 @@ public final class Return implements Statement {
     private static final class ReturnType implements Type {
 
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
-            .optional(ExpressionType.INSTANCE, EXPRESSION).create();
+            .optional(ExpressionType.INSTANCE, Identifiers.EXPRESSION).create();
         private static final Set<AbstractType> PARENTS = Set.of(StatementType.INSTANCE);
 
         @Override
         public String name() {
-            return "return";
+            return Identifiers.RETURN;
         }
 
         @Override
@@ -114,7 +111,7 @@ public final class Return implements Statement {
 
         @Override
         public boolean setChildren(final String tag, final List<Node> nodes) {
-            if (!EXPRESSION.equals(tag)) {
+            if (!Identifiers.EXPRESSION.equals(tag)) {
                 return false;
             }
             // An empty role is a bare return, not an invalid or missing child.

@@ -28,7 +28,7 @@ public final class StatementType implements AbstractType {
 
     @Override
     public String name() {
-        return "statement";
+        return Identifiers.STATEMENT;
     }
 
     @Override

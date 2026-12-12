@@ -50,10 +50,10 @@ public abstract class BinaryOperator implements Expression {
 
     @Override
     public List<Node> children(final String tag) {
-        if ("left".equals(tag)) {
+        if (Identifiers.LEFT.equals(tag)) {
             return leftChildren;
         }
-        if ("right".equals(tag)) {
+        if (Identifiers.RIGHT.equals(tag)) {
             return rightChildren;
         }
         return Collections.emptyList();

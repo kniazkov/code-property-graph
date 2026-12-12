@@ -17,9 +17,6 @@ import java.util.Set;
 /** A block containing an ordered sequence of statements. */
 public final class Block implements Statement {
 
-    /** The role for statements. */
-    public static final String STATEMENT = "statement";
-
     /** The shared syntax type of this node. */
     public static final Type TYPE = new BlockType();
 
@@ -51,7 +48,7 @@ public final class Block implements Statement {
 
     @Override
     public List<Node> children(final String tag) {
-        return STATEMENT.equals(tag) ? childNodes : Collections.emptyList();
+        return Identifiers.STATEMENT.equals(tag) ? childNodes : Collections.emptyList();
     }
 
     @Override
@@ -67,12 +64,12 @@ public final class Block implements Statement {
     private static final class BlockType implements Type {
 
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
-            .list(StatementType.INSTANCE, STATEMENT).create();
+            .list(StatementType.INSTANCE, Identifiers.STATEMENT).create();
         private static final Set<AbstractType> PARENTS = Set.of(StatementType.INSTANCE);
 
         @Override
         public String name() {
-            return "block";
+            return Identifiers.BLOCK;
         }
 
         @Override
@@ -115,7 +112,7 @@ public final class Block implements Statement {
 
         @Override
         public boolean setChildren(final String tag, final List<Node> nodes) {
-            if (!STATEMENT.equals(tag)) {
+            if (!Identifiers.STATEMENT.equals(tag)) {
                 return false;
             }
             final var ordered = new ArrayList<Statement>(nodes.size());

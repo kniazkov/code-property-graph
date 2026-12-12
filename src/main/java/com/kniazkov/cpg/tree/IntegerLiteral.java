@@ -18,11 +18,6 @@ import java.util.Set;
 public final class IntegerLiteral extends Literal {
 
     /**
-     * The value property of the node.
-     */
-    public static final Property<Integer> VALUE_PROPERTY = new Property<>("value", Integer.class);
-
-    /**
      * The type of an integer literal.
      */
     public static final Type TYPE = new IntegerLiteralType();
@@ -36,7 +31,7 @@ public final class IntegerLiteral extends Literal {
      * @param value    the integer value
      */
     public IntegerLiteral(final Fragment fragment, final int value) {
-        super(fragment, Map.of(VALUE_PROPERTY, value));
+        super(fragment, Map.of(Properties.VALUE_PROPERTY, value));
         this.value = value;
     }
 
@@ -60,11 +55,11 @@ public final class IntegerLiteral extends Literal {
     private static final class IntegerLiteralType implements Type {
 
         private static final Set<AbstractType> PARENTS = Set.of(ExpressionType.INSTANCE);
-        private static final Set<Property<?>> PROPERTIES = Set.of(VALUE_PROPERTY);
+        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.VALUE_PROPERTY);
 
         @Override
         public String name() {
-            return "integer";
+            return Identifiers.INTEGER;
         }
 
         @Override
@@ -114,10 +109,10 @@ public final class IntegerLiteral extends Literal {
 
         @Override
         public <T> boolean setProperty(final Property<T> key, final T value) {
-            if (!VALUE_PROPERTY.equals(key) || !VALUE_PROPERTY.valueType().isInstance(value)) {
+            if (!Properties.VALUE_PROPERTY.equals(key) || !Properties.VALUE_PROPERTY.valueType().isInstance(value)) {
                 return false;
             }
-            this.value = VALUE_PROPERTY.valueType().cast(value);
+            this.value = Properties.VALUE_PROPERTY.valueType().cast(value);
             return true;
         }
 

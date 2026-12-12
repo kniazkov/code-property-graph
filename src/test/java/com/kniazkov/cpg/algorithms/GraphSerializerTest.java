@@ -17,6 +17,7 @@ import com.kniazkov.cpg.tree.Addition;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.IntegerLiteral;
+import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Property;
 import com.kniazkov.cpg.tree.Variable;
 import com.kniazkov.json.Json;
@@ -113,7 +114,7 @@ class GraphSerializerTest {
         final var flag = new Property<>("test.json.flag", Boolean.class);
         final Graph graph = Graph.builder().setRoot(root)
             .addEdge(own, derived, Relation.HAS_TYPE)
-            .addProperty(derived, Variable.NAME_PROPERTY, "derived")
+            .addProperty(derived, Properties.NAME_PROPERTY, "derived")
             .addProperty(derived, flag, false).create();
         final String text = GraphSerializer.serialize(graph);
         final JsonObject json = parse(text);
@@ -137,9 +138,9 @@ class GraphSerializerTest {
 
         final Graph restored = GraphDeserializer.deserialize(text).orElseThrow();
         final var restoredRoot = (Addition) restored.root();
-        assertEquals(Optional.of("own"), restored.property(restoredRoot.left(), Variable.NAME_PROPERTY));
+        assertEquals(Optional.of("own"), restored.property(restoredRoot.left(), Properties.NAME_PROPERTY));
         assertEquals(Optional.of("derived"),
-            restored.property(restoredRoot.right(), Variable.NAME_PROPERTY));
+            restored.property(restoredRoot.right(), Properties.NAME_PROPERTY));
         assertEquals(Optional.of(false), restored.property(restoredRoot.right(), flag));
         assertTrue(restored.property(restoredRoot.left(), flag).isEmpty());
     }

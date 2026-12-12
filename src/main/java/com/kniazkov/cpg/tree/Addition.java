@@ -43,15 +43,15 @@ public final class Addition extends BinaryOperator {
     private static final class AdditionType implements Type {
 
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
-            .required(ExpressionType.INSTANCE, "left")
-            .required(ExpressionType.INSTANCE, "right")
+            .required(ExpressionType.INSTANCE, Identifiers.LEFT)
+            .required(ExpressionType.INSTANCE, Identifiers.RIGHT)
             .create();
 
         private static final Set<AbstractType> PARENTS = Set.of(ExpressionType.INSTANCE);
 
         @Override
         public String name() {
-            return "addition";
+            return Identifiers.ADDITION;
         }
 
         @Override
@@ -113,7 +113,7 @@ public final class Addition extends BinaryOperator {
 
         @Override
         public boolean setChildren(final String tag, final List<Node> nodes) {
-            if (!"left".equals(tag) && !"right".equals(tag)) {
+            if (!Identifiers.LEFT.equals(tag) && !Identifiers.RIGHT.equals(tag)) {
                 return false;
             }
             if (nodes.size() != 1) {
@@ -122,7 +122,7 @@ public final class Addition extends BinaryOperator {
             if (!(nodes.get(0) instanceof Expression expression)) {
                 return false;
             }
-            if ("left".equals(tag)) {
+            if (Identifiers.LEFT.equals(tag)) {
                 left = expression;
             } else {
                 right = expression;
