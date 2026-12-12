@@ -42,7 +42,7 @@ final class ParserExecution implements AutoCloseable {
             }));
     }
 
-    <T> T run(final Run<T> operation) throws Exception {
+    <T, E extends Exception> T run(final Run<T, E> operation) throws E {
         Objects.requireNonNull(operation, "operation");
         admit();
         final boolean alreadyCoordinating = Boolean.TRUE.equals(coordinator.get());
@@ -115,8 +115,8 @@ final class ParserExecution implements AutoCloseable {
     }
 
     @FunctionalInterface
-    interface Run<T> {
+    interface Run<T, E extends Exception> {
 
-        T execute(ParseContext context) throws Exception;
+        T execute(ParseContext context) throws E;
     }
 }

@@ -1,6 +1,28 @@
 # code-property-graph
 Code property graph
 
+## Parsing source
+
+```java
+import com.kniazkov.cpg.parser.Language;
+import com.kniazkov.cpg.parser.Parser;
+
+try (var parser = new Parser(Language.CPP03)) {
+    var graph = parser.parse("int main() { return 0; }");
+}
+```
+
+The prototype parses parameterless `int` and `void` functions, empty bodies,
+and return statements. Passes available for the language run automatically;
+the C++03 prototype does not have production passes yet. Use
+`ParserConfiguration.builder(Language.CPP03).syntaxOnly().build()` to skip
+analysis explicitly. Use a `StringSource` to preserve a source name, or
+`parsePath` with a configured `SourceProvider`.
+
+One parser can handle concurrent calls. Supplied providers must be
+thread-safe. Closing drains admitted calls and releases the shared worker
+pool; graphs remain readable after closing.
+
 ## Source fragments in graph JSON
 
 A node with a fragment has a `fragment` object:
