@@ -24,7 +24,15 @@ public final class TokenCursor<T> {
 
     /** Returns the current token without moving the cursor. */
     public T peek() {
-        return tokens.get(index);
+        return peek(0);
+    }
+
+    /** Looks ahead without consuming tokens, clamping to the sticky EOF token. */
+    public T peek(final int distance) {
+        if (distance < 0) {
+            throw new IllegalArgumentException("Lookahead distance must be nonnegative");
+        }
+        return tokens.get(index + Math.min(distance, tokens.size() - 1 - index));
     }
 
     /** Consumes the current token, staying on EOF when reached. */

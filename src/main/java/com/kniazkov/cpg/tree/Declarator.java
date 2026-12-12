@@ -6,6 +6,7 @@
 
 package com.kniazkov.cpg.tree;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,9 @@ public final class Declarator implements Node {
 
     private final Fragment fragment;
     private final String name;
+    private final List<PointerSpecifier> pointers;
+    private final List<Node> pointerNodes;
+    private final List<Node> initializerNode;
     private final Map<Property<?>, Object> properties;
 
     /**
@@ -34,7 +38,16 @@ public final class Declarator implements Node {
      * @param name     the variable name
      */
     public Declarator(final Fragment fragment, final String name) {
+        this(fragment, name, Collections.emptyList(), null);
+    }
+
+    /** Creates a declarator with its own pointer levels and optional initializer. */
+    public Declarator(final Fragment fragment, final String name, final List<PointerSpecifier> pointers,
+                      final Expression initializer) {
         this.fragment = fragment;
+        this.pointers = List.copyOf(pointers);
+        this.pointerNodes = List.copyOf(this.pointers);
+        this.initializerNode = initializer == null ? Collections.emptyList() : List.of(initializer);
         this.name = Objects.requireNonNull(name, "name");
         this.properties = Map.of(Properties.NAME, name);
     }
@@ -46,6 +59,16 @@ public final class Declarator implements Node {
      */
     public String name() {
         return name;
+    }
+
+    /** Returns pointer levels in their written order, from the base type outwards. */
+    public List<PointerSpecifier> pointers() {
+        return pointers;
+    }
+
+    /** Returns the explicit initializer, if any. */
+    public Optional<Expression> initializer() {
+        return initializerNode.isEmpty() ? Optional.empty() : Optional.of((Expression) initializerNode.getFirst());
     }
 
     @Override
@@ -65,6 +88,12 @@ public final class Declarator implements Node {
 
     @Override
     public List<Node> children(final String tag) {
+        if (Identifiers.POINTER.equals(tag)) {
+            return pointerNodes;
+        }
+        if (Identifiers.INITIALIZER.equals(tag)) {
+            return initializerNode;
+        }
         return Collections.emptyList();
     }
 
@@ -73,6 +102,10 @@ public final class Declarator implements Node {
      */
     private static final class DeclaratorType implements Type {
 
+        private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
+            .list(PointerSpecifier.TYPE, Identifiers.POINTER)
+            .optional(ExpressionType.INSTANCE, Identifiers.INITIALIZER)
+            .create();
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
         private static final Set<Property<?>> PROPERTIES = Set.of(Properties.NAME);
 
@@ -83,7 +116,7 @@ public final class Declarator implements Node {
 
         @Override
         public Set<ChildDescriptor> children() {
-            return Collections.emptySet();
+            return CHILDREN;
         }
 
         @Override
@@ -109,6 +142,8 @@ public final class Declarator implements Node {
 
         private Fragment fragment;
         private String name;
+        private List<PointerSpecifier> pointers = Collections.emptyList();
+        private Expression initializer;
 
         /**
          * Sets the variable name.
@@ -137,7 +172,29 @@ public final class Declarator implements Node {
 
         @Override
         public boolean setChildren(final String tag, final List<Node> nodes) {
-            return false;
+            if (Identifiers.POINTER.equals(tag)) {
+                final var parsed = new ArrayList<PointerSpecifier>(nodes.size());
+                for (final Node node : nodes) {
+                    if (!(node instanceof PointerSpecifier pointer)) {
+                        return false;
+                    }
+                    parsed.add(pointer);
+                }
+                pointers = List.copyOf(parsed);
+                return true;
+            }
+            if (!Identifiers.INITIALIZER.equals(tag)) {
+                return false;
+            }
+            if (nodes.isEmpty()) {
+                initializer = null;
+                return true;
+            }
+            if (nodes.size() != 1 || !(nodes.getFirst() instanceof Expression expression)) {
+                return false;
+            }
+            initializer = expression;
+            return true;
         }
 
         @Override
@@ -150,7 +207,7 @@ public final class Declarator implements Node {
             if (!valid()) {
                 throw new IllegalStateException("Declarator requires a name");
             }
-            return new Declarator(fragment, name);
+            return new Declarator(fragment, name, pointers, initializer);
         }
     }
 }

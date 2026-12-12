@@ -10,11 +10,15 @@ import com.kniazkov.cpg.parser.PrecedenceParser;
 import com.kniazkov.cpg.parser.TokenCursor;
 import com.kniazkov.cpg.parser.cpp.CppToken.Kind;
 import com.kniazkov.cpg.tree.Block;
+import com.kniazkov.cpg.tree.Declaration;
+import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Expression;
+import com.kniazkov.cpg.tree.ExpressionStatement;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Grouping;
 import com.kniazkov.cpg.tree.IntegerLiteral;
+import com.kniazkov.cpg.tree.PointerSpecifier;
 import com.kniazkov.cpg.tree.Position;
 import com.kniazkov.cpg.tree.Return;
 import com.kniazkov.cpg.tree.Statement;
@@ -26,7 +30,7 @@ import java.util.Objects;
 
 /**
  * The initial C++03 syntax parser for parameterless int and void functions, with
- * blocks of return statements. It builds the shared syntax tree directly.
+ * simple declarations, expression statements, and returns. It builds the shared tree directly.
  */
 public final class CppParser {
 
@@ -87,12 +91,112 @@ public final class CppParser {
     private Block block() {
         final CppToken start = require(Kind.LEFT_BRACE);
         final var statements = new ArrayList<Statement>();
-        while (tokens.peek().kind() == Kind.RETURN) {
-            statements.add(returnStatement());
+        while (tokens.peek().kind() != Kind.RIGHT_BRACE && tokens.peek().kind() != Kind.EOF) {
+            statements.add(statement());
         }
         // A missing brace is an error even at sticky EOF; the loop consumes only full statements.
         final CppToken end = require(Kind.RIGHT_BRACE);
         return new Block(span(start.fragment(), end.fragment()), statements);
+    }
+
+    private Statement statement() {
+        if (tokens.peek().kind() == Kind.RETURN) {
+            return returnStatement();
+        }
+        if (startsDeclaration()) {
+            return declaration();
+        }
+        final CppToken start = tokens.peek();
+        final Expression value = start.kind() == Kind.SEMICOLON ? null : expression();
+        final CppToken end = require(Kind.SEMICOLON);
+        return new ExpressionStatement(span(start.fragment(), end.fragment()), value);
+    }
+
+    private boolean startsDeclaration() {
+        final Kind first = tokens.peek().kind();
+        if (isBuiltinType(first) || first == Kind.CONST) {
+            return true;
+        }
+        if (first != Kind.IDENTIFIER) {
+            return false;
+        }
+        final Kind next = tokens.peek(1).kind();
+        if (next == Kind.IDENTIFIER || next == Kind.CONST) {
+            return true;
+        }
+        // In this prototype an ambiguous bare "T * x;" takes the declaration shape.
+        // Do not consult the symbol table or confuse "a * b + c;" with a declarator.
+        int lookahead = 1;
+        while (tokens.peek(lookahead).kind() == Kind.STAR) {
+            lookahead++;
+            if (tokens.peek(lookahead).kind() == Kind.CONST) {
+                lookahead++;
+            }
+        }
+        if (lookahead == 1 || tokens.peek(lookahead).kind() != Kind.IDENTIFIER) {
+            return false;
+        }
+        return switch (tokens.peek(lookahead + 1).kind()) {
+            case ASSIGN, COMMA, SEMICOLON -> true;
+            default -> false;
+        };
+    }
+
+    private Declaration declaration() {
+        final CppToken first = tokens.peek();
+        final boolean leadingConst = first.kind() == Kind.CONST;
+        if (leadingConst) {
+            tokens.advance();
+        }
+        final CppToken name = tokens.peek();
+        if (name.kind() != Kind.IDENTIFIER && !isBuiltinType(name.kind())) {
+            throw unexpected("type name");
+        }
+        tokens.advance();
+        final boolean trailingConst = !leadingConst && tokens.peek().kind() == Kind.CONST;
+        final CppToken last = trailingConst ? tokens.advance() : name;
+        final Fragment specifiers = span(first.fragment(), last.fragment());
+        final String spelling = specifiers.source().text(specifiers);
+
+        final var declarators = new ArrayList<Declarator>();
+        declarators.add(declarator());
+        while (tokens.peek().kind() == Kind.COMMA) {
+            tokens.advance();
+            declarators.add(declarator());
+        }
+        final CppToken end = require(Kind.SEMICOLON);
+        return new Declaration(span(first.fragment(), end.fragment()), name.spelling(), spelling,
+            leadingConst || trailingConst, declarators);
+    }
+
+    private Declarator declarator() {
+        final CppToken start = tokens.peek();
+        final var pointers = new ArrayList<PointerSpecifier>();
+        while (tokens.peek().kind() == Kind.STAR) {
+            final CppToken star = tokens.advance();
+            // A const after a star belongs to this pointer level, not the base or its siblings.
+            final boolean qualified = tokens.peek().kind() == Kind.CONST;
+            final CppToken end = qualified ? tokens.advance() : star;
+            pointers.add(new PointerSpecifier(span(star.fragment(), end.fragment()), qualified));
+        }
+        final CppToken name = require(Kind.IDENTIFIER);
+        final Expression initializer;
+        if (tokens.peek().kind() == Kind.ASSIGN) {
+            // This '=' introduces a child, not an assignment expression targeting the declarator.
+            tokens.advance();
+            initializer = expression();
+        } else {
+            initializer = null;
+        }
+        final Fragment end = initializer == null ? name.fragment() : initializer.fragment().orElseThrow();
+        return new Declarator(span(start.fragment(), end), name.spelling(), pointers, initializer);
+    }
+
+    private static boolean isBuiltinType(final Kind kind) {
+        return switch (kind) {
+            case BOOL, CHAR, INT, VOID -> true;
+            default -> false;
+        };
     }
 
     private Return returnStatement() {

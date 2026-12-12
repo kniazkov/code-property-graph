@@ -19,6 +19,12 @@ public final class Properties {
     /** The value of an integer literal. */
     public static final Property<Integer> VALUE = new Property<>(Identifiers.VALUE, Integer.class);
 
+    /** Whether a written base type or pointer level is const-qualified. */
+    public static final Property<Boolean> CONST = new Property<>(Identifiers.CONST, Boolean.class);
+    /** The original spelling of the declaration's base type specifiers. */
+    public static final Property<String> TYPE_SPELLING =
+        new Property<>(Identifiers.TYPE_SPELLING, String.class);
+
     private Properties() {
     }
 }

@@ -17,14 +17,17 @@ public final class Identifiers {
     public static final String BODY = "body";
     public static final String CONDITION = "condition";
     public static final String CONDITIONAL = "conditional";
+    public static final String CONST = "const";
     public static final String DECLARATION = "declaration";
     public static final String DECLARATOR = "declarator";
     public static final String DEREFERENCE = "dereference";
     public static final String EQUAL_TO = "equalTo";
     public static final String EXPRESSION = "expression";
+    public static final String EXPRESSION_STATEMENT = "expressionStatement";
     public static final String FUNCTION = "function";
     public static final String GREATER_THAN = "greaterThan";
     public static final String GROUPING = "grouping";
+    public static final String INITIALIZER = "initializer";
     public static final String INTEGER = "integer";
     public static final String LEFT = "left";
     public static final String LESS_THAN = "lessThan";
@@ -36,6 +39,7 @@ public final class Identifiers {
     public static final String NEGATION = "negation";
     public static final String NODE = "node";
     public static final String OPERAND = "operand";
+    public static final String POINTER = "pointer";
     public static final String PRE_INCREMENT = "preIncrement";
     public static final String PROJECT = "project";
     public static final String RETURN = "return";
@@ -45,6 +49,7 @@ public final class Identifiers {
     public static final String SUBTRACTION = "subtraction";
     public static final String TRANSLATION_UNIT = "translationUnit";
     public static final String TYPE = "type";
+    public static final String TYPE_SPELLING = "typeSpelling";
     public static final String VALUE = "value";
     public static final String VARIABLE = "variable";
     public static final String WHEN_FALSE = "whenFalse";
