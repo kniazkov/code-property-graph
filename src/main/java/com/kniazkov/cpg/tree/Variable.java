@@ -19,11 +19,6 @@ import java.util.Set;
 public final class Variable implements Expression {
 
     /**
-     * The name property of the node.
-     */
-    public static final Property<String> NAME_PROPERTY = Declarator.NAME_PROPERTY;
-
-    /**
      * The type of a variable usage.
      */
     public static final Type TYPE = new VariableType();
@@ -41,7 +36,7 @@ public final class Variable implements Expression {
     public Variable(final Fragment fragment, final String name) {
         this.fragment = fragment;
         this.name = Objects.requireNonNull(name, "name");
-        this.properties = Map.of(NAME_PROPERTY, name);
+        this.properties = Map.of(Properties.NAME, name);
     }
 
     /**
@@ -79,11 +74,11 @@ public final class Variable implements Expression {
     private static final class VariableType implements Type {
 
         private static final Set<AbstractType> PARENTS = Set.of(ExpressionType.INSTANCE);
-        private static final Set<Property<?>> PROPERTIES = Set.of(NAME_PROPERTY);
+        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.NAME);
 
         @Override
         public String name() {
-            return "variable";
+            return Identifiers.VARIABLE;
         }
 
         @Override
@@ -133,10 +128,10 @@ public final class Variable implements Expression {
 
         @Override
         public <T> boolean setProperty(final Property<T> key, final T value) {
-            if (!NAME_PROPERTY.equals(key) || !NAME_PROPERTY.valueType().isInstance(value)) {
+            if (!Properties.NAME.equals(key) || !Properties.NAME.valueType().isInstance(value)) {
                 return false;
             }
-            this.name = NAME_PROPERTY.valueType().cast(value);
+            this.name = Properties.NAME.valueType().cast(value);
             return true;
         }
 

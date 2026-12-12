@@ -24,6 +24,7 @@ import com.kniazkov.cpg.tree.ExpressionType;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.IntegerLiteral;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Property;
 import com.kniazkov.cpg.tree.Type;
 import com.kniazkov.cpg.tree.Variable;
@@ -49,22 +50,23 @@ class TypedPropertyTest {
     void zeroAndEmptyStringArePresentWhileAnIncompatibleKeyIsAbsent() {
         final var literal = new IntegerLiteral(null, 0);
         final var wrongType = new Property<>("value", String.class);
-        assertEquals(Set.of(IntegerLiteral.VALUE_PROPERTY), literal.type().properties());
-        assertEquals(Optional.of(literal.value()), literal.property(IntegerLiteral.VALUE_PROPERTY));
+        assertEquals(Set.of(Properties.VALUE), literal.type().properties());
+        assertEquals(Optional.of(literal.value()), literal.property(Properties.VALUE));
         assertEquals(Optional.of(0), literal.property(new Property<>("value", Integer.class)));
-        assertEquals(Map.of(IntegerLiteral.VALUE_PROPERTY, 0), literal.properties());
+        assertEquals(Map.of(Properties.VALUE, 0), literal.properties());
         assertTrue(literal.property(wrongType).isEmpty());
-        assertTrue(literal.property(Declarator.NAME_PROPERTY).isEmpty());
+        assertTrue(literal.property(Properties.NAME).isEmpty());
         assertThrows(UnsupportedOperationException.class,
-            () -> literal.properties().put(IntegerLiteral.VALUE_PROPERTY, 5));
+            () -> literal.properties().put(Properties.VALUE, 5));
         assertThrows(UnsupportedOperationException.class,
             () -> literal.type().properties().clear());
 
         final Builder builder = Variable.TYPE.builder();
-        assertSame(Declarator.NAME_PROPERTY, Variable.NAME_PROPERTY);
-        assertFalse(builder.setProperty(Variable.NAME_PROPERTY, null));
-        assertTrue(builder.setProperty(Variable.NAME_PROPERTY, ""));
-        assertEquals(Optional.of(""), builder.create().property(Declarator.NAME_PROPERTY));
+        assertSame(Properties.NAME, Declarator.TYPE.properties().iterator().next());
+        assertSame(Properties.NAME, Variable.TYPE.properties().iterator().next());
+        assertFalse(builder.setProperty(Properties.NAME, null));
+        assertTrue(builder.setProperty(Properties.NAME, ""));
+        assertEquals(Optional.of(""), builder.create().property(Properties.NAME));
     }
 
     @Test
@@ -90,11 +92,11 @@ class TypedPropertyTest {
         final var properties = root.element("properties").orElseThrow().objectValueOrThrow();
         assertEquals(0, properties.element("value").orElseThrow().intValueOrThrow());
         final var restored = GraphDeserializer.deserialize(json).orElseThrow().root();
-        assertEquals(Optional.of(0), restored.property(IntegerLiteral.VALUE_PROPERTY));
+        assertEquals(Optional.of(0), restored.property(Properties.VALUE));
         final var emptyName = Graph.builder().setRoot(new Variable(null, "")).create();
         final var restoredName = GraphDeserializer.deserialize(GraphSerializer.serialize(emptyName))
             .orElseThrow().root();
-        assertEquals(Optional.of(""), restoredName.property(Variable.NAME_PROPERTY));
+        assertEquals(Optional.of(""), restoredName.property(Properties.NAME));
     }
 
     private record CountedNode(int count, Node child) implements Node {

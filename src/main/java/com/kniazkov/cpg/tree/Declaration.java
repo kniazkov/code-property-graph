@@ -20,15 +20,9 @@ import java.util.Set;
 public final class Declaration implements Statement {
 
     /**
-     * The type property of the node.
-     */
-    public static final Property<String> TYPE_NAME_PROPERTY = new Property<>("type", String.class);
-
-    /**
      * The type of a declaration statement.
      */
     public static final Type TYPE = new DeclarationType();
-    private static final String DECLARATOR = "declarator";
 
     private final Fragment fragment;
     private final String typeName;
@@ -54,7 +48,7 @@ public final class Declaration implements Statement {
         final List<Node> nodes = new ArrayList<>(this.declarators.size());
         nodes.addAll(this.declarators);
         this.childNodes = Collections.unmodifiableList(nodes);
-        this.properties = Map.of(TYPE_NAME_PROPERTY, typeName);
+        this.properties = Map.of(Properties.TYPE_NAME, typeName);
     }
 
     /**
@@ -92,7 +86,7 @@ public final class Declaration implements Statement {
 
     @Override
     public List<Node> children(final String tag) {
-        if (DECLARATOR.equals(tag)) {
+        if (Identifiers.DECLARATOR.equals(tag)) {
             return childNodes;
         }
         return Collections.emptyList();
@@ -104,15 +98,15 @@ public final class Declaration implements Statement {
     private static final class DeclarationType implements Type {
 
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
-            .list(Declarator.TYPE, DECLARATOR)
+            .list(Declarator.TYPE, Identifiers.DECLARATOR)
             .create();
 
         private static final Set<AbstractType> PARENTS = Set.of(StatementType.INSTANCE);
-        private static final Set<Property<?>> PROPERTIES = Set.of(TYPE_NAME_PROPERTY);
+        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.TYPE_NAME);
 
         @Override
         public String name() {
-            return "declaration";
+            return Identifiers.DECLARATION;
         }
 
         @Override
@@ -174,16 +168,16 @@ public final class Declaration implements Statement {
 
         @Override
         public <T> boolean setProperty(final Property<T> key, final T value) {
-            if (!TYPE_NAME_PROPERTY.equals(key) || !TYPE_NAME_PROPERTY.valueType().isInstance(value)) {
+            if (!Properties.TYPE_NAME.equals(key) || !Properties.TYPE_NAME.valueType().isInstance(value)) {
                 return false;
             }
-            this.typeName = TYPE_NAME_PROPERTY.valueType().cast(value);
+            this.typeName = Properties.TYPE_NAME.valueType().cast(value);
             return true;
         }
 
         @Override
         public boolean setChildren(final String tag, final List<Node> nodes) {
-            if (!DECLARATOR.equals(tag)) {
+            if (!Identifiers.DECLARATOR.equals(tag)) {
                 return false;
             }
             final List<Declarator> result = new ArrayList<>(nodes.size());

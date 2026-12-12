@@ -21,6 +21,7 @@ import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Property;
 import com.kniazkov.cpg.tree.Type;
 import com.kniazkov.cpg.tree.Variable;
@@ -176,7 +177,7 @@ class TreeParentIndexTest {
 
         @Override
         public Map<Property<?>, Object> properties() {
-            return Map.of(Variable.NAME_PROPERTY, name);
+            return Map.of(Properties.NAME, name);
         }
 
         @Override

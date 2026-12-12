@@ -28,7 +28,7 @@ public final class ExpressionType implements AbstractType {
 
     @Override
     public String name() {
-        return "expression";
+        return Identifiers.EXPRESSION;
     }
 
     @Override
