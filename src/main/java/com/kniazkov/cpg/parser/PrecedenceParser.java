@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 
 /**
@@ -22,17 +23,18 @@ public final class PrecedenceParser<T, K, E> {
     private final Function<T, K> kind;
     private final Supplier<E> primary;
     private final Map<K, Prefix<T, E>> prefixes;
-    private final Map<K, Infix<T, E>> infixes;
+    private final Map<K, Trailing<T, E>> trailing;
+    private final IntFunction<E> operands = this::parse;
 
     /** Creates a parser over the same cursor used by the language's primary parser. */
     public PrecedenceParser(final TokenCursor<T> tokens, final Function<T, K> kind,
                             final Supplier<E> primary, final Map<K, Prefix<T, E>> prefixes,
-                            final Map<K, Infix<T, E>> infixes) {
+                            final Map<K, ? extends Trailing<T, E>> trailing) {
         this.tokens = Objects.requireNonNull(tokens, "tokens");
         this.kind = Objects.requireNonNull(kind, "kind");
         this.primary = Objects.requireNonNull(primary, "primary");
         this.prefixes = Map.copyOf(prefixes);
-        this.infixes = Map.copyOf(infixes);
+        this.trailing = Map.copyOf(trailing);
     }
 
     /** Parses one expression and leaves the first token outside it unconsumed. */
@@ -51,16 +53,12 @@ public final class PrecedenceParser<T, K, E> {
         }
 
         while (true) {
-            final Infix<T, E> infix = infixes.get(kind.apply(tokens.peek()));
-            if (infix == null || infix.precedence() < minimum) {
+            final Trailing<T, E> next = trailing.get(kind.apply(tokens.peek()));
+            if (next == null || next.precedence() < minimum) {
                 return left;
             }
             final T operator = tokens.advance();
-            // The right side of a left-associative operator must stop before another
-            // operator at the same level. The enclosing loop will then attach it on the left.
-            final int rightMinimum = infix.associativity() == Associativity.LEFT
-                ? infix.precedence() + 1 : infix.precedence();
-            left = infix.create().apply(operator, left, parse(rightMinimum));
+            left = next.continueAfter(operator, left, operands);
         }
     }
 
@@ -73,13 +71,50 @@ public final class PrecedenceParser<T, K, E> {
         }
     }
 
+    /** A table entry for an operator that follows an already parsed expression. */
+    public sealed interface Trailing<T, E> permits Infix, Split {
+
+        int precedence();
+
+        E continueAfter(T operator, E left, IntFunction<E> operand);
+    }
+
     /** Binding power, syntactic associativity and constructor for an infix operator. */
-    public record Infix<T, E>(int precedence, Associativity associativity, InfixFactory<T, E> create) {
+    public record Infix<T, E>(int precedence, Associativity associativity, InfixFactory<T, E> create)
+        implements Trailing<T, E> {
 
         public Infix {
             Objects.requireNonNull(associativity, "associativity");
             Objects.requireNonNull(create, "create");
             checkPrecedence(precedence);
+        }
+
+        @Override
+        public E continueAfter(final T operator, final E left, final IntFunction<E> operand) {
+            // Higher minimum on the right leaves another same-level operator to the
+            // enclosing loop, which attaches it on the left.
+            final int rightMinimum = associativity == Associativity.LEFT ? precedence + 1 : precedence;
+            return create.apply(operator, left, operand.apply(rightMinimum));
+        }
+    }
+
+    /** An infix operator split by a required separator, with two independently bound operands. */
+    public record Split<T, E>(int precedence, int middleMinimum, int rightMinimum, Runnable separator,
+                              SplitFactory<T, E> create) implements Trailing<T, E> {
+
+        public Split {
+            Objects.requireNonNull(separator, "separator");
+            Objects.requireNonNull(create, "create");
+            checkPrecedence(precedence);
+            checkPrecedence(middleMinimum);
+            checkPrecedence(rightMinimum);
+        }
+
+        @Override
+        public E continueAfter(final T operator, final E left, final IntFunction<E> operand) {
+            final E middle = operand.apply(middleMinimum);
+            separator.run();
+            return create.apply(operator, left, middle, operand.apply(rightMinimum));
         }
     }
 
@@ -93,6 +128,13 @@ public final class PrecedenceParser<T, K, E> {
     public interface InfixFactory<T, E> {
 
         E apply(T operator, E left, E right);
+    }
+
+    /** Builds a split infix expression from its opening token and three source-ordered operands. */
+    @FunctionalInterface
+    public interface SplitFactory<T, E> {
+
+        E apply(T operator, E left, E middle, E right);
     }
 
     private static void checkPrecedence(final int precedence) {

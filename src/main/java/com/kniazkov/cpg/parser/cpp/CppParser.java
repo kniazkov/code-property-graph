@@ -33,10 +33,10 @@ public final class CppParser {
     private final TokenCursor<CppToken> tokens;
     private final PrecedenceParser<CppToken, Kind, Expression> expressions;
 
-    private CppParser(final List<CppToken> tokens) {
-        this.tokens = new TokenCursor<>(tokens);
+    CppParser(final TokenCursor<CppToken> tokens) {
+        this.tokens = tokens;
         this.expressions = new PrecedenceParser<>(this.tokens, CppToken::kind, this::primary,
-            CppOperators.PREFIXES, CppOperators.INFIXES);
+            CppOperators.PREFIXES, CppOperators.trailing(() -> require(Kind.COLON)));
     }
 
     /**
@@ -57,7 +57,7 @@ public final class CppParser {
         if (sequence.isEmpty() || sequence.getLast().kind() != Kind.EOF) {
             throw new IllegalArgumentException("C++ token sequence must end in EOF");
         }
-        return new CppParser(sequence).translationUnit();
+        return new CppParser(new TokenCursor<>(sequence)).translationUnit();
     }
 
     private TranslationUnit translationUnit() {
@@ -97,9 +97,14 @@ public final class CppParser {
 
     private Return returnStatement() {
         final CppToken start = require(Kind.RETURN);
-        final Expression expression = tokens.peek().kind() == Kind.SEMICOLON ? null : expressions.parse();
+        final Expression expression = tokens.peek().kind() == Kind.SEMICOLON ? null : expression();
         final CppToken end = require(Kind.SEMICOLON);
         return new Return(span(start.fragment(), end.fragment()), expression);
+    }
+
+    /** Parses a supported expression, leaving its enclosing delimiter for the caller. */
+    Expression expression() {
+        return expressions.parse();
     }
 
     private Expression primary() {
@@ -112,7 +117,7 @@ public final class CppParser {
             case LEFT_PAREN -> {
                 final CppToken open = tokens.advance();
                 // A parenthesized expression starts a fresh precedence scope.
-                final Expression inner = expressions.parse();
+                final Expression inner = expression();
                 final CppToken close = require(Kind.RIGHT_PAREN);
                 yield new Grouping(span(open.fragment(), close.fragment()), inner);
             }
