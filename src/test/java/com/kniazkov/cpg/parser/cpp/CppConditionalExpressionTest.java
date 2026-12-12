@@ -165,15 +165,14 @@ class CppConditionalExpressionTest {
     }
 
     @Test
-    void missingConditionalDelimitersAndOperandsFailAtTheUnexpectedToken() {
-        try (var parser = new Parser(Language.CPP03)) {
-            for (final String text : List.of("a ? b", "a ? b :", "a ? : c")) {
-                final var error = assertThrows(CppParser.SyntaxException.class, () -> parse(parser, text));
-                final String source = "int f() { return " + text + "; }";
-                final int unexpected = text.equals("a ? : c") ? source.indexOf(':') : source.indexOf(';');
-                assertEquals(unexpected, error.fragment().begin().offset());
-                assertEquals(unexpected + 1, error.fragment().end().offset());
-            }
+    void strictParserMissingConditionalDelimitersAndOperandsFailAtTheUnexpectedToken() {
+        for (final String text : List.of("a ? b", "a ? b :", "a ? : c")) {
+            final String source = "int f() { return " + text + "; }";
+            final var error = assertThrows(CppParser.SyntaxException.class,
+                () -> CppParser.parse(CppLexer.lex(new StringSource(source))));
+            final int unexpected = text.equals("a ? : c") ? source.indexOf(':') : source.indexOf(';');
+            assertEquals(unexpected, error.fragment().begin().offset());
+            assertEquals(unexpected + 1, error.fragment().end().offset());
         }
     }
 

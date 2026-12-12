@@ -133,15 +133,14 @@ class CppExpressionTest {
     }
 
     @Test
-    void incompleteExpressionsReportTheOffendingDelimiter() {
-        try (var parser = new Parser(Language.CPP03)) {
-            final var missingOperand = source("1 + ");
-            final var missingClose = source("(1 + 2");
-            for (final var source : List.of(missingOperand, missingClose)) {
-                final var error = assertThrows(CppParser.SyntaxException.class, () -> parser.parse(source));
-                final int delimiter = source.text().indexOf(';');
-                assertEquals(source.fragment(delimiter, delimiter + 1), error.fragment());
-            }
+    void strictParserIncompleteExpressionsReportTheOffendingDelimiter() {
+        final var missingOperand = source("1 + ");
+        final var missingClose = source("(1 + 2");
+        for (final var source : List.of(missingOperand, missingClose)) {
+            final var error = assertThrows(CppParser.SyntaxException.class,
+                () -> CppParser.parse(CppLexer.lex(source)));
+            final int delimiter = source.text().indexOf(';');
+            assertEquals(source.fragment(delimiter, delimiter + 1), error.fragment());
         }
     }
 

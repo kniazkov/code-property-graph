@@ -165,15 +165,14 @@ class CppCallTest {
     }
 
     @Test
-    void incompleteCallReportsTheTokenWhereParsingCannotContinue() {
-        try (var parser = CppDeclarationTest.syntaxParser()) {
-            for (final String written : List.of("f(1", "f(1,)", "c.")) {
-                final var source = source(written);
-                final var failure = assertThrows(CppParser.SyntaxException.class, () -> parser.parse(source));
-                final int badOffset = written.equals("f(1,)") ? source.text().indexOf(",)") + 1
-                    : source.text().indexOf(';');
-                assertEquals(source.fragment(badOffset, badOffset + 1), failure.fragment());
-            }
+    void strictParserIncompleteCallReportsTheTokenWhereParsingCannotContinue() {
+        for (final String written : List.of("f(1", "f(1,)", "c.")) {
+            final var source = source(written);
+            final var failure = assertThrows(CppParser.SyntaxException.class,
+                () -> CppParser.parse(CppLexer.lex(source)));
+            final int badOffset = written.equals("f(1,)") ? source.text().indexOf(",)") + 1
+                : source.text().indexOf(';');
+            assertEquals(source.fragment(badOffset, badOffset + 1), failure.fragment());
         }
     }
 

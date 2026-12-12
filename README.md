@@ -41,6 +41,15 @@ body remains a statement or block as entered. An omitted clause stays absent
 in the tree, and conditions are child nodes rather than graph edges. The
 parser does not construct control-flow edges or resolve a `continue` target.
 
+Within a recognized function body, parsing can return a partial tree.
+`ErrorExpression` occupies a missing or invalid operand; `ErrorStatement`
+occupies skipped statement text. Both keep a stable code, ordered message
+arguments, and a physical range. JSON writes `errorParameters` as a string
+array. Missing operands have zero-width ranges at
+the next delimiter. Error nodes survive graph JSON and tree cloning without
+a diagnostic pass. Malformed top-level function headers still fail, and
+`CppParser.parse` remains available for strict low-level parsing.
+
 To parse several independent translation units in one run:
 
 ```java

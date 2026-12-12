@@ -9,13 +9,15 @@ package com.kniazkov.cpg.parser.cpp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.kniazkov.cpg.tree.Addition;
 import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Conditional;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Dereference;
+import com.kniazkov.cpg.tree.ErrorExpression;
+import com.kniazkov.cpg.tree.SyntaxError;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Identifiers;
 import com.kniazkov.cpg.tree.IntegerLiteral;
@@ -67,12 +69,21 @@ class CppAdditiveGrammarStatementTest {
         final var missing = fixture("t_5_7_1_002.fail.cpp");
         final var wrongType = fixture("t_5_7_1_003.fail.cpp");
         try (var parser = CppDeclarationTest.syntaxParser()) {
-            final var error = assertThrows(CppParser.SyntaxException.class, () -> parser.parse(missing));
+            final var recovered = parser.parse(missing);
+            final var statements = CppDeclarationTest.statements(recovered);
+            final var declaration = assertInstanceOf(Declaration.class, statements.getFirst());
+            final var expression = declaration.declarators().getFirst().initializer().orElseThrow();
+            final var error = assertInstanceOf(ErrorExpression.class, assertInstanceOf(Addition.class, expression).right());
             final int position = missing.text().indexOf(';');
-            assertEquals(missing.fragment(position, position + 1), error.fragment());
+            assertEquals(missing.fragment(position, position), error.fragment().orElseThrow());
+            assertEquals("missingExpression", error.code());
+            assertEquals(List.of("SEMICOLON"), error.parameters());
+            assertInstanceOf(Return.class, statements.getLast());
 
             // Dereference of an integer has legal syntax. A later pass will reject its type.
-            final var node = CppDeclarationTest.statements(parser.parse(wrongType)).getFirst();
+            final var tree = parser.parse(wrongType);
+            assertTrue(tree.treeNodes().stream().noneMatch(SyntaxError.class::isInstance));
+            final var node = CppDeclarationTest.statements(tree).getFirst();
             final var declarator = assertInstanceOf(Declaration.class, node).declarators().getFirst();
             final var addition = assertInstanceOf(Addition.class, declarator.initializer().orElseThrow());
             final var dereference = assertInstanceOf(Dereference.class, addition.right());

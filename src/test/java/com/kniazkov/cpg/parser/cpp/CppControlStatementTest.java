@@ -150,15 +150,14 @@ class CppControlStatementTest {
     }
 
     @Test
-    void malformedControlStatementsReportTheUnexpectedDelimiter() {
-        try (var parser = CppDeclarationTest.syntaxParser()) {
-            for (final String text : List.of("if () ;", "if (a) continue }", "for (int i = 0; i <= 3; ++i }")) {
-                final var source = source(text);
-                final var failure = assertThrows(CppParser.SyntaxException.class, () -> parser.parse(source));
-                final int offset = text.startsWith("if ()") ? source.text().indexOf("() ;") + 1
-                    : source.text().indexOf('}');
-                assertEquals(source.fragment(offset, offset + 1), failure.fragment());
-            }
+    void strictParserMalformedControlStatementsReportTheUnexpectedDelimiter() {
+        for (final String text : List.of("if () ;", "if (a) continue }", "for (int i = 0; i <= 3; ++i }")) {
+            final var source = source(text);
+            final var failure = assertThrows(CppParser.SyntaxException.class,
+                () -> CppParser.parse(CppLexer.lex(source)));
+            final int offset = text.startsWith("if ()") ? source.text().indexOf("() ;") + 1
+                : source.text().indexOf('}');
+            assertEquals(source.fragment(offset, offset + 1), failure.fragment());
         }
     }
 
