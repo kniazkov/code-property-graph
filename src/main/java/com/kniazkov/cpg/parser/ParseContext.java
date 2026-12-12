@@ -6,8 +6,13 @@
 
 package com.kniazkov.cpg.parser;
 
+import com.kniazkov.cpg.parser.cpp.CppLexer;
+import com.kniazkov.cpg.parser.cpp.CppToken;
+import com.kniazkov.cpg.tree.StringSource;
+import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -24,6 +29,9 @@ final class ParseContext {
 
     private final ParserConfiguration configuration;
     private final RunWorkers workers;
+    private final TokenCache<CppLexer.Result> tokens = new TokenCache<>((language, source) -> switch (language) {
+        case CPP03 -> CppLexer.lex(source);
+    });
 
     ParseContext(final ParserConfiguration configuration, final Executor delegate) {
         this.configuration = configuration;
@@ -42,8 +50,24 @@ final class ParseContext {
         return workers;
     }
 
+    /** Returns the shared lexical snapshot, before any per-unit preprocessing. */
+    CppLexer.Result tokens(final StringSource source) {
+        return tokens.get(configuration.language(), source);
+    }
+
+    TokenCursor<CppToken> tokenCursor(final StringSource source) {
+        return new TokenCursor<>(tokens(source).tokens());
+    }
+
+    Optional<CppLexer.Result> tokensFromPath(final String path) throws IOException {
+        // Absence and I/O failures are not lexical results and must not enter the cache.
+        return SourceInputs.fromPath(path, configuration.sourceProvider()).map(this::tokens);
+    }
+
     void finish() {
         workers.finish();
+        // Accepted workers may still need tokens while finish is draining them.
+        tokens.finish();
     }
 
     private static final class RunWorkers extends AbstractExecutorService {
