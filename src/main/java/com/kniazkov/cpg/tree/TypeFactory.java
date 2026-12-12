@@ -32,6 +32,10 @@ public final class TypeFactory {
         register(Dereference.TYPE);
         register(PreIncrement.TYPE);
         register(Grouping.TYPE);
+        register(NamedCall.TYPE);
+        register(MemberCall.TYPE);
+        register(ExpressionCall.TYPE);
+        register(MemberAccess.TYPE);
         register(GreaterThan.TYPE);
         register(LessThan.TYPE);
         register(LessThanOrEqual.TYPE);

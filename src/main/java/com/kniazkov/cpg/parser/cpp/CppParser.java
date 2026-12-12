@@ -13,11 +13,16 @@ import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Expression;
+import com.kniazkov.cpg.tree.ExpressionCall;
 import com.kniazkov.cpg.tree.ExpressionStatement;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Grouping;
 import com.kniazkov.cpg.tree.IntegerLiteral;
+import com.kniazkov.cpg.tree.MemberAccess;
+import com.kniazkov.cpg.tree.MemberAccessKind;
+import com.kniazkov.cpg.tree.MemberCall;
+import com.kniazkov.cpg.tree.NamedCall;
 import com.kniazkov.cpg.tree.PointerSpecifier;
 import com.kniazkov.cpg.tree.Position;
 import com.kniazkov.cpg.tree.Return;
@@ -39,7 +44,7 @@ public final class CppParser {
 
     CppParser(final TokenCursor<CppToken> tokens) {
         this.tokens = tokens;
-        this.expressions = new PrecedenceParser<>(this.tokens, CppToken::kind, this::primary,
+        this.expressions = new PrecedenceParser<>(this.tokens, CppToken::kind, this::postfix,
             CppOperators.PREFIXES, CppOperators.trailing(() -> require(Kind.COLON)));
     }
 
@@ -209,6 +214,51 @@ public final class CppParser {
     /** Parses a supported expression, leaving its enclosing delimiter for the caller. */
     Expression expression() {
         return expressions.parse();
+    }
+
+    private Expression postfix() {
+        Expression operand = primary();
+        while (true) {
+            // Finish the entire postfix chain before applying a prefix or infix operator.
+            final Kind kind = tokens.peek().kind();
+            switch (kind) {
+                case LEFT_PAREN -> operand = call(operand);
+                case DOT, ARROW -> {
+                    tokens.advance();
+                    final CppToken member = require(Kind.IDENTIFIER);
+                    final Fragment fragment = span(operand.fragment().orElseThrow(), member.fragment());
+                    final var access = kind == Kind.DOT ? MemberAccessKind.DOT : MemberAccessKind.ARROW;
+                    operand = new MemberAccess(fragment, operand, member.spelling(), access);
+                }
+                default -> {
+                    return operand;
+                }
+            }
+        }
+    }
+
+    private Expression call(final Expression callee) {
+        require(Kind.LEFT_PAREN);
+        final var arguments = new ArrayList<Expression>();
+        if (tokens.peek().kind() != Kind.RIGHT_PAREN) {
+            do {
+                arguments.add(expression());
+                if (tokens.peek().kind() != Kind.COMMA) {
+                    break;
+                }
+                tokens.advance();
+            } while (true);
+        }
+        final CppToken close = require(Kind.RIGHT_PAREN);
+        final Fragment fragment = span(callee.fragment().orElseThrow(), close.fragment());
+        // Preserve the written call shape even if no target can be resolved.
+        // A Grouping stays a callee expression; never unwrap it into a named or member call.
+        return switch (callee) {
+            case Variable variable -> new NamedCall(fragment, variable.name(), arguments);
+            case MemberAccess member -> new MemberCall(fragment, member.receiver(), member.name(),
+                member.access(), arguments);
+            default -> new ExpressionCall(fragment, callee, arguments);
+        };
     }
 
     private Expression primary() {

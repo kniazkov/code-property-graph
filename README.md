@@ -30,6 +30,11 @@ base type spelling and each declarator owns its own pointer levels and
 initializer. This prototype takes the declaration shape for a bare ambiguous
 `T * x;` without looking up `T`; it does not yet retain alternatives.
 
+Calls preserve their written shape: `f(x)` is a named call,
+`object.f(x)` and `pointer->f(x)` are member calls, and `(*fp)(x)` and
+`factory()(x)` are expression calls. Arguments keep their source order and
+individual ranges. The parser does not resolve the callee or emit `CALLS` edges.
+
 To parse several independent translation units in one run:
 
 ```java
