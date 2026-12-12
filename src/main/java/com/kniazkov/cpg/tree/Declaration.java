@@ -29,6 +29,7 @@ public final class Declaration implements Statement {
     private final String typeName;
     private final String typeSpelling;
     private final boolean constQualified;
+    private final boolean typedef;
     private final List<Declarator> declarators;
     private final List<Node> childNodes;
     private final Map<Property<?>, Object> properties;
@@ -51,10 +52,17 @@ public final class Declaration implements Statement {
     /** Creates a declaration keeping the parsed name and physical type spelling separately. */
     public Declaration(final Fragment fragment, final String typeName, final String typeSpelling,
                        final boolean constQualified, final List<Declarator> declarators) {
+        this(fragment, typeName, typeSpelling, constQualified, false, declarators);
+    }
+
+    /** Creates a written declaration, optionally marked with the typedef specifier. */
+    public Declaration(final Fragment fragment, final String typeName, final String typeSpelling,
+                       final boolean constQualified, final boolean typedef, final List<Declarator> declarators) {
         this.fragment = fragment;
         this.typeName = Objects.requireNonNull(typeName, "typeName");
         this.typeSpelling = Objects.requireNonNull(typeSpelling, "typeSpelling");
         this.constQualified = constQualified;
+        this.typedef = typedef;
         this.declarators = List.copyOf(declarators);
         this.childNodes = List.copyOf(this.declarators);
         // Older JSON needs neither a duplicate spelling nor an explicit false qualifier.
@@ -65,6 +73,9 @@ public final class Declaration implements Statement {
         }
         if (constQualified) {
             values.put(Properties.CONST, true);
+        }
+        if (typedef) {
+            values.put(Properties.TYPEDEF, true);
         }
         this.properties = Map.copyOf(values);
     }
@@ -86,6 +97,11 @@ public final class Declaration implements Statement {
     /** Returns whether the base type (rather than an individual pointer level) is const-qualified. */
     public boolean isConst() {
         return constQualified;
+    }
+
+    /** Returns whether the declaration used typedef, without resolving the alias. */
+    public boolean isTypedef() {
+        return typedef;
     }
 
     /**
@@ -130,7 +146,8 @@ public final class Declaration implements Statement {
             .create();
 
         private static final Set<AbstractType> PARENTS = Set.of(StatementType.INSTANCE);
-        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.TYPE_NAME, Properties.TYPE_SPELLING, Properties.CONST);
+        private static final Set<Property<?>> PROPERTIES = Set.of(
+            Properties.TYPE_NAME, Properties.TYPE_SPELLING, Properties.CONST, Properties.TYPEDEF);
 
         @Override
         public String name() {
@@ -167,6 +184,7 @@ public final class Declaration implements Statement {
         private String typeName;
         private String typeSpelling;
         private boolean constQualified;
+        private boolean typedef;
         private List<Declarator> declarators;
 
         /**
@@ -204,6 +222,8 @@ public final class Declaration implements Statement {
                 this.typeSpelling = spelling;
             } else if (Properties.CONST.equals(key) && value instanceof Boolean qualifier) {
                 this.constQualified = qualifier;
+            } else if (Properties.TYPEDEF.equals(key) && value instanceof Boolean alias) {
+                this.typedef = alias;
             } else {
                 return false;
             }
@@ -239,7 +259,7 @@ public final class Declaration implements Statement {
                 );
             }
             return new Declaration(fragment, typeName,
-                typeSpelling == null ? typeName : typeSpelling, constQualified, declarators);
+                typeSpelling == null ? typeName : typeSpelling, constQualified, typedef, declarators);
         }
     }
 }

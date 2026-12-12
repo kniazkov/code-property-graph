@@ -7,6 +7,7 @@
 package com.kniazkov.cpg.parser;
 
 import java.util.List;
+import java.util.Objects;
 
 /** An independent position in an immutable token sequence ending in an EOF token. */
 public final class TokenCursor<T> {
@@ -20,6 +21,21 @@ public final class TokenCursor<T> {
         if (this.tokens.isEmpty()) {
             throw new IllegalArgumentException("Token sequence must end in EOF");
         }
+    }
+
+    private TokenCursor(final List<T> tokens, final int index) {
+        this.tokens = tokens;
+        this.index = index;
+    }
+
+    /** Starts an independent cursor at the same position over the same immutable snapshot. */
+    public TokenCursor<T> fork() {
+        return new TokenCursor<>(tokens, index);
+    }
+
+    /** Moves to a saved position in this token snapshot. */
+    public void restore(final int position) {
+        index = Objects.checkIndex(position, tokens.size());
     }
 
     /** Returns the current token without moving the cursor. */
