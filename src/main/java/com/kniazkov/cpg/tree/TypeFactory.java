@@ -31,6 +31,7 @@ public final class TypeFactory {
         register(Declarator.TYPE);
         register(Declaration.TYPE);
         register(TranslationUnit.TYPE);
+        register(Project.TYPE);
         register(Function.TYPE);
         register(Block.TYPE);
         register(Return.TYPE);

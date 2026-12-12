@@ -19,6 +19,28 @@ the C++03 prototype does not have production passes yet. Use
 analysis explicitly. Use a `StringSource` to preserve a source name, or
 `parsePath` with a configured `SourceProvider`.
 
+To parse several independent translation units in one run:
+
+```java
+import com.kniazkov.cpg.tree.Project;
+import com.kniazkov.cpg.tree.StringSource;
+import java.util.List;
+
+try (var parser = new Parser(Language.CPP03)) {
+    var graph = parser.parseProject(List.of(
+        new StringSource("main.cpp", "int main() { return 0; }"),
+        new StringSource("helper.cpp", "void helper() {}")
+    ));
+    var project = (Project) graph.root();
+    var units = project.translationUnits();
+}
+```
+
+`parseProjectPaths` reads the inputs from the configured provider instead.
+Units can run concurrently, but the project and its JSON preserve input order.
+Named inputs keep their own source coordinates. The prototype does not resolve
+headers or cross-file names.
+
 One parser can handle concurrent calls. Supplied providers must be
 thread-safe. Closing drains admitted calls and releases the shared worker
 pool; graphs remain readable after closing.
