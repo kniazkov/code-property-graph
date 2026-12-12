@@ -13,7 +13,10 @@ try (var parser = new Parser(Language.CPP03)) {
 ```
 
 The prototype parses parameterless `int` and `void` functions, empty bodies,
-and return statements. Passes available for the language run automatically;
+and return statements with names, decimal integers, parentheses, binary
+`+`, `-`, `*`, and prefix `-`, `*`, `++`. The expression tree preserves
+grouping and ranges without resolving names, checking operand types, or
+specifying evaluation order. Passes available for the language run automatically;
 the C++03 prototype does not have production passes yet. Use
 `ParserConfiguration.builder(Language.CPP03).syntaxOnly().build()` to skip
 analysis explicitly. Use a `StringSource` to preserve a source name, or

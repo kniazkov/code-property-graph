@@ -6,17 +6,20 @@
 
 package com.kniazkov.cpg.parser.cpp;
 
+import com.kniazkov.cpg.parser.PrecedenceParser;
 import com.kniazkov.cpg.parser.TokenCursor;
 import com.kniazkov.cpg.parser.cpp.CppToken.Kind;
 import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.Grouping;
 import com.kniazkov.cpg.tree.IntegerLiteral;
 import com.kniazkov.cpg.tree.Position;
 import com.kniazkov.cpg.tree.Return;
 import com.kniazkov.cpg.tree.Statement;
 import com.kniazkov.cpg.tree.TranslationUnit;
+import com.kniazkov.cpg.tree.Variable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -28,9 +31,12 @@ import java.util.Objects;
 public final class CppParser {
 
     private final TokenCursor<CppToken> tokens;
+    private final PrecedenceParser<CppToken, Kind, Expression> expressions;
 
     private CppParser(final List<CppToken> tokens) {
         this.tokens = new TokenCursor<>(tokens);
+        this.expressions = new PrecedenceParser<>(this.tokens, CppToken::kind, this::primary,
+            CppOperators.PREFIXES, CppOperators.INFIXES);
     }
 
     /**
@@ -91,9 +97,27 @@ public final class CppParser {
 
     private Return returnStatement() {
         final CppToken start = require(Kind.RETURN);
-        final Expression expression = tokens.peek().kind() == Kind.SEMICOLON ? null : integer();
+        final Expression expression = tokens.peek().kind() == Kind.SEMICOLON ? null : expressions.parse();
         final CppToken end = require(Kind.SEMICOLON);
         return new Return(span(start.fragment(), end.fragment()), expression);
+    }
+
+    private Expression primary() {
+        return switch (tokens.peek().kind()) {
+            case DECIMAL_INTEGER -> integer();
+            case IDENTIFIER -> {
+                final CppToken identifier = tokens.advance();
+                yield new Variable(identifier.fragment(), identifier.spelling());
+            }
+            case LEFT_PAREN -> {
+                final CppToken open = tokens.advance();
+                // A parenthesized expression starts a fresh precedence scope.
+                final Expression inner = expressions.parse();
+                final CppToken close = require(Kind.RIGHT_PAREN);
+                yield new Grouping(span(open.fragment(), close.fragment()), inner);
+            }
+            default -> throw unexpected("expression");
+        };
     }
 
     private IntegerLiteral integer() {
@@ -122,7 +146,7 @@ public final class CppParser {
         return new SyntaxException("Expected " + expected + ", found " + next.kind(), next.fragment());
     }
 
-    private static Fragment span(final Fragment begin, final Fragment end) {
+    static Fragment span(final Fragment begin, final Fragment end) {
         return new Fragment(begin.source(), begin.begin(), end.end());
     }
 
