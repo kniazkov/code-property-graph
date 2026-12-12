@@ -26,6 +26,12 @@ public final class TypeFactory {
 
     private TypeFactory() {
         register(Addition.TYPE);
+        register(Subtraction.TYPE);
+        register(Multiplication.TYPE);
+        register(Negation.TYPE);
+        register(Dereference.TYPE);
+        register(PreIncrement.TYPE);
+        register(Grouping.TYPE);
         register(IntegerLiteral.TYPE);
         register(Variable.TYPE);
         register(Declarator.TYPE);
