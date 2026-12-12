@@ -6,7 +6,9 @@
 
 package com.kniazkov.cpg.tree;
 
+import com.kniazkov.cpg.tree.cpp.AccessLabel;
 import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
+import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -64,6 +66,8 @@ public final class TypeFactory {
         register(ErrorExpression.TYPE);
         register(ErrorStatement.TYPE);
         register(AmbiguousStatement.TYPE);
+        register(AccessLabel.TYPE);
+        register(CppClass.TYPE);
     }
 
     /**

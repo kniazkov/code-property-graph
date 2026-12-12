@@ -28,6 +28,7 @@ import com.kniazkov.cpg.tree.MemberAccess;
 import com.kniazkov.cpg.tree.MemberAccessKind;
 import com.kniazkov.cpg.tree.MemberCall;
 import com.kniazkov.cpg.tree.NamedCall;
+import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.PointerSpecifier;
 import com.kniazkov.cpg.tree.Position;
@@ -35,14 +36,16 @@ import com.kniazkov.cpg.tree.Return;
 import com.kniazkov.cpg.tree.Statement;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.Variable;
+import com.kniazkov.cpg.tree.cpp.AccessLabel;
 import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
+import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
 /**
  * The initial C++03 syntax parser for function declarations and definitions,
- * simple declarations, expressions and control statements. It builds the shared tree directly.
+ * simple classes and declarations, expressions and control statements. It builds the shared tree directly.
  */
 public final class CppParser {
 
@@ -130,16 +133,56 @@ public final class CppParser {
 
     private TranslationUnit translationUnit() {
         final var functions = new ArrayList<Function>();
+        final var classes = new ArrayList<CppClass>();
         while (tokens.peek().kind() != Kind.EOF) {
-            functions.add(function());
+            if (tokens.peek().kind() == Kind.CLASS) {
+                classes.add(classDeclaration());
+            } else {
+                functions.add(function(functionHeader(false)));
+            }
         }
         // The unit covers all physical input, including leading and trailing trivia.
         final Fragment eof = tokens.peek().fragment();
-        return new TranslationUnit(new Fragment(eof.source(), new Position(1, 1, 0), eof.end()), functions);
+        return new TranslationUnit(new Fragment(eof.source(), new Position(1, 1, 0), eof.end()), functions, classes);
     }
 
-    private Function function() {
-        final FunctionHeader header = functionHeader(false);
+    private CppClass classDeclaration() {
+        final CppToken start = require(Kind.CLASS);
+        final CppToken name = require(Kind.IDENTIFIER);
+        require(Kind.LEFT_BRACE);
+        final var members = new ArrayList<Node>();
+        while (tokens.peek().kind() != Kind.RIGHT_BRACE && tokens.peek().kind() != Kind.EOF) {
+            final AccessLabel.Visibility visibility = switch (tokens.peek().kind()) {
+                case PRIVATE -> AccessLabel.Visibility.PRIVATE;
+                case PROTECTED -> AccessLabel.Visibility.PROTECTED;
+                case PUBLIC -> AccessLabel.Visibility.PUBLIC;
+                default -> null;
+            };
+            if (visibility != null) {
+                final CppToken keyword = tokens.advance();
+                final CppToken colon = require(Kind.COLON);
+                members.add(new AccessLabel(span(keyword.fragment(), colon.fragment()), visibility));
+            } else {
+                members.add(classMember());
+            }
+        }
+        require(Kind.RIGHT_BRACE);
+        final CppToken end = require(Kind.SEMICOLON);
+        return new CppClass(span(start.fragment(), end.fragment()), name.spelling(), members);
+    }
+
+    private Node classMember() {
+        final int start = tokens.position();
+        writtenType();
+        require(Kind.IDENTIFIER);
+        final boolean method = tokens.peek().kind() == Kind.LEFT_PAREN;
+        // Field and method prefixes share the type and name. Rewind before parsing the
+        // chosen production so it owns the full declaration range and reports its own errors.
+        tokens.restore(start);
+        return method ? function(functionHeader(true)) : declaration();
+    }
+
+    private Function function(final FunctionHeader header) {
         final Block body;
         final Fragment end;
         if (tokens.peek().kind() == Kind.SEMICOLON) {
