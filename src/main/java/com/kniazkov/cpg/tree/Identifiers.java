@@ -10,11 +10,15 @@ package com.kniazkov.cpg.tree;
 public final class Identifiers {
 
     // These names are also used by JSON; keep their spellings stable.
+    public static final String ACCESS = "access";
     public static final String ADDITION = "addition";
     public static final String ADDITION_ASSIGNMENT = "additionAssignment";
+    public static final String ARGUMENT = "argument";
     public static final String ASSIGNMENT = "assignment";
     public static final String BLOCK = "block";
     public static final String BODY = "body";
+    public static final String CALL = "call";
+    public static final String CALLEE = "callee";
     public static final String CONDITION = "condition";
     public static final String CONDITIONAL = "conditional";
     public static final String CONST = "const";
@@ -23,6 +27,7 @@ public final class Identifiers {
     public static final String DEREFERENCE = "dereference";
     public static final String EQUAL_TO = "equalTo";
     public static final String EXPRESSION = "expression";
+    public static final String EXPRESSION_CALL = "expressionCall";
     public static final String EXPRESSION_STATEMENT = "expressionStatement";
     public static final String FUNCTION = "function";
     public static final String GREATER_THAN = "greaterThan";
@@ -34,14 +39,18 @@ public final class Identifiers {
     public static final String LESS_THAN_OR_EQUAL = "lessThanOrEqual";
     public static final String LOGICAL_AND = "logicalAnd";
     public static final String LOGICAL_OR = "logicalOr";
+    public static final String MEMBER_ACCESS = "memberAccess";
+    public static final String MEMBER_CALL = "memberCall";
     public static final String MULTIPLICATION = "multiplication";
     public static final String NAME = "name";
+    public static final String NAMED_CALL = "namedCall";
     public static final String NEGATION = "negation";
     public static final String NODE = "node";
     public static final String OPERAND = "operand";
     public static final String POINTER = "pointer";
     public static final String PRE_INCREMENT = "preIncrement";
     public static final String PROJECT = "project";
+    public static final String RECEIVER = "receiver";
     public static final String RETURN = "return";
     public static final String RETURN_TYPE = "returnType";
     public static final String RIGHT = "right";

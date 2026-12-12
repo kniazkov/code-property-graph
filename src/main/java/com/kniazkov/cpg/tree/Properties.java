@@ -25,6 +25,9 @@ public final class Properties {
     public static final Property<String> TYPE_SPELLING =
         new Property<>(Identifiers.TYPE_SPELLING, String.class);
 
+    /** The written operator that selects a member. */
+    public static final Property<String> ACCESS = new Property<>(Identifiers.ACCESS, String.class);
+
     private Properties() {
     }
 }
