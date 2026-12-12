@@ -9,23 +9,26 @@ package com.kniazkov.cpg.parser;
 import java.util.List;
 
 /** An independent position in an immutable token sequence ending in an EOF token. */
-final class TokenCursor<T> {
+public final class TokenCursor<T> {
 
     private final List<T> tokens;
     private int index;
 
-    TokenCursor(final List<T> tokens) {
+    /** Starts at the first token; the last entry must represent EOF. */
+    public TokenCursor(final List<T> tokens) {
         this.tokens = List.copyOf(tokens);
         if (this.tokens.isEmpty()) {
             throw new IllegalArgumentException("Token sequence must end in EOF");
         }
     }
 
-    T peek() {
+    /** Returns the current token without moving the cursor. */
+    public T peek() {
         return tokens.get(index);
     }
 
-    T advance() {
+    /** Consumes the current token, staying on EOF when reached. */
+    public T advance() {
         final T current = peek();
         // Stay on the end token so callers can safely inspect EOF after consuming it.
         if (index < tokens.size() - 1) {
