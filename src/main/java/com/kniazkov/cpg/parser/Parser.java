@@ -118,7 +118,7 @@ public final class Parser implements AutoCloseable {
     private static TranslationUnit syntax(final ParseContext context, final StringSource source) {
         // Each parse opens its own cursor over the run's shared immutable lexer snapshot.
         return switch (context.configuration().language()) {
-            case CPP03 -> CppParser.parse(context.tokens(source));
+            case CPP03 -> CppParser.parseRecovering(context.tokens(source));
         };
     }
 

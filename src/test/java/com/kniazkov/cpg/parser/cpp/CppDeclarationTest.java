@@ -126,14 +126,13 @@ class CppDeclarationTest {
     }
 
     @Test
-    void malformedDeclaratorsDoNotConsumeFollowingDelimiters() {
-        try (var parser = syntaxParser()) {
-            for (final String body : List.of("int x = ;", "Counter a, ;", "int *;")) {
-                final var source = source(body);
-                final var error = assertThrows(CppParser.SyntaxException.class, () -> parser.parse(source));
-                final int semicolon = source.text().indexOf(';');
-                assertEquals(source.fragment(semicolon, semicolon + 1), error.fragment());
-            }
+    void strictParserMalformedDeclaratorsDoNotConsumeFollowingDelimiters() {
+        for (final String body : List.of("int x = ;", "Counter a, ;", "int *;")) {
+            final var source = source(body);
+            final var error = assertThrows(CppParser.SyntaxException.class,
+                () -> CppParser.parse(CppLexer.lex(source)));
+            final int semicolon = source.text().indexOf(';');
+            assertEquals(source.fragment(semicolon, semicolon + 1), error.fragment());
         }
     }
 

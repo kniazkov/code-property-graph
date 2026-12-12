@@ -35,6 +35,16 @@ public final class TokenCursor<T> {
         return tokens.get(index + Math.min(distance, tokens.size() - 1 - index));
     }
 
+    /** Returns the index of the current token, including the terminal EOF token. */
+    public int position() {
+        return index;
+    }
+
+    /** Reads an immutable snapshot token by index without moving the cursor. */
+    public T tokenAt(final int position) {
+        return tokens.get(position);
+    }
+
     /** Consumes the current token, staying on EOF when reached. */
     public T advance() {
         final T current = peek();

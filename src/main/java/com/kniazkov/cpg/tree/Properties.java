@@ -28,6 +28,12 @@ public final class Properties {
     /** The written operator that selects a member. */
     public static final Property<String> ACCESS = new Property<>(Identifiers.ACCESS, String.class);
 
+    /** The stable code of a syntax error. */
+    public static final Property<String> ERROR_CODE = new Property<>(Identifiers.ERROR_CODE, String.class);
+    /** The ordered message arguments of a syntax error. */
+    public static final Property<ErrorParameters> ERROR_PARAMETERS =
+        new Property<>(Identifiers.ERROR_PARAMETERS, ErrorParameters.class);
+
     private Properties() {
     }
 }

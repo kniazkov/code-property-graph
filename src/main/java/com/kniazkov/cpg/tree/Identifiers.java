@@ -28,6 +28,10 @@ public final class Identifiers {
     public static final String DEREFERENCE = "dereference";
     public static final String ELSE = "else";
     public static final String EQUAL_TO = "equalTo";
+    public static final String ERROR_CODE = "errorCode";
+    public static final String ERROR_EXPRESSION = "errorExpression";
+    public static final String ERROR_PARAMETERS = "errorParameters";
+    public static final String ERROR_STATEMENT = "errorStatement";
     public static final String EXPRESSION = "expression";
     public static final String EXPRESSION_CALL = "expressionCall";
     public static final String EXPRESSION_STATEMENT = "expressionStatement";

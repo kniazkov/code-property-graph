@@ -13,6 +13,8 @@ import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Continue;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
+import com.kniazkov.cpg.tree.ErrorExpression;
+import com.kniazkov.cpg.tree.ErrorStatement;
 import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.ExpressionCall;
 import com.kniazkov.cpg.tree.ExpressionStatement;
@@ -42,11 +44,24 @@ import java.util.Objects;
  */
 public final class CppParser {
 
+    private static final String EXPECTED_TOKEN = "expectedToken";
+    private static final String MISSING_EXPRESSION = "missingExpression";
+    private static final String INVALID_INTEGER = "invalidInteger";
+    private static final String LEXICAL_ERROR = "lexicalError";
+
+    private final boolean recovering;
     private final TokenCursor<CppToken> tokens;
     private final PrecedenceParser<CppToken, Kind, Expression> expressions;
 
+    private boolean reportedEndOfInput;
+
     CppParser(final TokenCursor<CppToken> tokens) {
+        this(tokens, false);
+    }
+
+    private CppParser(final TokenCursor<CppToken> tokens, final boolean recovering) {
         this.tokens = tokens;
+        this.recovering = recovering;
         this.expressions = new PrecedenceParser<>(this.tokens, CppToken::kind, this::postfix,
             CppOperators.PREFIXES, CppOperators.trailing(() -> require(Kind.COLON)));
     }
@@ -59,17 +74,39 @@ public final class CppParser {
      * @throws SyntaxException if lexing or parsing fails; no partial unit is returned
      */
     public static TranslationUnit parse(final CppLexer.Result input) {
-        Objects.requireNonNull(input, "input");
+        final List<CppToken> sequence = validatedTokens(input);
         if (!input.diagnostics().isEmpty()) {
-            // Lexical errors can have no corresponding token (for example, an open comment).
             final CppLexer.Diagnostic diagnostic = input.diagnostics().getFirst();
-            throw new SyntaxException("Lexical error: " + diagnostic.kind(), diagnostic.fragment());
+            throw new SyntaxException("Lexical error: " + diagnostic.kind(), diagnostic.fragment(),
+                LEXICAL_ERROR, List.of(diagnostic.kind().name()));
         }
-        final List<CppToken> sequence = input.tokens();
+        return new CppParser(new TokenCursor<>(sequence)).translationUnit();
+    }
+
+    /**
+     * Preserves statement and expression errors inside recognized function bodies.
+     * A malformed top-level function header still cannot form a translation unit.
+     */
+    public static TranslationUnit parseRecovering(final CppLexer.Result input) {
+        final List<CppToken> sequence = validatedTokens(input);
+        for (final CppLexer.Diagnostic diagnostic : input.diagnostics()) {
+            if (diagnostic.kind() == CppLexer.ErrorKind.UNTERMINATED_BLOCK_COMMENT) {
+                // The lexer emits no token for an open comment. Make its physical error span
+                // visible to body recovery, without adding text or mutating the lexical cache.
+                final var withError = new ArrayList<>(sequence);
+                withError.add(withError.size() - 1, new CppToken(Kind.INVALID, "", diagnostic.fragment()));
+                return new CppParser(new TokenCursor<>(withError), true).translationUnit();
+            }
+        }
+        return new CppParser(new TokenCursor<>(sequence), true).translationUnit();
+    }
+
+    private static List<CppToken> validatedTokens(final CppLexer.Result input) {
+        final List<CppToken> sequence = Objects.requireNonNull(input, "input").tokens();
         if (sequence.isEmpty() || sequence.getLast().kind() != Kind.EOF) {
             throw new IllegalArgumentException("C++ token sequence must end in EOF");
         }
-        return new CppParser(new TokenCursor<>(sequence)).translationUnit();
+        return sequence;
     }
 
     private TranslationUnit translationUnit() {
@@ -100,21 +137,90 @@ public final class CppParser {
         final CppToken start = require(Kind.LEFT_BRACE);
         final var statements = new ArrayList<Statement>();
         while (tokens.peek().kind() != Kind.RIGHT_BRACE && tokens.peek().kind() != Kind.EOF) {
-            statements.add(statement());
+            statements.add(statement(false));
         }
-        // A missing brace is an error even at sticky EOF; the loop consumes only full statements.
-        final CppToken end = require(Kind.RIGHT_BRACE);
+        final CppToken end;
+        if (recovering && tokens.peek().kind() == Kind.EOF) {
+            end = tokens.peek();
+            // Several unclosed blocks can reach the same EOF. Report the first cause only.
+            if (!reportedEndOfInput) {
+                statements.add(new ErrorStatement(insertion(end), EXPECTED_TOKEN,
+                    List.of(Kind.RIGHT_BRACE.name(), Kind.EOF.name())));
+                reportedEndOfInput = true;
+            }
+        } else {
+            end = require(Kind.RIGHT_BRACE);
+        }
         return new Block(span(start.fragment(), end.fragment()), statements);
     }
 
-    private Statement statement() {
-        return switch (tokens.peek().kind()) {
-            case LEFT_BRACE -> block();
-            case RETURN -> returnStatement();
-            case IF -> ifStatement();
-            case FOR -> forStatement();
-            case CONTINUE -> continueStatement();
-            default -> startsDeclaration() ? declaration() : expressionStatement();
+    private Statement statement(final boolean preserveElse) {
+        final int start = tokens.position();
+        try {
+            return switch (tokens.peek().kind()) {
+                case LEFT_BRACE -> block();
+                case RETURN -> returnStatement();
+                case IF -> ifStatement(preserveElse);
+                case FOR -> forStatement(preserveElse);
+                case CONTINUE -> continueStatement();
+                default -> startsDeclaration() ? declaration() : expressionStatement();
+            };
+        } catch (final SyntaxException failure) {
+            if (!recovering) {
+                throw failure;
+            }
+            return recoverStatement(start, preserveElse, failure);
+        }
+    }
+
+    private ErrorStatement recoverStatement(final int start, final boolean preserveElse,
+                                            final SyntaxException failure) {
+        int nesting = 0;
+        for (int cursor = start; cursor < tokens.position(); cursor++) {
+            nesting = updateNesting(nesting, tokens.tokenAt(cursor).kind());
+        }
+
+        boolean terminated = false;
+        // A closing brace or owned else is never recovery text. Semicolons in
+        // a broken header are not statement boundaries while delimiters are open.
+        while (true) {
+            final Kind kind = tokens.peek().kind();
+            if (kind == Kind.EOF || kind == Kind.RIGHT_BRACE || preserveElse && kind == Kind.ELSE) {
+                break;
+            }
+            if (tokens.position() > start && restartsStatement(kind, nesting)) {
+                break;
+            }
+            if (kind == Kind.SEMICOLON && nesting == 0) {
+                tokens.advance();
+                terminated = true;
+                break;
+            }
+            nesting = updateNesting(nesting, tokens.advance().kind());
+        }
+
+        if (!terminated && tokens.peek().kind() == Kind.EOF) {
+            reportedEndOfInput = true;
+        }
+        final CppToken first = tokens.tokenAt(start);
+        // Only boundaries can make this range empty, and their caller owns the next action.
+        final Fragment range = tokens.position() == start ? insertion(first)
+            : span(first.fragment(), tokens.tokenAt(tokens.position() - 1).fragment());
+        return new ErrorStatement(range, failure.code, failure.parameters);
+    }
+
+    private static int updateNesting(final int nesting, final Kind kind) {
+        return switch (kind) {
+            case LEFT_PAREN, LEFT_BRACKET -> nesting + 1;
+            case RIGHT_PAREN, RIGHT_BRACKET -> Math.max(0, nesting - 1);
+            default -> nesting;
+        };
+    }
+
+    private static boolean restartsStatement(final Kind kind, final int nesting) {
+        return switch (kind) {
+            case LEFT_BRACE, RETURN, IF, FOR, CONTINUE -> true;
+            default -> nesting == 0 && (isBuiltinType(kind) || kind == Kind.CONST);
         };
     }
 
@@ -125,18 +231,18 @@ public final class CppParser {
         return new ExpressionStatement(span(start.fragment(), end.fragment()), value);
     }
 
-    private If ifStatement() {
+    private If ifStatement(final boolean preserveElse) {
         final CppToken start = require(Kind.IF);
         require(Kind.LEFT_PAREN);
         final Expression condition = expression();
         require(Kind.RIGHT_PAREN);
         // A nested if parses its own else before returning as this branch.
         // This attaches an else to the nearest unmatched if without moving tokens back.
-        final Statement thenBranch = statement();
+        final Statement thenBranch = statement(true);
         final Statement elseBranch;
         if (tokens.peek().kind() == Kind.ELSE) {
             tokens.advance();
-            elseBranch = statement();
+            elseBranch = statement(preserveElse);
         } else {
             elseBranch = null;
         }
@@ -144,7 +250,7 @@ public final class CppParser {
         return new If(span(start.fragment(), lastBranch.fragment().orElseThrow()), condition, thenBranch, elseBranch);
     }
 
-    private For forStatement() {
+    private For forStatement(final boolean preserveElse) {
         final CppToken start = require(Kind.FOR);
         require(Kind.LEFT_PAREN);
         final Statement initializer;
@@ -159,7 +265,7 @@ public final class CppParser {
         require(Kind.SEMICOLON);
         final Expression step = tokens.peek().kind() == Kind.RIGHT_PAREN ? null : expression();
         require(Kind.RIGHT_PAREN);
-        final Statement body = statement();
+        final Statement body = statement(preserveElse);
         return new For(span(start.fragment(), body.fragment().orElseThrow()), initializer, condition, step, body);
     }
 
@@ -327,22 +433,42 @@ public final class CppParser {
                 final CppToken close = require(Kind.RIGHT_PAREN);
                 yield new Grouping(span(open.fragment(), close.fragment()), inner);
             }
-            default -> throw unexpected("expression");
+            default -> missingExpression();
         };
     }
 
-    private IntegerLiteral integer() {
+    private Expression missingExpression() {
+        final CppToken next = tokens.peek();
+        if (recovering && switch (next.kind()) {
+            case SEMICOLON, RIGHT_PAREN, RIGHT_BRACKET, COMMA, COLON, RIGHT_BRACE, EOF -> true;
+            default -> false;
+        }) {
+            // The enclosing grammar consumes this delimiter. An absent operand owns no character.
+            return new ErrorExpression(insertion(next), MISSING_EXPRESSION, List.of(next.kind().name()));
+        }
+        throw unexpected("expression");
+    }
+
+    private Expression integer() {
         final CppToken literal = require(Kind.DECIMAL_INTEGER);
         final String spelling = literal.spelling();
         // The lexer recognizes digit runs, but this parser does not implement octal literals.
         if (spelling.length() > 1 && spelling.charAt(0) == '0') {
-            throw new SyntaxException("Only decimal integer literals and zero are supported", literal.fragment());
+            return invalidInteger(literal, "decimal",
+                "Only decimal integer literals and zero are supported");
         }
         try {
             return new IntegerLiteral(literal.fragment(), Integer.parseInt(spelling));
         } catch (final NumberFormatException exception) {
-            throw new SyntaxException("Integer literal does not fit the tree's int value", literal.fragment());
+            return invalidInteger(literal, "intRange", "Integer literal does not fit the tree's int value");
         }
+    }
+
+    private Expression invalidInteger(final CppToken literal, final String constraint, final String message) {
+        if (recovering) {
+            return new ErrorExpression(literal.fragment(), INVALID_INTEGER, List.of(constraint));
+        }
+        throw new SyntaxException(message, literal.fragment(), INVALID_INTEGER, List.of(constraint));
     }
 
     private CppToken require(final Kind kind) {
@@ -354,7 +480,17 @@ public final class CppParser {
 
     private SyntaxException unexpected(final String expected) {
         final CppToken next = tokens.peek();
-        return new SyntaxException("Expected " + expected + ", found " + next.kind(), next.fragment());
+        if (next.kind() == Kind.INVALID) {
+            final String kind = next.spelling().isEmpty() ? "UNTERMINATED_BLOCK_COMMENT" : "UNKNOWN_SYMBOL";
+            return new SyntaxException("Lexical error: " + kind, next.fragment(), LEXICAL_ERROR, List.of(kind));
+        }
+        return new SyntaxException("Expected " + expected + ", found " + next.kind(), next.fragment(),
+            EXPECTED_TOKEN, List.of(expected, next.kind().name()));
+    }
+
+    private static Fragment insertion(final CppToken token) {
+        final Fragment fragment = token.fragment();
+        return new Fragment(fragment.source(), fragment.begin(), fragment.begin());
     }
 
     static Fragment span(final Fragment begin, final Fragment end) {
@@ -365,10 +501,15 @@ public final class CppParser {
     public static final class SyntaxException extends IllegalArgumentException {
 
         private final Fragment fragment;
+        private final String code;
+        private final List<String> parameters;
 
-        private SyntaxException(final String message, final Fragment fragment) {
+        private SyntaxException(final String message, final Fragment fragment, final String code,
+                                final List<String> parameters) {
             super(message);
             this.fragment = fragment;
+            this.code = code;
+            this.parameters = parameters;
         }
 
         /** Returns the offending token or an empty range at unexpected EOF. */

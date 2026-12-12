@@ -13,6 +13,7 @@ import com.kniazkov.cpg.tree.Builder;
 import com.kniazkov.cpg.tree.Cardinality;
 import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.Declaration;
+import com.kniazkov.cpg.tree.ErrorParameters;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.MetadataSource;
 import com.kniazkov.cpg.tree.Node;
@@ -255,6 +256,13 @@ public final class GraphDeserializer {
             }
             if (valueType.equals(Long.class)) {
                 return valueType.cast(value.longValueOrThrow());
+            }
+            if (valueType.equals(ErrorParameters.class)) {
+                final var parameters = new ArrayList<String>();
+                for (final JsonElement parameter : array(value)) {
+                    parameters.add(parameter.stringValueOrThrow());
+                }
+                return valueType.cast(new ErrorParameters(parameters));
             }
         } catch (final RuntimeException exception) {
             throw new IllegalArgumentException("invalid value for property '" + key.name()

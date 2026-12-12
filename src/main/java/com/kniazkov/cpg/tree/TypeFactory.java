@@ -59,6 +59,8 @@ public final class TypeFactory {
         register(For.TYPE);
         register(Continue.TYPE);
         register(ExpressionStatement.TYPE);
+        register(ErrorExpression.TYPE);
+        register(ErrorStatement.TYPE);
     }
 
     /**
