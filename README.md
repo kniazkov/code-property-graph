@@ -35,6 +35,12 @@ Calls preserve their written shape: `f(x)` is a named call,
 `factory()(x)` are expression calls. Arguments keep their source order and
 individual ranges. The parser does not resolve the callee or emit `CALLS` edges.
 
+Control statements include nested blocks, `if` with an optional `else`,
+`for` with independently optional header clauses, and `continue`. A written
+body remains a statement or block as entered. An omitted clause stays absent
+in the tree, and conditions are child nodes rather than graph edges. The
+parser does not construct control-flow edges or resolve a `continue` target.
+
 To parse several independent translation units in one run:
 
 ```java
