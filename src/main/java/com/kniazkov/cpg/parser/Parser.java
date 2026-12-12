@@ -10,10 +10,16 @@ import com.kniazkov.cpg.analysis.AnalysisPipeline;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.parser.cpp.CppParser;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Project;
 import com.kniazkov.cpg.tree.StringSource;
+import com.kniazkov.cpg.tree.TranslationUnit;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 
 /**
  * Parses and analyzes source using one immutable configuration and a shared worker budget.
@@ -58,22 +64,82 @@ public final class Parser implements AutoCloseable {
      */
     public Graph parsePath(final String path) throws IOException {
         return execution.run(context -> {
-            final StringSource source = SourceInputs.fromPath(path, context.configuration().sourceProvider())
-                .orElseThrow(() -> new IOException("Source not found: " + path));
-            return parse(context, source);
+            return parse(context, resolve(context, path));
         });
     }
 
-    private Graph parse(final ParseContext context, final StringSource source) {
+    /**
+     * Parses immutable in-memory sources as independent units under a common project.
+     * The returned units follow input order, including repeated sources.
+     */
+    public Graph parseProject(final List<? extends StringSource> sources) {
+        final List<StringSource> inputs = List.copyOf(sources);
+        return execution.run(context -> project(context, inputs, (run, source) -> source));
+    }
+
+    /**
+     * Resolves each path with the configured provider and parses the results as a project.
+     * Resolution and syntax share the configured worker budget; paths keep their input order.
+     *
+     * @throws IOException if an input source is missing or cannot be read
+     */
+    public Graph parseProjectPaths(final List<String> paths) throws IOException {
+        final List<String> inputs = List.copyOf(paths);
         try {
-            // Syntax and passes share the same worker budget. Only the caller waits for both.
-            final Node root = context.workers().submit(() -> switch (context.configuration().language()) {
-                case CPP03 -> CppParser.parse(context.tokens(source));
-            }).get();
-            final Graph syntax = Graph.builder().setRoot(root).create();
+            return execution.run(context -> project(context, inputs, Parser::resolve));
+        } catch (final UncheckedIOException exception) {
+            throw exception.getCause();
+        }
+    }
+
+    private static StringSource resolve(final ParseContext context, final String path) throws IOException {
+        return SourceInputs.fromPath(path, context.configuration().sourceProvider())
+            .orElseThrow(() -> new IOException("Source not found: " + path));
+    }
+
+    private Graph parse(final ParseContext context, final StringSource source) {
+        return analyze(context, awaitSyntax(context.workers().submit(() -> syntax(context, source))));
+    }
+
+    private <T> Graph project(final ParseContext context, final List<T> inputs, final SourceLoader<T> loader) {
+        final var pending = new ArrayList<Future<TranslationUnit>>(inputs.size());
+        for (final T input : inputs) {
+            pending.add(context.workers().submit(() -> syntax(context, loader.load(context, input))));
+        }
+        // Submit every unit before waiting. Collect futures in input order, not completion order.
+        // The caller coordinates the project, leaving even a single worker free to parse.
+        final var units = new ArrayList<TranslationUnit>(pending.size());
+        for (final Future<TranslationUnit> future : pending) {
+            units.add(awaitSyntax(future));
+        }
+        return analyze(context, new Project(null, units));
+    }
+
+    private static TranslationUnit syntax(final ParseContext context, final StringSource source) {
+        // Each parse opens its own cursor over the run's shared immutable lexer snapshot.
+        return switch (context.configuration().language()) {
+            case CPP03 -> CppParser.parse(context.tokens(source));
+        };
+    }
+
+    private Graph analyze(final ParseContext context, final Node root) {
+        final Graph syntax = Graph.builder().setRoot(root).create();
+        try {
             return analysis.run(syntax, context.configuration(), context.workers());
+        } catch (final InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Parsing interrupted", exception);
+        }
+    }
+
+    private static TranslationUnit awaitSyntax(final Future<TranslationUnit> future) {
+        try {
+            return future.get();
         } catch (final ExecutionException exception) {
             final Throwable cause = exception.getCause();
+            if (cause instanceof IOException failure) {
+                throw new UncheckedIOException(failure);
+            }
             if (cause instanceof RuntimeException failure) {
                 throw failure;
             }
@@ -85,6 +151,12 @@ public final class Parser implements AutoCloseable {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Parsing interrupted", exception);
         }
+    }
+
+    @FunctionalInterface
+    private interface SourceLoader<T> {
+
+        StringSource load(ParseContext context, T input) throws IOException;
     }
 
     /** Stops admitting work, drains accepted parse calls, and releases the worker pool. */

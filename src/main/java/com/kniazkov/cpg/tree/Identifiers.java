@@ -21,6 +21,7 @@ public final class Identifiers {
     public static final String LEFT = "left";
     public static final String NAME = "name";
     public static final String NODE = "node";
+    public static final String PROJECT = "project";
     public static final String RETURN = "return";
     public static final String RETURN_TYPE = "returnType";
     public static final String RIGHT = "right";
