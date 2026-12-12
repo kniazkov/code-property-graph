@@ -12,9 +12,11 @@ try (var parser = new Parser(Language.CPP03)) {
 }
 ```
 
-The prototype parses parameterless `int` and `void` functions, empty bodies,
-and return statements with names, decimal integers, parentheses, prefix `-`,
-`*`, `++`, arithmetic `+`, `-`, `*`, comparisons `>`, `<`, `<=`, `==`,
+The prototype parses function prototypes and definitions, with typed parameters
+whose names may be omitted. A prototype has no body, unlike a definition with
+an empty block. An isolated method header can also end in `const`, which is
+separate from the result type. Return statements accept names, decimal
+integers, parentheses, prefix `-`, `*`, `++`, arithmetic `+`, `-`, `*`, comparisons `>`, `<`, `<=`, `==`,
 logical `&&`, `||`, assignment `=`, `+=`, and conditional `?:`. The
 expression tree preserves grouping and ranges without resolving names,
 checking operand types, or specifying evaluation order. Available passes run

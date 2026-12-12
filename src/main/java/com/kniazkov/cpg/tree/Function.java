@@ -6,6 +6,7 @@
 
 package com.kniazkov.cpg.tree;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -13,7 +14,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
-/** A named function definition with a written return type and a body. */
+/** A named function declaration, with an optional body for a definition. */
 public final class Function implements Node {
 
     /** The shared syntax type of this node. */
@@ -23,6 +24,9 @@ public final class Function implements Node {
     private final String name;
     private final String returnTypeName;
     private final Block body;
+    private final List<Parameter> parameters;
+    private final List<Node> parameterNodes;
+    private final boolean methodConst;
     private final Map<Property<?>, Object> properties;
     private final List<Node> bodyNodes;
 
@@ -35,13 +39,24 @@ public final class Function implements Node {
      * @param body the body block
      */
     public Function(final Fragment fragment, final String name, final String returnTypeName, final Block body) {
+        this(fragment, name, returnTypeName, List.of(), false, Objects.requireNonNull(body, "body"));
+    }
+
+    /** Creates a named function with ordered parameters and a body only if written. */
+    public Function(final Fragment fragment, final String name, final String returnTypeName,
+                    final List<Parameter> parameters, final boolean methodConst, final Block body) {
         this.fragment = fragment;
         this.name = Objects.requireNonNull(name, "name");
         this.returnTypeName = Objects.requireNonNull(returnTypeName, "returnTypeName");
-        this.body = Objects.requireNonNull(body, "body");
-        // The spelling is structural data; resolved types and graph edges are not needed.
-        this.properties = Map.of(Properties.NAME, name, Properties.RETURN_TYPE_NAME, returnTypeName);
-        this.bodyNodes = List.of(body);
+        this.parameters = List.copyOf(parameters);
+        this.parameterNodes = List.copyOf(this.parameters);
+        this.methodConst = methodConst;
+        this.body = body;
+        // A trailing method qualifier is not part of the result type.
+        this.properties = methodConst
+            ? Map.of(Properties.NAME, name, Properties.RETURN_TYPE_NAME, returnTypeName, Properties.METHOD_CONST, true)
+            : Map.of(Properties.NAME, name, Properties.RETURN_TYPE_NAME, returnTypeName);
+        this.bodyNodes = body == null ? Collections.emptyList() : List.of(body);
     }
 
     /** Returns the declared function name. */
@@ -54,9 +69,31 @@ public final class Function implements Node {
         return returnTypeName;
     }
 
-    /** Returns the required body block. */
+    /** Returns the parameters in source order. */
+    public List<Parameter> parameters() {
+        return parameters;
+    }
+
+    /** Returns whether this header ends in the method const qualifier. */
+    public boolean isMethodConst() {
+        return methodConst;
+    }
+
+    /**
+     * Returns the body of a definition. Use {@link #bodyOptional()} if a declaration may be a prototype.
+     *
+     * @throws IllegalStateException if there is no body
+     */
     public Block body() {
+        if (body == null) {
+            throw new IllegalStateException("Function prototype has no body");
+        }
         return body;
+    }
+
+    /** Returns the written body, including an empty block if one was written. */
+    public Optional<Block> bodyOptional() {
+        return Optional.ofNullable(body);
     }
 
     @Override
@@ -66,6 +103,9 @@ public final class Function implements Node {
 
     @Override
     public List<Node> children(final String tag) {
+        if (Identifiers.PARAMETER.equals(tag)) {
+            return parameterNodes;
+        }
         return Identifiers.BODY.equals(tag) ? bodyNodes : Collections.emptyList();
     }
 
@@ -82,9 +122,10 @@ public final class Function implements Node {
     private static final class FunctionType implements Type {
 
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
-            .required(Block.TYPE, Identifiers.BODY).create();
+            .list(Parameter.TYPE, Identifiers.PARAMETER).optional(Block.TYPE, Identifiers.BODY).create();
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
-        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.NAME, Properties.RETURN_TYPE_NAME);
+        private static final Set<Property<?>> PROPERTIES = Set.of(
+            Properties.NAME, Properties.RETURN_TYPE_NAME, Properties.METHOD_CONST);
 
         @Override
         public Set<Property<?>> properties() {
@@ -119,6 +160,8 @@ public final class Function implements Node {
         private String name;
         private String returnTypeName;
         private Block body;
+        private List<Parameter> parameters = Collections.emptyList();
+        private boolean methodConst;
 
         /** Sets the declared function name. */
         public FunctionBuilder setName(final String name) {
@@ -132,9 +175,21 @@ public final class Function implements Node {
             return this;
         }
 
-        /** Sets the body, which may be an empty block but cannot be absent. */
+        /** Sets the body, or clears it for a prototype. */
         public FunctionBuilder setBody(final Block body) {
-            this.body = Objects.requireNonNull(body, "body");
+            this.body = body;
+            return this;
+        }
+
+        /** Sets the ordered written parameters. */
+        public FunctionBuilder setParameters(final List<Parameter> parameters) {
+            this.parameters = List.copyOf(parameters);
+            return this;
+        }
+
+        /** Sets the trailing method qualifier independently from the result type. */
+        public FunctionBuilder setMethodConst(final boolean methodConst) {
+            this.methodConst = methodConst;
             return this;
         }
 
@@ -145,6 +200,10 @@ public final class Function implements Node {
 
         @Override
         public <T> boolean setProperty(final Property<T> key, final T value) {
+            if (Properties.METHOD_CONST.equals(key) && value instanceof Boolean qualifier) {
+                setMethodConst(qualifier);
+                return true;
+            }
             if (!(value instanceof String text)) {
                 return false;
             }
@@ -160,7 +219,25 @@ public final class Function implements Node {
 
         @Override
         public boolean setChildren(final String tag, final List<Node> nodes) {
-            if (!Identifiers.BODY.equals(tag) || nodes.size() != 1 || !(nodes.getFirst() instanceof Block block)) {
+            if (Identifiers.PARAMETER.equals(tag)) {
+                final var parsed = new ArrayList<Parameter>(nodes.size());
+                for (final Node node : nodes) {
+                    if (!(node instanceof Parameter parameter)) {
+                        return false;
+                    }
+                    parsed.add(parameter);
+                }
+                setParameters(parsed);
+                return true;
+            }
+            if (!Identifiers.BODY.equals(tag)) {
+                return false;
+            }
+            if (nodes.isEmpty()) {
+                setBody(null);
+                return true;
+            }
+            if (nodes.size() != 1 || !(nodes.getFirst() instanceof Block block)) {
                 return false;
             }
             setBody(block);
@@ -169,15 +246,15 @@ public final class Function implements Node {
 
         @Override
         public boolean valid() {
-            return name != null && returnTypeName != null && body != null;
+            return name != null && returnTypeName != null;
         }
 
         @Override
         public Function create() {
             if (!valid()) {
-                throw new IllegalStateException("Function requires a name, a written return type and a body");
+                throw new IllegalStateException("Function requires a name and a written return type");
             }
-            return new Function(fragment, name, returnTypeName, body);
+            return new Function(fragment, name, returnTypeName, parameters, methodConst, body);
         }
     }
 }

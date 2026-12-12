@@ -28,6 +28,7 @@ import com.kniazkov.cpg.tree.MemberAccess;
 import com.kniazkov.cpg.tree.MemberAccessKind;
 import com.kniazkov.cpg.tree.MemberCall;
 import com.kniazkov.cpg.tree.NamedCall;
+import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.PointerSpecifier;
 import com.kniazkov.cpg.tree.Position;
 import com.kniazkov.cpg.tree.Return;
@@ -40,7 +41,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * The initial C++03 syntax parser for parameterless int and void functions, with
+ * The initial C++03 syntax parser for function declarations and definitions,
  * simple declarations, expressions and control statements. It builds the shared tree directly.
  */
 public final class CppParser {
@@ -76,12 +77,29 @@ public final class CppParser {
      */
     public static TranslationUnit parse(final CppLexer.Result input) {
         final List<CppToken> sequence = validatedTokens(input);
+        rejectLexicalErrors(input);
+        return new CppParser(new TokenCursor<>(sequence)).translationUnit();
+    }
+
+    /**
+     * Parses a complete function or method header without a semicolon or body.
+     * A trailing const is allowed here because the caller may be parsing a member declaration.
+     */
+    public static FunctionHeader parseFunctionHeader(final CppLexer.Result input) {
+        final List<CppToken> sequence = validatedTokens(input);
+        rejectLexicalErrors(input);
+        final var parser = new CppParser(new TokenCursor<>(sequence));
+        final FunctionHeader header = parser.functionHeader(true);
+        parser.require(Kind.EOF);
+        return header;
+    }
+
+    private static void rejectLexicalErrors(final CppLexer.Result input) {
         if (!input.diagnostics().isEmpty()) {
             final CppLexer.Diagnostic diagnostic = input.diagnostics().getFirst();
             throw new SyntaxException("Lexical error: " + diagnostic.kind(), diagnostic.fragment(),
                 LEXICAL_ERROR, List.of(diagnostic.kind().name()));
         }
-        return new CppParser(new TokenCursor<>(sequence)).translationUnit();
     }
 
     /**
@@ -121,17 +139,89 @@ public final class CppParser {
     }
 
     private Function function() {
-        final CppToken type = tokens.peek();
-        if (type.kind() != Kind.INT && type.kind() != Kind.VOID) {
-            throw unexpected("int or void");
+        final FunctionHeader header = functionHeader(false);
+        final Block body;
+        final Fragment end;
+        if (tokens.peek().kind() == Kind.SEMICOLON) {
+            body = null;
+            end = tokens.advance().fragment();
+        } else {
+            body = block();
+            end = body.fragment().orElseThrow();
         }
-        tokens.advance();
+        return new Function(span(header.fragment(), end), header.name(), header.returnType(),
+            header.parameters(), header.methodConst(), body);
+    }
+
+    /** Shared by top-level functions and member declarations. Does not consume the body or semicolon. */
+    FunctionHeader functionHeader(final boolean member) {
+        final WrittenType result = writtenType();
         final CppToken name = require(Kind.IDENTIFIER);
         require(Kind.LEFT_PAREN);
-        require(Kind.RIGHT_PAREN);
-        final Block body = block();
-        return new Function(span(type.fragment(), body.fragment().orElseThrow()),
-            name.spelling(), type.spelling(), body);
+        final var parameters = new ArrayList<Parameter>();
+        if (tokens.peek().kind() == Kind.VOID && tokens.peek(1).kind() == Kind.RIGHT_PAREN) {
+            // A sole unadorned void denotes an empty parameter list, not one unnamed parameter.
+            tokens.advance();
+        } else if (tokens.peek().kind() != Kind.RIGHT_PAREN) {
+            parameters.add(parameter());
+            while (tokens.peek().kind() == Kind.COMMA) {
+                tokens.advance();
+                parameters.add(parameter());
+            }
+        }
+        final CppToken close = require(Kind.RIGHT_PAREN);
+        final boolean methodConst = member && tokens.peek().kind() == Kind.CONST;
+        final Fragment end = methodConst ? tokens.advance().fragment() : close.fragment();
+        return new FunctionHeader(span(result.fragment(), end), name.spelling(), result.spelling(),
+            parameters, methodConst);
+    }
+
+    private Parameter parameter() {
+        final WrittenType type = writtenType();
+        final CppToken name = tokens.peek().kind() == Kind.IDENTIFIER ? tokens.advance() : null;
+        final Fragment range = name == null ? type.fragment() : span(type.fragment(), name.fragment());
+        return new Parameter(range, type.name(), type.spelling(), name == null ? null : name.spelling());
+    }
+
+    private WrittenType writtenType() {
+        final CppToken first = tokens.peek();
+        final boolean leadingConst = first.kind() == Kind.CONST;
+        if (leadingConst) {
+            tokens.advance();
+        }
+        final CppToken base = tokens.peek();
+        if (base.kind() != Kind.IDENTIFIER && !isBuiltinType(base.kind())) {
+            throw unexpected("type name");
+        }
+        tokens.advance();
+        CppToken last = base;
+        if (!leadingConst && tokens.peek().kind() == Kind.CONST) {
+            last = tokens.advance();
+        }
+        while (tokens.peek().kind() == Kind.STAR) {
+            last = tokens.advance();
+            if (tokens.peek().kind() == Kind.CONST) {
+                last = tokens.advance();
+            }
+        }
+        final Fragment range = span(first.fragment(), last.fragment());
+        // Keep the original type spelling, but never include the function's trailing const.
+        return new WrittenType(base.spelling(), range.source().text(range), range);
+    }
+
+    /** The immutable written header, before binding names or interpreting types. */
+    public record FunctionHeader(Fragment fragment, String name, String returnType, List<Parameter> parameters,
+                                 boolean methodConst) {
+
+        public FunctionHeader {
+            Objects.requireNonNull(fragment, "fragment");
+            Objects.requireNonNull(name, "name");
+            Objects.requireNonNull(returnType, "returnType");
+            parameters = List.copyOf(parameters);
+        }
+    }
+
+    private record WrittenType(String name, String spelling, Fragment fragment) {
     }
 
     private Block block() {

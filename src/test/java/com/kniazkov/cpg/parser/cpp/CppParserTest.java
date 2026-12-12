@@ -87,7 +87,7 @@ class CppParserTest {
             final var error = assertThrows(CppParser.SyntaxException.class, () -> CppParser.parse(CppLexer.lex(source)));
             assertEquals(source.fragment(text.length(), text.length()), error.fragment());
         }
-        for (final String text : List.of("void f(int) {}", "int f() { return 2147483648; }",
+        for (final String text : List.of("void f(int,) {}", "int f() { return 2147483648; }",
             "int f() { return 09; }", "void f() {} /*", "void f() {} @")) {
             final var source = new StringSource(text);
             final var error = assertThrows(CppParser.SyntaxException.class, () -> CppParser.parse(CppLexer.lex(source)));
