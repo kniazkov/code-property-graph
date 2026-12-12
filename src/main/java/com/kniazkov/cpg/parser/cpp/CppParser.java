@@ -34,6 +34,7 @@ import com.kniazkov.cpg.tree.Return;
 import com.kniazkov.cpg.tree.Statement;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.Variable;
+import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -163,7 +164,7 @@ public final class CppParser {
                 case IF -> ifStatement(preserveElse);
                 case FOR -> forStatement(preserveElse);
                 case CONTINUE -> continueStatement();
-                default -> startsDeclaration() ? declaration() : expressionStatement();
+                default -> declarationOrExpression();
             };
         } catch (final SyntaxException failure) {
             if (!recovering) {
@@ -220,7 +221,7 @@ public final class CppParser {
     private static boolean restartsStatement(final Kind kind, final int nesting) {
         return switch (kind) {
             case LEFT_BRACE, RETURN, IF, FOR, CONTINUE -> true;
-            default -> nesting == 0 && (isBuiltinType(kind) || kind == Kind.CONST);
+            default -> nesting == 0 && (isBuiltinType(kind) || kind == Kind.CONST || kind == Kind.TYPEDEF);
         };
     }
 
@@ -259,7 +260,7 @@ public final class CppParser {
             initializer = null;
         } else {
             // The initializer owns the first semicolon, unlike the condition or step.
-            initializer = startsDeclaration() ? declaration() : expressionStatement();
+            initializer = declarationOrExpression();
         }
         final Expression condition = tokens.peek().kind() == Kind.SEMICOLON ? null : expression();
         require(Kind.SEMICOLON);
@@ -275,39 +276,69 @@ public final class CppParser {
         return new Continue(span(start.fragment(), end.fragment()));
     }
 
-    private boolean startsDeclaration() {
+    private Statement declarationOrExpression() {
         final Kind first = tokens.peek().kind();
-        if (isBuiltinType(first) || first == Kind.CONST) {
-            return true;
-        }
-        if (first != Kind.IDENTIFIER) {
-            return false;
-        }
         final Kind next = tokens.peek(1).kind();
-        if (next == Kind.IDENTIFIER || next == Kind.CONST) {
-            return true;
-        }
-        // In this prototype an ambiguous bare "T * x;" takes the declaration shape.
-        // Do not consult the symbol table or confuse "a * b + c;" with a declarator.
-        int lookahead = 1;
-        while (tokens.peek(lookahead).kind() == Kind.STAR) {
-            lookahead++;
-            if (tokens.peek(lookahead).kind() == Kind.CONST) {
-                lookahead++;
+        if (first == Kind.IDENTIFIER && next == Kind.STAR) {
+            final Candidate<Declaration> declared = probe(CppParser::declaration);
+            final Candidate<ExpressionStatement> evaluated = probe(CppParser::expressionStatement);
+            if (declared != null && evaluated != null) {
+                // Both candidates begin at the original cursor and must end after
+                // the same semicolon. Only the committed cursor moves.
+                if (declared.end() != evaluated.end()) {
+                    throw new IllegalStateException("Tentative statements cover different token ranges");
+                }
+                tokens.restore(declared.end());
+                return new AmbiguousStatement(declared.node().fragment().orElseThrow(),
+                    declared.node(), evaluated.node());
             }
+            if (declared != null) {
+                tokens.restore(declared.end());
+                return declared.node();
+            }
+            if (evaluated != null) {
+                tokens.restore(evaluated.end());
+                return evaluated.node();
+            }
+            // If neither strict probe succeeds, only this committed parse may recover.
+            return expressionStatement();
         }
-        if (lookahead == 1 || tokens.peek(lookahead).kind() != Kind.IDENTIFIER) {
-            return false;
+        if (isBuiltinType(first) || first == Kind.CONST || first == Kind.TYPEDEF
+            || first == Kind.IDENTIFIER && (next == Kind.IDENTIFIER || next == Kind.CONST)) {
+            return declaration();
         }
-        return switch (tokens.peek(lookahead + 1).kind()) {
-            case ASSIGN, COMMA, SEMICOLON -> true;
-            default -> false;
-        };
+        return expressionStatement();
+    }
+
+    private <T extends Statement> Candidate<T> probe(final Trial<T> trial) {
+        // Forking shares immutable tokens, not cursor position or parser state.
+        // A strict probe cannot turn an invalid parse into a competing recovery node.
+        final var tentative = new CppParser(tokens.fork(), false);
+        try {
+            final T node = trial.parse(tentative);
+            return new Candidate<>(node, tentative.tokens.position());
+        } catch (final SyntaxException rejected) {
+            return null;
+        }
+    }
+
+    @FunctionalInterface
+    private interface Trial<T extends Statement> {
+
+        T parse(CppParser parser);
+    }
+
+    private record Candidate<T extends Statement>(T node, int end) {
     }
 
     private Declaration declaration() {
         final CppToken first = tokens.peek();
-        final boolean leadingConst = first.kind() == Kind.CONST;
+        final boolean typedef = first.kind() == Kind.TYPEDEF;
+        if (typedef) {
+            tokens.advance();
+        }
+        final CppToken firstSpecifier = tokens.peek();
+        final boolean leadingConst = firstSpecifier.kind() == Kind.CONST;
         if (leadingConst) {
             tokens.advance();
         }
@@ -318,7 +349,7 @@ public final class CppParser {
         tokens.advance();
         final boolean trailingConst = !leadingConst && tokens.peek().kind() == Kind.CONST;
         final CppToken last = trailingConst ? tokens.advance() : name;
-        final Fragment specifiers = span(first.fragment(), last.fragment());
+        final Fragment specifiers = span(firstSpecifier.fragment(), last.fragment());
         final String spelling = specifiers.source().text(specifiers);
 
         final var declarators = new ArrayList<Declarator>();
@@ -329,7 +360,7 @@ public final class CppParser {
         }
         final CppToken end = require(Kind.SEMICOLON);
         return new Declaration(span(first.fragment(), end.fragment()), name.spelling(), spelling,
-            leadingConst || trailingConst, declarators);
+            leadingConst || trailingConst, typedef, declarators);
     }
 
     private Declarator declarator() {

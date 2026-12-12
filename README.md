@@ -27,8 +27,14 @@ Blocks accept expression statements and local declarations with a built-in or
 named type, a comma-separated declarator list, pointer levels, `const`, and
 an optional initializer introduced by `=`. The declaration keeps the written
 base type spelling and each declarator owns its own pointer levels and
-initializer. This prototype takes the declaration shape for a bare ambiguous
-`T * x;` without looking up `T`; it does not yet retain alternatives.
+initializer. A block-local `typedef int T;` records the written typedef
+specifier without resolving names.
+
+For `T * x;`, the C++ parser tries declaration and expression forms with
+independent cursors. If both succeed, `cpp.ambiguousStatement` keeps both
+separate subtrees for the same source range, including after JSON or cloning.
+No syntactic decision depends on prior declarations; name-based selection is
+a separate analysis.
 
 Calls preserve their written shape: `f(x)` is a named call,
 `object.f(x)` and `pointer->f(x)` are member calls, and `(*fp)(x)` and

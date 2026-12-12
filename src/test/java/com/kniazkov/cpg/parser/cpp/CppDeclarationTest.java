@@ -72,7 +72,7 @@ class CppDeclarationTest {
 
     @Test
     void namedDeclarationsDoNotDependOnNameLookupAndStatementsStaySeparate() throws Exception {
-        final var source = source("Counter c; Counter a, b; Counter *p; a += b; a * b + c; ; return 0;");
+        final var source = source("Counter c; Counter a, b; Counter *const p; a += b; a * b + c; ; return 0;");
         try (var parser = syntaxParser()) {
             for (final var graph : roundTrip(parser.parse(source))) {
                 final var body = statements(graph);

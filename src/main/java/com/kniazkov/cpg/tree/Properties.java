@@ -34,6 +34,9 @@ public final class Properties {
     public static final Property<ErrorParameters> ERROR_PARAMETERS =
         new Property<>(Identifiers.ERROR_PARAMETERS, ErrorParameters.class);
 
+    /** Whether a declaration uses the written typedef specifier. */
+    public static final Property<Boolean> TYPEDEF = new Property<>(Identifiers.TYPEDEF, Boolean.class);
+
     private Properties() {
     }
 }

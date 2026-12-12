@@ -23,6 +23,7 @@ public final class Identifiers {
     public static final String CONDITIONAL = "conditional";
     public static final String CONST = "const";
     public static final String CONTINUE = "continue";
+    public static final String CPP_AMBIGUOUS_STATEMENT = "cpp.ambiguousStatement";
     public static final String DECLARATION = "declaration";
     public static final String DECLARATOR = "declarator";
     public static final String DEREFERENCE = "dereference";
@@ -68,6 +69,7 @@ public final class Identifiers {
     public static final String THEN = "then";
     public static final String TRANSLATION_UNIT = "translationUnit";
     public static final String TYPE = "type";
+    public static final String TYPEDEF = "typedef";
     public static final String TYPE_SPELLING = "typeSpelling";
     public static final String VALUE = "value";
     public static final String VARIABLE = "variable";
