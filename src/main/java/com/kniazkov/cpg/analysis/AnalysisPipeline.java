@@ -7,30 +7,39 @@
 package com.kniazkov.cpg.analysis;
 
 import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.Relation;
+import com.kniazkov.cpg.parser.DiagnosticLevel;
 import com.kniazkov.cpg.parser.Language;
 import com.kniazkov.cpg.parser.ParserConfiguration;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /** Connects the parser's analysis settings to the internal pass planner and runner. */
 public final class AnalysisPipeline {
 
-    // The prototype has a syntax backend but no production passes yet.
-    private static final Catalog EMPTY = new Catalog(List.of(), Map.of());
+    private static final AnalysisProduct DIAGNOSTICS =
+        new AnalysisProduct("diagnostics", Set.of(Relation.HAS_DIAGNOSTIC), Set.of());
 
-    private final Function<Graph, Catalog> catalog;
+    private final BiFunction<Graph, ParserConfiguration, Catalog> catalog;
 
     AnalysisPipeline(final Function<Graph, Catalog> catalog) {
-        this.catalog = Objects.requireNonNull(catalog, "catalog");
+        Objects.requireNonNull(catalog, "catalog");
+        this.catalog = (graph, configuration) -> catalog.apply(graph);
+    }
+
+    private AnalysisPipeline(final BiFunction<Graph, ParserConfiguration, Catalog> catalog) {
+        this.catalog = catalog;
     }
 
     /** Selects the built-in catalog for the language revision. */
     public static AnalysisPipeline forLanguage(final Language language) {
         return switch (language) {
-            case CPP03 -> new AnalysisPipeline(graph -> EMPTY);
+            case CPP03 -> new AnalysisPipeline(AnalysisPipeline::diagnostics);
         };
     }
 
@@ -46,7 +55,7 @@ public final class AnalysisPipeline {
             // Do not even bind passes to the graph for a syntax-only run.
             return graph;
         }
-        final Catalog available = catalog.apply(graph);
+        final Catalog available = catalog.apply(graph, configuration);
         final List<ScopedResult> requested = configuration.analysisResults(available.outputs().keySet()).stream()
             .flatMap(category -> available.outputs().get(category).stream()).toList();
         if (requested.isEmpty()) {
@@ -60,6 +69,18 @@ public final class AnalysisPipeline {
             throw error;
         }
         return result.graph();
+    }
+
+    private static Catalog diagnostics(final Graph graph, final ParserConfiguration configuration) {
+        final var output = new ScopedResult(DIAGNOSTICS, graph.root());
+        final var pass = new PassContract("collect-syntax-diagnostics", List.of(), List.of(output),
+            (input, writer) -> {
+                // Today this pass only emits errors, so OFF is the only threshold that suppresses them.
+                if (configuration.diagnosticLevel() != DiagnosticLevel.OFF) {
+                    DiagnosticCollector.publishSyntax(input, writer);
+                }
+            });
+        return new Catalog(List.of(pass), Map.of(AnalysisResult.DIAGNOSTICS, List.of(output)));
     }
 
     /** Products are bound to nodes of the current graph, never shared between parse runs. */

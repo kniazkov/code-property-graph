@@ -7,6 +7,7 @@
 package com.kniazkov.cpg.tree.cpp;
 
 import com.kniazkov.cpg.tree.AbstractType;
+import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.Builder;
 import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.Declaration;
@@ -25,7 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /** Represents two C++ statement parses of one source range, before name lookup. */
-public final class AmbiguousStatement implements Statement {
+public final class AmbiguousStatement implements Statement, AlternativeNode {
 
     /** The C++-specific syntax type of this node. */
     public static final Type TYPE = new AmbiguousStatementType();
@@ -59,6 +60,7 @@ public final class AmbiguousStatement implements Statement {
     }
 
     /** Returns both alternatives, declaration first. */
+    @Override
     public List<Statement> alternatives() {
         return alternatives;
     }

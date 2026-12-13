@@ -63,7 +63,17 @@ An analysis pass can attach a `Diagnostic` to any problematic node through
 detached diagnostic carrying its own range, phase, severity, stable code and
 ordered arguments. Several diagnostics can share an anchor without becoming its
 children. JSON preserves these diagnostics even when no other relation mentions
-them. Constructing or attaching one does not format or collect messages.
+them. Full parsing also publishes syntax reports as diagnostic edges; selecting
+`DIAGNOSTICS` runs the same independent pass. A syntax-only parse keeps the
+original error nodes without publishing reports.
+
+Use `DiagnosticCollector.collect(graph)` to read unformatted reports from
+a prepared graph, including diagnostics from any analysis passes that already
+ran. The collector does not run other passes. It reports committed syntax in
+source order, skips unresolved alternatives, and avoids counting a syntax
+error twice when a matching edge already exists. Use `DiagnosticMessages`
+with a locale and a map from stable code to `MessageFormat` pattern to render
+the same report in different wording without parsing again.
 
 C++03 also parses named `class` definitions with fields, access labels,
 and inline methods. The class's member list keeps declarations and labels in
