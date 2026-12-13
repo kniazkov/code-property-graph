@@ -17,6 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.kniazkov.cpg.algorithms.GraphSerializer;
 import com.kniazkov.cpg.algorithms.TreeCloner;
 import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.tree.AccessSpecifier;
+import com.kniazkov.cpg.tree.AccessSpecifierType;
+import com.kniazkov.cpg.tree.AccessVisibility;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.Fragment;
@@ -25,11 +28,13 @@ import com.kniazkov.cpg.tree.Identifiers;
 import com.kniazkov.cpg.tree.If;
 import com.kniazkov.cpg.tree.MemberCall;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Return;
 import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.cpp.AccessLabel;
 import com.kniazkov.cpg.tree.cpp.AccessLabel.Visibility;
+import com.kniazkov.json.Json;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -87,6 +92,11 @@ class CppClassTest {
                 assertRange(source, field.declarators().getFirst(), "value");
                 final var label = assertInstanceOf(AccessLabel.class, counter.members().get(1));
                 assertEquals(Visibility.PUBLIC, label.visibility());
+                final var access = assertInstanceOf(AccessSpecifier.class, counter.members().get(1));
+                assertSame(label, access);
+                assertEquals(AccessVisibility.PUBLIC, access.accessVisibility());
+                assertEquals(Optional.of("public"), access.property(Properties.VISIBILITY));
+                assertTrue(access.type().isSubtypeOf(AccessSpecifierType.INSTANCE));
                 assertRange(source, label, "public:");
                 final var add = assertInstanceOf(Function.class, counter.members().get(2));
                 assertEquals("add", add.name());
@@ -115,6 +125,25 @@ class CppClassTest {
                 assertRange(source, main, code.substring(code.indexOf("int main()"), code.lastIndexOf('}') + 1));
                 assertTrue(graph.nodes().stream().allMatch(node -> graph.edges(node).isEmpty()));
             }
+        }
+    }
+
+    @Test
+    void accessLabelRetainsItsConcreteTypeAndLegacyVisibilityEncoding() throws Exception {
+        final var visibility = Visibility.PROTECTED;
+        final var label = new AccessLabel(null, visibility);
+        final var graph = Graph.builder().setRoot(label).create();
+        final var root = Json.parse(GraphSerializer.serialize(graph)).objectValueOrThrow()
+            .element("root").orElseThrow().objectValueOrThrow();
+        assertEquals("cpp.accessLabel", root.element("type").orElseThrow().stringValueOrThrow());
+        final var value = root.element("properties").orElseThrow().objectValueOrThrow()
+            .element("visibility").orElseThrow().stringValueOrThrow();
+        assertEquals("protected", value);
+
+        for (final var copy : CppDeclarationTest.roundTrip(graph)) {
+            final AccessLabel concrete = assertInstanceOf(AccessLabel.class, copy.root());
+            assertEquals(visibility, concrete.visibility());
+            assertEquals(AccessVisibility.PROTECTED, concrete.accessVisibility());
         }
     }
 

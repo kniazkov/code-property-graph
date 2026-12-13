@@ -7,47 +7,47 @@
 package com.kniazkov.cpg.tree.cpp;
 
 import com.kniazkov.cpg.tree.AbstractType;
+import com.kniazkov.cpg.tree.AccessSpecifier;
+import com.kniazkov.cpg.tree.AccessSpecifierType;
+import com.kniazkov.cpg.tree.AccessVisibility;
 import com.kniazkov.cpg.tree.Builder;
 import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Identifiers;
 import com.kniazkov.cpg.tree.Node;
-import com.kniazkov.cpg.tree.NodeType;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Property;
 import com.kniazkov.cpg.tree.Type;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
 /** A written C++ access specifier and its colon, not a declaration. */
-public final class AccessLabel implements Node {
+public final class AccessLabel extends AccessSpecifier {
 
     /** The C++ syntax type of an access label. */
     public static final Type TYPE = new LabelType();
 
     /** The three visibility keywords used as C++ access labels. */
     public enum Visibility {
-        PRIVATE("private"), PROTECTED("protected"), PUBLIC("public");
+        PRIVATE(AccessVisibility.PRIVATE), PROTECTED(AccessVisibility.PROTECTED), PUBLIC(AccessVisibility.PUBLIC);
 
-        private final String spelling;
+        private final AccessVisibility access;
 
-        Visibility(final String spelling) {
-            this.spelling = spelling;
+        Visibility(final AccessVisibility access) {
+            this.access = access;
         }
     }
 
     private final Fragment fragment;
     private final Visibility visibility;
-    private final Map<Property<?>, Object> properties;
 
     /** Creates one written label in an ordered member list. */
     public AccessLabel(final Fragment fragment, final Visibility visibility) {
+        super(Objects.requireNonNull(visibility, "visibility").access);
         this.fragment = fragment;
-        this.visibility = Objects.requireNonNull(visibility, "visibility");
-        this.properties = Map.of(Properties.VISIBILITY, visibility.spelling);
+        this.visibility = visibility;
     }
 
     /** Returns the access specified for declarations following the label. */
@@ -66,11 +66,6 @@ public final class AccessLabel implements Node {
     }
 
     @Override
-    public Map<Property<?>, Object> properties() {
-        return properties;
-    }
-
-    @Override
     public List<Node> children(final String tag) {
         return List.of();
     }
@@ -78,7 +73,7 @@ public final class AccessLabel implements Node {
     private static final class LabelType implements Type {
 
         private static final Set<Property<?>> KEYS = Set.of(Properties.VISIBILITY);
-        private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
+        private static final Set<AbstractType> PARENTS = Set.of(AccessSpecifierType.INSTANCE);
 
         @Override
         public String name() {
@@ -115,7 +110,7 @@ public final class AccessLabel implements Node {
                 public <T> boolean setProperty(final Property<T> key, final T value) {
                     if (Properties.VISIBILITY.equals(key)) {
                         for (final Visibility candidate : Visibility.values()) {
-                            if (candidate.spelling.equals(value)) {
+                            if (candidate.access.spelling().equals(value)) {
                                 visibility = candidate;
                                 return true;
                             }

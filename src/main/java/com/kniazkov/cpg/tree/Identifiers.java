@@ -11,6 +11,7 @@ public final class Identifiers {
 
     // These names are also used by JSON; keep their spellings stable.
     public static final String ACCESS = "access";
+    public static final String ACCESS_SPECIFIER = "accessSpecifier";
     public static final String ADDITION = "addition";
     public static final String ADDITION_ASSIGNMENT = "additionAssignment";
     public static final String ARGUMENT = "argument";
