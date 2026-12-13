@@ -29,5 +29,10 @@ public enum Relation {
     /**
      * A node refers to its computed type.
      */
-    HAS_TYPE
+    HAS_TYPE,
+
+    /**
+     * A problematic node refers to a separate diagnostic, not a syntax child.
+     */
+    HAS_DIAGNOSTIC
 }
