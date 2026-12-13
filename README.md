@@ -62,8 +62,10 @@ C++03 also parses named `class` definitions with fields, access labels,
 and inline methods. The class's member list keeps declarations and labels in
 written order: access is private before the first label and changes at each
 label. Inline methods use the same nodes as top-level functions, but are
-children of their class. Constructors and base classes are not parsed by this
-slice.
+children of their class. Inline constructor definitions have no return type;
+their initializer list retains each written name and argument in source order.
+Syntax-only parsing does not bind initializer names to declarations or model
+inheritance.
 
 To parse several independent translation units in one run:
 

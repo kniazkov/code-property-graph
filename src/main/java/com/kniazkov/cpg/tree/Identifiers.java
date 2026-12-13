@@ -23,6 +23,7 @@ public final class Identifiers {
     public static final String CONDITION = "condition";
     public static final String CONDITIONAL = "conditional";
     public static final String CONST = "const";
+    public static final String CONSTRUCTOR = "constructor";
     public static final String CONTINUE = "continue";
     public static final String CPP_ACCESS_LABEL = "cpp.accessLabel";
     public static final String CPP_AMBIGUOUS_STATEMENT = "cpp.ambiguousStatement";
@@ -43,6 +44,7 @@ public final class Identifiers {
     public static final String FUNCTION = "function";
     public static final String GREATER_THAN = "greaterThan";
     public static final String GROUPING = "grouping";
+    public static final String IDENTIFIER = "identifier";
     public static final String IF = "if";
     public static final String INITIALIZER = "initializer";
     public static final String INTEGER = "integer";
@@ -54,6 +56,7 @@ public final class Identifiers {
     public static final String MEMBER = "member";
     public static final String MEMBER_ACCESS = "memberAccess";
     public static final String MEMBER_CALL = "memberCall";
+    public static final String MEMBER_INITIALIZER = "memberInitializer";
     public static final String METHOD_CONST = "methodConst";
     public static final String MULTIPLICATION = "multiplication";
     public static final String NAME = "name";

@@ -9,6 +9,7 @@ package com.kniazkov.cpg.tree.cpp;
 import com.kniazkov.cpg.tree.AbstractType;
 import com.kniazkov.cpg.tree.Builder;
 import com.kniazkov.cpg.tree.ChildDescriptor;
+import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Function;
@@ -84,7 +85,7 @@ public final class CppClass implements Node {
 
     private static boolean validMembers(final List<? extends Node> members) {
         return members.stream().allMatch(node -> node instanceof Declaration
-            || node instanceof Function || node instanceof AccessLabel);
+            || node instanceof Function || node instanceof Constructor || node instanceof AccessLabel);
     }
 
     private static final class ClassType implements Type {
