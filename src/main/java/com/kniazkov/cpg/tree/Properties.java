@@ -40,6 +40,9 @@ public final class Properties {
     /** Whether a function header has a trailing method const qualifier. */
     public static final Property<Boolean> METHOD_CONST = new Property<>(Identifiers.METHOD_CONST, Boolean.class);
 
+    /** The stable spelling of an explicitly written access level. */
+    public static final Property<String> VISIBILITY = new Property<>(Identifiers.VISIBILITY, String.class);
+
     private Properties() {
     }
 }

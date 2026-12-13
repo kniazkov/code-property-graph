@@ -58,6 +58,13 @@ the next delimiter. Error nodes survive graph JSON and tree cloning without
 a diagnostic pass. Malformed top-level function headers still fail, and
 `CppParser.parse` remains available for strict low-level parsing.
 
+C++03 also parses named `class` definitions with fields, access labels,
+and inline methods. The class's member list keeps declarations and labels in
+written order: access is private before the first label and changes at each
+label. Inline methods use the same nodes as top-level functions, but are
+children of their class. Constructors and base classes are not parsed by this
+slice.
+
 To parse several independent translation units in one run:
 
 ```java

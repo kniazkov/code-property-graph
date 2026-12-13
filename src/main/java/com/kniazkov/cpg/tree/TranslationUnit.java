@@ -6,6 +6,7 @@
 
 package com.kniazkov.cpg.tree;
 
+import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -14,7 +15,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
-/** A translation unit containing top-level function definitions. */
+/** A translation unit containing top-level functions and class declarations. */
 public final class TranslationUnit implements Node {
 
     /** The shared syntax type of this node. */
@@ -22,7 +23,9 @@ public final class TranslationUnit implements Node {
 
     private final Fragment fragment;
     private final List<Function> functions;
-    private final List<Node> childNodes;
+    private final List<Node> functionNodes;
+    private final List<CppClass> classes;
+    private final List<Node> classNodes;
 
     /**
      * Creates a translation unit containing top-level function definitions.
@@ -31,14 +34,27 @@ public final class TranslationUnit implements Node {
      * @param functions the ordered functions
      */
     public TranslationUnit(final Fragment fragment, final List<? extends Function> functions) {
+        this(fragment, functions, List.of());
+    }
+
+    /** Creates a translation unit with each kind of declaration kept in source order. */
+    public TranslationUnit(final Fragment fragment, final List<? extends Function> functions,
+                           final List<? extends CppClass> classes) {
         this.fragment = fragment;
         this.functions = List.copyOf(functions);
-        this.childNodes = List.copyOf(this.functions);
+        this.functionNodes = List.copyOf(this.functions);
+        this.classes = List.copyOf(classes);
+        this.classNodes = List.copyOf(this.classes);
     }
 
     /** Returns the functions in source order. */
     public List<Function> functions() {
         return functions;
+    }
+
+    /** Returns class declarations in source order. */
+    public List<CppClass> classes() {
+        return classes;
     }
 
     @Override
@@ -48,7 +64,11 @@ public final class TranslationUnit implements Node {
 
     @Override
     public List<Node> children(final String tag) {
-        return Identifiers.FUNCTION.equals(tag) ? childNodes : Collections.emptyList();
+        return switch (tag) {
+            case Identifiers.FUNCTION -> functionNodes;
+            case Identifiers.CPP_CLASS -> classNodes;
+            case null, default -> Collections.emptyList();
+        };
     }
 
     @Override
@@ -64,7 +84,7 @@ public final class TranslationUnit implements Node {
     private static final class TranslationUnitType implements Type {
 
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
-            .list(Function.TYPE, Identifiers.FUNCTION).create();
+            .list(Function.TYPE, Identifiers.FUNCTION).list(CppClass.TYPE, Identifiers.CPP_CLASS).create();
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
 
         @Override
@@ -93,6 +113,7 @@ public final class TranslationUnit implements Node {
 
         private Fragment fragment;
         private List<Function> functions = Collections.emptyList();
+        private List<CppClass> classes = Collections.emptyList();
 
         /** Sets the functions in source order. */
         public TranslationUnitBuilder setFunctions(final List<? extends Function> functions) {
@@ -112,6 +133,17 @@ public final class TranslationUnit implements Node {
 
         @Override
         public boolean setChildren(final String tag, final List<Node> nodes) {
+            if (Identifiers.CPP_CLASS.equals(tag)) {
+                final var ordered = new ArrayList<CppClass>(nodes.size());
+                for (final Node node : nodes) {
+                    if (!(node instanceof CppClass item)) {
+                        return false;
+                    }
+                    ordered.add(item);
+                }
+                classes = List.copyOf(ordered);
+                return true;
+            }
             if (!Identifiers.FUNCTION.equals(tag)) {
                 return false;
             }
@@ -134,7 +166,7 @@ public final class TranslationUnit implements Node {
 
         @Override
         public TranslationUnit create() {
-            return new TranslationUnit(fragment, functions);
+            return new TranslationUnit(fragment, functions, classes);
         }
     }
 }

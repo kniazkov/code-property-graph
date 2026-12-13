@@ -11,6 +11,7 @@ public final class Identifiers {
 
     // These names are also used by JSON; keep their spellings stable.
     public static final String ACCESS = "access";
+    public static final String ACCESS_SPECIFIER = "accessSpecifier";
     public static final String ADDITION = "addition";
     public static final String ADDITION_ASSIGNMENT = "additionAssignment";
     public static final String ARGUMENT = "argument";
@@ -23,7 +24,9 @@ public final class Identifiers {
     public static final String CONDITIONAL = "conditional";
     public static final String CONST = "const";
     public static final String CONTINUE = "continue";
+    public static final String CPP_ACCESS_LABEL = "cpp.accessLabel";
     public static final String CPP_AMBIGUOUS_STATEMENT = "cpp.ambiguousStatement";
+    public static final String CPP_CLASS = "cpp.class";
     public static final String DECLARATION = "declaration";
     public static final String DECLARATOR = "declarator";
     public static final String DEREFERENCE = "dereference";
@@ -48,6 +51,7 @@ public final class Identifiers {
     public static final String LESS_THAN_OR_EQUAL = "lessThanOrEqual";
     public static final String LOGICAL_AND = "logicalAnd";
     public static final String LOGICAL_OR = "logicalOr";
+    public static final String MEMBER = "member";
     public static final String MEMBER_ACCESS = "memberAccess";
     public static final String MEMBER_CALL = "memberCall";
     public static final String METHOD_CONST = "methodConst";
@@ -75,6 +79,7 @@ public final class Identifiers {
     public static final String TYPE_SPELLING = "typeSpelling";
     public static final String VALUE = "value";
     public static final String VARIABLE = "variable";
+    public static final String VISIBILITY = "visibility";
     public static final String WHEN_FALSE = "whenFalse";
     public static final String WHEN_TRUE = "whenTrue";
 
