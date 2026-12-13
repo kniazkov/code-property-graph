@@ -68,6 +68,9 @@ public final class TypeFactory {
         register(AmbiguousStatement.TYPE);
         register(AccessLabel.TYPE);
         register(CppClass.TYPE);
+        register(Constructor.TYPE);
+        register(MemberInitializer.TYPE);
+        register(Identifier.TYPE);
     }
 
     /**

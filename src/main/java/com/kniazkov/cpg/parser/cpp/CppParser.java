@@ -10,6 +10,7 @@ import com.kniazkov.cpg.parser.PrecedenceParser;
 import com.kniazkov.cpg.parser.TokenCursor;
 import com.kniazkov.cpg.parser.cpp.CppToken.Kind;
 import com.kniazkov.cpg.tree.Block;
+import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.Continue;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
@@ -22,11 +23,13 @@ import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Grouping;
+import com.kniazkov.cpg.tree.Identifier;
 import com.kniazkov.cpg.tree.If;
 import com.kniazkov.cpg.tree.IntegerLiteral;
 import com.kniazkov.cpg.tree.MemberAccess;
 import com.kniazkov.cpg.tree.MemberAccessKind;
 import com.kniazkov.cpg.tree.MemberCall;
+import com.kniazkov.cpg.tree.MemberInitializer;
 import com.kniazkov.cpg.tree.NamedCall;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
@@ -163,7 +166,7 @@ public final class CppParser {
                 final CppToken colon = require(Kind.COLON);
                 members.add(new AccessLabel(span(keyword.fragment(), colon.fragment()), visibility));
             } else {
-                members.add(classMember());
+                members.add(classMember(name.spelling()));
             }
         }
         require(Kind.RIGHT_BRACE);
@@ -171,7 +174,13 @@ public final class CppParser {
         return new CppClass(span(start.fragment(), end.fragment()), name.spelling(), members);
     }
 
-    private Node classMember() {
+    private Node classMember(final String className) {
+        final CppToken first = tokens.peek();
+        // Only a return-type-less name matching the current class starts this constructor form.
+        if (first.kind() == Kind.IDENTIFIER && className.equals(first.spelling())
+            && tokens.peek(1).kind() == Kind.LEFT_PAREN) {
+            return constructor();
+        }
         final int start = tokens.position();
         writtenType();
         require(Kind.IDENTIFIER);
@@ -180,6 +189,33 @@ public final class CppParser {
         // chosen production so it owns the full declaration range and reports its own errors.
         tokens.restore(start);
         return method ? function(functionHeader(true)) : declaration();
+    }
+
+    private Constructor constructor() {
+        final Identifier name = identifier();
+        final List<Parameter> parameters = parameters();
+        require(Kind.RIGHT_PAREN);
+        final var initializers = new ArrayList<MemberInitializer>();
+        if (tokens.peek().kind() == Kind.COLON) {
+            do {
+                tokens.advance();
+                final Identifier target = identifier();
+                require(Kind.LEFT_PAREN);
+                final List<Expression> arguments = arguments();
+                final CppToken close = require(Kind.RIGHT_PAREN);
+                initializers.add(new MemberInitializer(span(target.fragment().orElseThrow(), close.fragment()),
+                    target, arguments));
+                // At this boundary, a comma separates initializers, not expression arguments.
+            } while (tokens.peek().kind() == Kind.COMMA);
+        }
+        final Block body = block();
+        return new Constructor(span(name.fragment().orElseThrow(), body.fragment().orElseThrow()),
+            name, parameters, initializers, body);
+    }
+
+    private Identifier identifier() {
+        final CppToken token = require(Kind.IDENTIFIER);
+        return new Identifier(token.fragment(), token.spelling());
     }
 
     private Function function(final FunctionHeader header) {
@@ -200,6 +236,16 @@ public final class CppParser {
     FunctionHeader functionHeader(final boolean member) {
         final WrittenType result = writtenType();
         final CppToken name = require(Kind.IDENTIFIER);
+        final List<Parameter> parameters = parameters();
+        final CppToken close = require(Kind.RIGHT_PAREN);
+        final boolean methodConst = member && tokens.peek().kind() == Kind.CONST;
+        final Fragment end = methodConst ? tokens.advance().fragment() : close.fragment();
+        return new FunctionHeader(span(result.fragment(), end), name.spelling(), result.spelling(),
+            parameters, methodConst);
+    }
+
+    // The caller consumes the closing parenthesis to retain its exact end position.
+    private List<Parameter> parameters() {
         require(Kind.LEFT_PAREN);
         final var parameters = new ArrayList<Parameter>();
         if (tokens.peek().kind() == Kind.VOID && tokens.peek(1).kind() == Kind.RIGHT_PAREN) {
@@ -212,11 +258,7 @@ public final class CppParser {
                 parameters.add(parameter());
             }
         }
-        final CppToken close = require(Kind.RIGHT_PAREN);
-        final boolean methodConst = member && tokens.peek().kind() == Kind.CONST;
-        final Fragment end = methodConst ? tokens.advance().fragment() : close.fragment();
-        return new FunctionHeader(span(result.fragment(), end), name.spelling(), result.spelling(),
-            parameters, methodConst);
+        return parameters;
     }
 
     private Parameter parameter() {
@@ -561,16 +603,7 @@ public final class CppParser {
 
     private Expression call(final Expression callee) {
         require(Kind.LEFT_PAREN);
-        final var arguments = new ArrayList<Expression>();
-        if (tokens.peek().kind() != Kind.RIGHT_PAREN) {
-            do {
-                arguments.add(expression());
-                if (tokens.peek().kind() != Kind.COMMA) {
-                    break;
-                }
-                tokens.advance();
-            } while (true);
-        }
+        final List<Expression> arguments = arguments();
         final CppToken close = require(Kind.RIGHT_PAREN);
         final Fragment fragment = span(callee.fragment().orElseThrow(), close.fragment());
         // Preserve the written call shape even if no target can be resolved.
@@ -581,6 +614,20 @@ public final class CppParser {
                 member.access(), arguments);
             default -> new ExpressionCall(fragment, callee, arguments);
         };
+    }
+
+    private List<Expression> arguments() {
+        final var arguments = new ArrayList<Expression>();
+        if (tokens.peek().kind() != Kind.RIGHT_PAREN) {
+            do {
+                arguments.add(expression());
+                if (tokens.peek().kind() != Kind.COMMA) {
+                    break;
+                }
+                tokens.advance();
+            } while (true);
+        }
+        return arguments;
     }
 
     private Expression primary() {
