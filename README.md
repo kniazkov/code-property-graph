@@ -58,6 +58,13 @@ the next delimiter. Error nodes survive graph JSON and tree cloning without
 a diagnostic pass. Malformed top-level function headers still fail, and
 `CppParser.parse` remains available for strict low-level parsing.
 
+An analysis pass can attach a `Diagnostic` to any problematic node through
+`Writer.addDiagnostic`. The `HAS_DIAGNOSTIC` edge points from that node to a
+detached diagnostic carrying its own range, phase, severity, stable code and
+ordered arguments. Several diagnostics can share an anchor without becoming its
+children. JSON preserves these diagnostics even when no other relation mentions
+them. Constructing or attaching one does not format or collect messages.
+
 C++03 also parses named `class` definitions with fields, access labels,
 and inline methods. The class's member list keeps declarations and labels in
 written order: access is private before the first label and changes at each

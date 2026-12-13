@@ -34,6 +34,14 @@ public final class Properties {
     public static final Property<ErrorParameters> ERROR_PARAMETERS =
         new Property<>(Identifiers.ERROR_PARAMETERS, ErrorParameters.class);
 
+    /** The stable name of the phase that emitted a diagnostic. */
+    public static final Property<String> DIAGNOSTIC_PHASE =
+        new Property<>(Identifiers.DIAGNOSTIC_PHASE, String.class);
+
+    /** The stable name of the severity of a diagnostic. */
+    public static final Property<String> DIAGNOSTIC_SEVERITY =
+        new Property<>(Identifiers.DIAGNOSTIC_SEVERITY, String.class);
+
     /** Whether a declaration uses the written typedef specifier. */
     public static final Property<Boolean> TYPEDEF = new Property<>(Identifiers.TYPEDEF, Boolean.class);
 

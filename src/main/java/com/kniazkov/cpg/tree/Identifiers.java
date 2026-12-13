@@ -31,6 +31,9 @@ public final class Identifiers {
     public static final String DECLARATION = "declaration";
     public static final String DECLARATOR = "declarator";
     public static final String DEREFERENCE = "dereference";
+    public static final String DIAGNOSTIC = "diagnostic";
+    public static final String DIAGNOSTIC_PHASE = "diagnosticPhase";
+    public static final String DIAGNOSTIC_SEVERITY = "diagnosticSeverity";
     public static final String ELSE = "else";
     public static final String EQUAL_TO = "equalTo";
     public static final String ERROR_CODE = "errorCode";

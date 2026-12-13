@@ -6,6 +6,7 @@
 
 package com.kniazkov.cpg.graph;
 
+import com.kniazkov.cpg.tree.Diagnostic;
 import com.kniazkov.cpg.tree.Node;
 import java.util.Objects;
 
@@ -22,7 +23,7 @@ import java.util.Objects;
 public record Edge(Node node, Relation relation) {
 
     /**
-     * Creates an edge, rejecting {@code null} components.
+     * Creates an edge, rejecting null components and a non-diagnostic diagnostic target.
      *
      * @param node     the related node
      * @param relation the relation kind
@@ -30,6 +31,9 @@ public record Edge(Node node, Relation relation) {
     public Edge {
         Objects.requireNonNull(node, "node");
         Objects.requireNonNull(relation, "relation");
+        if (relation == Relation.HAS_DIAGNOSTIC && !(node instanceof Diagnostic)) {
+            throw new IllegalArgumentException("HAS_DIAGNOSTIC must target a Diagnostic");
+        }
     }
 
     @Override
