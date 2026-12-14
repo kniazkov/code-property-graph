@@ -26,6 +26,9 @@ import com.kniazkov.cpg.tree.Diagnostic;
 import com.kniazkov.cpg.tree.Diagnostic.Phase;
 import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Conditional;
+import com.kniazkov.cpg.tree.ComputedType;
+import com.kniazkov.cpg.tree.Diagnostic.Severity;
+import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Dereference;
 import com.kniazkov.cpg.tree.ErrorExpression;
@@ -44,7 +47,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @com.kniazkov.cpg.coverage.Statement(corpus = "cpp/03", id = "5.7/1", title = "Additive Expression Grammar",
-    missing = {"Check the computed value in the control program and semantic rejection of integer dereference."})
+    missing = {"The computed runtime value of the control program is not evaluated."})
 class CppAdditiveGrammarStatementTest {
 
     @Test
@@ -154,6 +157,49 @@ class CppAdditiveGrammarStatementTest {
                     diagnostics.stream().map(Diagnostic::code).toList());
             }
         }
+    }
+
+    @Test
+    void fullAnalysisTypesTheControlProgramAndReportsOnlyTheInvalidDereference() throws Exception {
+        try (var parser = new Parser(Language.CPP03)) {
+            final var positive = parser.parse(fixture("t_5_7_1_001.cpp"));
+            final var declaration = assertInstanceOf(Declaration.class, CppDeclarationTest.statements(positive)
+                .getFirst()).declarators().getFirst();
+            final var arithmetic = declaration.initializer().orElseThrow();
+            final var intType = assertInstanceOf(ComputedType.class, typeTarget(positive, declaration));
+            assertEquals(ComputedType.Kind.INT, intType.kind());
+            assertSame(intType, typeTarget(positive, arithmetic));
+            final var conditional = assertInstanceOf(Conditional.class,
+                assertInstanceOf(Return.class, CppDeclarationTest.statements(positive).getLast())
+                    .expression().orElseThrow());
+            assertEquals(ComputedType.Kind.BOOL,
+                assertInstanceOf(ComputedType.class, typeTarget(positive, conditional.condition())).kind());
+
+            final var missing = parser.parse(fixture("t_5_7_1_002.fail.cpp"));
+            final var error = missing.treeNodes().stream().filter(ErrorExpression.class::isInstance)
+                .findFirst().orElseThrow();
+            assertTrue(missing.edges(error).stream().noneMatch(edge -> edge.relation() == Relation.HAS_TYPE));
+
+            final var negative = parser.parse(fixture("t_5_7_1_003.fail.cpp"));
+            final var dereference = negative.treeNodes().stream().filter(Dereference.class::isInstance)
+                .findFirst().orElseThrow();
+            final var reports = DiagnosticCollector.collect(negative);
+            assertEquals(1, reports.size());
+            final var report = reports.getFirst();
+            assertEquals("type.invalidDereference", report.code());
+            assertEquals(Phase.SEMANTIC, report.phase());
+            assertEquals(Severity.ERROR, report.severity());
+            assertEquals(dereference.fragment(), report.fragment());
+            assertTrue(negative.edges(dereference).stream().anyMatch(edge ->
+                edge.relation() == Relation.HAS_DIAGNOSTIC && edge.node() == report));
+            assertTrue(negative.edges(dereference).stream().noneMatch(edge -> edge.relation() == Relation.HAS_TYPE));
+        }
+    }
+
+    private static Node typeTarget(final Graph graph, final Node node) {
+        final var edges = graph.edges(node).stream().filter(edge -> edge.relation() == Relation.HAS_TYPE).toList();
+        assertEquals(1, edges.size());
+        return edges.getFirst().node();
     }
 
     private static StringSource fixture(final String file) throws Exception {

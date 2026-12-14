@@ -41,6 +41,9 @@ public final class AnalysisPipeline {
     private static final AnalysisProduct DECLARATION_TYPES = new AnalysisProduct("declaration-types",
         Set.of(Relation.HAS_TYPE, Relation.TYPE_ELEMENT, Relation.TYPE_DECLARATION), Set.of());
 
+    private static final AnalysisProduct EXPRESSION_TYPES = new AnalysisProduct("expression-types",
+        Set.of(Relation.HAS_TYPE, Relation.HAS_DIAGNOSTIC), Set.of());
+
     private final BiFunction<Graph, ParserConfiguration, Catalog> catalog;
 
     AnalysisPipeline(final Function<Graph, Catalog> catalog) {
@@ -116,10 +119,16 @@ public final class AnalysisPipeline {
             contracts.add(new PassContract("type-declarations", List.of(declarations), List.of(result),
                 new DeclarationTypePass(pool, unit)));
         }
+        final var expressionTypes = new ScopedResult(EXPRESSION_TYPES, graph.root());
+        // The declaration and reference products must be visible before inspecting expressions.
+        final var prerequisites = new ArrayList<>(typed);
+        prerequisites.add(references);
+        contracts.add(new PassContract("type-expressions", prerequisites, List.of(expressionTypes),
+            new ExpressionTypePass(pool, configuration.diagnosticLevel() != DiagnosticLevel.OFF)));
         return new Catalog(contracts, Map.of(
             AnalysisResult.DIAGNOSTICS, List.of(output), AnalysisResult.SCOPES, List.of(scopes),
             AnalysisResult.DECLARATIONS, List.of(declarations), AnalysisResult.REFERS_TO, List.of(references),
-            AnalysisResult.HAS_TYPE, typed));
+            AnalysisResult.HAS_TYPE, List.of(expressionTypes)));
     }
 
     /** Products are bound to nodes of the current graph, never shared between parse runs. */
