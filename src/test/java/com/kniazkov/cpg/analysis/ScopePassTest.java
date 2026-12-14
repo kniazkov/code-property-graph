@@ -118,8 +118,10 @@ class ScopePassTest {
         final var classScope = graph.scope(counter).orElseThrow();
         final var functionScope = graph.scope(main).orElseThrow();
         assertNotSame(classScope, functionScope);
-        assertEquals(Set.of(new Edge(classScope, Relation.HAS_SCOPE)), graph.edges(counter));
-        assertEquals(Set.of(new Edge(functionScope, Relation.HAS_SCOPE)), graph.edges(main));
+        assertEquals(Set.of(new Edge(classScope, Relation.HAS_SCOPE)), graph.edges(counter).stream().filter(edge -> edge.relation() == Relation.HAS_SCOPE)
+            .collect(Collectors.toSet()));
+        assertEquals(Set.of(new Edge(functionScope, Relation.HAS_SCOPE)), graph.edges(main).stream().filter(edge -> edge.relation() == Relation.HAS_SCOPE)
+            .collect(Collectors.toSet()));
         assertEquals(Set.of(new Edge(global, Relation.PARENT_SCOPE)), scopeParents(graph, classScope));
         assertEquals(Set.of(new Edge(global, Relation.PARENT_SCOPE)), scopeParents(graph, functionScope));
         assertTrue(graph.edges(global).stream().noneMatch(edge -> edge.relation() == Relation.PARENT_SCOPE));

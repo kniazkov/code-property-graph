@@ -563,7 +563,7 @@ public final class CppParser {
 
     private static boolean isBuiltinType(final Kind kind) {
         return switch (kind) {
-            case BOOL, CHAR, INT, VOID -> true;
+            case BOOL, CHAR, DOUBLE, INT, VOID -> true;
             default -> false;
         };
     }

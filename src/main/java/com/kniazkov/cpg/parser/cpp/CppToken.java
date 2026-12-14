@@ -15,7 +15,7 @@ public record CppToken(Kind kind, String spelling, Fragment fragment) {
     public enum Kind {
         IDENTIFIER, DECIMAL_INTEGER, INVALID, EOF,
         BOOL("bool"), BREAK("break"), CHAR("char"), CLASS("class"), CONST("const"),
-        CONTINUE("continue"), ELSE("else"), FALSE("false"), FOR("for"), IF("if"),
+        CONTINUE("continue"), DOUBLE("double"), ELSE("else"), FALSE("false"), FOR("for"), IF("if"),
         INT("int"), PRIVATE("private"), PROTECTED("protected"), PUBLIC("public"),
         RETURN("return"), STRUCT("struct"), THIS("this"), TRUE("true"), TYPEDEF("typedef"),
         VOID("void"), WHILE("while"),
