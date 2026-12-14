@@ -35,8 +35,11 @@ specifier without resolving names.
 For `T * x;`, the C++ parser tries declaration and expression forms with
 independent cursors. If both succeed, `cpp.ambiguousStatement` keeps both
 separate subtrees for the same source range, including after JSON or cloning.
-No syntactic decision depends on prior declarations; name-based selection is
-a separate analysis.
+Syntax-only parsing never looks up names. Before analysis passes run, the C++03
+resolver commits these alternatives when a preceding block declaration establishes
+whether the identifier names a typedef or a value. Unknown names keep both parses.
+Only the chosen declaration can make its name visible to later statements, and
+later validation cannot reopen a choice. This is not general C++ name lookup.
 
 Calls preserve their written shape: `f(x)` is a named call,
 `object.f(x)` and `pointer->f(x)` are member calls, and `(*fp)(x)` and
