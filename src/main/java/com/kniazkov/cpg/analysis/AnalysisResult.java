@@ -24,5 +24,7 @@ public enum AnalysisResult {
     /** Control flow graph. */
     CFG,
     /** Data flow graph. */
-    DFG
+    DFG,
+    /** Direct declarations in each lexical scope and their points of declaration. */
+    DECLARATIONS
 }

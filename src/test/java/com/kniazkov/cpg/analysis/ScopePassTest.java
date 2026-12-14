@@ -36,6 +36,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -97,11 +98,16 @@ class ScopePassTest {
             final var method = counter.members().stream().filter(Function.class::isInstance)
                 .map(Function.class::cast).findFirst().orElseThrow();
             assertEquals(Set.of(new Edge(fullGraph.scope(counter).orElseThrow(), Relation.PARENT_SCOPE)),
-                fullGraph.edges(fullGraph.scope(method).orElseThrow()));
+                scopeParents(fullGraph, fullGraph.scope(method).orElseThrow()));
             final var syntaxGraph = syntax.parse(source);
             assertTrue(syntaxGraph.scope(syntaxGraph.root()).isEmpty());
             assertTrue(syntaxGraph.nodes().stream().noneMatch(Scope.class::isInstance));
         }
+    }
+
+    private static Set<Edge> scopeParents(final Graph graph, final Scope scope) {
+        return graph.edges(scope).stream().filter(edge -> edge.relation() == Relation.PARENT_SCOPE)
+            .collect(Collectors.toSet());
     }
 
     private static void assertHierarchy(final Graph graph) {
@@ -114,9 +120,9 @@ class ScopePassTest {
         assertNotSame(classScope, functionScope);
         assertEquals(Set.of(new Edge(classScope, Relation.HAS_SCOPE)), graph.edges(counter));
         assertEquals(Set.of(new Edge(functionScope, Relation.HAS_SCOPE)), graph.edges(main));
-        assertEquals(Set.of(new Edge(global, Relation.PARENT_SCOPE)), graph.edges(classScope));
-        assertEquals(Set.of(new Edge(global, Relation.PARENT_SCOPE)), graph.edges(functionScope));
-        assertTrue(graph.edges(global).isEmpty());
+        assertEquals(Set.of(new Edge(global, Relation.PARENT_SCOPE)), scopeParents(graph, classScope));
+        assertEquals(Set.of(new Edge(global, Relation.PARENT_SCOPE)), scopeParents(graph, functionScope));
+        assertTrue(graph.edges(global).stream().noneMatch(edge -> edge.relation() == Relation.PARENT_SCOPE));
         assertFalse(graph.treeNodes().contains(global));
         assertTrue(graph.parent(global).isEmpty());
         assertTrue(graph.scope(global).isEmpty());

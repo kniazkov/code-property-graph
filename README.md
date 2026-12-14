@@ -93,6 +93,13 @@ loops. A construct points to its scope through `HAS_SCOPE`; a nested scope
 points outward through `PARENT_SCOPE`. `graph.scope(node)` finds the closest
 scope by following syntax parents, and returns empty for syntax-only parsing.
 
+Full analysis also indexes declarations. Select `DECLARATIONS` to run that
+pass and its scope prerequisite, or select `SCOPES` to build only the scope
+hierarchy. Each `DECLARES` edge connects a scope to a directly declared node;
+a declaration with two declarators contributes two targets. The pass records the
+physical UTF-16 point of declaration as `Properties.DECLARATION_OFFSET` when
+source text is available. It neither looks up uses nor chooses an overload.
+
 To parse several independent translation units in one run:
 
 ```java

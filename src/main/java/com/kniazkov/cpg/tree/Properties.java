@@ -51,6 +51,10 @@ public final class Properties {
     /** The stable spelling of an explicitly written access level. */
     public static final Property<String> VISIBILITY = new Property<>(Identifiers.VISIBILITY, String.class);
 
+    /** Absolute UTF-16 point of declaration in the declaring node's source. */
+    public static final Property<Integer> DECLARATION_OFFSET =
+        new Property<>(Identifiers.DECLARATION_OFFSET, Integer.class);
+
     private Properties() {
     }
 }

@@ -12,7 +12,7 @@ package com.kniazkov.cpg.graph;
 public enum Relation {
 
     /**
-     * A scope declares an entity directly in that scope (for example, a declarator).
+     * A lexical scope declares one syntax occurrence directly in that scope.
      */
     DECLARES,
 

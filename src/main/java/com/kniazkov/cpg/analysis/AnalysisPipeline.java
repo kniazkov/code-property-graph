@@ -11,6 +11,7 @@ import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.DiagnosticLevel;
 import com.kniazkov.cpg.parser.Language;
 import com.kniazkov.cpg.parser.ParserConfiguration;
+import com.kniazkov.cpg.tree.Properties;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -27,6 +28,9 @@ public final class AnalysisPipeline {
 
     private static final AnalysisProduct SCOPES =
         new AnalysisProduct("scopes", Set.of(Relation.HAS_SCOPE, Relation.PARENT_SCOPE), Set.of());
+
+    private static final AnalysisProduct DECLARATIONS = new AnalysisProduct(
+        "declarations", Set.of(Relation.DECLARES), Set.of(Properties.DECLARATION_OFFSET));
 
     private final BiFunction<Graph, ParserConfiguration, Catalog> catalog;
 
@@ -85,8 +89,12 @@ public final class AnalysisPipeline {
             });
         final var scopes = new ScopedResult(SCOPES, graph.root());
         final var scopePass = new PassContract("build-lexical-scopes", List.of(), List.of(scopes), new ScopePass());
-        return new Catalog(List.of(pass, scopePass), Map.of(
-            AnalysisResult.DIAGNOSTICS, List.of(output), AnalysisResult.SCOPES, List.of(scopes)));
+        final var declarations = new ScopedResult(DECLARATIONS, graph.root());
+        final var declarationPass = new PassContract("index-declarations", List.of(scopes), List.of(declarations),
+            new DeclarationPass());
+        return new Catalog(List.of(pass, scopePass, declarationPass), Map.of(
+            AnalysisResult.DIAGNOSTICS, List.of(output), AnalysisResult.SCOPES, List.of(scopes),
+            AnalysisResult.DECLARATIONS, List.of(declarations)));
     }
 
     /** Products are bound to nodes of the current graph, never shared between parse runs. */
