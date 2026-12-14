@@ -25,6 +25,9 @@ public final class AnalysisPipeline {
     private static final AnalysisProduct DIAGNOSTICS =
         new AnalysisProduct("diagnostics", Set.of(Relation.HAS_DIAGNOSTIC), Set.of());
 
+    private static final AnalysisProduct SCOPES =
+        new AnalysisProduct("scopes", Set.of(Relation.HAS_SCOPE, Relation.PARENT_SCOPE), Set.of());
+
     private final BiFunction<Graph, ParserConfiguration, Catalog> catalog;
 
     AnalysisPipeline(final Function<Graph, Catalog> catalog) {
@@ -39,7 +42,7 @@ public final class AnalysisPipeline {
     /** Selects the built-in catalog for the language revision. */
     public static AnalysisPipeline forLanguage(final Language language) {
         return switch (language) {
-            case CPP03 -> new AnalysisPipeline(AnalysisPipeline::diagnostics);
+            case CPP03 -> new AnalysisPipeline(AnalysisPipeline::cpp03);
         };
     }
 
@@ -71,7 +74,7 @@ public final class AnalysisPipeline {
         return result.graph();
     }
 
-    private static Catalog diagnostics(final Graph graph, final ParserConfiguration configuration) {
+    private static Catalog cpp03(final Graph graph, final ParserConfiguration configuration) {
         final var output = new ScopedResult(DIAGNOSTICS, graph.root());
         final var pass = new PassContract("collect-syntax-diagnostics", List.of(), List.of(output),
             (input, writer) -> {
@@ -80,7 +83,10 @@ public final class AnalysisPipeline {
                     DiagnosticCollector.publishSyntax(input, writer);
                 }
             });
-        return new Catalog(List.of(pass), Map.of(AnalysisResult.DIAGNOSTICS, List.of(output)));
+        final var scopes = new ScopedResult(SCOPES, graph.root());
+        final var scopePass = new PassContract("build-lexical-scopes", List.of(), List.of(scopes), new ScopePass());
+        return new Catalog(List.of(pass, scopePass), Map.of(
+            AnalysisResult.DIAGNOSTICS, List.of(output), AnalysisResult.SCOPES, List.of(scopes)));
     }
 
     /** Products are bound to nodes of the current graph, never shared between parse runs. */

@@ -126,9 +126,14 @@ class CppAdditiveGrammarStatementTest {
             final int delimiter = source.text().indexOf(';');
             assertEquals(source.fragment(delimiter, delimiter), published.fragment().orElseThrow());
 
-            assertEquals(GraphSerializer.serialize(graph), GraphSerializer.serialize(diagnosticsOnly.parse(source)));
+            final var selected = diagnosticsOnly.parse(source);
+            assertTrue(selected.scope(selected.root()).isEmpty());
+            final var selectedReport = DiagnosticCollector.collect(selected).getFirst();
+            assertEquals(published.code(), selectedReport.code());
+            assertEquals(published.parameters(), selectedReport.parameters());
+            assertEquals(published.fragment(), selectedReport.fragment());
             for (final var syntax : List.of(syntaxOnly.parse(source), reportingOff.parse(source))) {
-                assertEquals(GraphSerializer.serialize(syntax),
+                assertEquals(GraphSerializer.serialize(Graph.builder().setRoot(syntax.root()).create()),
                     GraphSerializer.serialize(Graph.builder().setRoot(graph.root()).create()));
                 assertEquals(1, syntax.treeNodes().stream().filter(ErrorExpression.class::isInstance).count());
                 assertTrue(syntax.nodes().stream().noneMatch(Diagnostic.class::isInstance));

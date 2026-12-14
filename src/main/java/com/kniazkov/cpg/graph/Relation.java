@@ -34,5 +34,11 @@ public enum Relation {
     /**
      * A problematic node refers to a separate diagnostic, not a syntax child.
      */
-    HAS_DIAGNOSTIC
+    HAS_DIAGNOSTIC,
+
+    /** A construction opens this lexical scope. */
+    HAS_SCOPE,
+
+    /** A lexical scope is immediately enclosed by another scope. */
+    PARENT_SCOPE
 }

@@ -8,6 +8,7 @@ package com.kniazkov.cpg.graph;
 
 import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.Property;
 import java.util.AbstractSet;
 import java.util.ArrayDeque;
@@ -175,6 +176,33 @@ public final class Graph {
      */
     public Optional<Node> parent(final Node node) {
         return parents.parent(Objects.requireNonNull(node, "node"));
+    }
+
+    /**
+     * Returns the closest computed scope of a syntax occurrence, starting at the node itself.
+     * Empty when the node is detached or no scope pass has published an enclosing scope.
+     */
+    public Optional<Scope> scope(final Node node) {
+        Objects.requireNonNull(node, "node");
+        if (!treeNodes().contains(node)) {
+            return Optional.empty();
+        }
+        for (Node current = node; current != null; current = parents.parent(current).orElse(null)) {
+            Scope own = null;
+            for (final Edge edge : edges(current)) {
+                if (edge.relation() == Relation.HAS_SCOPE) {
+                    if (own != null) {
+                        throw new IllegalStateException("A syntax occurrence opens more than one lexical scope");
+                    }
+                    own = (Scope) edge.node();
+                }
+            }
+            // Only syntax parents can change the effective scope of this occurrence.
+            if (own != null) {
+                return Optional.of(own);
+            }
+        }
+        return Optional.empty();
     }
 
     /**

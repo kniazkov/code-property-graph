@@ -87,6 +87,12 @@ their initializer list retains each written name and argument in source order.
 Syntax-only parsing does not bind initializer names to declarations or model
 inheritance.
 
+Full analysis (or selecting `SCOPES`) builds detached lexical scopes for each
+translation unit and its classes, functions, constructors, blocks, and `for`
+loops. A construct points to its scope through `HAS_SCOPE`; a nested scope
+points outward through `PARENT_SCOPE`. `graph.scope(node)` finds the closest
+scope by following syntax parents, and returns empty for syntax-only parsing.
+
 To parse several independent translation units in one run:
 
 ```java
