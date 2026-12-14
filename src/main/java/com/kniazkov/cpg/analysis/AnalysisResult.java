@@ -26,5 +26,7 @@ public enum AnalysisResult {
     /** Data flow graph. */
     DFG,
     /** Direct declarations in each lexical scope and their points of declaration. */
-    DECLARATIONS
+    DECLARATIONS,
+    /** Constant values for the supported pure integer expressions. */
+    CONSTANTS
 }

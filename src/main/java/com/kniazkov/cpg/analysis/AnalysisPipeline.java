@@ -50,8 +50,12 @@ public final class AnalysisPipeline {
     private static final AnalysisProduct CALL_TARGETS =
         new AnalysisProduct("call-targets", Set.of(Relation.CALLS), Set.of());
 
+    private static final AnalysisProduct CONSTANTS =
+        new AnalysisProduct("integer-constants", Set.of(), Set.of(Properties.CONSTANT_VALUE));
+
     private static final Set<AnalysisResult> CPP03_RESULTS = Set.of(AnalysisResult.DIAGNOSTICS, AnalysisResult.SCOPES,
-        AnalysisResult.DECLARATIONS, AnalysisResult.REFERS_TO, AnalysisResult.HAS_TYPE, AnalysisResult.CALLS);
+        AnalysisResult.DECLARATIONS, AnalysisResult.REFERS_TO, AnalysisResult.HAS_TYPE, AnalysisResult.CALLS,
+        AnalysisResult.CONSTANTS);
 
     private final BiFunction<Graph, ParserConfiguration, Catalog> catalog;
 
@@ -141,10 +145,15 @@ public final class AnalysisPipeline {
         final var conversions = new ScopedResult(INITIALIZER_CONVERSIONS, graph.root());
         contracts.add(new PassContract("convert-initializers", List.of(expressionTypes), List.of(conversions),
             new InitializerConversionPass()));
+        final var constants = new ScopedResult(CONSTANTS, graph.root());
+        // Supported literal-only forms already imply int; no other pass is needed.
+        contracts.add(new PassContract("fold-integer-constants", List.of(), List.of(constants),
+            new IntegerConstantPass()));
         return new Catalog(contracts, Map.of(
             AnalysisResult.DIAGNOSTICS, List.of(output), AnalysisResult.SCOPES, List.of(scopes),
             AnalysisResult.DECLARATIONS, List.of(declarations), AnalysisResult.REFERS_TO, List.of(references),
-            AnalysisResult.HAS_TYPE, List.of(conversions), AnalysisResult.CALLS, List.of(calls)));
+            AnalysisResult.HAS_TYPE, List.of(conversions), AnalysisResult.CALLS, List.of(calls),
+            AnalysisResult.CONSTANTS, List.of(constants)));
     }
 
     /** Products are bound to nodes of the current graph, never shared between parse runs. */

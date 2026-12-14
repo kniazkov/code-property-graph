@@ -25,6 +25,7 @@ public final class PropertyRegistry {
 
     private PropertyRegistry() {
         register(Properties.DECLARATION_OFFSET);
+        register(Properties.CONSTANT_VALUE);
     }
 
     /**
