@@ -11,7 +11,10 @@ import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.DiagnosticLevel;
 import com.kniazkov.cpg.parser.Language;
 import com.kniazkov.cpg.parser.ParserConfiguration;
+import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Project;
 import com.kniazkov.cpg.tree.Properties;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -34,6 +37,9 @@ public final class AnalysisPipeline {
 
     private static final AnalysisProduct REFERENCES =
         new AnalysisProduct("name-references", Set.of(Relation.REFERS_TO), Set.of());
+
+    private static final AnalysisProduct DECLARATION_TYPES = new AnalysisProduct("declaration-types",
+        Set.of(Relation.HAS_TYPE, Relation.TYPE_ELEMENT, Relation.TYPE_DECLARATION), Set.of());
 
     private final BiFunction<Graph, ParserConfiguration, Catalog> catalog;
 
@@ -98,9 +104,22 @@ public final class AnalysisPipeline {
         final var references = new ScopedResult(REFERENCES, graph.root());
         final var lookupPass = new PassContract("resolve-simple-names", List.of(declarations), List.of(references),
             new NameLookupPass());
-        return new Catalog(List.of(pass, scopePass, declarationPass, lookupPass), Map.of(
+        // Each unit is a parallel job; the pool belongs to this catalog/run, never to the Parser.
+        final var contracts = new ArrayList<>(List.of(pass, scopePass, declarationPass, lookupPass));
+        final List<? extends Node> units = graph.root() instanceof Project project
+            ? project.translationUnits() : List.of(graph.root());
+        final var typed = new ArrayList<ScopedResult>();
+        final var pool = new TypePool();
+        for (final Node unit : units) {
+            final var result = new ScopedResult(DECLARATION_TYPES, unit);
+            typed.add(result);
+            contracts.add(new PassContract("type-declarations", List.of(declarations), List.of(result),
+                new DeclarationTypePass(pool, unit)));
+        }
+        return new Catalog(contracts, Map.of(
             AnalysisResult.DIAGNOSTICS, List.of(output), AnalysisResult.SCOPES, List.of(scopes),
-            AnalysisResult.DECLARATIONS, List.of(declarations), AnalysisResult.REFERS_TO, List.of(references)));
+            AnalysisResult.DECLARATIONS, List.of(declarations), AnalysisResult.REFERS_TO, List.of(references),
+            AnalysisResult.HAS_TYPE, typed));
     }
 
     /** Products are bound to nodes of the current graph, never shared between parse runs. */

@@ -106,6 +106,14 @@ and lexical shadowing. A constructor initializer's target names a direct class
 field, while its argument expressions use ordinary lookup. Unknown and
 ambiguous names remain unlinked; call resolution is separate.
 
+Full analysis or selecting `HAS_TYPE` computes declaration, parameter and
+function-result types for `int`, `bool`, `double`, `void`, simple pointers, and
+visible classes. These detached nodes use `TYPE_ELEMENT` for pointer elements
+and `TYPE_DECLARATION` for class identities. Syntax node descriptors do not
+change, and types are shared within a run, including across translation units
+when equivalent. Qualified and unresolved types, expressions, and calls are
+not typed by this pass.
+
 To parse several independent translation units in one run:
 
 ```java

@@ -55,6 +55,9 @@ public final class Properties {
     public static final Property<Integer> DECLARATION_OFFSET =
         new Property<>(Identifiers.DECLARATION_OFFSET, Integer.class);
 
+    /** The stable kind of a computed type, distinct from the node's syntax descriptor. */
+    public static final Property<String> TYPE_KIND = new Property<>(Identifiers.TYPE_KIND, String.class);
+
     private Properties() {
     }
 }

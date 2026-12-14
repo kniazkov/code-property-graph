@@ -40,5 +40,11 @@ public enum Relation {
     HAS_SCOPE,
 
     /** A lexical scope is immediately enclosed by another scope. */
-    PARENT_SCOPE
+    PARENT_SCOPE,
+
+    /** A pointer type points at its canonical element type. */
+    TYPE_ELEMENT,
+
+    /** A class type points at the declaration that identifies it. */
+    TYPE_DECLARATION
 }

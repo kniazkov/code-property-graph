@@ -21,6 +21,8 @@ public final class Identifiers {
     public static final String CALL = "call";
     public static final String CALLEE = "callee";
     public static final String CONDITION = "condition";
+    public static final String COMPUTED_TYPE = "computedType";
+    public static final String TYPE_KIND = "typeKind";
     public static final String CONDITIONAL = "conditional";
     public static final String CONST = "const";
     public static final String CONSTRUCTOR = "constructor";

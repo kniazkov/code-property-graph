@@ -67,6 +67,7 @@ public final class TypeFactory {
         register(ErrorStatement.TYPE);
         register(Diagnostic.TYPE);
         register(Scope.TYPE);
+        register(ComputedType.TYPE);
         register(AmbiguousStatement.TYPE);
         register(AccessLabel.TYPE);
         register(CppClass.TYPE);
