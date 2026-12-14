@@ -100,6 +100,12 @@ a declaration with two declarators contributes two targets. The pass records the
 physical UTF-16 point of declaration as `Properties.DECLARATION_OFFSET` when
 source text is available. It neither looks up uses nor chooses an overload.
 
+Full analysis or selecting `REFERS_TO` links simple unqualified name uses to
+their declarations. The pass honors each local declaration's source position
+and lexical shadowing. A constructor initializer's target names a direct class
+field, while its argument expressions use ordinary lookup. Unknown and
+ambiguous names remain unlinked; call resolution is separate.
+
 To parse several independent translation units in one run:
 
 ```java

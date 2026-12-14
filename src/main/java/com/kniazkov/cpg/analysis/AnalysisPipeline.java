@@ -32,6 +32,9 @@ public final class AnalysisPipeline {
     private static final AnalysisProduct DECLARATIONS = new AnalysisProduct(
         "declarations", Set.of(Relation.DECLARES), Set.of(Properties.DECLARATION_OFFSET));
 
+    private static final AnalysisProduct REFERENCES =
+        new AnalysisProduct("name-references", Set.of(Relation.REFERS_TO), Set.of());
+
     private final BiFunction<Graph, ParserConfiguration, Catalog> catalog;
 
     AnalysisPipeline(final Function<Graph, Catalog> catalog) {
@@ -92,9 +95,12 @@ public final class AnalysisPipeline {
         final var declarations = new ScopedResult(DECLARATIONS, graph.root());
         final var declarationPass = new PassContract("index-declarations", List.of(scopes), List.of(declarations),
             new DeclarationPass());
-        return new Catalog(List.of(pass, scopePass, declarationPass), Map.of(
+        final var references = new ScopedResult(REFERENCES, graph.root());
+        final var lookupPass = new PassContract("resolve-simple-names", List.of(declarations), List.of(references),
+            new NameLookupPass());
+        return new Catalog(List.of(pass, scopePass, declarationPass, lookupPass), Map.of(
             AnalysisResult.DIAGNOSTICS, List.of(output), AnalysisResult.SCOPES, List.of(scopes),
-            AnalysisResult.DECLARATIONS, List.of(declarations)));
+            AnalysisResult.DECLARATIONS, List.of(declarations), AnalysisResult.REFERS_TO, List.of(references)));
     }
 
     /** Products are bound to nodes of the current graph, never shared between parse runs. */
