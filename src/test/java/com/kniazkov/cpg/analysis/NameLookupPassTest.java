@@ -75,7 +75,8 @@ class NameLookupPassTest {
         try (var stream = NameLookupPassTest.class.getResourceAsStream("/fixtures/cpp/03/Counter.cpp")) {
             fixture = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
         }
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03)
+            .analysis(AnalysisResult.REFERS_TO).build())) {
             final var original = parser.parse(fixture);
             final var restored = GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(original));
             for (final var graph : List.of(original, restored)) {

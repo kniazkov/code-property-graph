@@ -47,6 +47,12 @@ public final class AnalysisPipeline {
     private static final AnalysisProduct INITIALIZER_CONVERSIONS = new AnalysisProduct("initializer-conversions",
         Set.of(Relation.HAS_CONVERSION, Relation.CONVERSION_SOURCE, Relation.HAS_TYPE), Set.of());
 
+    private static final AnalysisProduct CALL_TARGETS =
+        new AnalysisProduct("call-targets", Set.of(Relation.CALLS), Set.of());
+
+    private static final Set<AnalysisResult> CPP03_RESULTS = Set.of(AnalysisResult.DIAGNOSTICS, AnalysisResult.SCOPES,
+        AnalysisResult.DECLARATIONS, AnalysisResult.REFERS_TO, AnalysisResult.HAS_TYPE, AnalysisResult.CALLS);
+
     private final BiFunction<Graph, ParserConfiguration, Catalog> catalog;
 
     AnalysisPipeline(final Function<Graph, Catalog> catalog) {
@@ -126,15 +132,19 @@ public final class AnalysisPipeline {
         // The declaration and reference products must be visible before inspecting expressions.
         final var prerequisites = new ArrayList<>(typed);
         prerequisites.add(references);
-        contracts.add(new PassContract("type-expressions", prerequisites, List.of(expressionTypes),
-            new ExpressionTypePass(pool, configuration.diagnosticLevel() != DiagnosticLevel.OFF)));
+        final var calls = new ScopedResult(CALL_TARGETS, graph.root());
+        final boolean resolveCalls = configuration.analysisResults(CPP03_RESULTS).contains(AnalysisResult.CALLS);
+        // At each occurrence: type children, resolve the target, then publish its result type.
+        final var products = resolveCalls ? List.of(expressionTypes, calls) : List.of(expressionTypes);
+        contracts.add(new PassContract("type-expressions", prerequisites, products,
+            new ExpressionTypePass(pool, configuration.diagnosticLevel() != DiagnosticLevel.OFF, resolveCalls)));
         final var conversions = new ScopedResult(INITIALIZER_CONVERSIONS, graph.root());
         contracts.add(new PassContract("convert-initializers", List.of(expressionTypes), List.of(conversions),
             new InitializerConversionPass()));
         return new Catalog(contracts, Map.of(
             AnalysisResult.DIAGNOSTICS, List.of(output), AnalysisResult.SCOPES, List.of(scopes),
             AnalysisResult.DECLARATIONS, List.of(declarations), AnalysisResult.REFERS_TO, List.of(references),
-            AnalysisResult.HAS_TYPE, List.of(conversions)));
+            AnalysisResult.HAS_TYPE, List.of(conversions), AnalysisResult.CALLS, List.of(calls)));
     }
 
     /** Products are bound to nodes of the current graph, never shared between parse runs. */
