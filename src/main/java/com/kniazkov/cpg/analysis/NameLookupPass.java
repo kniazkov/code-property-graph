@@ -1,0 +1,164 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.analysis;
+
+import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.Relation;
+import com.kniazkov.cpg.tree.AlternativeNode;
+import com.kniazkov.cpg.tree.Constructor;
+import com.kniazkov.cpg.tree.Declaration;
+import com.kniazkov.cpg.tree.Declarator;
+import com.kniazkov.cpg.tree.Fragment;
+import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.Identifier;
+import com.kniazkov.cpg.tree.MemberInitializer;
+import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Parameter;
+import com.kniazkov.cpg.tree.Properties;
+import com.kniazkov.cpg.tree.Scope;
+import com.kniazkov.cpg.tree.Variable;
+import com.kniazkov.cpg.tree.cpp.CppClass;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/** Links simple unqualified C++03 name uses without resolving calls or overload sets. */
+public final class NameLookupPass implements Pass {
+
+    @Override
+    public void run(final Graph input, final Writer writer) {
+        final var lookup = new Lookup(input);
+        final var pending = new ArrayDeque<Node>();
+        pending.push(input.root());
+        while (!pending.isEmpty()) {
+            final Node node = pending.pop();
+            final Optional<Node> target = switch (node) {
+                case Variable variable -> lookup.unqualified(variable);
+                case Identifier identifier -> lookup.initializerField(identifier);
+                default -> Optional.empty();
+            };
+            target.ifPresent(declaration -> writer.addEdge(node, declaration, Relation.REFERS_TO));
+            final List<? extends Node> alternatives = node instanceof AlternativeNode choice
+                ? choice.alternatives() : List.of();
+            final var roles = new ArrayList<>(node.type().children());
+            for (final var role : roles.reversed()) {
+                for (final Node child : node.children(role.tag()).reversed()) {
+                    if (alternatives.stream().noneMatch(candidate -> candidate == child)) {
+                        pending.push(child);
+                    }
+                }
+            }
+        }
+    }
+
+    private static final class Lookup {
+
+        private final Graph graph;
+        private final Map<Scope, Map<String, List<Node>>> names = new IdentityHashMap<>();
+
+        Lookup(final Graph graph) {
+            this.graph = graph;
+            for (final Node node : graph.nodes()) {
+                if (node instanceof Scope scope) {
+                    final Map<String, List<Node>> table = new HashMap<>();
+                    graph.edges(scope).stream().filter(edge -> edge.relation() == Relation.DECLARES)
+                        .map(edge -> edge.node()).forEach(declaration ->
+                            declaredName(declaration).ifPresent(name ->
+                                table.computeIfAbsent(name, unused -> new ArrayList<>()).add(declaration)));
+                    names.put(scope, table);
+                }
+            }
+        }
+
+        Optional<Node> unqualified(final Variable use) {
+            final var seen = Collections.newSetFromMap(new IdentityHashMap<Scope, Boolean>());
+            for (Scope scope = graph.scope(use).orElse(null); scope != null && seen.add(scope);
+                 scope = enclosing(scope).orElse(null)) {
+                Node target = null;
+                for (final Node candidate : candidates(scope, use.name())) {
+                    // Complete-class lookup sees members declared later. Local lookup remains
+                    // point-sensitive, and an ambiguous inner scope must not fall through.
+                    if (!classScope(scope) && !declaredBefore(candidate, use)) {
+                        if (graph.property(candidate, Properties.DECLARATION_OFFSET).isEmpty()
+                            || use.fragment().isEmpty()) {
+                            return Optional.empty();
+                        }
+                        continue;
+                    }
+                    if (target != null) {
+                        return Optional.empty();
+                    }
+                    target = candidate;
+                }
+                if (target != null) {
+                    return isValue(target) ? Optional.of(target) : Optional.empty();
+                }
+            }
+            return Optional.empty();
+        }
+
+        Optional<Node> initializerField(final Identifier name) {
+            if (!(graph.parent(name).orElse(null) instanceof MemberInitializer initializer)
+                || initializer.identifier() != name
+                || !(graph.parent(initializer).orElse(null) instanceof Constructor ctor)
+                || !(graph.parent(ctor).orElse(null) instanceof CppClass clazz)) {
+                return Optional.empty();
+            }
+            // Only the initializer's target uses this rule. Its arguments enter normal lookup.
+            final List<Node> fields = graph.scope(clazz).stream()
+                .flatMap(scope -> candidates(scope, name.name()).stream())
+                .filter(node -> node instanceof Declarator && isValue(node)).toList();
+            return fields.size() == 1 ? Optional.of(fields.getFirst()) : Optional.empty();
+        }
+
+        private Optional<Scope> enclosing(final Scope scope) {
+            final var parents = graph.edges(scope).stream().filter(edge -> edge.relation() == Relation.PARENT_SCOPE)
+                .map(edge -> (Scope) edge.node()).toList();
+            return parents.size() == 1 ? Optional.of(parents.getFirst()) : Optional.empty();
+        }
+
+        private List<Node> candidates(final Scope scope, final String name) {
+            return names.getOrDefault(scope, Map.of()).getOrDefault(name, List.of());
+        }
+
+        private boolean classScope(final Scope scope) {
+            return graph.incoming(scope, Relation.HAS_SCOPE).stream().anyMatch(CppClass.class::isInstance);
+        }
+
+        private boolean declaredBefore(final Node candidate, final Variable use) {
+            final Fragment range = use.fragment().orElse(null);
+            return range != null && graph.property(candidate, Properties.DECLARATION_OFFSET)
+                .filter(offset -> offset <= range.begin().offset()).isPresent();
+        }
+
+        private boolean isValue(final Node declaration) {
+            return switch (declaration) {
+                case Declarator declarator -> !(graph.parent(declarator).orElse(null) instanceof Declaration group)
+                    || !group.isTypedef();
+                case Parameter ignored -> true;
+                case Function ignored -> true;
+                default -> false;
+            };
+        }
+    }
+
+    private static Optional<String> declaredName(final Node node) {
+        return switch (node) {
+            case Declarator declarator -> Optional.of(declarator.name());
+            case CppClass clazz -> Optional.of(clazz.name());
+            case Function function -> Optional.of(function.name());
+            case Constructor ctor -> Optional.of(ctor.name());
+            case Parameter parameter -> parameter.name();
+            default -> Optional.empty();
+        };
+    }
+}
