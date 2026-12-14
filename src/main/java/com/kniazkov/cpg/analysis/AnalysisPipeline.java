@@ -44,6 +44,9 @@ public final class AnalysisPipeline {
     private static final AnalysisProduct EXPRESSION_TYPES = new AnalysisProduct("expression-types",
         Set.of(Relation.HAS_TYPE, Relation.HAS_DIAGNOSTIC), Set.of());
 
+    private static final AnalysisProduct INITIALIZER_CONVERSIONS = new AnalysisProduct("initializer-conversions",
+        Set.of(Relation.HAS_CONVERSION, Relation.CONVERSION_SOURCE, Relation.HAS_TYPE), Set.of());
+
     private final BiFunction<Graph, ParserConfiguration, Catalog> catalog;
 
     AnalysisPipeline(final Function<Graph, Catalog> catalog) {
@@ -125,10 +128,13 @@ public final class AnalysisPipeline {
         prerequisites.add(references);
         contracts.add(new PassContract("type-expressions", prerequisites, List.of(expressionTypes),
             new ExpressionTypePass(pool, configuration.diagnosticLevel() != DiagnosticLevel.OFF)));
+        final var conversions = new ScopedResult(INITIALIZER_CONVERSIONS, graph.root());
+        contracts.add(new PassContract("convert-initializers", List.of(expressionTypes), List.of(conversions),
+            new InitializerConversionPass()));
         return new Catalog(contracts, Map.of(
             AnalysisResult.DIAGNOSTICS, List.of(output), AnalysisResult.SCOPES, List.of(scopes),
             AnalysisResult.DECLARATIONS, List.of(declarations), AnalysisResult.REFERS_TO, List.of(references),
-            AnalysisResult.HAS_TYPE, List.of(expressionTypes)));
+            AnalysisResult.HAS_TYPE, List.of(conversions)));
     }
 
     /** Products are bound to nodes of the current graph, never shared between parse runs. */

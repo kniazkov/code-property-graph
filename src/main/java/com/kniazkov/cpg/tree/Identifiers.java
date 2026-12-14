@@ -52,6 +52,7 @@ public final class Identifiers {
     public static final String GROUPING = "grouping";
     public static final String IDENTIFIER = "identifier";
     public static final String IF = "if";
+    public static final String IMPLICIT_CONVERSION = "implicitConversion";
     public static final String INITIALIZER = "initializer";
     public static final String INTEGER = "integer";
     public static final String LEFT = "left";

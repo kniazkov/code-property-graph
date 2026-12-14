@@ -46,5 +46,11 @@ public enum Relation {
     TYPE_ELEMENT,
 
     /** A class type points at the declaration that identifies it. */
-    TYPE_DECLARATION
+    TYPE_DECLARATION,
+
+    /** An application site points to the conversion used there. */
+    HAS_CONVERSION,
+
+    /** An implicit conversion points to the unchanged source expression. */
+    CONVERSION_SOURCE
 }

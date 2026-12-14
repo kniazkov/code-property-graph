@@ -119,6 +119,13 @@ dereference produces a semantic diagnostic without rewriting the syntax or
 cascading through its parents. Call results remain unknown; their arguments
 and independent expressions can still be typed.
 
+Initializing a `double` variable with a typed `int` expression adds a detached
+`ImplicitConversion`. The declarator points to it through `HAS_CONVERSION`,
+and the conversion points back to the original expression through
+`CONVERSION_SOURCE`. Its `HAS_TYPE` target is the declarator's existing
+`double` type. The initializer keeps its original tree position and `int`
+type. Equal or unknown types do not create conversions.
+
 To parse several independent translation units in one run:
 
 ```java
