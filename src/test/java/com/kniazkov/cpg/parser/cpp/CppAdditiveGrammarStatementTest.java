@@ -11,7 +11,19 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.kniazkov.cpg.algorithms.GraphDeserializer;
+import com.kniazkov.cpg.algorithms.GraphSerializer;
+import com.kniazkov.cpg.analysis.AnalysisResult;
+import com.kniazkov.cpg.analysis.DiagnosticCollector;
+import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.Relation;
+import com.kniazkov.cpg.parser.DiagnosticLevel;
+import com.kniazkov.cpg.parser.Language;
+import com.kniazkov.cpg.parser.Parser;
+import com.kniazkov.cpg.parser.ParserConfiguration;
 import com.kniazkov.cpg.tree.Addition;
+import com.kniazkov.cpg.tree.Diagnostic;
+import com.kniazkov.cpg.tree.Diagnostic.Phase;
 import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Conditional;
 import com.kniazkov.cpg.tree.Declaration;
@@ -88,6 +100,54 @@ class CppAdditiveGrammarStatementTest {
             final var addition = assertInstanceOf(Addition.class, declarator.initializer().orElseThrow());
             final var dereference = assertInstanceOf(Dereference.class, addition.right());
             assertEquals(2, assertInstanceOf(IntegerLiteral.class, dereference.operand()).value());
+        }
+    }
+
+    @Test
+    void missingOperandIsPublishedExactlyOnceOnlyWhenDiagnosticsRun() throws Exception {
+        final var source = fixture("t_5_7_1_002.fail.cpp");
+        try (var full = new Parser(Language.CPP03);
+             var syntaxOnly = CppDeclarationTest.syntaxParser();
+             var diagnosticsOnly = new Parser(ParserConfiguration.builder(Language.CPP03)
+                 .analysis(AnalysisResult.DIAGNOSTICS).build());
+             var reportingOff = new Parser(ParserConfiguration.builder(Language.CPP03)
+                 .diagnosticLevel(DiagnosticLevel.OFF).build())) {
+            final var graph = full.parse(source);
+            final var error = graph.treeNodes().stream().filter(ErrorExpression.class::isInstance)
+                .map(ErrorExpression.class::cast).findFirst().orElseThrow();
+            assertEquals(1, graph.edges(error).size());
+            final var edge = graph.edges(error).iterator().next();
+            assertEquals(Relation.HAS_DIAGNOSTIC, edge.relation());
+            final var published = assertInstanceOf(Diagnostic.class, edge.node());
+            assertEquals(List.of(published), DiagnosticCollector.collect(graph));
+            assertEquals(Phase.SYNTAX, published.phase());
+            assertEquals("missingExpression", published.code());
+            assertEquals(List.of("SEMICOLON"), published.parameters());
+            final int delimiter = source.text().indexOf(';');
+            assertEquals(source.fragment(delimiter, delimiter), published.fragment().orElseThrow());
+
+            assertEquals(GraphSerializer.serialize(graph), GraphSerializer.serialize(diagnosticsOnly.parse(source)));
+            for (final var syntax : List.of(syntaxOnly.parse(source), reportingOff.parse(source))) {
+                assertEquals(GraphSerializer.serialize(syntax),
+                    GraphSerializer.serialize(Graph.builder().setRoot(graph.root()).create()));
+                assertEquals(1, syntax.treeNodes().stream().filter(ErrorExpression.class::isInstance).count());
+                assertTrue(syntax.nodes().stream().noneMatch(Diagnostic.class::isInstance));
+            }
+        }
+    }
+
+    @Test
+    void identicalPositionsInDifferentAnonymousUnitsDoNotCollapseEvenAfterJson() throws Exception {
+        final var input = fixture("t_5_7_1_002.fail.cpp").text();
+        try (var full = new Parser(Language.CPP03)) {
+            final var graph = full.parseProject(List.of(new StringSource(input), new StringSource(input)));
+            final var restored = GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(graph));
+            for (final var variant : List.of(graph, restored)) {
+                final var diagnostics = DiagnosticCollector.collect(variant);
+                assertEquals(2, diagnostics.size());
+                assertEquals(List.of("missingExpression", "missingExpression"),
+                    diagnostics.stream().map(Diagnostic::code).toList());
+            }
         }
     }
 
