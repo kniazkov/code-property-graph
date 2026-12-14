@@ -13,6 +13,7 @@ import com.kniazkov.cpg.tree.AdditionAssignment;
 import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.Assignment;
 import com.kniazkov.cpg.tree.BinaryOperator;
+import com.kniazkov.cpg.tree.Call;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.ComputedType.Kind;
 import com.kniazkov.cpg.tree.Conditional;
@@ -51,20 +52,22 @@ public final class ExpressionTypePass implements Pass {
 
     private final TypePool pool;
     private final boolean reportErrors;
+    private final boolean resolveCalls;
 
     /** Creates a pass for a prepared graph with declaration types and name references. */
     public ExpressionTypePass() {
-        this(null, true);
+        this(null, true, false);
     }
 
-    ExpressionTypePass(final TypePool pool, final boolean reportErrors) {
+    ExpressionTypePass(final TypePool pool, final boolean reportErrors, final boolean resolveCalls) {
         this.pool = pool;
         this.reportErrors = reportErrors;
+        this.resolveCalls = resolveCalls;
     }
 
     @Override
     public void run(final Graph graph, final Writer writer) {
-        final var run = new Typing(graph, writer, pool == null ? new TypePool() : pool, reportErrors);
+        final var run = new Typing(graph, writer, pool == null ? new TypePool() : pool, reportErrors, resolveCalls);
         final var stack = new ArrayDeque<Visit>();
         stack.push(new Visit(graph.root(), false));
         while (!stack.isEmpty()) {
@@ -99,14 +102,17 @@ public final class ExpressionTypePass implements Pass {
         private final Writer writer;
         private final TypePool pool;
         private final boolean reportErrors;
+        private final ExactCallResolver calls;
         private final Map<Expression, ComputedType> resolved = new IdentityHashMap<>();
         private final Map<Kind, ComputedType> builtins = new EnumMap<>(Kind.class);
 
-        Typing(final Graph graph, final Writer writer, final TypePool pool, final boolean reportErrors) {
+        Typing(final Graph graph, final Writer writer, final TypePool pool, final boolean reportErrors,
+               final boolean resolveCalls) {
             this.graph = graph;
             this.writer = writer;
             this.pool = pool;
             this.reportErrors = reportErrors;
+            this.calls = resolveCalls ? new ExactCallResolver(graph) : null;
             // Prepared graphs may already have canonical types from another pass or a JSON load.
             for (final Node node : graph.nodes()) {
                 if (node instanceof ComputedType type && numeric(type)) {
@@ -128,12 +134,26 @@ public final class ExpressionTypePass implements Pass {
                 }
                 case BinaryOperator binary -> binaryType(binary);
                 case Conditional choice -> conditional(choice);
+                case Call call -> callResult(call);
                 default -> null; // Error nodes and unresolved calls do not get guessed types.
             };
             if (type != null) {
                 resolved.put(expression, type);
                 writer.addEdge(expression, type, Relation.HAS_TYPE);
             }
+        }
+
+        private ComputedType callResult(final Call call) {
+            if (calls == null) {
+                return null;
+            }
+            // Arguments and receiver have already been visited; the result can feed an enclosing call.
+            final var target = calls.resolve(call, resolved::get).orElse(null);
+            if (target == null) {
+                return null;
+            }
+            writer.addEdge(call, target, Relation.CALLS);
+            return onlyTarget(target, Relation.HAS_TYPE) instanceof ComputedType type ? type : null;
         }
 
         private ComputedType variableType(final Variable variable) {

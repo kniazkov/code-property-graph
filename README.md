@@ -116,8 +116,7 @@ when equivalent. Qualified and unresolved declaration types remain unknown.
 A separate expression pass reuses those types for integer literals, name
 references, supported scalar operations and pointer dereferences. An invalid
 dereference produces a semantic diagnostic without rewriting the syntax or
-cascading through its parents. Call results remain unknown; their arguments
-and independent expressions can still be typed.
+cascading through its parents. Unknown call results do not prevent typing their arguments or independent expressions.
 
 Initializing a `double` variable with a typed `int` expression adds a detached
 `ImplicitConversion`. The declarator points to it through `HAS_CONVERSION`,
@@ -125,6 +124,14 @@ and the conversion points back to the original expression through
 `CONVERSION_SOURCE`. Its `HAS_TYPE` target is the declarator's existing
 `double` type. The initializer keeps its original tree position and `int`
 type. Equal or unknown types do not create conversions.
+
+Full analysis or selecting `CALLS` resolves supported direct names and typed
+receivers when one visible function has an exact argument signature. A call
+points to its target through `CALLS`, and reuses the target's known return type.
+Nested calls are processed inside out. No implicit argument conversions,
+inheritance, cv overload ranking, or indirect target resolution are attempted.
+Qualified receiver types are not computed by this subset. Missing or uncertain
+targets stay unlinked.
 
 To parse several independent translation units in one run:
 

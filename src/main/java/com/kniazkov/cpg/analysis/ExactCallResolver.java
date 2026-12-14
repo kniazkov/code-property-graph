@@ -1,0 +1,162 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.analysis;
+
+import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.Relation;
+import com.kniazkov.cpg.tree.Call;
+import com.kniazkov.cpg.tree.ComputedType;
+import com.kniazkov.cpg.tree.ComputedType.Kind;
+import com.kniazkov.cpg.tree.Expression;
+import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.MemberAccessKind;
+import com.kniazkov.cpg.tree.MemberCall;
+import com.kniazkov.cpg.tree.NamedCall;
+import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Properties;
+import com.kniazkov.cpg.tree.Scope;
+import com.kniazkov.cpg.tree.cpp.AccessLabel;
+import com.kniazkov.cpg.tree.cpp.CppClass;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Optional;
+
+/** Resolves the supported direct call forms against already-known expression types. */
+final class ExactCallResolver {
+
+    private final Graph graph;
+
+    ExactCallResolver(final Graph graph) {
+        this.graph = graph;
+    }
+
+    Optional<Function> resolve(final Call call,
+                               final java.util.function.Function<Expression, ComputedType> typed) {
+        final var arguments = call.arguments().stream().map(typed).toList();
+        if (arguments.stream().anyMatch(type -> type == null)) {
+            return Optional.empty();
+        }
+        if (call instanceof NamedCall named) {
+            return exact(graph, visibleFunctions(named), arguments)
+                .filter(function -> accessible(function, call));
+        }
+        if (call instanceof MemberCall member) {
+            final var type = typed.apply(member.receiver());
+            if (type == null) {
+                return Optional.empty();
+            }
+            final var receiver = member.access() == MemberAccessKind.ARROW && type.kind() == Kind.POINTER
+                ? singleTarget(graph, type, Relation.TYPE_ELEMENT) : member.access() == MemberAccessKind.DOT ? type : null;
+            if (!(receiver instanceof ComputedType owner) || owner.kind() != Kind.CLASS
+                || !(singleTarget(graph, owner, Relation.TYPE_DECLARATION) instanceof CppClass clazz)) {
+                return Optional.empty();
+            }
+            final var candidates = clazz.members().stream().filter(Function.class::isInstance)
+                .map(Function.class::cast).filter(function -> function.name().equals(member.name())).toList();
+            return exact(graph, candidates, arguments).filter(function -> accessible(function, call));
+        }
+        return Optional.empty();
+    }
+
+    private List<Function> visibleFunctions(final NamedCall call) {
+        final var position = call.fragment().orElse(null);
+        final var seen = Collections.newSetFromMap(new IdentityHashMap<Scope, Boolean>());
+        for (Scope scope = graph.scope(call).orElse(null); scope != null && seen.add(scope);
+             scope = singleTarget(graph, scope, Relation.PARENT_SCOPE) instanceof Scope parent ? parent : null) {
+            final var candidates = new ArrayList<Function>();
+            final boolean classScope = graph.incoming(scope, Relation.HAS_SCOPE).stream()
+                .anyMatch(CppClass.class::isInstance);
+            for (final var edge : graph.edges(scope)) {
+                if (edge.relation() != Relation.DECLARES
+                    || edge.node().property(Properties.NAME).filter(call.name()::equals).isEmpty()) {
+                    continue;
+                }
+                final var offset = graph.property(edge.node(), Properties.DECLARATION_OFFSET);
+                if (!classScope) {
+                    // An undisclosed declaration point is not proof that an outer function is visible.
+                    if (position == null || offset.isEmpty()) {
+                        return List.of();
+                    }
+                    if (offset.orElseThrow() > position.begin().offset()) {
+                        continue;
+                    }
+                }
+                if (!(edge.node() instanceof Function function)) {
+                    return List.of(); // A non-callable name still hides outer overloads.
+                }
+                candidates.add(function);
+            }
+            if (!candidates.isEmpty()) {
+                return candidates;
+            }
+        }
+        return List.of();
+    }
+
+    private boolean accessible(final Function target, final Call use) {
+        if (!(graph.parent(target).orElse(null) instanceof CppClass clazz)) {
+            return true;
+        }
+        var visibility = clazz.defaultVisibility();
+        for (final Node member : clazz.members()) {
+            if (member == target) {
+                return visibility == AccessLabel.Visibility.PUBLIC || within(use, clazz);
+            }
+            if (member instanceof AccessLabel label) {
+                visibility = label.visibility();
+            }
+        }
+        return false;
+    }
+
+    private boolean within(final Node use, final CppClass clazz) {
+        for (Node ancestor = use; ancestor != null; ancestor = graph.parent(ancestor).orElse(null)) {
+            if (ancestor == clazz) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static Optional<Function> exact(final Graph graph, final List<Function> candidates,
+                                    final List<ComputedType> arguments) {
+        if (arguments.stream().anyMatch(type -> type == null)) {
+            return Optional.empty();
+        }
+        Function result = null;
+        for (final Function candidate : candidates) {
+            if (candidate.parameters().size() != arguments.size()) {
+                continue;
+            }
+            boolean mismatch = false;
+            boolean unknown = false;
+            for (int index = 0; index < arguments.size(); index++) {
+                final Node param = singleTarget(graph, candidate.parameters().get(index), Relation.HAS_TYPE);
+                if (!(param instanceof ComputedType type)) {
+                    unknown = true;
+                } else if (type != arguments.get(index)) {
+                    mismatch = true;
+                }
+            }
+            if (!mismatch) {
+                // A possibly exact candidate is sufficient to prevent a speculative choice.
+                if (unknown || result != null) {
+                    return Optional.empty();
+                }
+                result = candidate;
+            }
+        }
+        return Optional.ofNullable(result);
+    }
+
+    static Node singleTarget(final Graph graph, final Node source, final Relation relation) {
+        final var edges = graph.edges(source).stream().filter(edge -> edge.relation() == relation).toList();
+        return edges.size() == 1 ? edges.getFirst().node() : null;
+    }
+}
