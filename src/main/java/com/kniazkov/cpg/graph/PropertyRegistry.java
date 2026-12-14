@@ -6,6 +6,7 @@
 
 package com.kniazkov.cpg.graph;
 
+import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Property;
 import java.util.Objects;
 import java.util.Optional;
@@ -23,6 +24,7 @@ public final class PropertyRegistry {
     private final ConcurrentMap<String, Property<?>> keys = new ConcurrentHashMap<>();
 
     private PropertyRegistry() {
+        register(Properties.DECLARATION_OFFSET);
     }
 
     /**

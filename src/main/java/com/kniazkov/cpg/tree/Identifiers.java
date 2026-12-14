@@ -28,6 +28,7 @@ public final class Identifiers {
     public static final String CPP_ACCESS_LABEL = "cpp.accessLabel";
     public static final String CPP_AMBIGUOUS_STATEMENT = "cpp.ambiguousStatement";
     public static final String CPP_CLASS = "cpp.class";
+    public static final String DECLARATION_OFFSET = "declarationOffset";
     public static final String DECLARATION = "declaration";
     public static final String DECLARATOR = "declarator";
     public static final String DEREFERENCE = "dereference";
