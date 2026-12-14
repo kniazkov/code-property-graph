@@ -37,6 +37,7 @@ import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Identifiers;
 import com.kniazkov.cpg.tree.IntegerLiteral;
 import com.kniazkov.cpg.tree.Multiplication;
+import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Return;
 import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.tree.Subtraction;
@@ -44,6 +45,7 @@ import com.kniazkov.cpg.tree.TranslationUnit;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 @com.kniazkov.cpg.coverage.Statement(corpus = "cpp/03", id = "5.7/1", title = "Additive Expression Grammar",
@@ -169,6 +171,7 @@ class CppAdditiveGrammarStatementTest {
             final var intType = assertInstanceOf(ComputedType.class, typeTarget(positive, declaration));
             assertEquals(ComputedType.Kind.INT, intType.kind());
             assertSame(intType, typeTarget(positive, arithmetic));
+            assertEquals(Optional.of(3), positive.property(arithmetic, Properties.CONSTANT_VALUE));
             final var conditional = assertInstanceOf(Conditional.class,
                 assertInstanceOf(Return.class, CppDeclarationTest.statements(positive).getLast())
                     .expression().orElseThrow());

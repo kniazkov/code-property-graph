@@ -133,6 +133,13 @@ inheritance, cv overload ranking, or indirect target resolution are attempted.
 Qualified receiver types are not computed by this subset. Missing or uncertain
 targets stay unlinked.
 
+Full analysis or selecting `CONSTANTS` records a typed `CONSTANT_VALUE` for
+integer literals, grouping, unary minus and pure `+`, `-` and `*` expressions.
+This parser models signed `int` as 32 bits; an overflowing intermediate or
+unknown operand leaves the enclosing value absent. Folding never replaces
+syntax, and the graph property survives JSON without conflating zero with a
+missing result.
+
 To parse several independent translation units in one run:
 
 ```java
