@@ -7,6 +7,7 @@
 package com.kniazkov.cpg.parser;
 
 import com.kniazkov.cpg.analysis.AnalysisPipeline;
+import com.kniazkov.cpg.analysis.CppAlternativeResolver;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.parser.cpp.CppParser;
 import com.kniazkov.cpg.tree.Node;
@@ -125,7 +126,12 @@ public final class Parser implements AutoCloseable {
     private Graph analyze(final ParseContext context, final Node root) {
         final Graph syntax = Graph.builder().setRoot(root).create();
         try {
-            return analysis.run(syntax, context.configuration(), context.workers());
+            final var configuration = context.configuration();
+            final Graph input = configuration.analysisMode() == ParserConfiguration.AnalysisMode.SYNTAX_ONLY
+                ? syntax : switch (configuration.language()) {
+                    case CPP03 -> CppAlternativeResolver.resolve(syntax);
+                };
+            return analysis.run(input, configuration, context.workers());
         } catch (final InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Parsing interrupted", exception);
