@@ -1,0 +1,238 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.analysis;
+
+import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.Relation;
+import com.kniazkov.cpg.tree.Addition;
+import com.kniazkov.cpg.tree.AdditionAssignment;
+import com.kniazkov.cpg.tree.AlternativeNode;
+import com.kniazkov.cpg.tree.Assignment;
+import com.kniazkov.cpg.tree.BinaryOperator;
+import com.kniazkov.cpg.tree.ComputedType;
+import com.kniazkov.cpg.tree.ComputedType.Kind;
+import com.kniazkov.cpg.tree.Conditional;
+import com.kniazkov.cpg.tree.Declarator;
+import com.kniazkov.cpg.tree.Dereference;
+import com.kniazkov.cpg.tree.Diagnostic;
+import com.kniazkov.cpg.tree.Diagnostic.Phase;
+import com.kniazkov.cpg.tree.Diagnostic.Severity;
+import com.kniazkov.cpg.tree.EqualTo;
+import com.kniazkov.cpg.tree.Expression;
+import com.kniazkov.cpg.tree.GreaterThan;
+import com.kniazkov.cpg.tree.Grouping;
+import com.kniazkov.cpg.tree.IntegerLiteral;
+import com.kniazkov.cpg.tree.LessThan;
+import com.kniazkov.cpg.tree.LessThanOrEqual;
+import com.kniazkov.cpg.tree.LogicalAnd;
+import com.kniazkov.cpg.tree.LogicalOr;
+import com.kniazkov.cpg.tree.Multiplication;
+import com.kniazkov.cpg.tree.Negation;
+import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Parameter;
+import com.kniazkov.cpg.tree.PreIncrement;
+import com.kniazkov.cpg.tree.Subtraction;
+import com.kniazkov.cpg.tree.Variable;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Types supported expressions without resolving call targets or changing the syntax tree. */
+public final class ExpressionTypePass implements Pass {
+
+    private static final String INVALID_DEREFERENCE = "type.invalidDereference";
+
+    private final TypePool pool;
+    private final boolean reportErrors;
+
+    /** Creates a pass for a prepared graph with declaration types and name references. */
+    public ExpressionTypePass() {
+        this(null, true);
+    }
+
+    ExpressionTypePass(final TypePool pool, final boolean reportErrors) {
+        this.pool = pool;
+        this.reportErrors = reportErrors;
+    }
+
+    @Override
+    public void run(final Graph graph, final Writer writer) {
+        final var run = new Typing(graph, writer, pool == null ? new TypePool() : pool, reportErrors);
+        final var stack = new ArrayDeque<Visit>();
+        stack.push(new Visit(graph.root(), false));
+        while (!stack.isEmpty()) {
+            final var visit = stack.pop();
+            final Node node = visit.node();
+            if (visit.childrenReady()) {
+                if (node instanceof Expression expression) {
+                    run.add(expression);
+                }
+                continue;
+            }
+            // Visit independent child expressions even when the enclosing call cannot be typed.
+            stack.push(new Visit(node, true));
+            final List<? extends Node> rejected = node instanceof AlternativeNode choice
+                ? choice.alternatives() : List.of();
+            for (final var role : new ArrayList<>(node.type().children()).reversed()) {
+                for (final Node child : node.children(role.tag()).reversed()) {
+                    if (rejected.stream().noneMatch(candidate -> candidate == child)) {
+                        stack.push(new Visit(child, false));
+                    }
+                }
+            }
+        }
+    }
+
+    private record Visit(Node node, boolean childrenReady) {
+    }
+
+    private static final class Typing {
+
+        private final Graph graph;
+        private final Writer writer;
+        private final TypePool pool;
+        private final boolean reportErrors;
+        private final Map<Expression, ComputedType> resolved = new IdentityHashMap<>();
+        private final Map<Kind, ComputedType> builtins = new EnumMap<>(Kind.class);
+
+        Typing(final Graph graph, final Writer writer, final TypePool pool, final boolean reportErrors) {
+            this.graph = graph;
+            this.writer = writer;
+            this.pool = pool;
+            this.reportErrors = reportErrors;
+            // Prepared graphs may already have canonical types from another pass or a JSON load.
+            for (final Node node : graph.nodes()) {
+                if (node instanceof ComputedType type && numeric(type)) {
+                    builtins.putIfAbsent(type.kind(), type);
+                }
+            }
+        }
+
+        void add(final Expression expression) {
+            final ComputedType type = switch (expression) {
+                case IntegerLiteral ignored -> builtin(Kind.INT);
+                case Variable variable -> variableType(variable);
+                case Grouping group -> resolved.get(group.expression());
+                case Dereference dereference -> dereference(dereference);
+                case Negation negation -> promoted(resolved.get(negation.operand()));
+                case PreIncrement increment -> {
+                    final ComputedType operand = resolved.get(increment.operand());
+                    yield isInt(operand) && place(increment.operand()) ? operand : null;
+                }
+                case BinaryOperator binary -> binaryType(binary);
+                case Conditional choice -> conditional(choice);
+                default -> null; // Error nodes and unresolved calls do not get guessed types.
+            };
+            if (type != null) {
+                resolved.put(expression, type);
+                writer.addEdge(expression, type, Relation.HAS_TYPE);
+            }
+        }
+
+        private ComputedType variableType(final Variable variable) {
+            final Node target = onlyTarget(variable, Relation.REFERS_TO);
+            if (!(target instanceof Declarator || target instanceof Parameter)) {
+                return null;
+            }
+            return onlyTarget(target, Relation.HAS_TYPE) instanceof ComputedType type ? type : null;
+        }
+
+        private ComputedType dereference(final Dereference node) {
+            final ComputedType operand = resolved.get(node.operand());
+            if (operand == null) {
+                return null; // An unknown or erroneous child must not generate a second diagnostic.
+            }
+            final Node element = operand.kind() == Kind.POINTER ? onlyTarget(operand, Relation.TYPE_ELEMENT) : null;
+            if (element instanceof ComputedType type && type.kind() != Kind.VOID) {
+                return type;
+            }
+            if (reportErrors && (operand.kind() != Kind.POINTER || element instanceof ComputedType)) {
+                writer.addDiagnostic(node, new Diagnostic(node.fragment().orElse(null), Phase.SEMANTIC,
+                    Severity.ERROR, INVALID_DEREFERENCE, List.of(operand.kind().name())));
+            }
+            return null;
+        }
+
+        private ComputedType binaryType(final BinaryOperator binary) {
+            final ComputedType left = resolved.get(binary.left());
+            final ComputedType right = resolved.get(binary.right());
+            if (left == null || right == null) {
+                return null;
+            }
+            return switch (binary) {
+                case Addition ignored -> arithmetic(left, right);
+                case Subtraction ignored -> arithmetic(left, right);
+                case Multiplication ignored -> arithmetic(left, right);
+                case EqualTo ignored -> comparable(left, right) ? builtin(Kind.BOOL) : null;
+                case LessThan ignored -> comparable(left, right) ? builtin(Kind.BOOL) : null;
+                case LessThanOrEqual ignored -> comparable(left, right) ? builtin(Kind.BOOL) : null;
+                case GreaterThan ignored -> comparable(left, right) ? builtin(Kind.BOOL) : null;
+                case LogicalAnd ignored -> scalar(left) && scalar(right) ? builtin(Kind.BOOL) : null;
+                case LogicalOr ignored -> scalar(left) && scalar(right) ? builtin(Kind.BOOL) : null;
+                case AdditionAssignment ignored -> isInt(left) && isInt(right) && place(binary.left()) ? left : null;
+                case Assignment ignored -> comparable(left, right) && place(binary.left()) ? left : null;
+                default -> null;
+            };
+        }
+
+        private ComputedType conditional(final Conditional choice) {
+            final ComputedType yes = resolved.get(choice.whenTrue());
+            final ComputedType no = resolved.get(choice.whenFalse());
+            if (!scalar(resolved.get(choice.condition())) || yes == null || no == null) {
+                return null;
+            }
+            return yes == no ? yes : arithmetic(yes, no);
+        }
+
+        private ComputedType promoted(final ComputedType type) {
+            return !numeric(type) ? null : type.kind() == Kind.DOUBLE ? type : builtin(Kind.INT);
+        }
+
+        private ComputedType arithmetic(final ComputedType left, final ComputedType right) {
+            if (!numeric(left) || !numeric(right)) {
+                return null;
+            }
+            return builtin(left.kind() == Kind.DOUBLE || right.kind() == Kind.DOUBLE ? Kind.DOUBLE : Kind.INT);
+        }
+
+        private ComputedType builtin(final Kind kind) {
+            return builtins.computeIfAbsent(kind, pool::builtin);
+        }
+
+        private Node onlyTarget(final Node node, final Relation relation) {
+            final var matches = graph.edges(node).stream().filter(edge -> edge.relation() == relation).toList();
+            return matches.size() == 1 ? matches.getFirst().node() : null;
+        }
+    }
+
+    private static boolean numeric(final ComputedType type) {
+        return type != null && (type.kind() == Kind.INT || type.kind() == Kind.BOOL || type.kind() == Kind.DOUBLE);
+    }
+
+    private static boolean scalar(final ComputedType type) {
+        return numeric(type) || type != null && type.kind() == Kind.POINTER;
+    }
+
+    private static boolean comparable(final ComputedType left, final ComputedType right) {
+        return numeric(left) && numeric(right) || left == right && left.kind() == Kind.POINTER;
+    }
+
+    private static boolean isInt(final ComputedType type) {
+        return type != null && type.kind() == Kind.INT;
+    }
+
+    private static boolean place(final Expression expression) {
+        Expression unwrapped = expression;
+        while (unwrapped instanceof Grouping group) {
+            unwrapped = group.expression();
+        }
+        return unwrapped instanceof Variable || unwrapped instanceof Dereference;
+    }
+}

@@ -111,8 +111,13 @@ function-result types for `int`, `bool`, `double`, `void`, simple pointers, and
 visible classes. These detached nodes use `TYPE_ELEMENT` for pointer elements
 and `TYPE_DECLARATION` for class identities. Syntax node descriptors do not
 change, and types are shared within a run, including across translation units
-when equivalent. Qualified and unresolved types, expressions, and calls are
-not typed by this pass.
+when equivalent. Qualified and unresolved declaration types remain unknown.
+
+A separate expression pass reuses those types for integer literals, name
+references, supported scalar operations and pointer dereferences. An invalid
+dereference produces a semantic diagnostic without rewriting the syntax or
+cascading through its parents. Call results remain unknown; their arguments
+and independent expressions can still be typed.
 
 To parse several independent translation units in one run:
 
