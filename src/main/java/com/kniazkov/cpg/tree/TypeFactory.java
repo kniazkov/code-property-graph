@@ -67,6 +67,9 @@ public final class TypeFactory {
         register(ErrorStatement.TYPE);
         register(Diagnostic.TYPE);
         register(Scope.TYPE);
+        register(UnorderedEvaluation.TYPE);
+        register(FunctionExit.TYPE);
+        register(FunctionEntry.TYPE);
         register(ComputedType.TYPE);
         register(ImplicitConversion.TYPE);
         register(AmbiguousStatement.TYPE);
