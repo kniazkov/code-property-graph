@@ -1,0 +1,64 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.analysis;
+
+import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.Relation;
+import com.kniazkov.cpg.tree.AlternativeNode;
+import com.kniazkov.cpg.tree.Block;
+import com.kniazkov.cpg.tree.Constructor;
+import com.kniazkov.cpg.tree.For;
+import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Scope;
+import com.kniazkov.cpg.tree.TranslationUnit;
+import com.kniazkov.cpg.tree.cpp.CppClass;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Builds lexical scope boundaries for the supported C++03 syntax on a prepared tree. */
+public final class ScopePass implements Pass {
+
+    @Override
+    public void run(final Graph input, final Writer writer) {
+        final var pending = new ArrayDeque<Visit>();
+        pending.push(new Visit(input.root(), null));
+        while (!pending.isEmpty()) {
+            final Visit visit = pending.pop();
+            final Node node = visit.node();
+            Scope enclosing = visit.enclosing();
+            if (opensScope(node)) {
+                final var own = new Scope(node.fragment().orElse(null));
+                writer.addEdge(node, own, Relation.HAS_SCOPE);
+                // The scope flows only into this subtree; it cannot leak to a sibling statement.
+                if (enclosing != null) {
+                    writer.addEdge(own, enclosing, Relation.PARENT_SCOPE);
+                }
+                enclosing = own;
+            }
+            final List<? extends Node> candidates = node instanceof AlternativeNode choice
+                ? choice.alternatives() : List.of();
+            final var roles = new ArrayList<>(node.type().children());
+            for (final var role : roles.reversed()) {
+                for (final Node child : node.children(role.tag()).reversed()) {
+                    if (candidates.stream().noneMatch(candidate -> candidate == child)) {
+                        pending.push(new Visit(child, enclosing));
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean opensScope(final Node node) {
+        return node instanceof TranslationUnit || node instanceof CppClass || node instanceof Function
+            || node instanceof Constructor || node instanceof Block || node instanceof For;
+    }
+
+    private record Visit(Node node, Scope enclosing) {
+    }
+}

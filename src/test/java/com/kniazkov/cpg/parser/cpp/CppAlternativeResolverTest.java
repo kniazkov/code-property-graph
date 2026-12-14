@@ -12,6 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.kniazkov.cpg.algorithms.GraphDeserializer;
+import com.kniazkov.cpg.algorithms.GraphSerializer;
 import com.kniazkov.cpg.analysis.CppAlternativeResolver;
 import com.kniazkov.cpg.analysis.GraphPassGroup;
 import com.kniazkov.cpg.graph.Graph;
@@ -71,7 +73,9 @@ class CppAlternativeResolverTest {
              var syntax = CppDeclarationTest.syntaxParser()) {
             final var type = new StringSource("void f() { typedef int T; T * x; x * y; }");
             assertInstanceOf(AmbiguousStatement.class, CppDeclarationTest.statements(syntax.parse(type)).get(1));
-            for (final var graph : CppDeclarationTest.roundTrip(parser.parse(type))) {
+            final var full = parser.parse(type);
+            final var restored = GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(full));
+            for (final var graph : List.of(full, restored)) {
                 final var statements = CppDeclarationTest.statements(graph);
                 assertInstanceOf(Declaration.class, statements.get(1));
                 final var product = assertInstanceOf(ExpressionStatement.class, statements.getLast());

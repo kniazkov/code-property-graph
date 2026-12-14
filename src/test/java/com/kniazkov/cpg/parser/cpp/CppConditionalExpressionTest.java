@@ -14,7 +14,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.kniazkov.cpg.algorithms.GraphDeserializer;
 import com.kniazkov.cpg.algorithms.GraphSerializer;
 import com.kniazkov.cpg.graph.Graph;
-import com.kniazkov.cpg.parser.Language;
 import com.kniazkov.cpg.parser.Parser;
 import com.kniazkov.cpg.parser.TokenCursor;
 import com.kniazkov.cpg.parser.cpp.CppToken.Kind;
@@ -43,7 +42,7 @@ class CppConditionalExpressionTest {
 
     @Test
     void conditionalContainsOneConditionAndTwoAlternatives() throws Exception {
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = CppDeclarationTest.syntaxParser()) {
             final String text = "value == 3 ? 0 : 1";
             for (final var graph : beforeAndAfterJson(parse(parser, text))) {
                 final var conditional = assertInstanceOf(Conditional.class, expression(graph));
@@ -66,7 +65,7 @@ class CppConditionalExpressionTest {
 
     @Test
     void nestedConditionalsAndAssignmentsAssociateRight() throws Exception {
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = CppDeclarationTest.syntaxParser()) {
             for (final var graph : beforeAndAfterJson(parse(parser, "a ? b : c ? d : e"))) {
                 final var outer = assertInstanceOf(Conditional.class, expression(graph));
                 assertVariable("a", outer.condition());
@@ -107,7 +106,7 @@ class CppConditionalExpressionTest {
 
     @Test
     void comparisonsAndLogicalOperatorsRespectPrecedenceAfterJson() throws Exception {
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = CppDeclarationTest.syntaxParser()) {
             for (final var graph : beforeAndAfterJson(parse(parser, "i <= 3 || n > 0 && a < b == c"))) {
                 final var or = assertInstanceOf(LogicalOr.class, expression(graph));
                 final var lessEqual = assertInstanceOf(LessThanOrEqual.class, or.left());
@@ -135,7 +134,7 @@ class CppConditionalExpressionTest {
 
     @Test
     void compoundAssignmentDoesNotDuplicateItsTarget() throws Exception {
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = CppDeclarationTest.syntaxParser()) {
             final String text = "value += n";
             for (final var graph : beforeAndAfterJson(parse(parser, text))) {
                 final var plusEquals = assertInstanceOf(AdditionAssignment.class, expression(graph));

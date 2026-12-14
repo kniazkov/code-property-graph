@@ -8,6 +8,7 @@ package com.kniazkov.cpg.graph;
 
 import com.kniazkov.cpg.tree.Diagnostic;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Scope;
 import java.util.Objects;
 
 /**
@@ -33,6 +34,9 @@ public record Edge(Node node, Relation relation) {
         Objects.requireNonNull(relation, "relation");
         if (relation == Relation.HAS_DIAGNOSTIC && !(node instanceof Diagnostic)) {
             throw new IllegalArgumentException("HAS_DIAGNOSTIC must target a Diagnostic");
+        }
+        if ((relation == Relation.HAS_SCOPE || relation == Relation.PARENT_SCOPE) && !(node instanceof Scope)) {
+            throw new IllegalArgumentException(relation + " must target a Scope");
         }
     }
 

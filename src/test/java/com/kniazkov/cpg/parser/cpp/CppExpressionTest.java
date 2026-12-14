@@ -17,8 +17,6 @@ import com.kniazkov.cpg.algorithms.GraphDeserializer;
 import com.kniazkov.cpg.algorithms.GraphSerializer;
 import com.kniazkov.cpg.algorithms.TreeCloner;
 import com.kniazkov.cpg.graph.Graph;
-import com.kniazkov.cpg.parser.Language;
-import com.kniazkov.cpg.parser.Parser;
 import com.kniazkov.cpg.tree.Addition;
 import com.kniazkov.cpg.tree.Dereference;
 import com.kniazkov.cpg.tree.Expression;
@@ -43,7 +41,7 @@ class CppExpressionTest {
 
     @Test
     void parenthesesAndArithmeticPrecedenceProduceDistinctPhysicalRanges() {
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = CppDeclarationTest.syntaxParser()) {
             final var subtraction = assertInstanceOf(Subtraction.class,
                 expression(parser.parse(source("(1 + (2 * 3)) - 4"))));
             final var outer = assertInstanceOf(Grouping.class, subtraction.left());
@@ -72,7 +70,7 @@ class CppExpressionTest {
 
     @Test
     void subtractionAssociatesLeftAndUnaryOperatorsDoNotConsumeLowerPrecedenceInfixes() {
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = CppDeclarationTest.syntaxParser()) {
             final var chain = assertInstanceOf(Subtraction.class, expression(parser.parse(source("8 - 3 - 1"))));
             final var left = assertInstanceOf(Subtraction.class, chain.left());
             assertText(left, "8 - 3");
@@ -90,7 +88,7 @@ class CppExpressionTest {
 
     @Test
     void starCanBeBinaryOrUnaryWithoutTypeChecking() {
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = CppDeclarationTest.syntaxParser()) {
             final var binary = assertInstanceOf(Multiplication.class, expression(parser.parse(source("a * b"))));
             assertEquals("a", assertInstanceOf(Variable.class, binary.left()).name());
             assertEquals("b", assertInstanceOf(Variable.class, binary.right()).name());
@@ -104,7 +102,7 @@ class CppExpressionTest {
 
     @Test
     void repeatedNamesKeepIdentityAndAllOperatorsSurviveJsonAndCloning() throws Exception {
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = CppDeclarationTest.syntaxParser()) {
             final var original = parser.parse(source("x + x"));
             final var equal = assertInstanceOf(Addition.class, expression(original));
             final var left = assertInstanceOf(Variable.class, equal.left());
