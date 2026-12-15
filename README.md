@@ -1,6 +1,9 @@
 # code-property-graph
 Code property graph
 
+[Try the runnable C++03 Counter example](docs/cpp03-counter-quickstart.md)
+to build and query a graph, or reproduce its statement coverage.
+
 ## Parsing source
 
 ```java
@@ -20,7 +23,7 @@ integers, parentheses, prefix `-`, `*`, `++`, arithmetic `+`, `-`, `*`, comparis
 logical `&&`, `||`, assignment `=`, `+=`, and conditional `?:`. The
 expression tree preserves grouping and ranges without resolving names,
 checking operand types, or specifying evaluation order. Available passes run
-automatically; the C++03 prototype does not have production passes yet. Use
+automatically in full-analysis mode. Use
 `ParserConfiguration.builder(Language.CPP03).syntaxOnly().build()` to skip
 analysis explicitly. Use a `StringSource` to preserve a source name, or
 `parsePath` with a configured `SourceProvider`.
@@ -44,13 +47,13 @@ later validation cannot reopen a choice. This is not general C++ name lookup.
 Calls preserve their written shape: `f(x)` is a named call,
 `object.f(x)` and `pointer->f(x)` are member calls, and `(*fp)(x)` and
 `factory()(x)` are expression calls. Arguments keep their source order and
-individual ranges. The parser does not resolve the callee or emit `CALLS` edges.
+individual ranges. Syntax-only mode does not resolve the callee or emit `CALLS` edges.
 
 Control statements include nested blocks, `if` with an optional `else`,
 `for` with independently optional header clauses, and `continue`. A written
 body remains a statement or block as entered. An omitted clause stays absent
 in the tree, and conditions are child nodes rather than graph edges. The
-parser does not construct control-flow edges or resolve a `continue` target.
+syntax-only parser does not construct control-flow edges or resolve a `continue` target.
 
 Within a recognized function body, parsing can return a partial tree.
 `ErrorExpression` occupies a missing or invalid operand; `ErrorStatement`
@@ -476,6 +479,7 @@ Use `Relation.isDataFlow()` to traverse only propagation edges; `DataFlowPass.so
 returns a consumer's immediate predecessors. A contextual endpoint has its own
 detached identity and exposes its origin, invocation, and receiver, when present,
 through `FLOW_ORIGIN`, `FLOW_CALL`, and `FLOW_RECEIVER`. These provenance links
-are not value dependencies. Full parsing runs this pass after call resolution and CFG construction.
+are not value dependencies. Full parsing computes and publishes DFG facts
+after call resolution and CFG construction.
 Selecting `DFG` pulls those prerequisites in; selecting only `CALLS` and
 `HAS_TYPE` does not run CFG or DFG. Syntax-only parsing runs neither.
