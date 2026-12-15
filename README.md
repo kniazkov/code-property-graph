@@ -163,7 +163,11 @@ changes until stable. The CPG adapter follows `CFG_NEXT`, `CFG_TRUE` and
 bindings to report possible definition sites for direct local reads and
 parameters. Unordered operands are conservative: the result may retain
 extra possible definitions rather than assuming an evaluation order. The
-analysis does not model aliasing, calls, or fields, and publishes no DFG edges.
+analysis does not model aliasing or general calls, and publishes no DFG edges.
+`readSites` also tracks explicit dot access on local objects declared outside
+loops. The same field declaration has a different location on each receiver.
+Unique parameterless constructors with an empty body provide definition sites
+for their bound integer initializers without modeling a general call.
 
 To parse several independent translation units in one run:
 
