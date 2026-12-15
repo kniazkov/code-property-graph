@@ -15,6 +15,8 @@ import com.kniazkov.cpg.algorithms.GraphDeserializer;
 import com.kniazkov.cpg.algorithms.GraphSerializer;
 import com.kniazkov.cpg.analysis.AnalysisResult;
 import com.kniazkov.cpg.analysis.DiagnosticCollector;
+import com.kniazkov.cpg.analysis.dataflow.DataFlowPass;
+import com.kniazkov.cpg.coverage.Statement;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.DiagnosticLevel;
@@ -31,6 +33,9 @@ import com.kniazkov.cpg.tree.Diagnostic.Severity;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Dereference;
+import com.kniazkov.cpg.tree.EqualTo;
+import com.kniazkov.cpg.tree.Expression;
+import com.kniazkov.cpg.tree.Grouping;
 import com.kniazkov.cpg.tree.ErrorExpression;
 import com.kniazkov.cpg.tree.SyntaxError;
 import com.kniazkov.cpg.tree.Function;
@@ -42,14 +47,16 @@ import com.kniazkov.cpg.tree.Return;
 import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.tree.Subtraction;
 import com.kniazkov.cpg.tree.TranslationUnit;
+import com.kniazkov.cpg.tree.Variable;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
-@com.kniazkov.cpg.coverage.Statement(corpus = "cpp/03", id = "5.7/1", title = "Additive Expression Grammar",
-    missing = {"The computed runtime value of the control program is not evaluated."})
+@Statement(corpus = "cpp/03", id = "5.7/1", title = "Additive Expression Grammar")
 class CppAdditiveGrammarStatementTest {
 
     @Test
@@ -131,6 +138,7 @@ class CppAdditiveGrammarStatementTest {
             final int delimiter = source.text().indexOf(';');
             assertEquals(source.fragment(delimiter, delimiter), published.fragment().orElseThrow());
 
+            assertInstanceOf(Return.class, CppDeclarationTest.statements(graph).getLast());
             final var selected = diagnosticsOnly.parse(source);
             assertTrue(selected.scope(selected.root()).isEmpty());
             final var selectedReport = DiagnosticCollector.collect(selected).getFirst();
@@ -165,18 +173,32 @@ class CppAdditiveGrammarStatementTest {
     void fullAnalysisTypesTheControlProgramAndReportsOnlyTheInvalidDereference() throws Exception {
         try (var parser = new Parser(Language.CPP03)) {
             final var positive = parser.parse(fixture("t_5_7_1_001.cpp"));
-            final var declaration = assertInstanceOf(Declaration.class, CppDeclarationTest.statements(positive)
-                .getFirst()).declarators().getFirst();
-            final var arithmetic = declaration.initializer().orElseThrow();
-            final var intType = assertInstanceOf(ComputedType.class, typeTarget(positive, declaration));
-            assertEquals(ComputedType.Kind.INT, intType.kind());
-            assertSame(intType, typeTarget(positive, arithmetic));
-            assertEquals(Optional.of(3), positive.property(arithmetic, Properties.CONSTANT_VALUE));
-            final var conditional = assertInstanceOf(Conditional.class,
-                assertInstanceOf(Return.class, CppDeclarationTest.statements(positive).getLast())
-                    .expression().orElseThrow());
-            assertEquals(ComputedType.Kind.BOOL,
-                assertInstanceOf(ComputedType.class, typeTarget(positive, conditional.condition())).kind());
+            final var restored = GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(positive));
+            for (final var graph : List.of(positive, restored)) {
+                final var statements = CppDeclarationTest.statements(graph);
+                final var declaration = assertInstanceOf(Declaration.class, statements.getFirst())
+                    .declarators().getFirst();
+                final var arithmetic = assertInstanceOf(Subtraction.class, declaration.initializer().orElseThrow());
+                assertInstanceOf(Multiplication.class, assertInstanceOf(Addition.class, arithmetic.left()).right());
+                final var intType = assertInstanceOf(ComputedType.class, typeTarget(graph, declaration));
+                assertEquals(ComputedType.Kind.INT, intType.kind());
+                assertSame(intType, typeTarget(graph, arithmetic));
+                assertEquals(Optional.of(3), graph.property(arithmetic, Properties.CONSTANT_VALUE));
+                final var conditional = assertInstanceOf(Conditional.class,
+                    assertInstanceOf(Return.class, statements.getLast()).expression().orElseThrow());
+                final var comparison = assertInstanceOf(EqualTo.class, conditional.condition());
+                final var use = assertInstanceOf(Variable.class, comparison.left());
+                assertEquals("value", use.name());
+                assertEquals(3, assertInstanceOf(IntegerLiteral.class, comparison.right()).value());
+                assertEquals(0, assertInstanceOf(IntegerLiteral.class, conditional.whenTrue()).value());
+                assertEquals(1, assertInstanceOf(IntegerLiteral.class, conditional.whenFalse()).value());
+                assertEquals(ComputedType.Kind.BOOL, ((ComputedType) typeTarget(graph, comparison)).kind());
+                assertSame(intType, typeTarget(graph, use));
+                assertTrue(graph.edges(use).stream().anyMatch(edge ->
+                    edge.relation() == Relation.REFERS_TO && edge.node() == declaration));
+                assertTrue(DataFlowPass.sources(graph, use).contains(declaration));
+                assertTrue(backwardReaches(graph, use, arithmetic));
+            }
 
             final var missing = parser.parse(fixture("t_5_7_1_002.fail.cpp"));
             final var error = missing.treeNodes().stream().filter(ErrorExpression.class::isInstance)
@@ -186,6 +208,7 @@ class CppAdditiveGrammarStatementTest {
             final var negative = parser.parse(fixture("t_5_7_1_003.fail.cpp"));
             final var dereference = negative.treeNodes().stream().filter(Dereference.class::isInstance)
                 .findFirst().orElseThrow();
+            assertTrue(negative.treeNodes().stream().noneMatch(ErrorExpression.class::isInstance));
             final var reports = DiagnosticCollector.collect(negative);
             assertEquals(1, reports.size());
             final var report = reports.getFirst();
@@ -197,6 +220,86 @@ class CppAdditiveGrammarStatementTest {
                 edge.relation() == Relation.HAS_DIAGNOSTIC && edge.node() == report));
             assertTrue(negative.edges(dereference).stream().noneMatch(edge -> edge.relation() == Relation.HAS_TYPE));
         }
+    }
+
+    @Test
+    void multiplicativeExpressionAloneIsAnAdditiveExpression() {
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse("int f() { return 2 * 3; }");
+            final var product = assertInstanceOf(Multiplication.class, returned(graph));
+            assertEquals(Optional.of(6), graph.property(product, Properties.CONSTANT_VALUE));
+        }
+    }
+
+    @Test
+    void additionAcceptsAnAdditiveLeftAndMultiplicativeRightOperand() {
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse("int f() { return 1 + 2 + 3 * 4; }");
+            final var root = assertInstanceOf(Addition.class, returned(graph));
+            assertInstanceOf(Addition.class, root.left());
+            assertInstanceOf(Multiplication.class, root.right());
+            assertEquals(Optional.of(15), graph.property(root, Properties.CONSTANT_VALUE));
+        }
+    }
+
+    @Test
+    void subtractionAcceptsAnAdditiveLeftAndMultiplicativeRightOperand() {
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse("int f() { return 9 + 1 - 2 * 3; }");
+            final var root = assertInstanceOf(Subtraction.class, returned(graph));
+            assertInstanceOf(Addition.class, root.left());
+            assertInstanceOf(Multiplication.class, root.right());
+            assertEquals(Optional.of(4), graph.property(root, Properties.CONSTANT_VALUE));
+        }
+    }
+
+    @Test
+    void additiveOperatorsAssociateLeftUnlessGroupingOverridesThem() {
+        try (var parser = new Parser(Language.CPP03)) {
+            final var plain = parser.parse("int f() { return 8 - 3 - 1; }");
+            final var grouped = parser.parse("int f() { return 8 - (3 - 1); }");
+            final var left = assertInstanceOf(Subtraction.class, returned(plain));
+            final var right = assertInstanceOf(Subtraction.class, returned(grouped));
+            assertInstanceOf(Subtraction.class, left.left());
+            assertInstanceOf(Subtraction.class, assertInstanceOf(Grouping.class, right.right()).expression());
+            assertEquals(Optional.of(4), plain.property(left, Properties.CONSTANT_VALUE));
+            assertEquals(Optional.of(6), grouped.property(right, Properties.CONSTANT_VALUE));
+        }
+    }
+
+    @Test
+    void pointerDereferenceDoesNotTriggerTheIntegerOperandDiagnostic() {
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse("int f() { int *p; return 1 + *p; }");
+            final var sum = assertInstanceOf(Addition.class, returned(graph));
+            final var dereference = assertInstanceOf(Dereference.class, sum.right());
+            assertEquals(ComputedType.Kind.INT, ((ComputedType) typeTarget(graph, dereference)).kind());
+            assertSame(typeTarget(graph, sum), typeTarget(graph, dereference));
+            assertTrue(DiagnosticCollector.collect(graph).stream()
+                .noneMatch(report -> report.code().equals("type.invalidDereference")));
+        }
+    }
+
+    private static Expression returned(final Graph graph) {
+        return assertInstanceOf(Return.class, CppDeclarationTest.statements(graph).getLast())
+            .expression().orElseThrow();
+    }
+
+    private static boolean backwardReaches(final Graph graph, final Node consumer, final Node expected) {
+        final var pending = new ArrayDeque<Node>();
+        final var visited = new HashSet<Node>();
+        pending.push(consumer);
+        // Only DFG predecessors count; REFERS_TO alone is not evidence of a value dependency.
+        while (!pending.isEmpty()) {
+            final var current = pending.pop();
+            if (current == expected) {
+                return true;
+            }
+            if (visited.add(current)) {
+                pending.addAll(DataFlowPass.sources(graph, current));
+            }
+        }
+        return false;
     }
 
     private static Node typeTarget(final Graph graph, final Node node) {
