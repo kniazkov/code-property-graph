@@ -467,3 +467,13 @@ The worker limit defaults to the processor count. Diagnostics default to
 external paths. A diagnostic threshold does not change analysis selection.
 The last mode setter wins; `fullAnalysis()` restores the default mode.
 Built configurations are immutable and unaffected by later builder edits.
+
+### Publishing prepared data-flow facts
+
+`DataFlowPass` accepts prepared source-to-consumer facts. Its five flow relations
+describe initialization, reads, writes, actual-to-formal arguments, and returns.
+Use `Relation.isDataFlow()` to traverse only propagation edges; `DataFlowPass.sources`
+returns a consumer's immediate predecessors. A contextual endpoint has its own
+detached identity and exposes its origin, invocation, and receiver, when present,
+through `FLOW_ORIGIN`, `FLOW_CALL`, and `FLOW_RECEIVER`. These provenance links
+are not value dependencies. The parser does not run this pass yet.

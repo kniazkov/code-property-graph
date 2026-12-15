@@ -67,6 +67,7 @@ public final class TypeFactory {
         register(ErrorStatement.TYPE);
         register(Diagnostic.TYPE);
         register(Scope.TYPE);
+        register(DataFlowOccurrence.TYPE);
         register(UnorderedEvaluation.TYPE);
         register(FunctionExit.TYPE);
         register(FunctionEntry.TYPE);

@@ -70,5 +70,31 @@ public enum Relation {
     CFG_TRUE,
 
     /** Control continues here when the evaluated predicate is false. */
-    CFG_FALSE
+    CFG_FALSE,
+
+    /** Initializer value to initialized storage occurrence. */
+    DFG_INITIALIZES,
+    /** Reaching value or definition to the read that consumes it. */
+    DFG_READ,
+    /** Value contributing to a write, directed to the write occurrence. */
+    DFG_WRITE,
+    /** Actual argument to its formal parameter occurrence. */
+    DFG_ARGUMENT,
+    /** Returned value or return occurrence to its caller's result. */
+    DFG_RETURN,
+
+    /** Contextual occurrence to its original syntax; not a data flow. */
+    FLOW_ORIGIN,
+    /** Contextual occurrence to its call site; not a data flow. */
+    FLOW_CALL,
+    /** Contextual occurrence to its receiver declaration; not a data flow. */
+    FLOW_RECEIVER;
+
+    /** Whether following this edge propagates values, rather than describing provenance. */
+    public boolean isDataFlow() {
+        return switch (this) {
+            case DFG_INITIALIZES, DFG_READ, DFG_WRITE, DFG_ARGUMENT, DFG_RETURN -> true;
+            default -> false;
+        };
+    }
 }
