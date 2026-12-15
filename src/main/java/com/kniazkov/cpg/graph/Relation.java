@@ -52,5 +52,17 @@ public enum Relation {
     HAS_CONVERSION,
 
     /** An implicit conversion points to the unchanged source expression. */
-    CONVERSION_SOURCE
+    CONVERSION_SOURCE,
+
+    /** Callable definition to its detached entry; not a control-flow transition. */
+    HAS_ENTRY,
+
+    /** Callable definition to its detached normal exit; not a control-flow transition. */
+    HAS_EXIT,
+
+    /** Guaranteed intraprocedural control-flow transition. */
+    CFG_NEXT,
+
+    /** Unordered evaluation group to a required member's entry; not sequencing. */
+    CFG_EVALUATES
 }

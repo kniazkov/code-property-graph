@@ -81,6 +81,9 @@ public final class Identifiers {
     public static final String RETURN_TYPE = "returnType";
     public static final String RIGHT = "right";
     public static final String SCOPE = "scope";
+    public static final String FUNCTION_ENTRY = "functionEntry";
+    public static final String FUNCTION_EXIT = "functionExit";
+    public static final String UNORDERED_EVALUATION = "unorderedEvaluation";
     public static final String STATEMENT = "statement";
     public static final String STEP = "step";
     public static final String SUBTRACTION = "subtraction";
