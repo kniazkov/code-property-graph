@@ -11,10 +11,16 @@ import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.AdditionAssignment;
 import com.kniazkov.cpg.tree.Assignment;
+import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
+import com.kniazkov.cpg.tree.Expression;
+import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.IntegerLiteral;
+import com.kniazkov.cpg.tree.MemberAccess;
+import com.kniazkov.cpg.tree.MemberAccessKind;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.PreIncrement;
@@ -30,8 +36,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Reaching definitions of directly bound local variables and parameters, using existing CFG and name links.
- * Does not model memory aliases, call effects, field locations, or numeric values, and publishes no DFG edges.
+ * Intraprocedural reaching definitions of locals, parameters, and fields of simple local objects.
+ * Uses existing CFG, name, and type links without modeling pointers, general call effects, or numeric values.
  */
 public final class LocalReachingDefinitions {
 
@@ -49,6 +55,25 @@ public final class LocalReachingDefinitions {
      * @return read occurrences mapped to the definitions that may reach them
      */
     public static Map<Variable, Set<Node>> reads(final Graph graph, final Node callable) {
+        final var locals = new HashMap<Variable, Set<Node>>();
+        readSites(graph, callable).forEach((use, sources) -> {
+            if (use instanceof Variable variable) {
+                locals.put(variable, sources);
+            }
+        });
+        return Map.copyOf(locals);
+    }
+
+    /**
+     * Computes definition sites for direct local and supported field reads. Field access requires known class
+     * type and an explicit dot receiver bound to a local object declared outside a loop.
+     * Only trivial default constructors with literal field initializers supply definitions at declaration.
+     *
+     * @param graph analyzed graph with CFG, REFERS_TO, and (for fields) declaration types
+     * @param callable a function or constructor definition
+     * @return immutable read-to-definition map, with no DFG publication
+     */
+    public static Map<Expression, Set<Node>> readSites(final Graph graph, final Node callable) {
         final var parameters = switch (callable) {
             case Function function -> function.parameters();
             case Constructor constructor -> constructor.parameters();
@@ -61,23 +86,23 @@ public final class LocalReachingDefinitions {
         if (entry.size() != 1) {
             throw new IllegalArgumentException("Expected one CFG entry for the callable");
         }
-        final var seeds = new HashMap<Node, Set<Node>>();
+        final var seeds = new HashMap<StorageLocation, Set<Node>>();
         for (final Parameter parameter : parameters) {
             if (parameter.name().isPresent()) {
-                seeds.put(parameter, Set.of(parameter));
+                seeds.put(new StorageLocation.Local(parameter), Set.of(parameter));
             }
         }
         final var binding = new Binding(graph, callable);
-        final var lattice = new ReachingDefinitions<Node, Node>();
+        final var lattice = new ReachingDefinitions<StorageLocation, Node>();
         final var flow = new OperandFlow(graph, entry.getFirst());
         final var solved = ForwardDataFlow.solve(lattice, Map.of(entry.getFirst(), lattice.reachable(seeds)),
             flow::successors, (point, in) -> binding.transfer(lattice, point, in));
-        final var reads = new HashMap<Variable, Set<Node>>();
+        final var reads = new HashMap<Expression, Set<Node>>();
         solved.inputs().forEach((point, in) -> {
-            if (point instanceof Variable variable && binding.isRead(variable)) {
-                final Node location = binding.location(variable);
+            if (point instanceof Expression expression && binding.isRead(expression)) {
+                final StorageLocation location = binding.location(expression);
                 if (location != null) {
-                    reads.put(variable, in.definitionsAt(location));
+                    reads.put(expression, in.definitionsAt(location));
                 }
             }
         });
@@ -90,20 +115,69 @@ public final class LocalReachingDefinitions {
 
     private record Binding(Graph graph, Node callable) {
 
-        boolean isRead(final Variable variable) {
-            return !(graph.parent(variable).orElse(null) instanceof Assignment assign && assign.left() == variable);
+        boolean isRead(final Expression expression) {
+            final Node parent = graph.parent(expression).orElse(null);
+            return !(parent instanceof Assignment assign && assign.left() == expression)
+                && !(expression instanceof Variable && parent instanceof MemberAccess member
+                    && member.receiver() == expression && member.access() == MemberAccessKind.DOT);
         }
 
-        Node location(final Node target) {
-            if (!(target instanceof Variable)) {
+        StorageLocation location(final Node target) {
+            if (target instanceof Variable) {
+                final Node bound = singleTarget(target, Relation.REFERS_TO);
+                return isLocal(bound) ? new StorageLocation.Local(bound) : null;
+            }
+            if (target instanceof MemberAccess access && access.access() == MemberAccessKind.DOT
+                && access.receiver() instanceof Variable
+                && singleTarget(access.receiver(), Relation.REFERS_TO) instanceof Declarator receiver
+                && objectClass(receiver) instanceof CppClass clazz) {
+                final var matches = clazz.members().stream().filter(Declaration.class::isInstance)
+                    .map(Declaration.class::cast).filter(decl -> !decl.isTypedef())
+                    .flatMap(decl -> decl.declarators().stream())
+                    .filter(decl -> decl.name().equals(access.name())).toList();
+                return matches.size() == 1 ? new StorageLocation.Field(receiver, matches.getFirst()) : null;
+            }
+            return null;
+        }
+
+        private Node singleTarget(final Node source, final Relation relation) {
+            final var matches = targets(graph, source, relation);
+            return matches.size() == 1 ? matches.getFirst() : null;
+        }
+
+        private Node objectClass(final Declarator receiver) {
+            if (!isLocal(receiver) || !(singleTarget(receiver, Relation.HAS_TYPE) instanceof ComputedType type)
+                || type.kind() != ComputedType.Kind.CLASS) {
                 return null;
             }
-            final var bindings = targets(graph, target, Relation.REFERS_TO);
-            if (bindings.size() != 1) {
-                return null;
+            // One declaration occurrence represents one object only in the supported, non-loop case.
+            for (Node scope = graph.parent(receiver).orElse(null); scope != callable && scope != null;
+                 scope = graph.parent(scope).orElse(null)) {
+                if (scope instanceof For) {
+                    return null;
+                }
             }
-            final Node bound = bindings.getFirst();
-            return isLocal(bound) ? bound : null;
+            return singleTarget(type, Relation.TYPE_DECLARATION);
+        }
+
+        private void initializeFields(final Declarator receiver, final Map<StorageLocation, Set<Node>> out) {
+            if (receiver.initializer().isPresent() || !(objectClass(receiver) instanceof CppClass clazz)) {
+                return;
+            }
+            final var constructors = clazz.members().stream().filter(Constructor.class::isInstance)
+                .map(Constructor.class::cast).filter(ctor -> ctor.parameters().isEmpty()).toList();
+            if (constructors.size() != 1 || !constructors.getFirst().body().statements().isEmpty()) {
+                return;
+            }
+            final var ctor = constructors.getFirst();
+            // The initializer node belongs to the constructor; the destination key belongs to this receiver.
+            for (final var init : ctor.initializers()) {
+                if (init.arguments().size() == 1 && init.arguments().getFirst() instanceof IntegerLiteral
+                    && singleTarget(init.identifier(), Relation.REFERS_TO) instanceof Declarator field
+                    && graph.parent(field).flatMap(graph::parent).orElse(null) == clazz) {
+                    out.put(new StorageLocation.Field(receiver, field), Set.of(init));
+                }
+            }
         }
 
         boolean isLocal(final Node node) {
@@ -127,11 +201,11 @@ public final class LocalReachingDefinitions {
             return false;
         }
 
-        ReachingDefinitions.State<Node, Node> transfer(final ReachingDefinitions<Node, Node> lattice,
-                                                        final Node point,
-                                                        final ReachingDefinitions.State<Node, Node> in) {
-            final Node written = switch (point) {
-                case Declarator decl -> isLocal(decl) ? decl : null;
+        ReachingDefinitions.State<StorageLocation, Node> transfer(
+                final ReachingDefinitions<StorageLocation, Node> lattice, final Node point,
+                final ReachingDefinitions.State<StorageLocation, Node> in) {
+            final StorageLocation written = switch (point) {
+                case Declarator decl -> isLocal(decl) ? new StorageLocation.Local(decl) : null;
                 case Assignment assign -> location(assign.left());
                 case AdditionAssignment assign -> location(assign.left());
                 case PreIncrement increment -> location(increment.operand());
@@ -142,8 +216,9 @@ public final class LocalReachingDefinitions {
             }
             final var after = new HashMap<>(in.definitions());
             if (point instanceof Declarator decl && decl.initializer().isEmpty()) {
-                // Re-entering an uninitialized declaration starts a new lifetime, not a new definition.
+                // Re-entering an uninitialized declaration starts a new lifetime, not a scalar definition.
                 after.remove(written);
+                initializeFields(decl, after);
             } else {
                 after.put(written, Set.of(point));
             }
