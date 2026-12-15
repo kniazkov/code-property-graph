@@ -172,8 +172,12 @@ for their bound integer initializers without modeling a general call.
 `DirectCallFlow.forCall` reports value origins on a single resolved direct
 call boundary. It substitutes caller origins for formal parameters by
 position and keeps the target's reachable returns separate. Unresolved
-calls and recursive edges remain opaque; receiver field effects are not
-transferred.
+calls and recursive edges remain opaque. `ReceiverCallFlow.analyze` separately
+reports field writes and return sources for supported direct methods on local
+receivers. It instantiates each method's field effects for that receiver and
+keeps incoming definitions on paths that perform no write. The prototype
+accepts local-variable and integer-literal arguments and does not summarize
+methods that themselves call another function.
 
 To parse several independent translation units in one run:
 

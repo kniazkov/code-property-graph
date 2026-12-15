@@ -21,6 +21,7 @@ import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.IntegerLiteral;
 import com.kniazkov.cpg.tree.MemberAccess;
 import com.kniazkov.cpg.tree.MemberAccessKind;
+import com.kniazkov.cpg.tree.MemberCall;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.PreIncrement;
@@ -74,29 +75,9 @@ public final class LocalReachingDefinitions {
      * @return immutable read-to-definition map, with no DFG publication
      */
     public static Map<Expression, Set<Node>> readSites(final Graph graph, final Node callable) {
-        final var parameters = switch (callable) {
-            case Function function -> function.parameters();
-            case Constructor constructor -> constructor.parameters();
-            default -> throw new IllegalArgumentException("Expected a function or constructor");
-        };
-        final var entry = targets(graph, callable, Relation.HAS_ENTRY);
-        if (entry.isEmpty()) {
-            return Map.of();
-        }
-        if (entry.size() != 1) {
-            throw new IllegalArgumentException("Expected one CFG entry for the callable");
-        }
-        final var seeds = new HashMap<StorageLocation, Set<Node>>();
-        for (final Parameter parameter : parameters) {
-            if (parameter.name().isPresent()) {
-                seeds.put(new StorageLocation.Local(parameter), Set.of(parameter));
-            }
-        }
-        final var binding = new Binding(graph, callable);
-        final var lattice = new ReachingDefinitions<StorageLocation, Node>();
-        final var flow = new OperandFlow(graph, entry.getFirst());
-        final var solved = ForwardDataFlow.solve(lattice, Map.of(entry.getFirst(), lattice.reachable(seeds)),
-            flow::successors, (point, in) -> binding.transfer(lattice, point, in));
+        final var binding = new Binding(graph, callable, null);
+        final var methods = new ReceiverCallFlow.Session(binding);
+        final var solved = solve(binding, Map.of(), methods);
         final var reads = new HashMap<Expression, Set<Node>>();
         solved.inputs().forEach((point, in) -> {
             if (point instanceof Expression expression && binding.isRead(expression)) {
@@ -109,11 +90,41 @@ public final class LocalReachingDefinitions {
         return Map.copyOf(reads);
     }
 
-    private static List<Node> targets(final Graph graph, final Node source, final Relation relation) {
+    static ForwardDataFlow.Result<Node, ReachingDefinitions.State<StorageLocation, Node>> solve(
+            final Binding binding, final Map<StorageLocation, Set<Node>> incoming,
+            final ReceiverCallFlow.Session methods) {
+        final Graph graph = binding.graph();
+        final Node callable = binding.callable();
+        final var parameters = switch (callable) {
+            case Function function -> function.parameters();
+            case Constructor constructor -> constructor.parameters();
+            default -> throw new IllegalArgumentException("Expected a function or constructor");
+        };
+        final var entry = targets(graph, callable, Relation.HAS_ENTRY);
+        final var lattice = new ReachingDefinitions<StorageLocation, Node>();
+        if (entry.isEmpty()) {
+            return new ForwardDataFlow.Result<>(lattice.bottom(), Map.of(), Map.of());
+        }
+        if (entry.size() != 1) {
+            throw new IllegalArgumentException("Expected one CFG entry for the callable");
+        }
+        final var seeds = new HashMap<>(incoming);
+        for (final Parameter parameter : parameters) {
+            if (parameter.name().isPresent()) {
+                seeds.put(new StorageLocation.Local(parameter), Set.of(parameter));
+            }
+        }
+        final var flow = new OperandFlow(graph, entry.getFirst());
+        return ForwardDataFlow.solve(lattice, Map.of(entry.getFirst(), lattice.reachable(seeds)), flow::successors,
+            (point, in) -> methods != null && point instanceof MemberCall call
+                ? methods.transfer(lattice, call, in) : binding.transfer(lattice, point, in));
+    }
+
+    static List<Node> targets(final Graph graph, final Node source, final Relation relation) {
         return graph.edges(source).stream().filter(edge -> edge.relation() == relation).map(Edge::node).toList();
     }
 
-    private record Binding(Graph graph, Node callable) {
+    record Binding(Graph graph, Node callable, Declarator receiver) {
 
         boolean isRead(final Expression expression) {
             final Node parent = graph.parent(expression).orElse(null);
@@ -125,7 +136,16 @@ public final class LocalReachingDefinitions {
         StorageLocation location(final Node target) {
             if (target instanceof Variable) {
                 final Node bound = singleTarget(target, Relation.REFERS_TO);
-                return isLocal(bound) ? new StorageLocation.Local(bound) : null;
+                if (isLocal(bound)) {
+                    return new StorageLocation.Local(bound);
+                }
+                if (receiver != null && bound instanceof Declarator field
+                    && graph.parent(callable).orElse(null) instanceof CppClass owner
+                    && graph.parent(field).flatMap(graph::parent).orElse(null) == owner) {
+                    // In a method the resolved unqualified field name uses this call's receiver.
+                    return new StorageLocation.Field(receiver, field);
+                }
+                return null;
             }
             if (target instanceof MemberAccess access && access.access() == MemberAccessKind.DOT
                 && access.receiver() instanceof Variable
@@ -140,12 +160,12 @@ public final class LocalReachingDefinitions {
             return null;
         }
 
-        private Node singleTarget(final Node source, final Relation relation) {
+        Node singleTarget(final Node source, final Relation relation) {
             final var matches = targets(graph, source, relation);
             return matches.size() == 1 ? matches.getFirst() : null;
         }
 
-        private Node objectClass(final Declarator receiver) {
+        Node objectClass(final Declarator receiver) {
             if (!isLocal(receiver) || !(singleTarget(receiver, Relation.HAS_TYPE) instanceof ComputedType type)
                 || type.kind() != ComputedType.Kind.CLASS) {
                 return null;
