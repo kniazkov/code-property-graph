@@ -153,6 +153,12 @@ loop's step (if present) and back to the test. A missing test has no false
 exit. Unsupported control and recovery nodes stop a path rather than inventing
 a continuation.
 
+The language-independent `analysis.dataflow` package defines the abstract
+order and join for data-flow states. Its reaching-definitions domain joins
+definition sets per storage location, distinguishing an unreachable point
+from a reachable point with no definitions. This domain alone does not run
+a flow analysis or publish DFG edges.
+
 To parse several independent translation units in one run:
 
 ```java
