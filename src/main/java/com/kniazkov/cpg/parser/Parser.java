@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
+import java.util.function.Consumer;
 
 /**
  * Parses and analyzes source using one immutable configuration and a shared worker budget.
@@ -30,6 +31,7 @@ public final class Parser implements AutoCloseable {
 
     private final ParserExecution execution;
     private final AnalysisPipeline analysis;
+    private final Consumer<String> observer;
 
     /** Creates a parser with default settings for the given language and revision. */
     public Parser(final Language language) {
@@ -41,7 +43,17 @@ public final class Parser implements AutoCloseable {
         this(configuration, AnalysisPipeline.forLanguage(configuration.language()));
     }
 
+    Parser(final ParserConfiguration configuration, final Consumer<String> observer) {
+        this(configuration, AnalysisPipeline.forLanguage(configuration.language(), observer), observer);
+    }
+
     Parser(final ParserConfiguration configuration, final AnalysisPipeline analysis) {
+        this(configuration, analysis, ignored -> { });
+    }
+
+    private Parser(final ParserConfiguration configuration, final AnalysisPipeline analysis,
+                   final Consumer<String> observer) {
+        this.observer = observer;
         this.analysis = Objects.requireNonNull(analysis, "analysis");
         this.execution = new ParserExecution(configuration);
     }
@@ -129,7 +141,10 @@ public final class Parser implements AutoCloseable {
             final var configuration = context.configuration();
             final Graph input = configuration.analysisMode() == ParserConfiguration.AnalysisMode.SYNTAX_ONLY
                 ? syntax : switch (configuration.language()) {
-                    case CPP03 -> CppAlternativeResolver.resolve(syntax);
+                    case CPP03 -> {
+                        observer.accept("resolve-alternatives");
+                        yield CppAlternativeResolver.resolve(syntax);
+                    }
                 };
             return analysis.run(input, configuration, context.workers());
         } catch (final InterruptedException exception) {

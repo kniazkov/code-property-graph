@@ -476,4 +476,6 @@ Use `Relation.isDataFlow()` to traverse only propagation edges; `DataFlowPass.so
 returns a consumer's immediate predecessors. A contextual endpoint has its own
 detached identity and exposes its origin, invocation, and receiver, when present,
 through `FLOW_ORIGIN`, `FLOW_CALL`, and `FLOW_RECEIVER`. These provenance links
-are not value dependencies. The parser does not run this pass yet.
+are not value dependencies. Full parsing runs this pass after call resolution and CFG construction.
+Selecting `DFG` pulls those prerequisites in; selecting only `CALLS` and
+`HAS_TYPE` does not run CFG or DFG. Syntax-only parsing runs neither.

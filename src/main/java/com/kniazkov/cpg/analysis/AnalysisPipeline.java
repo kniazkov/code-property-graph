@@ -6,6 +6,7 @@
 
 package com.kniazkov.cpg.analysis;
 
+import com.kniazkov.cpg.analysis.dataflow.ComputedDataFlowPass;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.DiagnosticLevel;
@@ -22,6 +23,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.Consumer;
 
 /** Connects the parser's analysis settings to the internal pass planner and runner. */
 public final class AnalysisPipeline {
@@ -57,9 +59,14 @@ public final class AnalysisPipeline {
         Set.of(Relation.HAS_ENTRY, Relation.HAS_EXIT, Relation.CFG_NEXT, Relation.CFG_EVALUATES,
             Relation.CFG_TRUE, Relation.CFG_FALSE), Set.of());
 
+    private static final AnalysisProduct DATA_FLOW = new AnalysisProduct("data-flow",
+        Set.of(Relation.DFG_INITIALIZES, Relation.DFG_READ, Relation.DFG_WRITE,
+            Relation.DFG_ARGUMENT, Relation.DFG_RETURN, Relation.FLOW_ORIGIN,
+            Relation.FLOW_CALL, Relation.FLOW_RECEIVER), Set.of());
+
     private static final Set<AnalysisResult> CPP03_RESULTS = Set.of(AnalysisResult.DIAGNOSTICS, AnalysisResult.SCOPES,
         AnalysisResult.DECLARATIONS, AnalysisResult.REFERS_TO, AnalysisResult.HAS_TYPE, AnalysisResult.CALLS,
-        AnalysisResult.CONSTANTS, AnalysisResult.CFG);
+        AnalysisResult.CONSTANTS, AnalysisResult.CFG, AnalysisResult.DFG);
 
     private final BiFunction<Graph, ParserConfiguration, Catalog> catalog;
 
@@ -77,6 +84,21 @@ public final class AnalysisPipeline {
         return switch (language) {
             case CPP03 -> new AnalysisPipeline(AnalysisPipeline::cpp03);
         };
+    }
+
+    /** Selects the built-in catalog with a callback at the start of each actual pass invocation. */
+    public static AnalysisPipeline forLanguage(final Language language, final Consumer<String> observer) {
+        final var pipeline = forLanguage(language);
+        Objects.requireNonNull(observer, "observer");
+        return new AnalysisPipeline((graph, configuration) -> {
+            final Catalog original = pipeline.catalog.apply(graph, configuration);
+            final var wrapped = original.contracts().stream().map(contract -> new PassContract(
+                contract.name(), contract.requires(), contract.provides(), (input, writer) -> {
+                    observer.accept(contract.name());
+                    contract.pass().run(input, writer);
+                })).toList();
+            return new Catalog(wrapped, original.outputs());
+        });
     }
 
     /**
@@ -141,7 +163,8 @@ public final class AnalysisPipeline {
         final var prerequisites = new ArrayList<>(typed);
         prerequisites.add(references);
         final var calls = new ScopedResult(CALL_TARGETS, graph.root());
-        final boolean resolveCalls = configuration.analysisResults(CPP03_RESULTS).contains(AnalysisResult.CALLS);
+        final var requested = configuration.analysisResults(CPP03_RESULTS);
+        final boolean resolveCalls = requested.contains(AnalysisResult.CALLS) || requested.contains(AnalysisResult.DFG);
         // At each occurrence: type children, resolve the target, then publish its result type.
         final var products = resolveCalls ? List.of(expressionTypes, calls) : List.of(expressionTypes);
         contracts.add(new PassContract("type-expressions", prerequisites, products,
@@ -155,11 +178,14 @@ public final class AnalysisPipeline {
             new IntegerConstantPass()));
         final var flow = new ScopedResult(CONTROL_FLOW, graph.root());
         contracts.add(new PassContract("build-straight-line-cfg", List.of(), List.of(flow), new StraightLineCfgPass()));
+        final var data = new ScopedResult(DATA_FLOW, graph.root());
+        contracts.add(new PassContract("materialize-data-flow", List.of(flow, calls), List.of(data),
+            new ComputedDataFlowPass()));
         return new Catalog(contracts, Map.of(
             AnalysisResult.DIAGNOSTICS, List.of(output), AnalysisResult.SCOPES, List.of(scopes),
             AnalysisResult.DECLARATIONS, List.of(declarations), AnalysisResult.REFERS_TO, List.of(references),
             AnalysisResult.HAS_TYPE, List.of(conversions), AnalysisResult.CALLS, List.of(calls),
-            AnalysisResult.CONSTANTS, List.of(constants), AnalysisResult.CFG, List.of(flow)));
+            AnalysisResult.CONSTANTS, List.of(constants), AnalysisResult.CFG, List.of(flow), AnalysisResult.DFG, List.of(data)));
     }
 
     /** Products are bound to nodes of the current graph, never shared between parse runs. */

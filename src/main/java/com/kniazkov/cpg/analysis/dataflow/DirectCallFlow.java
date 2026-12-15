@@ -55,6 +55,24 @@ public final class DirectCallFlow {
         return query.boundary(caller, call, Set.of(caller), new HashSet<>());
     }
 
+    static Optional<Detail> detail(final Graph graph, final Function caller, final Call call) {
+        final var query = new Query(graph);
+        if (!query.facts(caller).points().contains(call)) {
+            return Optional.empty();
+        }
+        final var boundary = query.boundary(caller, call, Set.of(caller), new HashSet<>());
+        return boundary.map(result -> {
+            final var symbolic = new HashMap<Return, Set<Node>>();
+            result.returns().keySet().forEach(returned -> returned.expression().ifPresent(value ->
+                symbolic.put(returned, query.sources(result.target(), value,
+                    Set.of(caller, result.target()), new HashSet<>()))));
+            return new Detail(result, Map.copyOf(symbolic));
+        });
+    }
+
+    record Detail(Boundary boundary, Map<Return, Set<Node>> symbolicReturns) {
+    }
+
     /**
      * Caller-specific sources at a call boundary.
      *

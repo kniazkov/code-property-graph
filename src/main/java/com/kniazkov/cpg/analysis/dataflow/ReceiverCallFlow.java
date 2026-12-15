@@ -48,15 +48,31 @@ public final class ReceiverCallFlow {
      * @return immutable call-specific effects and returned value sources
      */
     public static Map<MemberCall, Invocation> analyze(final Graph graph, final Function caller) {
+        final var results = new HashMap<MemberCall, Invocation>();
+        details(graph, caller).forEach((call, detail) -> results.put(call, detail.effects()));
+        return Map.copyOf(results);
+    }
+
+    static Map<MemberCall, Detail> details(final Graph graph, final Function caller) {
         final var session = new Session(new Binding(graph, caller, null));
         final var solved = LocalReachingDefinitions.solve(session.caller, Map.of(), session);
-        final var result = new HashMap<MemberCall, Invocation>();
+        final var result = new HashMap<MemberCall, Detail>();
         solved.inputs().forEach((point, in) -> {
             if (point instanceof MemberCall call) {
-                session.summary(call).ifPresent(summary -> result.put(call, session.instantiate(call, summary, in)));
+                session.summary(call).ifPresent(summary -> {
+                    final var symbolic = new HashMap<Field, Set<Node>>();
+                    summary.writes().forEach((field, write) -> symbolic.put(field, write.origins()));
+                    result.put(call, new Detail(summary.target(), summary.receiver(),
+                        session.instantiate(call, summary, in), Map.copyOf(symbolic), summary.returns(), in));
+                });
             }
         });
         return Map.copyOf(result);
+    }
+
+    record Detail(Function target, Declarator receiver, Invocation effects,
+                  Map<Field, Set<Node>> symbolicWrites, Set<Node> symbolicReturns,
+                  State<StorageLocation, Node> incoming) {
     }
 
     /**
