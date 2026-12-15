@@ -21,13 +21,18 @@ import com.kniazkov.cpg.parser.Parser;
 import com.kniazkov.cpg.parser.ParserConfiguration;
 import com.kniazkov.cpg.tree.Addition;
 import com.kniazkov.cpg.tree.Block;
+import com.kniazkov.cpg.tree.Conditional;
 import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.ExpressionStatement;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.FunctionEntry;
 import com.kniazkov.cpg.tree.FunctionExit;
+import com.kniazkov.cpg.tree.If;
 import com.kniazkov.cpg.tree.IntegerLiteral;
+import com.kniazkov.cpg.tree.LogicalAnd;
+import com.kniazkov.cpg.tree.LogicalOr;
 import com.kniazkov.cpg.tree.MemberCall;
+import com.kniazkov.cpg.tree.NamedCall;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Return;
 import com.kniazkov.cpg.tree.TranslationUnit;
@@ -126,7 +131,7 @@ class StraightLineCfgPassTest {
 
     @Test
     void selectiveCfgStopsAtUnsupportedControlAndSyntaxOnlyCreatesNoBoundaries() {
-        final String code = "int main() { if (1) return 1; return 2; }";
+        final String code = "int main() { for (;;) return 1; return 2; }";
         try (var selected = new Parser(ParserConfiguration.builder(Language.CPP03)
                 .analysis(AnalysisResult.CFG).build());
              var syntax = new Parser(ParserConfiguration.builder(Language.CPP03).syntaxOnly().build())) {
@@ -135,6 +140,94 @@ class StraightLineCfgPassTest {
             assertTrue(targets(graph, only(graph, main, Relation.HAS_ENTRY), Relation.CFG_NEXT).isEmpty());
             assertTrue(graph.incoming(only(graph, main, Relation.HAS_EXIT), Relation.CFG_NEXT).isEmpty());
             assertTrue(syntax.parse(code).nodes().stream().noneMatch(FunctionEntry.class::isInstance));
+        }
+    }
+
+    @Test
+    void emptyBranchesKeepBothLabelsToTheSameContinuationAfterJson() throws Exception {
+        final var condition = new IntegerLiteral(null, 1);
+        final var branch = new If(null, condition, new Block(null, List.of()), new Block(null, List.of()));
+        final var returned = new Return(null, null);
+        final var f = new Function(null, "f", "void", new Block(null, List.of(branch, returned)));
+        final var input = Graph.builder().setRoot(new TranslationUnit(null, List.of(f))).create();
+        try (var workers = Executors.newSingleThreadExecutor()) {
+            final var graph = GraphPassGroup.run(input, List.of(new StraightLineCfgPass()), workers);
+            final var restored = GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(graph));
+            for (final var actual : List.of(graph, restored)) {
+                final var function = ((TranslationUnit) actual.root()).functions().getFirst();
+                final var stmts = function.body().statements();
+                final var predicate = ((If) stmts.getFirst()).condition();
+                assertSame(predicate, only(actual, only(actual, function, Relation.HAS_ENTRY), Relation.CFG_NEXT));
+                assertSame(stmts.getLast(), only(actual, predicate, Relation.CFG_TRUE));
+                assertSame(stmts.getLast(), only(actual, predicate, Relation.CFG_FALSE));
+                assertTrue(targets(actual, predicate, Relation.CFG_NEXT).isEmpty());
+            }
+        }
+    }
+
+    @Test
+    void ifWithoutElseSkipsTheWriteAndBothPathsContinue() {
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse("int f(int n) { int value = 0; if (n > 0) value += n; return value; }");
+            final var f = ((TranslationUnit) graph.root()).functions().getFirst();
+            final var branch = assertInstanceOf(If.class, f.body().statements().get(1));
+            final var write = ((ExpressionStatement) branch.thenBranch()).expression().orElseThrow();
+            final var returned = (Return) f.body().statements().getLast();
+            final var read = returned.expression().orElseThrow();
+            final var group = only(graph, branch.condition(), Relation.CFG_TRUE);
+            assertInstanceOf(UnorderedEvaluation.class, group);
+            assertSame(write, only(graph, group, Relation.CFG_NEXT));
+            assertSame(read, only(graph, write, Relation.CFG_NEXT));
+            assertSame(read, only(graph, branch.condition(), Relation.CFG_FALSE));
+            assertSame(returned, only(graph, read, Relation.CFG_NEXT));
+        }
+    }
+
+    @Test
+    void shortCircuitCallsAndConditionalAlternativesStayOnTheirOwnPaths() {
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse("int f(); int g(); int h(int a) { a && f(); a || f(); return a ? f() : g(); }");
+            final var h = ((TranslationUnit) graph.root()).functions().getLast();
+            final var stmts = h.body().statements();
+            final var and = (LogicalAnd) ((ExpressionStatement) stmts.getFirst()).expression().orElseThrow();
+            final var or = (LogicalOr) ((ExpressionStatement) stmts.get(1)).expression().orElseThrow();
+            final var returned = (Return) stmts.getLast();
+            final var conditional = (Conditional) returned.expression().orElseThrow();
+            assertSame(and.right(), only(graph, and.left(), Relation.CFG_TRUE));
+            assertSame(and, only(graph, and.left(), Relation.CFG_FALSE));
+            assertSame(or.right(), only(graph, or.left(), Relation.CFG_FALSE));
+            assertSame(or, only(graph, or.left(), Relation.CFG_TRUE));
+            // After either arm, execution goes to the value join, never to the other arm.
+            assertSame(conditional.whenTrue(), only(graph, conditional.condition(), Relation.CFG_TRUE));
+            assertSame(conditional.whenFalse(), only(graph, conditional.condition(), Relation.CFG_FALSE));
+            for (final var arm : List.of(conditional.whenTrue(), conditional.whenFalse())) {
+                assertInstanceOf(NamedCall.class, arm);
+                assertSame(conditional, only(graph, arm, Relation.CFG_NEXT));
+                assertTrue(targets(graph, arm, Relation.CFG_TRUE).isEmpty());
+                assertTrue(targets(graph, arm, Relation.CFG_FALSE).isEmpty());
+            }
+            assertSame(returned, only(graph, conditional, Relation.CFG_NEXT));
+        }
+    }
+
+    @Test
+    void compoundPredicateDoesNotRetestFalsePathOrFallThroughTwoReturningBranches() {
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse("int f(); int h(int a) { if (a && f()) return 1; else return 2; return 3; }");
+            final var h = ((TranslationUnit) graph.root()).functions().getLast();
+            final var stmts = h.body().statements();
+            final var branch = (If) stmts.getFirst();
+            final var and = (LogicalAnd) branch.condition();
+            final var positive = (Return) branch.thenBranch();
+            final var negative = (Return) branch.elseBranch().orElseThrow();
+            assertSame(and.right(), only(graph, and.left(), Relation.CFG_TRUE));
+            assertSame(negative.expression().orElseThrow(), only(graph, and.left(), Relation.CFG_FALSE));
+            assertSame(negative.expression().orElseThrow(), only(graph, and.right(), Relation.CFG_FALSE));
+            assertSame(positive.expression().orElseThrow(), only(graph, and.right(), Relation.CFG_TRUE));
+            assertEquals(Set.of(positive, negative), Set.copyOf(graph.incoming(only(graph, h, Relation.HAS_EXIT),
+                Relation.CFG_NEXT)));
+            assertTrue(graph.incoming(((Return) stmts.getLast()).expression().orElseThrow(),
+                Relation.CFG_NEXT).isEmpty());
         }
     }
 

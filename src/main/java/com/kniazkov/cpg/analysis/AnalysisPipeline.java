@@ -54,7 +54,8 @@ public final class AnalysisPipeline {
         new AnalysisProduct("integer-constants", Set.of(), Set.of(Properties.CONSTANT_VALUE));
 
     private static final AnalysisProduct CONTROL_FLOW = new AnalysisProduct("control-flow",
-        Set.of(Relation.HAS_ENTRY, Relation.HAS_EXIT, Relation.CFG_NEXT, Relation.CFG_EVALUATES), Set.of());
+        Set.of(Relation.HAS_ENTRY, Relation.HAS_EXIT, Relation.CFG_NEXT, Relation.CFG_EVALUATES,
+            Relation.CFG_TRUE, Relation.CFG_FALSE), Set.of());
 
     private static final Set<AnalysisResult> CPP03_RESULTS = Set.of(AnalysisResult.DIAGNOSTICS, AnalysisResult.SCOPES,
         AnalysisResult.DECLARATIONS, AnalysisResult.REFERS_TO, AnalysisResult.HAS_TYPE, AnalysisResult.CALLS,
