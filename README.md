@@ -156,8 +156,10 @@ a continuation.
 The language-independent `analysis.dataflow` package defines the abstract
 order and join for data-flow states. Its reaching-definitions domain joins
 definition sets per storage location, distinguishing an unreachable point
-from a reachable point with no definitions. This domain alone does not run
-a flow analysis or publish DFG edges.
+from a reachable point with no definitions. `ForwardDataFlow.solve` accepts
+entry states, a successor function and a monotone transfer, then propagates
+changes until stable. The CPG adapter follows `CFG_NEXT`, `CFG_TRUE` and
+`CFG_FALSE` only. Neither the solver nor its adapter publishes DFG edges.
 
 To parse several independent translation units in one run:
 
