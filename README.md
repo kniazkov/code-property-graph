@@ -140,13 +140,15 @@ unknown operand leaves the enclosing value absent. Folding never replaces
 syntax, and the graph property survives JSON without conflating zero with a
 missing result.
 
-Full analysis or selecting `CFG` builds straight-line intraprocedural control
+Full analysis or selecting `CFG` builds intraprocedural control
 flow. A callable definition owns one detached entry and normal exit through
 `HAS_ENTRY` and `HAS_EXIT`; prototypes have neither. Follow `CFG_NEXT` for
 sequencing, not `CALLS`. An unordered evaluation group's `CFG_EVALUATES`
 targets are required subexpression regions, not branches or an evaluation order.
-The flow resumes after the group. Unsupported branching, loops, short-circuit
-operators, and recovery nodes stop a path rather than inventing a continuation.
+The flow resumes after the group. Follow `CFG_TRUE` and `CFG_FALSE` for branches
+of `if`, `?:`, and built-in `&&` and `||`. Compound predicates carry each
+outcome forward without re-testing a merged value. Loops and recovery nodes
+stop a path rather than inventing a continuation.
 
 To parse several independent translation units in one run:
 

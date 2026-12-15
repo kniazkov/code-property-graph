@@ -10,6 +10,7 @@ import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Call;
+import com.kniazkov.cpg.tree.Conditional;
 import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Expression;
@@ -18,7 +19,7 @@ import com.kniazkov.cpg.tree.ExpressionStatement;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.FunctionEntry;
 import com.kniazkov.cpg.tree.FunctionExit;
-import com.kniazkov.cpg.tree.Conditional;
+import com.kniazkov.cpg.tree.If;
 import com.kniazkov.cpg.tree.LogicalAnd;
 import com.kniazkov.cpg.tree.LogicalOr;
 import com.kniazkov.cpg.tree.MemberCall;
@@ -36,7 +37,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Publishes guaranteed straight-line transitions without following call-graph edges. */
+/** Publishes intraprocedural sequencing and branches without following call-graph edges. */
 public final class StraightLineCfgPass implements Pass {
 
     @Override
@@ -99,60 +100,125 @@ public final class StraightLineCfgPass implements Pass {
         if (initializers == null) {
             return;
         }
-        Node tail = entry;
+        List<Flow> tails = after(entry);
         for (final MemberInitializer init : initializers) {
-            tail = evaluate(writer, tail, init, init.arguments());
+            tails = evaluate(writer, tails, init, init.arguments());
         }
-        tail = statements(writer, tail, body, exit);
-        if (tail != null && mayFallThrough) {
-            next(writer, tail, exit);
+        tails = statements(writer, tails, body, exit);
+        if (mayFallThrough) {
+            connect(writer, tails, exit);
         }
     }
 
-    private static Node statements(final Writer writer, Node tail, final Block block, final Node exit) {
+    private static List<Flow> statements(final Writer writer, List<Flow> tails, final Block block,
+                                         final Node exit) {
         for (final Statement statement : block.statements()) {
-            if (tail == null) {
+            if (tails.isEmpty()) {
                 break;
             }
-            switch (statement) {
-                case Block inner -> tail = statements(writer, tail, inner, exit);
-                case Declaration declaration -> {
-                    if (!declaration.isTypedef()) {
-                        for (final var declarator : declaration.declarators()) {
-                            tail = evaluate(writer, tail, declarator, declarator.initializer().stream().toList());
-                        }
-                    }
-                }
-                case ExpressionStatement expression -> {
-                    if (expression.expression().isPresent()) {
-                        final var value = expression.expression().orElseThrow();
-                        tail = evaluate(writer, tail, value, children(value));
-                    }
-                }
-                case Return returned -> {
-                    final Node last = evaluate(writer, tail, returned, returned.expression().stream().toList());
-                    if (last != null) {
-                        next(writer, last, exit);
-                    }
-                    tail = null;
-                }
-                default -> tail = null; // No invented fallthrough through unsupported control flow.
-            }
+            tails = statement(writer, tails, statement, exit);
         }
-        return tail;
+        return tails;
     }
 
-    private static Node evaluate(final Writer writer, final Node preceding, final Node site,
-                                 final List<Expression> operands) {
-        if (preceding == null || operands.stream().anyMatch(operand -> !supported(operand))
-            || site instanceof Expression expression && !supported(expression)) {
-            return null;
+    private static List<Flow> statement(final Writer writer, final List<Flow> incoming,
+                                        final Statement statement, final Node exit) {
+        if (incoming.isEmpty()) {
+            return incoming;
         }
-        next(writer, preceding, region(writer, site, operands));
-        return site;
+        return switch (statement) {
+            case Block block -> statements(writer, incoming, block, exit);
+            case If branch -> branch(writer, incoming, branch, exit);
+            case Declaration declaration -> {
+                List<Flow> tails = incoming;
+                if (!declaration.isTypedef()) {
+                    for (final var declarator : declaration.declarators()) {
+                        tails = evaluate(writer, tails, declarator, declarator.initializer().stream().toList());
+                    }
+                }
+                yield tails;
+            }
+            case ExpressionStatement expression -> expression.expression().map(value ->
+                evaluate(writer, incoming, value, children(value))).orElse(incoming);
+            case Return returned -> {
+                connect(writer, evaluate(writer, incoming, returned, returned.expression().stream().toList()),
+                    exit);
+                yield List.of();
+            }
+            default -> List.of(); // No invented fallthrough through unsupported control flow.
+        };
+    }
+
+    private static List<Flow> branch(final Writer writer, final List<Flow> incoming,
+                                     final If branch, final Node exit) {
+        if (!supported(branch.condition())) {
+            return List.of();
+        }
+        final Test condition = test(writer, branch.condition());
+        connect(writer, incoming, condition.start());
+        final var positive = statement(writer, condition.positive(), branch.thenBranch(), exit);
+        final var negative = branch.elseBranch().map(other ->
+            statement(writer, condition.negative(), other, exit)).orElse(condition.negative());
+        // Defer wiring the join until a continuation is known. Empty branches retain their edge labels.
+        return combine(positive, negative);
+    }
+
+    private static List<Flow> evaluate(final Writer writer, final List<Flow> incoming, final Node site,
+                                       final List<Expression> operands) {
+        if (incoming.isEmpty() || operands.stream().anyMatch(operand -> !supported(operand))
+            || site instanceof Expression expression && !supported(expression)) {
+            return List.of();
+        }
+        connect(writer, incoming, region(writer, site, operands));
+        return after(site);
+    }
+
+    private static Test test(final Writer writer, final Expression expression) {
+        // A composite predicate keeps true and false exits separate instead of re-testing a merged value.
+        return switch (expression) {
+            case LogicalAnd and -> {
+                final var left = test(writer, and.left());
+                final var right = test(writer, and.right());
+                connect(writer, left.positive(), right.start());
+                yield new Test(left.start(), right.positive(), combine(left.negative(), right.negative()));
+            }
+            case LogicalOr or -> {
+                final var left = test(writer, or.left());
+                final var right = test(writer, or.right());
+                connect(writer, left.negative(), right.start());
+                yield new Test(left.start(), combine(left.positive(), right.positive()), right.negative());
+            }
+            case Conditional conditional -> {
+                final var condition = test(writer, conditional.condition());
+                final var positive = test(writer, conditional.whenTrue());
+                final var negative = test(writer, conditional.whenFalse());
+                connect(writer, condition.positive(), positive.start());
+                connect(writer, condition.negative(), negative.start());
+                yield new Test(condition.start(), combine(positive.positive(), negative.positive()),
+                    combine(positive.negative(), negative.negative()));
+            }
+            default -> new Test(region(writer, expression, children(expression)),
+                List.of(new Flow(expression, Relation.CFG_TRUE)), List.of(new Flow(expression, Relation.CFG_FALSE)));
+        };
     }
 
     private static Node region(final Writer writer, final Node site, final List<Expression> operands) {
+        if (site instanceof Conditional conditional) {
+            final var condition = test(writer, conditional.condition());
+            final var positive = conditional.whenTrue();
+            final var negative = conditional.whenFalse();
+            connect(writer, condition.positive(), region(writer, positive, children(positive)));
+            connect(writer, condition.negative(), region(writer, negative, children(negative)));
+            next(writer, positive, site);
+            next(writer, negative, site);
+            return condition.start();
+        }
+        if (site instanceof LogicalAnd || site instanceof LogicalOr) {
+            final var condition = test(writer, (Expression) site);
+            connect(writer, condition.positive(), site);
+            connect(writer, condition.negative(), site);
+            return condition.start();
+        }
         if (operands.isEmpty()) {
             return site;
         }
@@ -172,8 +238,7 @@ public final class StraightLineCfgPass implements Pass {
     }
 
     private static boolean supported(final Expression expression) {
-        return !(expression instanceof SyntaxError || expression instanceof LogicalAnd
-            || expression instanceof LogicalOr || expression instanceof Conditional)
+        return !(expression instanceof SyntaxError)
             && children(expression).stream().allMatch(StraightLineCfgPass::supported);
     }
 
@@ -190,6 +255,31 @@ public final class StraightLineCfgPass implements Pass {
         }
         return expression.type().children().stream().flatMap(role -> expression.children(role.tag()).stream())
             .filter(Expression.class::isInstance).map(Expression.class::cast).toList();
+    }
+
+    private static List<Flow> after(final Node source) {
+        return List.of(new Flow(source, Relation.CFG_NEXT));
+    }
+
+    private static List<Flow> combine(final List<Flow> first, final List<Flow> second) {
+        if (first.isEmpty()) {
+            return second;
+        }
+        final var result = new ArrayList<>(first);
+        result.addAll(second);
+        return result;
+    }
+
+    private static void connect(final Writer writer, final List<Flow> incoming, final Node target) {
+        for (final var edge : incoming) {
+            writer.addEdge(edge.source(), target, edge.relation());
+        }
+    }
+
+    private record Flow(Node source, Relation relation) {
+    }
+
+    private record Test(Node start, List<Flow> positive, List<Flow> negative) {
     }
 
     private static void next(final Writer writer, final Node source, final Node target) {

@@ -64,5 +64,11 @@ public enum Relation {
     CFG_NEXT,
 
     /** Unordered evaluation group to a required member's entry; not sequencing. */
-    CFG_EVALUATES
+    CFG_EVALUATES,
+
+    /** Control continues here when the evaluated predicate is true. */
+    CFG_TRUE,
+
+    /** Control continues here when the evaluated predicate is false. */
+    CFG_FALSE
 }
