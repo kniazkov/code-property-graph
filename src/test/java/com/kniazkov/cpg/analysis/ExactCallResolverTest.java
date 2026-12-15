@@ -125,7 +125,9 @@ class ExactCallResolverTest {
                 assertEquals(Kind.INT, assertInstanceOf(ComputedType.class,
                     target(current, get, Relation.HAS_TYPE).orElseThrow()).kind());
                 assertEquals(1, missing.arguments().size());
-                assertTrue(current.edges(missing).isEmpty());
+                // The CFG still sequences the unresolved call; resolution must not invent a target or type.
+                assertTrue(target(current, missing, Relation.CALLS).isEmpty());
+                assertTrue(target(current, missing, Relation.HAS_TYPE).isEmpty());
             }
         }
     }

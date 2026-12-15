@@ -23,7 +23,10 @@ import com.kniazkov.cpg.tree.Addition;
 import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Conditional;
 import com.kniazkov.cpg.tree.Constructor;
+import com.kniazkov.cpg.tree.Continue;
+import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.ExpressionStatement;
+import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.FunctionEntry;
 import com.kniazkov.cpg.tree.FunctionExit;
@@ -34,9 +37,13 @@ import com.kniazkov.cpg.tree.LogicalOr;
 import com.kniazkov.cpg.tree.MemberCall;
 import com.kniazkov.cpg.tree.NamedCall;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.PreIncrement;
 import com.kniazkov.cpg.tree.Return;
 import com.kniazkov.cpg.tree.TranslationUnit;
+import com.kniazkov.cpg.tree.UnaryOperator;
 import com.kniazkov.cpg.tree.UnorderedEvaluation;
+import com.kniazkov.cpg.tree.Variable;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Executors;
@@ -130,15 +137,18 @@ class StraightLineCfgPassTest {
     }
 
     @Test
-    void selectiveCfgStopsAtUnsupportedControlAndSyntaxOnlyCreatesNoBoundaries() {
+    void selectiveCfgHasNoFallthroughFromAnUnconditionalReturningLoop() {
         final String code = "int main() { for (;;) return 1; return 2; }";
         try (var selected = new Parser(ParserConfiguration.builder(Language.CPP03)
                 .analysis(AnalysisResult.CFG).build());
              var syntax = new Parser(ParserConfiguration.builder(Language.CPP03).syntaxOnly().build())) {
             final var graph = selected.parse(code);
             final var main = ((TranslationUnit) graph.root()).functions().getFirst();
-            assertTrue(targets(graph, only(graph, main, Relation.HAS_ENTRY), Relation.CFG_NEXT).isEmpty());
-            assertTrue(graph.incoming(only(graph, main, Relation.HAS_EXIT), Relation.CFG_NEXT).isEmpty());
+            final var loop = main.body().statements().getFirst();
+            assertSame(loop, only(graph, only(graph, main, Relation.HAS_ENTRY), Relation.CFG_NEXT));
+            assertTrue(targets(graph, loop, Relation.CFG_FALSE).isEmpty());
+            final var unreachable = ((Return) main.body().statements().getLast()).expression().orElseThrow();
+            assertTrue(graph.incoming(unreachable, Relation.CFG_NEXT).isEmpty());
             assertTrue(syntax.parse(code).nodes().stream().noneMatch(FunctionEntry.class::isInstance));
         }
     }
@@ -228,6 +238,86 @@ class StraightLineCfgPassTest {
                 Relation.CFG_NEXT)));
             assertTrue(graph.incoming(((Return) stmts.getLast()).expression().orElseThrow(),
                 Relation.CFG_NEXT).isEmpty());
+        }
+    }
+
+    @Test
+    void counterInitializesOnceAndMaySkipTheBodyBeforeReturning() throws Exception {
+        try (var fixture = getClass().getResourceAsStream("/fixtures/cpp/03/Counter.cpp");
+             var parser = new Parser(ParserConfiguration.builder(Language.CPP03).analysis(AnalysisResult.CFG)
+                 .build())) {
+            final var graph = parser.parse(new String(fixture.readAllBytes(), StandardCharsets.UTF_8));
+            final var main = ((TranslationUnit) graph.root()).functions().getLast();
+            final var statements = main.body().statements();
+            final var counter = ((Declaration) statements.getFirst()).declarators().getFirst();
+            final var loop = (For) statements.get(1);
+            final var declarator = ((Declaration) loop.initializer().orElseThrow()).declarators().getFirst();
+            final var initialValue = (UnaryOperator) declarator.initializer().orElseThrow();
+            final var condition = loop.condition().orElseThrow();
+            final var step = (PreIncrement) loop.step().orElseThrow();
+            final var add = (MemberCall) ((ExpressionStatement) loop.body()).expression().orElseThrow();
+            final var returned = (Return) statements.getLast();
+            final var get = (MemberCall) returned.expression().orElseThrow();
+
+            assertSame(initialValue.operand(), only(graph, counter, Relation.CFG_NEXT));
+            assertSame(initialValue, only(graph, initialValue.operand(), Relation.CFG_NEXT));
+            assertSame(declarator, only(graph, initialValue, Relation.CFG_NEXT));
+            final var testEntry = only(graph, declarator, Relation.CFG_NEXT);
+            assertInstanceOf(UnorderedEvaluation.class, testEntry);
+            assertSame(condition, only(graph, testEntry, Relation.CFG_NEXT));
+            final var bodyEntry = only(graph, condition, Relation.CFG_TRUE);
+            assertSame(add, only(graph, bodyEntry, Relation.CFG_NEXT));
+            assertSame(step.operand(), only(graph, add, Relation.CFG_NEXT));
+            assertSame(step, only(graph, step.operand(), Relation.CFG_NEXT));
+            assertEquals(Set.of(declarator, step), graph.incoming(testEntry, Relation.CFG_NEXT));
+            assertEquals(Set.of(counter), graph.incoming(initialValue.operand(), Relation.CFG_NEXT));
+            // The false edge leads to the return's evaluation without traversing the body or latch.
+            assertSame(get.receiver(), only(graph, condition, Relation.CFG_FALSE));
+            assertSame(get, only(graph, get.receiver(), Relation.CFG_NEXT));
+            assertSame(returned, only(graph, get, Relation.CFG_NEXT));
+        }
+    }
+
+    @Test
+    void preparedNestedContinuesTargetOnlyTheirOwnLatchIncludingAnOmittedStep() throws Exception {
+        final var innerTest = new Variable(null, "inner");
+        final var innerJump = new Continue(null);
+        final var inner = new For(null, null, innerTest, null, innerJump);
+        final var outerTest = new Variable(null, "outer");
+        final var outerJump = new Continue(null);
+        final var outerStep = new PreIncrement(null, new Variable(null, "i"));
+        final var loopBody = new Block(null, List.of(inner, outerJump));
+        final var outer = new For(null, null, outerTest, outerStep, loopBody);
+        final var f = new Function(null, "f", "void", new Block(null, List.of(outer)));
+        final var input = Graph.builder().setRoot(new TranslationUnit(null, List.of(f))).create();
+        try (var workers = Executors.newSingleThreadExecutor()) {
+            final var graph = GraphPassGroup.run(input, List.of(new StraightLineCfgPass()), workers);
+            assertSame(innerTest, only(graph, outerTest, Relation.CFG_TRUE));
+            assertSame(innerJump, only(graph, innerTest, Relation.CFG_TRUE));
+            assertSame(innerTest, only(graph, innerJump, Relation.CFG_NEXT));
+            assertSame(outerJump, only(graph, innerTest, Relation.CFG_FALSE));
+            assertSame(outerStep.operand(), only(graph, outerJump, Relation.CFG_NEXT));
+            assertSame(outerTest, only(graph, outerStep, Relation.CFG_NEXT));
+            assertSame(only(graph, f, Relation.HAS_EXIT), only(graph, outerTest, Relation.CFG_FALSE));
+        }
+    }
+
+    @Test
+    void preparedUnconditionalEmptyLoopRetainsItsBackEdgeInJsonAndHasNoExit() throws Exception {
+        final var loop = new For(null, null, null, null, new Block(null, List.of()));
+        final var unreachable = new Return(null, null);
+        final var f = new Function(null, "f", "void", new Block(null, List.of(loop, unreachable)));
+        final var input = Graph.builder().setRoot(new TranslationUnit(null, List.of(f))).create();
+        try (var workers = Executors.newSingleThreadExecutor()) {
+            final var graph = GraphPassGroup.run(input, List.of(new StraightLineCfgPass()), workers);
+            final var restored = GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(graph));
+            final var function = ((TranslationUnit) restored.root()).functions().getFirst();
+            final var restoredLoop = function.body().statements().getFirst();
+            assertSame(restoredLoop, only(restored, only(restored, function, Relation.HAS_ENTRY), Relation.CFG_NEXT));
+            assertSame(restoredLoop, only(restored, restoredLoop, Relation.CFG_NEXT));
+            assertTrue(targets(restored, restoredLoop, Relation.CFG_FALSE).isEmpty());
+            assertTrue(restored.incoming(function.body().statements().getLast(), Relation.CFG_NEXT).isEmpty());
+            assertTrue(restored.incoming(only(restored, function, Relation.HAS_EXIT), Relation.CFG_NEXT).isEmpty());
         }
     }
 
