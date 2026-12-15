@@ -13,12 +13,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.kniazkov.cpg.algorithms.GraphDeserializer;
 import com.kniazkov.cpg.algorithms.GraphSerializer;
 import com.kniazkov.cpg.analysis.GraphPassGroup;
+import com.kniazkov.cpg.analysis.AnalysisResult;
 import com.kniazkov.cpg.analysis.dataflow.DataFlowPass.Endpoint;
 import com.kniazkov.cpg.analysis.dataflow.DataFlowPass.Fact;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.Language;
 import com.kniazkov.cpg.parser.Parser;
+import com.kniazkov.cpg.parser.ParserConfiguration;
 import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.DataFlowOccurrence;
 import com.kniazkov.cpg.tree.Declaration;
@@ -49,7 +51,8 @@ class DataFlowPassTest {
             };
             int f(int i) { Counter a, b; a.add(i); b.get(); return a.get(); }
             """;
-        try (var parser = new Parser(Language.CPP03); var workers = Executors.newSingleThreadExecutor()) {
+        try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03)
+                .analysis(AnalysisResult.CFG, AnalysisResult.CALLS).build()); var workers = Executors.newSingleThreadExecutor()) {
             final var input = parser.parse(text);
             final var unit = (TranslationUnit) input.root();
             final var clazz = unit.classes().getFirst();
