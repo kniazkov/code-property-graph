@@ -169,6 +169,12 @@ loops. The same field declaration has a different location on each receiver.
 Unique parameterless constructors with an empty body provide definition sites
 for their bound integer initializers without modeling a general call.
 
+`DirectCallFlow.forCall` reports value origins on a single resolved direct
+call boundary. It substitutes caller origins for formal parameters by
+position and keeps the target's reachable returns separate. Unresolved
+calls and recursive edges remain opaque; receiver field effects are not
+transferred.
+
 To parse several independent translation units in one run:
 
 ```java
