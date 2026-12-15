@@ -159,7 +159,11 @@ definition sets per storage location, distinguishing an unreachable point
 from a reachable point with no definitions. `ForwardDataFlow.solve` accepts
 entry states, a successor function and a monotone transfer, then propagates
 changes until stable. The CPG adapter follows `CFG_NEXT`, `CFG_TRUE` and
-`CFG_FALSE` only. Neither the solver nor its adapter publishes DFG edges.
+`CFG_FALSE` only. `LocalReachingDefinitions.reads` combines the CFG and name
+bindings to report possible definition sites for direct local reads and
+parameters. Unordered operands are conservative: the result may retain
+extra possible definitions rather than assuming an evaluation order. The
+analysis does not model aliasing, calls, or fields, and publishes no DFG edges.
 
 To parse several independent translation units in one run:
 
