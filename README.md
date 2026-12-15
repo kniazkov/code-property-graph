@@ -147,8 +147,11 @@ sequencing, not `CALLS`. An unordered evaluation group's `CFG_EVALUATES`
 targets are required subexpression regions, not branches or an evaluation order.
 The flow resumes after the group. Follow `CFG_TRUE` and `CFG_FALSE` for branches
 of `if`, `?:`, and built-in `&&` and `||`. Compound predicates carry each
-outcome forward without re-testing a merged value. Loops and recovery nodes
-stop a path rather than inventing a continuation.
+outcome forward without re-testing a merged value. In a `for`, the initializer
+runs once, then body completion and `continue` both flow through the nearest
+loop's step (if present) and back to the test. A missing test has no false
+exit. Unsupported control and recovery nodes stop a path rather than inventing
+a continuation.
 
 To parse several independent translation units in one run:
 

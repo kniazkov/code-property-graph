@@ -12,10 +12,12 @@ import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Call;
 import com.kniazkov.cpg.tree.Conditional;
 import com.kniazkov.cpg.tree.Constructor;
+import com.kniazkov.cpg.tree.Continue;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.ExpressionCall;
 import com.kniazkov.cpg.tree.ExpressionStatement;
+import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.FunctionEntry;
 import com.kniazkov.cpg.tree.FunctionExit;
@@ -104,31 +106,39 @@ public final class StraightLineCfgPass implements Pass {
         for (final MemberInitializer init : initializers) {
             tails = evaluate(writer, tails, init, init.arguments());
         }
-        tails = statements(writer, tails, body, exit);
+        tails = statements(writer, tails, body, exit, null);
         if (mayFallThrough) {
             connect(writer, tails, exit);
         }
     }
 
     private static List<Flow> statements(final Writer writer, List<Flow> tails, final Block block,
-                                         final Node exit) {
+                                         final Node exit, final List<Flow> continues) {
         for (final Statement statement : block.statements()) {
             if (tails.isEmpty()) {
                 break;
             }
-            tails = statement(writer, tails, statement, exit);
+            tails = statement(writer, tails, statement, exit, continues);
         }
         return tails;
     }
 
     private static List<Flow> statement(final Writer writer, final List<Flow> incoming,
-                                        final Statement statement, final Node exit) {
+                                        final Statement statement, final Node exit, final List<Flow> continues) {
         if (incoming.isEmpty()) {
             return incoming;
         }
         return switch (statement) {
-            case Block block -> statements(writer, incoming, block, exit);
-            case If branch -> branch(writer, incoming, branch, exit);
+            case Block block -> statements(writer, incoming, block, exit, continues);
+            case If branch -> branch(writer, incoming, branch, exit, continues);
+            case For loop -> loop(writer, incoming, loop, exit);
+            case Continue jump -> {
+                if (continues != null) {
+                    connect(writer, incoming, jump);
+                    continues.addAll(after(jump));
+                }
+                yield List.of();
+            }
             case Declaration declaration -> {
                 List<Flow> tails = incoming;
                 if (!declaration.isTypedef()) {
@@ -150,17 +160,37 @@ public final class StraightLineCfgPass implements Pass {
     }
 
     private static List<Flow> branch(final Writer writer, final List<Flow> incoming,
-                                     final If branch, final Node exit) {
+                                     final If branch, final Node exit, final List<Flow> continues) {
         if (!supported(branch.condition())) {
             return List.of();
         }
         final Test condition = test(writer, branch.condition());
         connect(writer, incoming, condition.start());
-        final var positive = statement(writer, condition.positive(), branch.thenBranch(), exit);
+        final var positive = statement(writer, condition.positive(), branch.thenBranch(), exit, continues);
         final var negative = branch.elseBranch().map(other ->
-            statement(writer, condition.negative(), other, exit)).orElse(condition.negative());
+            statement(writer, condition.negative(), other, exit, continues)).orElse(condition.negative());
         // Defer wiring the join until a continuation is known. Empty branches retain their edge labels.
         return combine(positive, negative);
+    }
+
+    private static List<Flow> loop(final Writer writer, final List<Flow> incoming, final For loop, final Node exit) {
+        final var initial = loop.initializer().map(init -> statement(writer, incoming, init, exit, null))
+            .orElse(incoming);
+        if (initial.isEmpty() || loop.condition().filter(value -> !supported(value)).isPresent()) {
+            return List.of();
+        }
+        // An omitted test has a real back-edge target but no false outcome (even for an empty body).
+        final var condition = loop.condition().map(value -> test(writer, value))
+            .orElseGet(() -> new Test(loop, after(loop), List.of()));
+        connect(writer, initial, condition.start());
+
+        // Only this body's jumps join this latch. A nested loop collects its own continue paths.
+        final var continues = new ArrayList<Flow>();
+        final var body = statement(writer, condition.positive(), loop.body(), exit, continues);
+        final var latch = combine(body, continues);
+        final var repeated = loop.step().map(step -> evaluate(writer, latch, step, children(step))).orElse(latch);
+        connect(writer, repeated, condition.start());
+        return condition.negative();
     }
 
     private static List<Flow> evaluate(final Writer writer, final List<Flow> incoming, final Node site,
