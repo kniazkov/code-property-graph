@@ -55,6 +55,21 @@ class GraphViewTest {
     }
 
     @Test
+    void folderShapeFollowsTheFinalSetOfHiddenChildren() {
+        var inner = new NamedCall(null, "inner", List.of());
+        var outer = new NamedCall(null, "outer", List.of(inner, new IntegerLiteral(null, 1)));
+        var graph = Graph.builder().setRoot(outer).create();
+        var rootsOnly = new ViewOptions(ViewOptions.Template.SUBTREES, Set.of(), CallType.INSTANCE, List.of(), 0);
+        var folders = DotWriter.render(graph, rootsOnly).lines().filter(line -> line.contains("shape=folder")).toList();
+        assertEquals(1, folders.size());
+        assertTrue(folders.getFirst().contains("name=outer"));
+        assertTrue(folders.getFirst().contains("… (+1)"));
+
+        var expanded = new ViewOptions(ViewOptions.Template.SUBTREES, Set.of(), CallType.INSTANCE, List.of(), 1);
+        assertFalse(DotWriter.render(graph, expanded).contains("shape=folder"));
+    }
+
+    @Test
     void boundaryHidesIncomingAndOutgoingRelationsButKeepsEdgesAcrossVisibleRoots() {
         var first = new NamedCall(null, "a", List.of());
         var second = new NamedCall(null, "b", List.of());

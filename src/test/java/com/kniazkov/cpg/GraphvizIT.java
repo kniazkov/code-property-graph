@@ -14,6 +14,7 @@ import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.MemberCall;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 class GraphvizIT extends CliTestSupport {
@@ -35,6 +36,24 @@ class GraphvizIT extends CliTestSupport {
         assertTrue(types.nodes.size() > ast.nodes.size());
         assertTrue(types.edges.stream().anyMatch(e -> SvgDocument.texts(e).contains("HAS_TYPE")));
         assertFalse(types.edges.stream().anyMatch(e -> SvgDocument.texts(e).contains("CALLS")));
+    }
+
+    @Test
+    void drawsSerifLabelsAndThinStrokesIncludingOnDiagnostics() throws Exception {
+        var fixture = CORPUS.resolve("t_5_7_1_003.fail.cpp");
+        assertEquals(1, run("--language", "cpp03", fixture.toString(), "--svg", "error.svg").status());
+        var svg = new SvgDocument(temp.resolve("error.svg"));
+        for (var group : Stream.concat(svg.nodes.stream(), svg.edges.stream()).toList()) {
+            for (var label : SvgDocument.elements(group, "text")) {
+                assertEquals("serif", label.getAttribute("font-family"));
+            }
+            var stroke = SvgDocument.elements(group, "path").getFirst();
+            assertEquals(0.65, Double.parseDouble(stroke.getAttribute("stroke-width")));
+        }
+        for (var edge : svg.edges) {
+            var arrowhead = SvgDocument.elements(edge, "polygon").getFirst();
+            assertEquals(0.65, Double.parseDouble(arrowhead.getAttribute("stroke-width")));
+        }
     }
 
     @Test

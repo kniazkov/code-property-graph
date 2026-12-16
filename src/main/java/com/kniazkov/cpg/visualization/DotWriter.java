@@ -28,8 +28,8 @@ public final class DotWriter {
         var styles = new DiagnosticStyles(view);
         var ids = new IdentityHashMap<Node, Integer>();
         var out = new StringBuilder("digraph CPG {\n  graph [rankdir=TB, bgcolor=\"white\"];\n")
-            .append("  node [shape=box, style=rounded, fontname=\"sans-serif\", fontsize=11];\n")
-            .append("  edge [fontname=\"sans-serif\", fontsize=9];\n");
+            .append("  node [shape=box, style=rounded, fontname=\"serif\", fontsize=11, penwidth=0.65];\n")
+            .append("  edge [fontname=\"serif\", fontsize=9, penwidth=0.65, arrowsize=0.65];\n");
         for (var node : nodes) {
             int id = ids.size();
             ids.put(node, id);
@@ -51,8 +51,11 @@ public final class DotWriter {
             graph.properties(node).entrySet().stream().sorted(Comparator.comparing(e -> e.getKey().name()))
                 .forEach(e -> out.append("<BR/>").append(html(e.getKey().name() + "=" + e.getValue())));
             out.append(">");
+            if (hidden > 0) {
+                out.append(", shape=folder, style=solid");
+            }
             if (mark != null) {
-                out.append(", color=\"").append(mark.color).append("\", penwidth=2.4");
+                out.append(", color=\"").append(mark.color).append('"');
             }
             out.append("];\n");
         }
