@@ -94,7 +94,7 @@ class DiagnosticSvgIT extends CliTestSupport {
         assertTrue(stroke(dereference, RED)); marker(dereference, "!", RED);
         assertTrue(stroke(report, RED)); marker(report, "!", RED);
         assertTrue(doc.connects(dereference, report, "HAS_DIAGNOSTIC"));
-        assertTrue(doc.edges.stream().anyMatch(e -> SvgDocument.texts(e).contains("HAS_DIAGNOSTIC") && stroke(e, RED)));
+        assertTrue(doc.edges.stream().anyMatch(e -> SvgDocument.hasEdgeLabel(e, "HAS_DIAGNOSTIC") && stroke(e, RED)));
         assertFalse(stroke(doc.one("addition"), RED)); assertFalse(stroke(doc.one("value: 2"), RED));
         var graph = GraphDeserializer.deserialize(Files.readString(temp.resolve("partial.json"))).orElseThrow();
         var bad = graph.treeNodes().stream().filter(Dereference.class::isInstance).findFirst().orElseThrow();

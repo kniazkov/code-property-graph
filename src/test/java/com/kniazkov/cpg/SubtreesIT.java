@@ -60,7 +60,7 @@ class SubtreesIT extends CliTestSupport {
             "--svg-relations", "CALLS", "--json", "counter.json");
         main.one("memberCall", "name: add");
         assertTrue(main.matching("function", "name: add").isEmpty());
-        assertFalse(main.edges.stream().anyMatch(e -> SvgDocument.texts(e).contains("CALLS")));
+        assertFalse(main.edges.stream().anyMatch(e -> SvgDocument.hasEdgeLabel(e, "CALLS")));
         var json = GraphDeserializer.deserialize(Files.readString(temp.resolve("counter.json"))).orElseThrow();
         assertTrue(json.nodes().stream().flatMap(n -> json.edges(n).stream()).anyMatch(e -> e.relation() == Relation.CALLS));
         var add = view(COUNTER.toString(), "subtrees", "--svg-root-type", "function", "--svg-root-property", "name=add",

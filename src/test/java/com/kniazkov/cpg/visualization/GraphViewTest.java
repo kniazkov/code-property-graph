@@ -47,8 +47,8 @@ class GraphViewTest {
             var ids = view.nodes();
             String dot = DotWriter.render(graph, options);
             String prefix = "n" + ids.indexOf(root) + " -> n";
-            int firstEdge = dot.indexOf(prefix + ids.indexOf(first) + " [label=\"customRole\"");
-            int secondEdge = dot.indexOf(prefix + ids.indexOf(second) + " [label=\"customRole\"");
+            int firstEdge = dot.indexOf(prefix + ids.indexOf(first) + " [label=\"\u00a0customRole\"");
+            int secondEdge = dot.indexOf(prefix + ids.indexOf(second) + " [label=\"\u00a0customRole\"");
             assertTrue(firstEdge >= 0 && secondEdge > firstEdge, dot);
             assertTrue(dot.contains("tag: <FONT COLOR=\"#1d4ed8\">A&lt;&amp;&gt;</FONT>"));
         }

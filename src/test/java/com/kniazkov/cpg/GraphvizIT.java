@@ -42,8 +42,8 @@ class GraphvizIT extends CliTestSupport {
         assertEquals(0, run("--language", "cpp03", "input.cpp", "--svg", "types.svg", "--svg-relations", "HAS_TYPE").status());
         var types = new SvgDocument(temp.resolve("types.svg"));
         assertTrue(types.nodes.size() > ast.nodes.size());
-        assertTrue(types.edges.stream().anyMatch(e -> SvgDocument.texts(e).contains("HAS_TYPE")));
-        assertFalse(types.edges.stream().anyMatch(e -> SvgDocument.texts(e).contains("CALLS")));
+        assertTrue(types.edges.stream().anyMatch(e -> SvgDocument.hasEdgeLabel(e, "HAS_TYPE")));
+        assertFalse(types.edges.stream().anyMatch(e -> SvgDocument.hasEdgeLabel(e, "CALLS")));
     }
 
     @Test

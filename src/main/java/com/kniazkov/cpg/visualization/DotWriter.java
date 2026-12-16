@@ -93,7 +93,8 @@ public final class DotWriter {
     }
 
     private static void edge(StringBuilder out, int from, int to, String label, String style, DiagnosticStyles.Mark mark) {
-        out.append("  n").append(from).append(" -> n").append(to).append(" [label=\"")
+        // SVG viewers preserve a leading non-breaking space.
+        out.append("  n").append(from).append(" -> n").append(to).append(" [label=\"\u00a0")
             .append(label.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "").replace("\n", "\\n"))
             .append("\", style=").append(style);
         if (mark != null) {

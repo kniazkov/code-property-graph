@@ -54,7 +54,11 @@ final class SvgDocument {
 
     boolean connects(Element from, Element to, String label) {
         String title = title(from) + "->" + title(to);
-        return edges.stream().anyMatch(edge -> title(edge).equals(title) && texts(edge).contains(label));
+        return edges.stream().anyMatch(edge -> title(edge).equals(title) && hasEdgeLabel(edge, label));
+    }
+
+    static boolean hasEdgeLabel(Element edge, String label) {
+        return texts(edge).contains("\u00a0" + label);
     }
 
     static String title(Element group) {
