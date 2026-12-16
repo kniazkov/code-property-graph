@@ -33,6 +33,24 @@ By default the drawing includes every graph vertex and relation. Use a comma-sep
 list such as `--svg-relations CALLS,REFERS_TO` to keep those relations and their
 endpoints alongside the AST. An SVG filter never changes the JSON export.
 
+### Drawing part of a file
+
+`--svg-template outline` keeps each block and folds its statements. Parameters,
+constructor initializers, and other siblings of the body remain visible.
+`subtrees` draws each matching AST branch. Without a selector it starts at the
+translation unit. Repeat `--svg-root-property key=value` to require all listed
+properties. Concrete type names match exactly, and abstract names such as `call`
+include all descendants. A valid selection with no matches draws **∅**.
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/Counter.cpp --svg outline.svg --svg-template outline --svg-relations none
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/Counter.cpp --svg add.svg --svg-template subtrees --svg-root-type function --svg-root-property name=add --svg-max-depth 3
+```
+
+Each matching root starts at depth zero. Overlapping branches share vertices.
+The suffix `… (+K)` counts omitted direct children. Only edges with both endpoints
+visible can appear.
+
 ## Parsing source
 
 ```java

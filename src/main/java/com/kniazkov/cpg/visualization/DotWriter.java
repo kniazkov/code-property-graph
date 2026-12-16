@@ -19,7 +19,11 @@ public final class DotWriter {
     private DotWriter() { }
 
     public static String render(Graph graph, Set<Relation> relations) {
-        var view = new GraphView(graph, relations);
+        return render(graph, ViewOptions.full(relations));
+    }
+
+    public static String render(Graph graph, ViewOptions options) {
+        var view = new GraphView(graph, options);
         var nodes = view.nodes();
         var ids = new IdentityHashMap<Node, Integer>();
         var out = new StringBuilder("digraph CPG {\n  graph [rankdir=TB, bgcolor=\"white\"];\n")
@@ -29,6 +33,10 @@ public final class DotWriter {
             int id = ids.size();
             ids.put(node, id);
             out.append("  n").append(id).append(" [label=<<B>").append(html(node.type().name())).append("</B>");
+            long hidden = view.hiddenChildren(node);
+            if (hidden > 0) {
+                out.append(" … (+").append(hidden).append(")");
+            }
             graph.properties(node).entrySet().stream().sorted(Comparator.comparing(e -> e.getKey().name()))
                 .forEach(e -> out.append("<BR/>").append(html(e.getKey().name() + "=" + e.getValue())));
             out.append(">];\n");
@@ -39,7 +47,7 @@ public final class DotWriter {
                     edge(out, ids.get(node), ids.get(child.node()), child.role(), "solid");
                 }
             }
-            graph.edges(node).stream().filter(e -> relations.contains(e.relation()) && ids.containsKey(e.node()))
+            graph.edges(node).stream().filter(e -> view.relations.contains(e.relation()) && ids.containsKey(e.node()))
                 .sorted(Comparator.comparing((Edge e) -> e.relation()).thenComparing(e -> ids.get(e.node())))
                 .forEach(e -> edge(out, ids.get(node), ids.get(e.node()), e.relation().name(), "dashed"));
         }

@@ -60,7 +60,7 @@ public final class Main {
         }
         if (command.svg() != null) {
             try {
-                Graphviz.writeSvg(DotWriter.render(graph, command.relations()), command.svg());
+                Graphviz.writeSvg(DotWriter.render(graph, command.view()), command.svg());
             } catch (IOException failure) {
                 errors.println("cpg: " + failure.getMessage());
                 exportFailed = true;

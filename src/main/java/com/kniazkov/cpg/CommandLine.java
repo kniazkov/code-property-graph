@@ -8,7 +8,11 @@ package com.kniazkov.cpg;
 
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.Language;
+import com.kniazkov.cpg.tree.AbstractType;
+import com.kniazkov.cpg.tree.TypeFactory;
+import com.kniazkov.cpg.visualization.ViewOptions;
 import java.io.IOException;
+import java.math.BigInteger;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -19,11 +23,13 @@ import java.util.Map;
 import java.util.Set;
 
 /** Validates the whole invocation before reading the input or opening outputs. */
-record CommandLine(Language language, Path input, Path json, Path svg, Set<Relation> relations) {
-    private static final Set<String> OPTIONS = Set.of("--language", "--json", "--svg", "--svg-relations");
+record CommandLine(Language language, Path input, Path json, Path svg, ViewOptions view) {
+    private static final Set<String> OPTIONS = Set.of("--language", "--json", "--svg", "--svg-relations",
+        "--svg-template", "--svg-root-type", "--svg-root-property", "--svg-max-depth");
 
     static CommandLine parse(final String[] args) throws IOException {
         final Map<String, String> values = new LinkedHashMap<>();
+        final List<ViewOptions.Filter> filters = new ArrayList<>();
         final List<String> inputs = new ArrayList<>();
         for (int i = 0; i < args.length; i++) {
             final String arg = args[i];
@@ -36,6 +42,14 @@ record CommandLine(Language language, Path input, Path json, Path svg, Set<Relat
             }
             if (++i == args.length || args[i].startsWith("--") || args[i].isEmpty()) {
                 throw new IllegalArgumentException("Missing value for " + arg);
+            }
+            if (arg.equals("--svg-root-property")) {
+                int equals = args[i].indexOf('=');
+                if (equals < 1) {
+                    throw new IllegalArgumentException("Expected --svg-root-property name=value");
+                }
+                filters.add(new ViewOptions.Filter(args[i].substring(0, equals), args[i].substring(equals + 1)));
+                continue;
             }
             if (values.putIfAbsent(arg, args[i]) != null) {
                 throw new IllegalArgumentException("Repeated option: " + arg);
@@ -53,13 +67,38 @@ record CommandLine(Language language, Path input, Path json, Path svg, Set<Relat
         final Path input = Path.of(inputs.getFirst());
         final Path json = values.containsKey("--json") ? Path.of(values.get("--json")) : null;
         final Path svg = values.containsKey("--svg") ? Path.of(values.get("--svg")) : null;
-        if (values.containsKey("--svg-relations") && svg == null) {
-            throw new IllegalArgumentException("--svg-relations requires --svg");
+        if (svg == null && (!filters.isEmpty() || values.keySet().stream().anyMatch(k -> k.startsWith("--svg-")))) {
+            throw new IllegalArgumentException("SVG options require --svg");
         }
         distinct(input, json);
         distinct(input, svg);
         distinct(json, svg);
-        return new CommandLine(Language.CPP03, input, json, svg, relations(values.get("--svg-relations")));
+        return new CommandLine(Language.CPP03, input, json, svg, view(values, filters));
+    }
+
+    private static ViewOptions view(Map<String, String> values, List<ViewOptions.Filter> filters) {
+        var template = switch (values.getOrDefault("--svg-template", "full")) {
+            case "full" -> ViewOptions.Template.FULL;
+            case "outline" -> ViewOptions.Template.OUTLINE;
+            case "subtrees" -> ViewOptions.Template.SUBTREES;
+            default -> throw new IllegalArgumentException("Unknown --svg-template: " + values.get("--svg-template"));
+        };
+        if (template != ViewOptions.Template.SUBTREES && (!filters.isEmpty()
+                || values.containsKey("--svg-root-type") || values.containsKey("--svg-max-depth"))) {
+            throw new IllegalArgumentException("--svg-root-type, --svg-root-property and --svg-max-depth require --svg-template subtrees");
+        }
+        String type = values.get("--svg-root-type");
+        AbstractType rootType = type == null ? null : TypeFactory.instance().resolve(type)
+            .orElseThrow(() -> new IllegalArgumentException("Unknown --svg-root-type: " + type));
+        int depth = Integer.MAX_VALUE;
+        if (values.containsKey("--svg-max-depth")) {
+            String raw = values.get("--svg-max-depth");
+            if (!raw.matches("[0-9]+")) {
+                throw new IllegalArgumentException("Invalid --svg-max-depth: " + raw);
+            }
+            depth = new BigInteger(raw).min(BigInteger.valueOf(Integer.MAX_VALUE)).intValue();
+        }
+        return new ViewOptions(template, relations(values.get("--svg-relations")), rootType, filters, depth);
     }
 
     private static Set<Relation> relations(final String value) {
