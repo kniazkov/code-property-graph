@@ -240,6 +240,14 @@ declared as a list as an empty list, just like an explicit `[]`. Nonempty
 arrays retain their order. Missing required singleton children are still
 invalid, and explicit arrays are checked by the node's builder.
 
+## Node type lookup
+
+`TypeFactory.instance().resolve("call")` returns the abstract call family.
+Use `node.type().isSubtypeOf(family)` to match its descendants.
+`byName("namedCall")` returns a concrete type with a builder for JSON import.
+Registering a descriptor publishes its ancestors together. A cycle or conflicting
+name rejects the whole registration.
+
 ## Own properties of tree nodes
 
 Each node type declares its own property keys. A `Property<T>` identifies
