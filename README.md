@@ -4,6 +4,21 @@ Code property graph
 [Try the runnable C++03 Counter example](docs/cpp03-counter-quickstart.md)
 to build and query a graph, or reproduce its statement coverage.
 
+## Command line
+
+Build the executable JAR with JDK 21. Run the following from the repository root:
+
+```sh
+mvn -B verify
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/Counter.cpp
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/Counter.cpp --json counter.json
+```
+
+The language is required. With no export options the command only parses the file.
+Diagnostics go to standard error. An error in the source gives exit status 1 after
+exporting the recovered graph. Warnings alone give status 0. Command and I/O
+errors give status 2. Source and JSON are UTF-8.
+
 ## Parsing source
 
 ```java
