@@ -45,7 +45,7 @@ class DiagnosticSvgIT extends CliTestSupport {
     }
 
     private static void marker(Element group, String text, String color) {
-        assertTrue(SvgDocument.elements(group, "text").stream().anyMatch(e ->
+        assertTrue(SvgDocument.runs(group).stream().anyMatch(e ->
             e.getTextContent().strip().equals(text) && e.getAttribute("fill").equals(color)), group.getTextContent());
     }
 
@@ -90,12 +90,12 @@ class DiagnosticSvgIT extends CliTestSupport {
         var file = CORPUS.resolve("t_5_7_1_003.fail.cpp").toString();
         var doc = erroneous(file);
         var dereference = doc.one("dereference");
-        var report = doc.one("diagnostic", "errorCode=type.invalidDereference");
+        var report = doc.one("diagnostic", "errorCode: type.invalidDereference");
         assertTrue(stroke(dereference, RED)); marker(dereference, "!", RED);
         assertTrue(stroke(report, RED)); marker(report, "!", RED);
         assertTrue(doc.connects(dereference, report, "HAS_DIAGNOSTIC"));
-        assertTrue(doc.edges.stream().anyMatch(e -> SvgDocument.texts(e).contains("HAS_DIAGNOSTIC") && stroke(e, RED)));
-        assertFalse(stroke(doc.one("addition"), RED)); assertFalse(stroke(doc.one("value=2"), RED));
+        assertTrue(doc.edges.stream().anyMatch(e -> SvgDocument.hasEdgeLabel(e, "HAS_DIAGNOSTIC") && stroke(e, RED)));
+        assertFalse(stroke(doc.one("addition"), RED)); assertFalse(stroke(doc.one("value: 2"), RED));
         var graph = GraphDeserializer.deserialize(Files.readString(temp.resolve("partial.json"))).orElseThrow();
         var bad = graph.treeNodes().stream().filter(Dereference.class::isInstance).findFirst().orElseThrow();
         assertTrue(graph.edges(bad).stream().anyMatch(e -> e.relation() == Relation.HAS_DIAGNOSTIC
@@ -142,8 +142,8 @@ class DiagnosticSvgIT extends CliTestSupport {
         for (Set<Relation> relations : List.of(EnumSet.allOf(Relation.class), Set.of(Relation.HAS_DIAGNOSTIC))) {
             var doc = draw(graph, ViewOptions.full(relations));
             var sum = doc.one("addition");
-            var first = doc.one("value=1");
-            var second = doc.one("value=2");
+            var first = doc.one("value: 1");
+            var second = doc.one("value: 2");
             assertEquals(4, doc.nodes.size());
             assertTrue(doc.connects(sum, first, "left"));
             assertTrue(doc.connects(sum, second, "right"));
@@ -182,7 +182,7 @@ class DiagnosticSvgIT extends CliTestSupport {
             assertTrue(stroke(doc.one("integer"), RED)); marker(doc.one("integer"), "!", RED);
             for (var d : order) {
                 String color = d == error ? RED : AMBER;
-                var diagnostic = doc.one("errorCode=" + d.code());
+                var diagnostic = doc.one("errorCode: " + d.code());
                 assertTrue(stroke(diagnostic, color));
                 marker(diagnostic, d == error ? "!" : "⚠", color);
                 assertTrue(doc.edges.stream().anyMatch(e -> SvgDocument.title(e).equals(SvgDocument.title(doc.one("integer"))
@@ -214,16 +214,16 @@ class DiagnosticSvgIT extends CliTestSupport {
         assertFalse(warnings.one("block").getTextContent().contains("!"));
         var calls = new ViewOptions(ViewOptions.Template.SUBTREES, Set.of(), CallType.INSTANCE, List.of(), 0);
         var visible = draw(builder.create(), calls);
-        marker(visible.one("name=g"), "⚠", AMBER);
-        marker(visible.one("name=g"), "⚠2", AMBER);
-        assertFalse(visible.one("name=f").getTextContent().contains("⚠"));
+        marker(visible.one("name: g"), "⚠", AMBER);
+        marker(visible.one("name: g"), "⚠2", AMBER);
+        assertFalse(visible.one("name: f").getTextContent().contains("⚠"));
         builder.addEdge(nested, report(Diagnostic.Severity.ERROR, "bad1"), Relation.HAS_DIAGNOSTIC);
         var single = draw(builder.create(), calls);
-        marker(single.one("name=g"), "!1", RED);
-        assertFalse(single.one("name=f").getTextContent().contains("!"));
+        marker(single.one("name: g"), "!1", RED);
+        assertFalse(single.one("name: f").getTextContent().contains("!"));
         var expanded = draw(builder.create(), new ViewOptions(ViewOptions.Template.SUBTREES, Set.of(), CallType.INSTANCE, List.of(), 1));
         marker(expanded.one("dereference"), "!", RED);
-        assertFalse(expanded.one("name=g").getTextContent().contains("!"));
+        assertFalse(expanded.one("name: g").getTextContent().contains("!"));
         builder.addEdge(nested, report(Diagnostic.Severity.ERROR, "bad2"), Relation.HAS_DIAGNOSTIC);
         for (var options : List.of(outline, root)) {
             var doc = draw(builder.create(), options);

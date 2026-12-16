@@ -32,7 +32,8 @@ java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/
 
 By default the drawing includes every graph vertex and relation. Use a comma-separated
 list such as `--svg-relations CALLS,REFERS_TO` to keep those relations and their
-endpoints alongside the AST. An SVG filter never changes the JSON export.
+endpoints alongside the AST. Each line is centered inside its node. Properties
+appear as `name: add`, with the value in blue. An SVG filter never changes the JSON export.
 
 ### Drawing part of a file
 
@@ -45,12 +46,14 @@ include all descendants. A valid selection with no matches draws **∅**.
 
 ```sh
 java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/Counter.cpp --svg outline.svg --svg-template outline --svg-relations none
-java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/Counter.cpp --svg add.svg --svg-template subtrees --svg-root-type function --svg-root-property name=add --svg-max-depth 3
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/Counter.cpp --svg add.svg --svg-template subtrees --svg-root-type function --svg-root-property name=add --svg-max-depth 2 --svg-relations none
 ```
 
 Each matching root starts at depth zero. Overlapping branches share vertices.
-The suffix `… (+K)` counts omitted direct children. Only edges with both endpoints
-visible can appear.
+A folder shape marks a node with hidden direct children. The suffix `… (+K)`
+counts them. Only edges with both endpoints visible can appear.
+
+![Counter::add at depth two with the two children of the if statement folded](docs/images/counter-add-depth-2.svg)
 
 ### Diagnostics on the drawing
 

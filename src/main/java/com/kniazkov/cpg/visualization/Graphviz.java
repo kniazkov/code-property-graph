@@ -41,7 +41,7 @@ public final class Graphviz {
                     throw new IOException("Graphviz dot exited with status " + status);
                 }
                 input.get();
-                Files.write(destination, svg);
+                Files.write(destination, SvgLabels.center(svg));
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
                 throw new IOException("Interrupted while running Graphviz dot", interrupted);

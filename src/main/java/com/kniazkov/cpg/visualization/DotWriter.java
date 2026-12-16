@@ -16,6 +16,8 @@ import java.util.Set;
 
 /** Renders structural and selected analysis edges whose endpoints are both visible. */
 public final class DotWriter {
+    private static final String SERIF = "Times New Roman,Liberation Serif,Times,serif";
+
     private DotWriter() { }
 
     public static String render(Graph graph, Set<Relation> relations) {
@@ -27,9 +29,10 @@ public final class DotWriter {
         var nodes = view.nodes();
         var styles = new DiagnosticStyles(view);
         var ids = new IdentityHashMap<Node, Integer>();
-        var out = new StringBuilder("digraph CPG {\n  graph [rankdir=TB, bgcolor=\"white\"];\n")
-            .append("  node [shape=box, style=rounded, fontname=\"sans-serif\", fontsize=11];\n")
-            .append("  edge [fontname=\"sans-serif\", fontsize=9];\n");
+        var out = new StringBuilder("digraph CPG {\n  graph [class=\"cpg\", rankdir=TB, bgcolor=\"white\"];\n")
+            .append("  node [shape=box, style=rounded, width=0, height=0, margin=\"0.09,0.06\", fontname=\"")
+            .append(SERIF).append("\", fontsize=11, penwidth=0.65];\n")
+            .append("  edge [fontname=\"").append(SERIF).append("\", fontsize=9, penwidth=0.65, arrowsize=0.65];\n");
         for (var node : nodes) {
             int id = ids.size();
             ids.put(node, id);
@@ -49,10 +52,13 @@ public final class DotWriter {
                 }
             }
             graph.properties(node).entrySet().stream().sorted(Comparator.comparing(e -> e.getKey().name()))
-                .forEach(e -> out.append("<BR/>").append(html(e.getKey().name() + "=" + e.getValue())));
+                .forEach(e -> property(out, e.getKey().name(), e.getValue()));
             out.append(">");
+            if (hidden > 0) {
+                out.append(", shape=folder, style=solid");
+            }
             if (mark != null) {
-                out.append(", color=\"").append(mark.color).append("\", penwidth=2.4");
+                out.append(", color=\"").append(mark.color).append('"');
             }
             out.append("];\n");
         }
@@ -70,14 +76,27 @@ public final class DotWriter {
         return out.append("}\n").toString();
     }
 
+    private static void property(StringBuilder out, String name, Object value) {
+        out.append("<BR/>").append(html(name)).append(": ");
+        String text = html(value.toString());
+        if (text.isBlank()) {
+            // Graphviz rejects an empty FONT element.
+            out.append(text);
+        } else {
+            out.append("<FONT COLOR=\"#1d4ed8\">").append(text).append("</FONT>");
+        }
+    }
+
     private static void marker(StringBuilder out, DiagnosticStyles.Mark mark, String count) {
         out.append("<FONT COLOR=\"").append(mark.color).append("\"> ").append(mark.symbol)
             .append(count).append("</FONT>");
     }
 
     private static void edge(StringBuilder out, int from, int to, String label, String style, DiagnosticStyles.Mark mark) {
-        out.append("  n").append(from).append(" -> n").append(to).append(" [label=<")
-            .append(html(label)).append(">, style=").append(style);
+        // SVG viewers preserve a leading non-breaking space.
+        out.append("  n").append(from).append(" -> n").append(to).append(" [label=\"\u00a0")
+            .append(label.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "").replace("\n", "\\n"))
+            .append("\", style=").append(style);
         if (mark != null) {
             out.append(", color=\"").append(mark.color).append("\"");
         }
