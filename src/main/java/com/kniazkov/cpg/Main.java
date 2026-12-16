@@ -10,6 +10,8 @@ import com.kniazkov.cpg.algorithms.GraphSerializer;
 import com.kniazkov.cpg.analysis.DiagnosticCollector;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.parser.Parser;
+import com.kniazkov.cpg.parser.ParserConfiguration;
+import com.kniazkov.cpg.parser.SourceProvider;
 import com.kniazkov.cpg.tree.Diagnostic;
 import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.visualization.DotWriter;
@@ -17,6 +19,8 @@ import com.kniazkov.cpg.visualization.Graphviz;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Optional;
 
 /** Command-line entry point for parsing a single source file. */
 public final class Main {
@@ -27,11 +31,16 @@ public final class Main {
     }
 
     static int run(final String[] args, final PrintStream errors) {
+        return run(args, errors, path -> Optional.of(new StringSource(path, Files.readString(Path.of(path)))));
+    }
+
+    static int run(final String[] args, final PrintStream errors, final SourceProvider sources) {
         try {
             final CommandLine command = CommandLine.parse(args);
             final Graph graph;
-            try (var parser = new Parser(command.language())) {
-                graph = parser.parse(new StringSource(command.input().toString(), Files.readString(command.input())));
+            var configuration = ParserConfiguration.builder(command.language()).sourceProvider(sources).build();
+            try (var parser = new Parser(configuration)) {
+                graph = parser.parsePath(command.input().toString());
             }
             return export(command, graph, errors);
         } catch (IllegalArgumentException | IOException failure) {

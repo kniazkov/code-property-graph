@@ -10,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.kniazkov.cpg.algorithms.GraphDeserializer;
 import com.kniazkov.cpg.graph.Relation;
+import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.MemberCall;
 import java.nio.file.Files;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -41,6 +43,14 @@ class GraphvizIT extends CliTestSupport {
         var file = COUNTER.toString();
         assertEquals(0, launch(empty, "--language", "cpp03", file).status());
         assertEquals(0, launch(empty, "--language", "cpp03", file, "--json", "only.json").status());
+        var jsonOnly = GraphDeserializer.deserialize(Files.readString(temp.resolve("only.json"))).orElseThrow();
+        assertTrue(jsonOnly.treeNodes().stream().filter(n -> n instanceof MemberCall call && call.name().equals("add"))
+            .flatMap(n -> jsonOnly.edges(n).stream()).anyMatch(e -> e.relation() == Relation.CALLS
+                && e.node() instanceof Function f && f.name().equals("add")));
+        var svgOnly = launch(empty, "--language", "cpp03", file, "--svg", "missing.svg");
+        assertNotEquals(0, svgOnly.status());
+        assertTrue(svgOnly.error().contains("dot"));
+        assertFalse(Files.exists(temp.resolve("missing.svg")));
         for (var order : List.of(List.of("--json", "both.json", "--svg", "missing.svg"),
                 List.of("--svg", "missing.svg", "--json", "both.json"))) {
             var args = new java.util.ArrayList<>(List.of("--language", "cpp03", file));
