@@ -9,7 +9,7 @@ to build and query a graph, or reproduce its statement coverage.
 Build the executable JAR with JDK 21. Run the following from the repository root:
 
 ```sh
-mvn -B verify
+mvn -B package
 java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/Counter.cpp
 java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/Counter.cpp --json counter.json
 ```
@@ -22,7 +22,8 @@ errors give status 2. Source and JSON are UTF-8.
 ### SVG export
 
 Install Graphviz and check that `dot -V` works from your shell. The CLI passes DOT
-to that executable in memory. Graphviz is needed only for SVG export and its integration tests.
+to that executable in memory. Run `mvn -B verify` to exercise the packaged JAR
+with Graphviz. Building with `mvn -B package`, parsing, and JSON export require no Graphviz.
 
 ```sh
 java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/Counter.cpp --json counter.json --svg counter.svg
@@ -50,6 +51,21 @@ java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/
 Each matching root starts at depth zero. Overlapping branches share vertices.
 The suffix `… (+K)` counts omitted direct children. Only edges with both endpoints
 visible can appear.
+
+### Diagnostics on the drawing
+
+An error marks its AST occurrence with a red border and **!**. A warning uses
+an amber border and **⚠**. These marks remain visible in AST-only mode. In a
+folded branch, `block … (+1) !2 ⚠3` means one hidden immediate child containing
+two errors and three warnings. The closest visible ancestor counts each hidden
+report once. Errors elsewhere in the input still affect the exit status.
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 specifications/cpp/03/tests/5.7-1/t_5_7_1_003.fail.cpp --json partial.json --svg partial.svg
+```
+
+This example writes both files and exits with status 1. Its diagnostic
+`type.invalidDereference` marks the dereference of the literal in `1 + *2`.
 
 ## Parsing source
 

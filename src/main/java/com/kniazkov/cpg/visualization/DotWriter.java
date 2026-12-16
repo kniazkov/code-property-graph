@@ -25,6 +25,7 @@ public final class DotWriter {
     public static String render(Graph graph, ViewOptions options) {
         var view = new GraphView(graph, options);
         var nodes = view.nodes();
+        var styles = new DiagnosticStyles(view);
         var ids = new IdentityHashMap<Node, Integer>();
         var out = new StringBuilder("digraph CPG {\n  graph [rankdir=TB, bgcolor=\"white\"];\n")
             .append("  node [shape=box, style=rounded, fontname=\"sans-serif\", fontsize=11];\n")
@@ -33,30 +34,54 @@ public final class DotWriter {
             int id = ids.size();
             ids.put(node, id);
             out.append("  n").append(id).append(" [label=<<B>").append(html(node.type().name())).append("</B>");
+            var mark = styles.mark(node);
+            if (mark != null) {
+                marker(out, mark, "");
+            }
             long hidden = view.hiddenChildren(node);
             if (hidden > 0) {
                 out.append(" … (+").append(hidden).append(")");
             }
+            for (var level : DiagnosticStyles.Mark.values()) {
+                int count = styles.count(node, level);
+                if (count > 0) {
+                    marker(out, level, Integer.toString(count));
+                }
+            }
             graph.properties(node).entrySet().stream().sorted(Comparator.comparing(e -> e.getKey().name()))
                 .forEach(e -> out.append("<BR/>").append(html(e.getKey().name() + "=" + e.getValue())));
-            out.append(">];\n");
+            out.append(">");
+            if (mark != null) {
+                out.append(", color=\"").append(mark.color).append("\", penwidth=2.4");
+            }
+            out.append("];\n");
         }
         for (var node : nodes) {
             for (var child : GraphView.children(node)) {
                 if (ids.containsKey(child.node())) {
-                    edge(out, ids.get(node), ids.get(child.node()), child.role(), "solid");
+                    edge(out, ids.get(node), ids.get(child.node()), child.role(), "solid", null);
                 }
             }
             graph.edges(node).stream().filter(e -> view.relations.contains(e.relation()) && ids.containsKey(e.node()))
                 .sorted(Comparator.comparing((Edge e) -> e.relation()).thenComparing(e -> ids.get(e.node())))
-                .forEach(e -> edge(out, ids.get(node), ids.get(e.node()), e.relation().name(), "dashed"));
+                .forEach(e -> edge(out, ids.get(node), ids.get(e.node()), e.relation().name(), "dashed",
+                    e.relation() == Relation.HAS_DIAGNOSTIC ? styles.mark(e.node()) : null));
         }
         return out.append("}\n").toString();
     }
 
-    private static void edge(StringBuilder out, int from, int to, String label, String style) {
+    private static void marker(StringBuilder out, DiagnosticStyles.Mark mark, String count) {
+        out.append("<FONT COLOR=\"").append(mark.color).append("\"> ").append(mark.symbol)
+            .append(count).append("</FONT>");
+    }
+
+    private static void edge(StringBuilder out, int from, int to, String label, String style, DiagnosticStyles.Mark mark) {
         out.append("  n").append(from).append(" -> n").append(to).append(" [label=<")
-            .append(html(label)).append(">, style=").append(style).append("];\n");
+            .append(html(label)).append(">, style=").append(style);
+        if (mark != null) {
+            out.append(", color=\"").append(mark.color).append("\"");
+        }
+        out.append("];\n");
     }
 
     private static String html(String value) {

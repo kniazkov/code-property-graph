@@ -28,12 +28,13 @@ class ParserCliIT extends CliTestSupport {
     @Test
     void argumentAndReadErrorsPrecedeOutput() throws Exception {
         for (var args : List.of(List.of(COUNTER.toString()), List.of("--language", "cpp03", "absent.cpp"),
-                List.of("--language", "unknown", COUNTER.toString()))) {
+                List.of("--language", "", COUNTER.toString()), List.of("--language", "unknown", COUNTER.toString()))) {
             var command = new ArrayList<>(args);
             command.addAll(List.of("--json", "never.json"));
             var result = run(command.toArray(String[]::new));
             assertNotEquals(0, result.status());
             assertFalse(result.error().isBlank());
+            if (!args.contains("absent.cpp")) { assertTrue(result.error().contains("--language")); }
             assertFalse(Files.exists(temp.resolve("never.json")));
         }
     }

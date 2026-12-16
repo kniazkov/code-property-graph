@@ -25,9 +25,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -60,38 +61,68 @@ public final class DiagnosticCollector {
      * Unresolved candidates and detached anchors are not committed syntax.
      */
     public static List<Diagnostic> collect(final Graph graph) {
+        return findings(graph).stream().map(Finding::diagnostic).toList();
+    }
+
+    /** One distinct report and the committed AST occurrences that own it. */
+    public record Finding(Diagnostic diagnostic, List<Node> anchors) {
+        public Finding {
+            Objects.requireNonNull(diagnostic);
+            anchors = List.copyOf(anchors);
+        }
+    }
+
+    /** Collects the same reports as collect(), retaining anchors for graph projections. */
+    public static List<Finding> findings(final Graph graph) {
         Objects.requireNonNull(graph, "graph");
-        final var diagnostics = new ArrayList<Diagnostic>();
-        final Set<Diagnostic> seen = identitySet();
-        final var positioned = new HashSet<ReportKey>();
+        final var findings = new ArrayList<Occurrences>();
+        final Map<Diagnostic, Occurrences> seen = new IdentityHashMap<>();
+        final Map<ReportKey, Occurrences> positioned = new HashMap<>();
         for (final Location location : committedNodes(graph)) {
             final Node node = location.node();
-            final var rangelessAtNode = new HashSet<ReportKey>();
+            final Map<ReportKey, Occurrences> rangelessAtNode = new HashMap<>();
+            final var reports = new ArrayList<Diagnostic>();
             for (final Edge edge : graph.edges(node)) {
-                if (edge.relation() != Relation.HAS_DIAGNOSTIC) {
-                    continue;
-                }
-                final var diagnostic = (Diagnostic) edge.node();
-                final ReportKey key = ReportKey.of(diagnostic, location);
-                // A positioned report identifies a physical occurrence. Without a range,
-                // two different anchors may legitimately report the same code and arguments.
-                final boolean distinct = key.fragment().isPresent()
-                    ? positioned.add(key) : rangelessAtNode.add(key);
-                if (seen.add(diagnostic) && distinct) {
-                    diagnostics.add(diagnostic);
+                if (edge.relation() == Relation.HAS_DIAGNOSTIC) {
+                    reports.add((Diagnostic) edge.node());
                 }
             }
             if (node instanceof SyntaxError error) {
-                final Diagnostic diagnostic = syntaxDiagnostic(error);
-                final ReportKey key = ReportKey.of(diagnostic, location);
-                // A full parse may already have materialized this same syntax error as an edge.
-                if (key.fragment().isPresent() ? positioned.add(key) : rangelessAtNode.add(key)) {
-                    diagnostics.add(diagnostic);
+                reports.add(syntaxDiagnostic(error));
+            }
+            for (final Diagnostic report : reports) {
+                final ReportKey key = ReportKey.of(report, location);
+                // A positioned report identifies a physical occurrence. Without a range,
+                // equal codes at different anchors can represent independent problems.
+                final var index = key.fragment().isPresent() ? positioned : rangelessAtNode;
+                Occurrences occurrence = seen.getOrDefault(report, index.get(key));
+                if (occurrence == null) {
+                    occurrence = new Occurrences(report);
+                    findings.add(occurrence);
                 }
+                seen.put(report, occurrence);
+                index.putIfAbsent(key, occurrence);
+                occurrence.add(node);
             }
         }
-        diagnostics.sort(SOURCE_ORDER);
-        return List.copyOf(diagnostics);
+        return findings.stream().map(Occurrences::freeze)
+            .sorted(Comparator.comparing(Finding::diagnostic, SOURCE_ORDER)).toList();
+    }
+
+    private static final class Occurrences {
+        private final Diagnostic report;
+        private final List<Node> anchors = new ArrayList<>();
+        private final Set<Node> seen = identitySet();
+
+        Occurrences(Diagnostic report) { this.report = report; }
+
+        void add(Node anchor) {
+            if (seen.add(anchor)) {
+                anchors.add(anchor);
+            }
+        }
+
+        Finding freeze() { return new Finding(report, anchors); }
     }
 
     /** Publishes syntax reports for the configured analysis product without mutating the tree. */
