@@ -26,5 +26,8 @@ jobs:
           java-version: "21"
           cache: maven
 
+      - name: Install system Graphviz for SVG tests
+        run: sudo apt-get install -y graphviz
+
       - name: Run unit and packaged CLI tests
         run: mvn -B verify
