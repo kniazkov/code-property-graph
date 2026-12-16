@@ -26,5 +26,5 @@ jobs:
           java-version: "21"
           cache: maven
 
-      - name: Run unit tests
-        run: mvn -B test
+      - name: Run unit and packaged CLI tests
+        run: mvn -B verify
