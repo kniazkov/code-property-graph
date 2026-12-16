@@ -17,7 +17,9 @@ import com.kniazkov.cpg.tree.NamedCall;
 import com.kniazkov.cpg.tree.Property;
 import com.kniazkov.cpg.visualization.DotWriter;
 import com.kniazkov.cpg.visualization.Graphviz;
+import com.kniazkov.cpg.visualization.ViewOptions;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -51,7 +53,9 @@ class GraphvizIT extends CliTestSupport {
         var svg = new SvgDocument(temp.resolve("error.svg"));
         for (var group : Stream.concat(svg.nodes.stream(), svg.edges.stream()).toList()) {
             for (var label : SvgDocument.elements(group, "text")) {
-                assertEquals("serif", label.getAttribute("font-family"));
+                assertTrue(label.getAttribute("font-family").contains("Times New Roman"));
+                assertTrue(label.getAttribute("font-family").contains("serif"));
+                assertEquals("middle", label.getAttribute("text-anchor"));
             }
             var stroke = SvgDocument.elements(group, "path").getFirst();
             assertEquals(0.65, Double.parseDouble(stroke.getAttribute("stroke-width")));
@@ -73,7 +77,7 @@ class GraphvizIT extends CliTestSupport {
         Graphviz.writeSvg(DotWriter.render(graph, Set.of()), output);
 
         var node = new SvgDocument(output).one("namedCall", "name: add", "rank: 7");
-        var text = SvgDocument.elements(node, "text");
+        var text = SvgDocument.runs(node);
         assertEquals(List.of("namedCall", "alias<&>: ", "first<&>", "second: x=y", "empty: ", "name: ", "add", "rank: ", "7"),
             SvgDocument.texts(node));
         var values = Set.of("first<&>", "second: x=y", "add", "7");
@@ -83,6 +87,39 @@ class GraphvizIT extends CliTestSupport {
                 assertEquals("#1d4ed8", fill);
             } else {
                 assertTrue(Set.of("", "black", "#000000").contains(fill), run.getTextContent());
+            }
+        }
+    }
+
+    @Test
+    void coloredRunsFlowTogetherAtTheCenterOfRoundedAndFoldedNodes() throws Exception {
+        var leaf = new NamedCall(null, "add", List.of());
+        var folded = new NamedCall(null, "add", List.of(leaf));
+        var rootOnly = new ViewOptions(ViewOptions.Template.SUBTREES, Set.of(), null, List.of(), 0);
+        for (var root : List.of(leaf, folded)) {
+            var graph = Graph.builder().setRoot(root).create();
+            var output = temp.resolve("label.svg");
+            Graphviz.writeSvg(DotWriter.render(graph, rootOnly), output);
+            var node = new SvgDocument(output).one("namedCall", "name: add");
+            // A single visible node has the same horizontal center as Graphviz's background rectangle.
+            var background = SvgDocument.elements(node.getOwnerDocument().getDocumentElement(), "polygon").getFirst();
+            var xs = Arrays.stream(background.getAttribute("points").strip().split("\\s+"))
+                .mapToDouble(point -> Double.parseDouble(point.substring(0, point.indexOf(',')))).summaryStatistics();
+            double center = (xs.getMin() + xs.getMax()) / 2;
+            for (var line : SvgDocument.elements(node, "text")) {
+                assertEquals("middle", line.getAttribute("text-anchor"));
+                assertEquals(center, Double.parseDouble(line.getAttribute("x")), 0.01);
+                assertEquals("spacingAndGlyphs", line.getAttribute("lengthAdjust"));
+                double width = Double.parseDouble(line.getAttribute("textLength"));
+                assertTrue(width > 0 && width < xs.getMax() - xs.getMin());
+            }
+            var name = SvgDocument.elements(node, "text").stream()
+                .filter(line -> "name: add".equals(line.getTextContent())).findFirst().orElseThrow();
+            assertEquals("preserve", name.getAttribute("xml:space"));
+            assertEquals(2, SvgDocument.elements(name, "tspan").size());
+            for (var span : SvgDocument.elements(node, "tspan")) {
+                assertFalse(span.hasAttribute("x") || span.hasAttribute("dx"));
+                assertFalse(span.hasAttribute("y") || span.hasAttribute("dy"));
             }
         }
     }

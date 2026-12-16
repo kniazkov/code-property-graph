@@ -45,7 +45,7 @@ class DiagnosticSvgIT extends CliTestSupport {
     }
 
     private static void marker(Element group, String text, String color) {
-        assertTrue(SvgDocument.elements(group, "text").stream().anyMatch(e ->
+        assertTrue(SvgDocument.runs(group).stream().anyMatch(e ->
             e.getTextContent().strip().equals(text) && e.getAttribute("fill").equals(color)), group.getTextContent());
     }
 

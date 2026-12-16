@@ -16,6 +16,8 @@ import java.util.Set;
 
 /** Renders structural and selected analysis edges whose endpoints are both visible. */
 public final class DotWriter {
+    private static final String SERIF = "Times New Roman,Liberation Serif,Times,serif";
+
     private DotWriter() { }
 
     public static String render(Graph graph, Set<Relation> relations) {
@@ -27,9 +29,10 @@ public final class DotWriter {
         var nodes = view.nodes();
         var styles = new DiagnosticStyles(view);
         var ids = new IdentityHashMap<Node, Integer>();
-        var out = new StringBuilder("digraph CPG {\n  graph [rankdir=TB, bgcolor=\"white\"];\n")
-            .append("  node [shape=box, style=rounded, fontname=\"serif\", fontsize=11, penwidth=0.65];\n")
-            .append("  edge [fontname=\"serif\", fontsize=9, penwidth=0.65, arrowsize=0.65];\n");
+        var out = new StringBuilder("digraph CPG {\n  graph [class=\"cpg\", rankdir=TB, bgcolor=\"white\"];\n")
+            .append("  node [shape=box, style=rounded, width=0, height=0, margin=\"0.09,0.06\", fontname=\"")
+            .append(SERIF).append("\", fontsize=11, penwidth=0.65];\n")
+            .append("  edge [fontname=\"").append(SERIF).append("\", fontsize=9, penwidth=0.65, arrowsize=0.65];\n");
         for (var node : nodes) {
             int id = ids.size();
             ids.put(node, id);
@@ -90,8 +93,9 @@ public final class DotWriter {
     }
 
     private static void edge(StringBuilder out, int from, int to, String label, String style, DiagnosticStyles.Mark mark) {
-        out.append("  n").append(from).append(" -> n").append(to).append(" [label=<")
-            .append(html(label)).append(">, style=").append(style);
+        out.append("  n").append(from).append(" -> n").append(to).append(" [label=\"")
+            .append(label.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "").replace("\n", "\\n"))
+            .append("\", style=").append(style);
         if (mark != null) {
             out.append(", color=\"").append(mark.color).append("\"");
         }
