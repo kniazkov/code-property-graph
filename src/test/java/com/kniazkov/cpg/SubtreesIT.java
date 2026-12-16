@@ -37,29 +37,29 @@ class SubtreesIT extends CliTestSupport {
         var constructor = doc.one("constructor");
         var initializer = doc.one("memberInitializer");
         assertTrue(doc.connects(constructor, initializer, "initializer"));
-        assertTrue(doc.connects(initializer, doc.one("identifier", "name=value"), "identifier"));
-        assertTrue(doc.connects(initializer, doc.one("integer", "value=0"), "argument"));
+        assertTrue(doc.connects(initializer, doc.one("identifier", "name: value"), "identifier"));
+        assertTrue(doc.connects(initializer, doc.one("integer", "value: 0"), "argument"));
         assertEquals(4, doc.matching("block").size());
         var empty = doc.matching("block").stream().filter(n -> SvgDocument.texts(n).size() == 1).findFirst().orElseThrow();
         assertTrue(doc.connects(constructor, empty, "body"));
-        assertTrue(doc.connects(doc.one("function", "name=main"), doc.one("block", " … (+3)"), "body"));
+        assertTrue(doc.connects(doc.one("function", "name: main"), doc.one("block", " … (+3)"), "body"));
         for (String name : List.of("add", "get")) {
-            assertTrue(doc.matching("block", " … (+1)").stream().anyMatch(b -> doc.connects(doc.one("name=" + name), b, "body")));
+            assertTrue(doc.matching("block", " … (+1)").stream().anyMatch(b -> doc.connects(doc.one("name: " + name), b, "body")));
         }
         assertTrue(doc.matching("if").isEmpty());
         assertTrue(GraphDeserializer.deserialize(Files.readString(temp.resolve("full.json"))).orElseThrow()
             .treeNodes().stream().anyMatch(n -> n.type().name().equals("if")));
         var declarations = view(source("void declared(); void empty() {}"), "outline", "--svg-relations", "none");
-        assertFalse(declarations.connects(declarations.one("name=declared"), declarations.one("block"), "body"));
-        assertTrue(declarations.connects(declarations.one("name=empty"), declarations.one("block"), "body"));
+        assertFalse(declarations.connects(declarations.one("name: declared"), declarations.one("block"), "body"));
+        assertTrue(declarations.connects(declarations.one("name: empty"), declarations.one("block"), "body"));
     }
 
     @Test
     void subtreeBoundariesApplyToBothEndsOfEveryRelation() throws Exception {
         var main = view(COUNTER.toString(), "subtrees", "--svg-root-type", "function", "--svg-root-property", "name=main",
             "--svg-relations", "CALLS", "--json", "counter.json");
-        main.one("memberCall", "name=add");
-        assertTrue(main.matching("function", "name=add").isEmpty());
+        main.one("memberCall", "name: add");
+        assertTrue(main.matching("function", "name: add").isEmpty());
         assertFalse(main.edges.stream().anyMatch(e -> SvgDocument.texts(e).contains("CALLS")));
         var json = GraphDeserializer.deserialize(Files.readString(temp.resolve("counter.json"))).orElseThrow();
         assertTrue(json.nodes().stream().flatMap(n -> json.edges(n).stream()).anyMatch(e -> e.relation() == Relation.CALLS));
@@ -67,7 +67,7 @@ class SubtreesIT extends CliTestSupport {
             "--svg-relations", "none");
         add.one("if");
         add.one("additionAssignment");
-        add.one("parameter", "name=n");
+        add.one("parameter", "name: n");
         assertEquals(1, add.matching("function").size());
     }
 
@@ -82,7 +82,7 @@ class SubtreesIT extends CliTestSupport {
             if (depth.equals("2")) { doc.one("function"); doc.one("block"); }
         }
         var whole = view(input, "subtrees", "--svg-relations", "none");
-        whole.one("return"); whole.one("value=7");
+        whole.one("return"); whole.one("value: 7");
         var absent = view(input, "subtrees", "--svg-root-type", "function", "--svg-root-property", "name=absent",
             "--svg-max-depth", "0", "--json", "original.json");
         absent.one("∅");
@@ -104,10 +104,10 @@ class SubtreesIT extends CliTestSupport {
         var zero = view(input, "subtrees", "--svg-root-type", "call", "--svg-max-depth", "0", "--svg-relations", "none");
         assertEquals(2, zero.nodes.size());
         assertEquals(1, zero.edges.size());
-        assertTrue(zero.connects(zero.one("name=f", " … (+3)"), zero.one("name=g"), "argument"));
+        assertTrue(zero.connects(zero.one("name: f", " … (+3)"), zero.one("name: g"), "argument"));
         var one = view(input, "subtrees", "--svg-root-type", "call", "--svg-max-depth", "1", "--svg-relations", "none");
         one.one("addition", " … (+2)");
-        assertFalse(SvgDocument.texts(one.one("name=f")).stream().anyMatch(t -> t.contains("…")));
+        assertFalse(SvgDocument.texts(one.one("name: f")).stream().anyMatch(t -> t.contains("…")));
         input = source("void run() { f(1 + g(x + y)); }");
         var expected = List.of(2, 4, 7);
         for (int i = 0; i <= 2; i++) {
@@ -130,7 +130,7 @@ class SubtreesIT extends CliTestSupport {
         var overloads = source("void add(int n) {} int add() { return 0; } void reset() {}");
         var match = view(overloads, "subtrees", "--svg-root-type", "function", "--svg-root-property", "name=add",
             "--svg-root-property", "returnType=void", "--svg-max-depth", "0");
-        assertEquals(1, match.nodes.size()); match.one("returnType=void", "name=add");
+        assertEquals(1, match.nodes.size()); match.one("returnType: void", "name: add");
         var two = source("class A { void add() {} }; class B { void add() {} };");
         assertEquals(2, view(two, "subtrees", "--svg-root-type", "function", "--svg-root-property", "name=add",
             "--svg-max-depth", "0").nodes.size());

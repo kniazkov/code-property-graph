@@ -50,7 +50,7 @@ class GraphViewTest {
             int firstEdge = dot.indexOf(prefix + ids.indexOf(first) + " [label=<customRole>");
             int secondEdge = dot.indexOf(prefix + ids.indexOf(second) + " [label=<customRole>");
             assertTrue(firstEdge >= 0 && secondEdge > firstEdge, dot);
-            assertTrue(dot.contains("tag=A&lt;&amp;&gt;"));
+            assertTrue(dot.contains("tag: <FONT COLOR=\"#1d4ed8\">A&lt;&amp;&gt;</FONT>"));
         }
     }
 
@@ -62,7 +62,7 @@ class GraphViewTest {
         var rootsOnly = new ViewOptions(ViewOptions.Template.SUBTREES, Set.of(), CallType.INSTANCE, List.of(), 0);
         var folders = DotWriter.render(graph, rootsOnly).lines().filter(line -> line.contains("shape=folder")).toList();
         assertEquals(1, folders.size());
-        assertTrue(folders.getFirst().contains("name=outer"));
+        assertTrue(folders.getFirst().contains(">outer</FONT>"));
         assertTrue(folders.getFirst().contains("… (+1)"));
 
         var expanded = new ViewOptions(ViewOptions.Template.SUBTREES, Set.of(), CallType.INSTANCE, List.of(), 1);

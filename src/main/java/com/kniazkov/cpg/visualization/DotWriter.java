@@ -49,7 +49,7 @@ public final class DotWriter {
                 }
             }
             graph.properties(node).entrySet().stream().sorted(Comparator.comparing(e -> e.getKey().name()))
-                .forEach(e -> out.append("<BR/>").append(html(e.getKey().name() + "=" + e.getValue())));
+                .forEach(e -> property(out, e.getKey().name(), e.getValue()));
             out.append(">");
             if (hidden > 0) {
                 out.append(", shape=folder, style=solid");
@@ -71,6 +71,17 @@ public final class DotWriter {
                     e.relation() == Relation.HAS_DIAGNOSTIC ? styles.mark(e.node()) : null));
         }
         return out.append("}\n").toString();
+    }
+
+    private static void property(StringBuilder out, String name, Object value) {
+        out.append("<BR/>").append(html(name)).append(": ");
+        String text = html(value.toString());
+        if (text.isBlank()) {
+            // Graphviz rejects an empty FONT element.
+            out.append(text);
+        } else {
+            out.append("<FONT COLOR=\"#1d4ed8\">").append(text).append("</FONT>");
+        }
     }
 
     private static void marker(StringBuilder out, DiagnosticStyles.Mark mark, String count) {

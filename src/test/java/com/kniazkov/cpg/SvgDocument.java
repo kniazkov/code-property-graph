@@ -10,7 +10,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.IntStream;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.w3c.dom.Element;
@@ -34,7 +37,20 @@ final class SvgDocument {
     }
 
     List<Element> matching(String... labels) {
-        return nodes.stream().filter(n -> texts(n).containsAll(Arrays.asList(labels))).toList();
+        return nodes.stream().filter(n -> labelsOn(n).containsAll(Arrays.asList(labels))).toList();
+    }
+
+    /** Graphviz puts separately styled runs on the same baseline for a property row. */
+    private static Set<String> labelsOn(Element group) {
+        var labels = new HashSet<String>();
+        var lines = new HashMap<String, String>();
+        for (var run : elements(group, "text")) {
+            String text = run.getTextContent();
+            labels.add(text);
+            lines.merge(run.getAttribute("y"), text, String::concat);
+        }
+        labels.addAll(lines.values());
+        return labels;
     }
 
     Element one(String... labels) {

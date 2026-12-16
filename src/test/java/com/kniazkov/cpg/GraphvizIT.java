@@ -9,11 +9,17 @@ package com.kniazkov.cpg;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.kniazkov.cpg.algorithms.GraphDeserializer;
+import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.MemberCall;
+import com.kniazkov.cpg.tree.NamedCall;
+import com.kniazkov.cpg.tree.Property;
+import com.kniazkov.cpg.visualization.DotWriter;
+import com.kniazkov.cpg.visualization.Graphviz;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
@@ -26,7 +32,7 @@ class GraphvizIT extends CliTestSupport {
         var graph = GraphDeserializer.deserialize(Files.readString(temp.resolve("full.json"))).orElseThrow();
         var full = new SvgDocument(temp.resolve("full.svg"));
         assertEquals(graph.nodes().size(), full.nodes.size());
-        assertTrue(full.connects(full.one("namedCall", "name=f"), full.one("function", "name=f"), "CALLS"));
+        assertTrue(full.connects(full.one("namedCall", "name: f"), full.one("function", "name: f"), "CALLS"));
         assertEquals(0, run("--language", "cpp03", "input.cpp", "--svg", "ast.svg", "--svg-relations", "none").status());
         var ast = new SvgDocument(temp.resolve("ast.svg"));
         assertEquals(graph.treeNodes().size(), ast.nodes.size());
@@ -53,6 +59,31 @@ class GraphvizIT extends CliTestSupport {
         for (var edge : svg.edges) {
             var arrowhead = SvgDocument.elements(edge, "polygon").getFirst();
             assertEquals(0.65, Double.parseDouble(arrowhead.getAttribute("stroke-width")));
+        }
+    }
+
+    @Test
+    void onlyPropertyValuesAreBlue() throws Exception {
+        var call = new NamedCall(null, "add", List.of());
+        var graph = Graph.builder().setRoot(call)
+            .addProperty(call, new Property<>("alias<&>", String.class), "first<&>\nsecond: x=y")
+            .addProperty(call, new Property<>("empty", String.class), "")
+            .addProperty(call, new Property<>("rank", Integer.class), 7).create();
+        var output = temp.resolve("properties.svg");
+        Graphviz.writeSvg(DotWriter.render(graph, Set.of()), output);
+
+        var node = new SvgDocument(output).one("namedCall", "name: add", "rank: 7");
+        var text = SvgDocument.elements(node, "text");
+        assertEquals(List.of("namedCall", "alias<&>: ", "first<&>", "second: x=y", "empty: ", "name: ", "add", "rank: ", "7"),
+            SvgDocument.texts(node));
+        var values = Set.of("first<&>", "second: x=y", "add", "7");
+        for (var run : text) {
+            String fill = run.getAttribute("fill");
+            if (values.contains(run.getTextContent())) {
+                assertEquals("#1d4ed8", fill);
+            } else {
+                assertTrue(Set.of("", "black", "#000000").contains(fill), run.getTextContent());
+            }
         }
     }
 
