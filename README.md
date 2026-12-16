@@ -19,6 +19,20 @@ Diagnostics go to standard error. An error in the source gives exit status 1 aft
 exporting the recovered graph. Warnings alone give status 0. Command and I/O
 errors give status 2. Source and JSON are UTF-8.
 
+### SVG export
+
+Install Graphviz and check that `dot -V` works from your shell. The CLI passes DOT
+to that executable in memory. Graphviz is needed only for SVG export and its integration tests.
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/Counter.cpp --json counter.json --svg counter.svg
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/Counter.cpp --svg ast.svg --svg-relations none
+```
+
+By default the drawing includes every graph vertex and relation. Use a comma-separated
+list such as `--svg-relations CALLS,REFERS_TO` to keep those relations and their
+endpoints alongside the AST. An SVG filter never changes the JSON export.
+
 ## Parsing source
 
 ```java

@@ -12,6 +12,8 @@ import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.parser.Parser;
 import com.kniazkov.cpg.tree.Diagnostic;
 import com.kniazkov.cpg.tree.StringSource;
+import com.kniazkov.cpg.visualization.DotWriter;
+import com.kniazkov.cpg.visualization.Graphviz;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
@@ -38,7 +40,7 @@ public final class Main {
         }
     }
 
-    static int export(final CommandLine command, final Graph graph, final PrintStream errors) throws IOException {
+    static int export(final CommandLine command, final Graph graph, final PrintStream errors) {
         boolean failed = false;
         for (final Diagnostic report : DiagnosticCollector.collect(graph)) {
             final String location = report.fragment().map(range -> range.source().name() + ":"
@@ -47,8 +49,25 @@ public final class Main {
                 + (report.parameters().isEmpty() ? "" : " " + String.join(", ", report.parameters())));
             failed |= report.severity() == Diagnostic.Severity.ERROR;
         }
+        boolean exportFailed = false;
         if (command.json() != null) {
-            Files.writeString(command.json(), GraphSerializer.serialize(graph));
+            try {
+                Files.writeString(command.json(), GraphSerializer.serialize(graph));
+            } catch (IOException failure) {
+                errors.println("cpg: " + failure.getMessage());
+                exportFailed = true;
+            }
+        }
+        if (command.svg() != null) {
+            try {
+                Graphviz.writeSvg(DotWriter.render(graph, command.relations()), command.svg());
+            } catch (IOException failure) {
+                errors.println("cpg: " + failure.getMessage());
+                exportFailed = true;
+            }
+        }
+        if (exportFailed) {
+            return 2;
         }
         return failed ? 1 : 0;
     }
