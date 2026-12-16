@@ -9,10 +9,13 @@ package com.kniazkov.cpg.tree;
 import com.kniazkov.cpg.tree.cpp.AccessLabel;
 import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
 import com.kniazkov.cpg.tree.cpp.CppClass;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
+import java.util.Set;
 
 /**
  * A thread-safe singleton registry of node types keyed by their full names.
@@ -25,7 +28,7 @@ public final class TypeFactory {
 
     private static final TypeFactory INSTANCE = new TypeFactory();
 
-    private final ConcurrentMap<String, Type> types = new ConcurrentHashMap<>();
+    private final Map<String, AbstractType> types = new HashMap<>();
 
     private TypeFactory() {
         register(Addition.TYPE);
@@ -98,22 +101,44 @@ public final class TypeFactory {
      * @throws IllegalStateException if another instance already owns the name
      */
     public void register(final Type type) {
-        Objects.requireNonNull(type, "type");
-        final String name = Objects.requireNonNull(type.name(), "type name");
-        final Type existing = types.putIfAbsent(name, type);
-        if (existing != null && existing != type) {
-            throw new IllegalStateException("Type name already registered: " + name);
-        }
+        register((AbstractType) type);
     }
 
-    /**
-     * Looks up a type by its name.
-     *
-     * @param name the exact full type name
-     * @return the type, or an empty {@link Optional} if no type has this name
-     */
+    /** Registers the whole hierarchy atomically, sharing already registered ancestors. */
+    public synchronized void register(final AbstractType type) {
+        final Map<String, AbstractType> additions = new HashMap<>();
+        collect(type, additions, Collections.newSetFromMap(new IdentityHashMap<>()));
+        types.putAll(additions);
+    }
+
+    private void collect(final AbstractType type, final Map<String, AbstractType> additions,
+                         final Set<AbstractType> visiting) {
+        final String name = Objects.requireNonNull(type.name(), "type name");
+        if (visiting.contains(type)) {
+            throw new IllegalStateException("Type hierarchy cycle at " + name);
+        }
+        final AbstractType existing = types.getOrDefault(name, additions.get(name));
+        if (existing != null) {
+            if (existing != type) {
+                throw new IllegalStateException("Type name already registered: " + name);
+            }
+            return;
+        }
+        additions.put(name, type);
+        visiting.add(type);
+        for (final AbstractType parent : type.parents()) {
+            collect(parent, additions, visiting);
+        }
+        visiting.remove(type);
+    }
+
+    /** Looks up either a concrete type or an abstract family by its exact full name. */
+    public synchronized Optional<AbstractType> resolve(final String name) {
+        return Optional.ofNullable(types.get(Objects.requireNonNull(name, "name")));
+    }
+
+    /** Looks up a concrete type that can build a node, including during JSON import. */
     public Optional<Type> byName(final String name) {
-        Objects.requireNonNull(name, "name");
-        return Optional.ofNullable(types.get(name));
+        return resolve(name).filter(Type.class::isInstance).map(Type.class::cast);
     }
 }
