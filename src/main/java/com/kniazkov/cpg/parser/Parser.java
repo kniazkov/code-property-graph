@@ -10,6 +10,8 @@ import com.kniazkov.cpg.analysis.AnalysisPipeline;
 import com.kniazkov.cpg.analysis.CppAlternativeResolver;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.parser.cpp.CppParser;
+import com.kniazkov.cpg.parser.cpp.CppPreprocessor;
+import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Project;
 import com.kniazkov.cpg.tree.StringSource;
@@ -111,28 +113,53 @@ public final class Parser implements AutoCloseable {
     }
 
     private Graph parse(final ParseContext context, final StringSource source) {
-        return analyze(context, awaitSyntax(context.workers().submit(() -> syntax(context, source))));
+        final SyntaxUnit unit = awaitSyntax(context.workers().submit(() -> syntax(context, source)));
+        return attachPreprocessing(analyze(context, unit.tree()), List.of(unit));
     }
 
     private <T> Graph project(final ParseContext context, final List<T> inputs, final SourceLoader<T> loader) {
-        final var pending = new ArrayList<Future<TranslationUnit>>(inputs.size());
+        final var pending = new ArrayList<Future<SyntaxUnit>>(inputs.size());
         for (final T input : inputs) {
             pending.add(context.workers().submit(() -> syntax(context, loader.load(context, input))));
         }
         // Submit every unit before waiting. Collect futures in input order, not completion order.
         // The caller coordinates the project, leaving even a single worker free to parse.
-        final var units = new ArrayList<TranslationUnit>(pending.size());
-        for (final Future<TranslationUnit> future : pending) {
+        final var units = new ArrayList<SyntaxUnit>(pending.size());
+        for (final Future<SyntaxUnit> future : pending) {
             units.add(awaitSyntax(future));
         }
-        return analyze(context, new Project(null, units));
+        return attachPreprocessing(analyze(context, new Project(null, units.stream().map(SyntaxUnit::tree).toList())), units);
     }
 
-    private static TranslationUnit syntax(final ParseContext context, final StringSource source) {
-        // Each parse opens its own cursor over the run's shared immutable lexer snapshot.
+    private record SyntaxUnit(TranslationUnit tree, CppPreprocessor.Result preprocessing) {
+    }
+
+    private static SyntaxUnit syntax(final ParseContext context, final StringSource source) {
         return switch (context.configuration().language()) {
-            case CPP03 -> CppParser.parseRecovering(context.tokens(source));
+            case CPP03 -> {
+                final var preprocessing = CppPreprocessor.scan(source);
+                final var input = preprocessing.occurrences().isEmpty()
+                    ? context.tokens(source) : preprocessing.lexRemaining(source);
+                yield new SyntaxUnit(CppParser.parseRecovering(input), preprocessing);
+            }
         };
+    }
+
+    private static Graph attachPreprocessing(final Graph graph, final List<SyntaxUnit> units) {
+        if (units.stream().allMatch(unit -> unit.preprocessing().occurrences().isEmpty())) {
+            return graph;
+        }
+        // Analysis may replace syntax nodes; attach to the final translation unit, not a speculative root.
+        final List<? extends Node> roots = graph.root() instanceof Project project
+            ? project.translationUnits() : List.of(graph.root());
+        final var builder = graph.edit();
+        for (int index = 0; index < units.size(); index++) {
+            final Node anchor = roots.get(index);
+            final var preprocessing = units.get(index).preprocessing();
+            preprocessing.occurrences().forEach(item -> builder.addEdge(anchor, item, Relation.HAS_DIRECTIVE));
+            preprocessing.diagnostics().forEach(item -> builder.addEdge(anchor, item, Relation.HAS_DIAGNOSTIC));
+        }
+        return builder.create();
     }
 
     private Graph analyze(final ParseContext context, final Node root) {
@@ -153,7 +180,7 @@ public final class Parser implements AutoCloseable {
         }
     }
 
-    private static TranslationUnit awaitSyntax(final Future<TranslationUnit> future) {
+    private static SyntaxUnit awaitSyntax(final Future<SyntaxUnit> future) {
         try {
             return future.get();
         } catch (final ExecutionException exception) {

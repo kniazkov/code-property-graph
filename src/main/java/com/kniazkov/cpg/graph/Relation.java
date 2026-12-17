@@ -35,6 +35,8 @@ public enum Relation {
      * A problematic node refers to a separate diagnostic, not a syntax child.
      */
     HAS_DIAGNOSTIC,
+    /** Translation unit to an occurrence of a preprocessing directive. */
+    HAS_DIRECTIVE,
 
     /** A construction opens this lexical scope. */
     HAS_SCOPE,

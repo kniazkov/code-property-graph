@@ -1,0 +1,136 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.tree.cpp;
+
+import com.kniazkov.cpg.tree.AbstractType;
+import com.kniazkov.cpg.tree.Builder;
+import com.kniazkov.cpg.tree.ChildDescriptor;
+import com.kniazkov.cpg.tree.Fragment;
+import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.NodeType;
+import com.kniazkov.cpg.tree.Properties;
+import com.kniazkov.cpg.tree.Property;
+import com.kniazkov.cpg.tree.Type;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+/** An occurrence of a C++ preprocessing directive, independent of syntax. */
+public record DirectiveOccurrence(Fragment range, String name, Outcome outcome) implements Node {
+    public static final Property<String> OUTCOME = new Property<>("directiveOutcome", String.class);
+    public static final Type TYPE = new DirectiveType();
+
+    /** Stable outcomes for the directive reader. */
+    public enum Outcome {
+        NO_EFFECT("noEffect"),
+        UNSUPPORTED_DIRECTIVE("unsupportedDirective"),
+        DEFERRED("deferred"),
+        INVALID_WHITESPACE("invalidWhitespace");
+
+        private final String wire;
+
+        Outcome(final String wire) {
+            this.wire = wire;
+        }
+    }
+
+    public DirectiveOccurrence {
+        Objects.requireNonNull(range);
+        Objects.requireNonNull(name);
+        Objects.requireNonNull(outcome);
+    }
+
+    @Override
+    public Type type() {
+        return TYPE;
+    }
+
+    @Override
+    public Optional<Fragment> fragment() {
+        return Optional.of(range);
+    }
+
+    @Override
+    public Map<Property<?>, Object> properties() {
+        return Map.of(Properties.NAME, name, OUTCOME, outcome.wire);
+    }
+
+    @Override
+    public List<Node> children(final String tag) {
+        return List.of();
+    }
+
+    private static final class DirectiveType implements Type {
+        @Override
+        public String name() {
+            return "directiveOccurrence";
+        }
+
+        @Override
+        public Set<ChildDescriptor> children() {
+            return Set.of();
+        }
+
+        @Override
+        public Set<Property<?>> properties() {
+            return Set.of(Properties.NAME, OUTCOME);
+        }
+
+        @Override
+        public Set<AbstractType> parents() {
+            return Set.of(NodeType.INSTANCE);
+        }
+
+        @Override
+        public Builder builder() {
+            return new Builder() {
+                private Fragment range;
+                private String name;
+                private Outcome outcome;
+
+                @Override
+                public void setFragment(final Fragment fragment) {
+                    range = Objects.requireNonNull(fragment);
+                }
+
+                @Override
+                public <T> boolean setProperty(final Property<T> property, final T value) {
+                    if (Properties.NAME.equals(property) && value instanceof String text) {
+                        name = text;
+                        return true;
+                    }
+                    if (OUTCOME.equals(property) && value instanceof String text) {
+                        for (final Outcome item : Outcome.values()) {
+                            if (item.wire.equals(text)) {
+                                outcome = item;
+                                return true;
+                            }
+                        }
+                    }
+                    return false;
+                }
+
+                @Override
+                public boolean setChildren(final String tag, final List<Node> children) {
+                    return false;
+                }
+
+                @Override
+                public boolean valid() {
+                    return range != null && name != null && outcome != null;
+                }
+
+                @Override
+                public Node create() {
+                    return new DirectiveOccurrence(range, name, outcome);
+                }
+            };
+        }
+    }
+}

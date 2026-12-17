@@ -89,6 +89,19 @@ final class SplicedSource implements BaseLexer.Input {
     record LogicalLine(String text, Fragment physical, List<Fragment> units) {
     }
 
+    int physicalUnit() {
+        return cursor.peek();
+    }
+
+    int physicalOffset() {
+        return cursor.position().offset();
+    }
+
+    void skipPhysicalTo(final int end) {
+        // Directive ranges end before the retained newline; never translate text inside one again.
+        consume(end - physicalOffset());
+    }
+
     SourceCursor<Void>.Trial trial() {
         return cursor.trial();
     }
