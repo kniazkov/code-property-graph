@@ -22,8 +22,9 @@ import java.util.Optional;
 import java.util.Set;
 
 /** An occurrence of a C++ preprocessing directive, independent of syntax. */
-public record DirectiveOccurrence(Fragment range, String name, Outcome outcome) implements Node {
+public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, String pragmaName) implements Node {
     public static final Property<String> OUTCOME = new Property<>("directiveOutcome", String.class);
+    public static final Property<String> PRAGMA_NAME = new Property<>("pragmaName", String.class);
     public static final Type TYPE = new DirectiveType();
 
     /** Stable outcomes for the directive reader. */
@@ -31,6 +32,9 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome) 
         NO_EFFECT("noEffect"),
         UNSUPPORTED_DIRECTIVE("unsupportedDirective"),
         DEFERRED("deferred"),
+        REPORTED_ERROR("reportedError"),
+        REPORTED_WARNING("reportedWarning"),
+        IGNORED_PRAGMA("ignoredPragma"),
         INVALID_WHITESPACE("invalidWhitespace");
 
         private final String wire;
@@ -46,6 +50,10 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome) 
         Objects.requireNonNull(outcome);
     }
 
+    public DirectiveOccurrence(final Fragment range, final String name, final Outcome outcome) {
+        this(range, name, outcome, null);
+    }
+
     @Override
     public Type type() {
         return TYPE;
@@ -58,7 +66,8 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome) 
 
     @Override
     public Map<Property<?>, Object> properties() {
-        return Map.of(Properties.NAME, name, OUTCOME, outcome.wire);
+        return pragmaName == null ? Map.of(Properties.NAME, name, OUTCOME, outcome.wire)
+            : Map.of(Properties.NAME, name, OUTCOME, outcome.wire, PRAGMA_NAME, pragmaName);
     }
 
     @Override
@@ -79,7 +88,7 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome) 
 
         @Override
         public Set<Property<?>> properties() {
-            return Set.of(Properties.NAME, OUTCOME);
+            return Set.of(Properties.NAME, OUTCOME, PRAGMA_NAME);
         }
 
         @Override
@@ -93,6 +102,7 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome) 
                 private Fragment range;
                 private String name;
                 private Outcome outcome;
+                private String pragmaName;
 
                 @Override
                 public void setFragment(final Fragment fragment) {
@@ -103,6 +113,10 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome) 
                 public <T> boolean setProperty(final Property<T> property, final T value) {
                     if (Properties.NAME.equals(property) && value instanceof String text) {
                         name = text;
+                        return true;
+                    }
+                    if (PRAGMA_NAME.equals(property) && value instanceof String text) {
+                        pragmaName = text;
                         return true;
                     }
                     if (OUTCOME.equals(property) && value instanceof String text) {
@@ -128,7 +142,7 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome) 
 
                 @Override
                 public Node create() {
-                    return new DirectiveOccurrence(range, name, outcome);
+                    return new DirectiveOccurrence(range, name, outcome, pragmaName);
                 }
             };
         }
