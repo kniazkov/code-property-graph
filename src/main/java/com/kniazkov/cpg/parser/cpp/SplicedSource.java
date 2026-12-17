@@ -10,6 +10,9 @@ import com.kniazkov.cpg.parser.BaseLexer;
 import com.kniazkov.cpg.parser.SourceCursor;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.StringSource;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 
 /** Presents logical C++ characters while keeping the cursor in physical source coordinates. */
 final class SplicedSource implements BaseLexer.Input {
@@ -28,11 +31,11 @@ final class SplicedSource implements BaseLexer.Input {
             while ((length = spliceLength(offset)) != 0) {
                 offset += length;
             }
-            final int unit = cursor.peek(offset);
+            final int unit = translated(offset);
             if (index == distance || unit == SourceCursor.EOF) {
                 return unit;
             }
-            offset++;
+            offset += physicalWidth(offset);
         }
         throw new AssertionError("Negative logical lookahead");
     }
@@ -40,7 +43,9 @@ final class SplicedSource implements BaseLexer.Input {
     @Override
     public int advance() {
         skipSplices();
-        return cursor.advance();
+        final int unit = translated(0);
+        consume(physicalWidth(0));
+        return unit;
     }
 
     @Override
@@ -55,24 +60,86 @@ final class SplicedSource implements BaseLexer.Input {
         return cursor.fragmentFrom(start);
     }
 
+    /** Reads one logical line; its physical fragment includes the ending, if present. */
+    Optional<LogicalLine> nextLine() {
+        final var start = cursor.mark();
+        final var text = new StringBuilder();
+        final var units = new ArrayList<Fragment>();
+        while (true) {
+            final var unitStart = mark();
+            final int unit = advance();
+            if (unit == SourceCursor.EOF) {
+                final Fragment physical = fragmentFrom(start);
+                return physical.begin().equals(physical.end()) ? Optional.empty()
+                    : Optional.of(new LogicalLine(text.toString(), physical, List.copyOf(units)));
+            }
+            if (unit == '\r' || unit == '\n') {
+                // Only a physically adjacent LF is part of this CRLF terminator.
+                if (unit == '\r' && cursor.peek() == '\n') {
+                    cursor.advance();
+                }
+                return Optional.of(new LogicalLine(text.toString(), fragmentFrom(start), List.copyOf(units)));
+            }
+            text.append((char) unit);
+            units.add(fragmentFrom(unitStart));
+        }
+    }
+
+    /** Per-code-unit fragments omit removed splices; the enclosing range retains original spelling. */
+    record LogicalLine(String text, Fragment physical, List<Fragment> units) {
+    }
+
     void skipSplices() {
         int length;
         while ((length = spliceLength(0)) != 0) {
-            for (int index = 0; index < length; index++) {
-                cursor.advance();
-            }
+            consume(length);
+        }
+    }
+
+    private void consume(final int length) {
+        for (int index = 0; index < length; index++) {
+            cursor.advance();
         }
     }
 
     private int spliceLength(final int offset) {
-        if (cursor.peek(offset) != '\\') {
+        if (translated(offset) != '\\') {
             return 0;
         }
-        // CRLF is one physical line ending; both code units must disappear logically.
-        return switch (cursor.peek(offset + 1)) {
-            case '\n' -> 2;
-            case '\r' -> cursor.peek(offset + 2) == '\n' ? 3 : 2;
+        // Check the physical newline after either spelling of the backslash.
+        final int width = physicalWidth(offset);
+        return switch (cursor.peek(offset + width)) {
+            case '\n' -> width + 1;
+            case '\r' -> cursor.peek(offset + width + 1) == '\n' ? width + 2 : width + 1;
             default -> 0;
+        };
+    }
+
+    private int physicalWidth(final int offset) {
+        return trigraph(offset) == SourceCursor.EOF ? 1 : 3;
+    }
+
+    private int translated(final int offset) {
+        final int replacement = trigraph(offset);
+        return replacement == SourceCursor.EOF ? cursor.peek(offset) : replacement;
+    }
+
+    private int trigraph(final int offset) {
+        // Recognize only adjacent physical units; removing a splice cannot create a trigraph.
+        if (cursor.peek(offset) != '?' || cursor.peek(offset + 1) != '?') {
+            return SourceCursor.EOF;
+        }
+        return switch (cursor.peek(offset + 2)) {
+            case '=' -> '#';
+            case '/' -> '\\';
+            case '\'' -> '^';
+            case '(' -> '[';
+            case ')' -> ']';
+            case '!' -> '|';
+            case '<' -> '{';
+            case '>' -> '}';
+            case '-' -> '~';
+            default -> SourceCursor.EOF;
         };
     }
 }
