@@ -113,15 +113,15 @@ public final class CppLexer extends BaseLexer<CppToken> {
         return new CppToken(Kind.INVALID, spelling, invalid);
     }
 
-    private static boolean isWhitespace(final int unit) {
+    static boolean isWhitespace(final int unit) {
         return unit == ' ' || (unit >= '\t' && unit <= '\r');
     }
 
-    private static boolean isIdentifierStart(final int unit) {
+    static boolean isIdentifierStart(final int unit) {
         return unit == '_' || (unit >= 'a' && unit <= 'z') || (unit >= 'A' && unit <= 'Z');
     }
 
-    private static boolean isDigit(final int unit) {
+    static boolean isDigit(final int unit) {
         return unit >= '0' && unit <= '9';
     }
 

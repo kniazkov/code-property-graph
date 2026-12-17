@@ -89,6 +89,10 @@ final class SplicedSource implements BaseLexer.Input {
     record LogicalLine(String text, Fragment physical, List<Fragment> units) {
     }
 
+    SourceCursor<Void>.Trial trial() {
+        return cursor.trial();
+    }
+
     void skipSplices() {
         int length;
         while ((length = spliceLength(0)) != 0) {
