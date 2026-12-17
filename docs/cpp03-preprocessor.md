@@ -4,7 +4,7 @@ The source reader replaces trigraphs before removing backslash–newline pairs. 
 
 Logical lines and lexer tokens refer to the original UTF-16 source. A token spanning a splice retains the original spelling in its physical fragment. Ending the file without a newline does not create a character or move the physical EOF.
 
-This step does not execute directives or expand macros. The public parser uses the translated characters for the syntax it already supports.
+These source-reading phases do not execute directives or expand macros. The public parser uses the translated characters for the syntax it already supports.
 
 ## Preprocessing tokens
 
@@ -16,4 +16,10 @@ Preprocessing numbers can include suffixes such as `16UL`. The preprocessing str
 
 The ordinary `Parser` starts a directive reader for each translation unit. A line-leading `#`, `%:` or `??=` introduces a directive. A hash in another position, in a literal or in a comment does not. The directive name is read as written in the preprocessing token stream and is not expanded.
 
-The translation unit has a `HAS_DIRECTIVE` edge to each recorded occurrence; JSON preserves its original range and outcome. A null directive records `noEffect`. A recognized directive is marked `deferred`: this step does not define macros, include headers, or evaluate conditionals. Unknown directives record `unsupportedDirective` and a preprocessing error; forbidden inter-token whitespace such as vertical tab records `invalidWhitespace` and a preprocessing error. Space, horizontal tab and space represented by comments are accepted. In each case the reader skips just the directive's logical line and the C++ parser can continue with the next line.
+The translation unit has a `HAS_DIRECTIVE` edge to each recorded occurrence; JSON preserves its original range and outcome. A null directive records `noEffect`. Other recognized directives are marked `deferred` unless described below: this step does not define macros, include headers, or evaluate conditionals. Unknown directives record `unsupportedDirective` and a preprocessing error; forbidden inter-token whitespace such as vertical tab records `invalidWhitespace` and a preprocessing error. Space, horizontal tab and space represented by comments are accepted. In each case the reader skips just the directive's logical line and the C++ parser can continue with the next line.
+
+## Messages and pragmas
+
+`#error MSG unavailable` reports an error, and `#warning keep going` reports a warning (an extension). The message uses the original preprocessing token spellings, with gaps reduced to single spaces. For example, `#error "two   spaces"` keeps all three spaces inside the quotes. Message tokens are not macro-expanded. A bare `#error` has an empty message and still reports an error.
+
+An unrecognized pragma such as `#pragma ascend custom` records the name `ascend`, original range and `ignoredPragma` status without a diagnostic. Diagnostics link back to their directive occurrence through `HAS_DIAGNOSTIC` and survive JSON export. If export succeeds, the CLI returns 1 for an error and 0 for a warning or ignored pragma alone. Parsing still continues after the directive. Conditional activity and macro registration are not yet implemented.

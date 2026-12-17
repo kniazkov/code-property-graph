@@ -158,6 +158,11 @@ public final class DiagnosticCollector {
             }
             final TranslationUnit unit = node instanceof TranslationUnit own ? own : location.unit();
             nodes.add(new Location(node, unit));
+            if (node instanceof TranslationUnit) {
+                // Directive occurrences are committed but detached from C++ syntax.
+                graph.edges(node).stream().filter(edge -> edge.relation() == Relation.HAS_DIRECTIVE)
+                    .forEach(edge -> pending.push(new Location(edge.node(), unit)));
+            }
             final List<? extends Node> alternatives = node instanceof AlternativeNode unresolved
                 ? unresolved.alternatives() : List.of();
             // Walk child roles, not graph vertices: rejected candidates may still be edge sources.

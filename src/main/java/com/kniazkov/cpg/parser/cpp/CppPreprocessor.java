@@ -17,8 +17,8 @@ import java.util.Set;
 
 /** Recognizes and records directives in one translation unit; does not execute them. */
 public final class CppPreprocessor {
-    private static final Set<String> KNOWN = Set.of(
-        "if", "ifdef", "ifndef", "elif", "else", "endif", "include", "define", "undef", "line", "error", "pragma");
+    private static final Set<String> DEFERRED = Set.of(
+        "if", "ifdef", "ifndef", "elif", "else", "endif", "include", "define", "undef", "line");
 
     private CppPreprocessor() {
     }
@@ -29,7 +29,7 @@ public final class CppPreprocessor {
         final var tokens = input.tokens();
         final var whitespace = input.forbiddenWhitespace();
         final List<DirectiveOccurrence> occurrences = new ArrayList<>();
-        final List<Diagnostic> diagnostics = new ArrayList<>();
+        final List<Report> reports = new ArrayList<>();
         int gap = 0;
         for (int index = 0; index < tokens.size() - 1; index++) {
             final var hash = tokens.get(index);
@@ -48,31 +48,71 @@ public final class CppPreprocessor {
             }
             final boolean invalid = gap < whitespace.size() && whitespace.get(gap).begin().offset() < range.end().offset();
             final Outcome outcome;
+            Diagnostic diagnostic = null;
+            String pragmaName = null;
             if (invalid) {
                 outcome = Outcome.INVALID_WHITESPACE;
-                diagnostics.add(error(whitespace.get(gap), "preprocessing.invalidDirectiveWhitespace", List.of()));
+                diagnostic = report(whitespace.get(gap), Diagnostic.Severity.ERROR,
+                    "preprocessing.invalidDirectiveWhitespace", List.of());
             } else if (name.isEmpty()) {
                 outcome = Outcome.NO_EFFECT;
-            } else if (KNOWN.contains(name)) {
+            } else if (name.equals("error") || name.equals("warning")) {
+                final boolean error = name.equals("error");
+                outcome = error ? Outcome.REPORTED_ERROR : Outcome.REPORTED_WARNING;
+                final String message = message(tokens, index + 2, hash.logicalLine());
+                diagnostic = report(range, error ? Diagnostic.Severity.ERROR : Diagnostic.Severity.WARNING,
+                    error ? "preprocessing.errorDirective" : "preprocessing.warningDirective", List.of(message));
+            } else if (name.equals("pragma")) {
+                outcome = Outcome.IGNORED_PRAGMA;
+                final var operand = tokens.get(index + 2);
+                pragmaName = operand.kind() != PreprocessingLexer.Kind.EOF && operand.logicalLine() == hash.logicalLine()
+                    ? operand.spelling() : "";
+            } else if (DEFERRED.contains(name)) {
                 outcome = Outcome.DEFERRED;
             } else {
                 outcome = Outcome.UNSUPPORTED_DIRECTIVE;
-                diagnostics.add(error(following.fragment(), "preprocessing.unsupportedDirective", List.of(name)));
+                diagnostic = report(following.fragment(), Diagnostic.Severity.ERROR,
+                    "preprocessing.unsupportedDirective", List.of(name));
             }
-            occurrences.add(new DirectiveOccurrence(range, name, outcome));
+            final var occurrence = new DirectiveOccurrence(range, name, outcome, pragmaName);
+            occurrences.add(occurrence);
+            if (diagnostic != null) {
+                reports.add(new Report(occurrence, diagnostic));
+            }
         }
-        return new Result(occurrences, diagnostics);
+        return new Result(occurrences, reports);
     }
 
-    private static Diagnostic error(final Fragment range, final String code, final List<String> args) {
-        return new Diagnostic(range, Diagnostic.Phase.PREPROCESSING, Diagnostic.Severity.ERROR, code, args);
+    private static String message(final List<PreprocessingLexer.Token> tokens, final int start, final int line) {
+        final var text = new StringBuilder();
+        for (int index = start; index < tokens.size(); index++) {
+            final var token = tokens.get(index);
+            if (token.kind() == PreprocessingLexer.Kind.EOF || token.logicalLine() != line) {
+                break;
+            }
+            if (!text.isEmpty() && token.separated()) {
+                text.append(' ');
+            }
+            // Normalize token gaps, never characters inside a spelling or macro-expand an identifier.
+            text.append(token.spelling());
+        }
+        return text.toString();
+    }
+
+    private static Diagnostic report(final Fragment range, final Diagnostic.Severity severity,
+                                     final String code, final List<String> args) {
+        return new Diagnostic(range, Diagnostic.Phase.PREPROCESSING, severity, code, args);
+    }
+
+    /** A diagnostic anchored to the directive that emitted it. */
+    public record Report(DirectiveOccurrence occurrence, Diagnostic diagnostic) {
     }
 
     /** The occurrences and errors belonging to a single translation unit. */
-    public record Result(List<DirectiveOccurrence> occurrences, List<Diagnostic> diagnostics) {
+    public record Result(List<DirectiveOccurrence> occurrences, List<Report> reports) {
         public Result {
             occurrences = List.copyOf(occurrences);
-            diagnostics = List.copyOf(diagnostics);
+            reports = List.copyOf(reports);
         }
 
         /** Lexes untouched source around the recorded ranges. */
