@@ -157,6 +157,7 @@ public final class Parser implements AutoCloseable {
             final Node anchor = roots.get(index);
             final var preprocessing = units.get(index).preprocessing();
             preprocessing.occurrences().forEach(item -> builder.addEdge(anchor, item, Relation.HAS_DIRECTIVE));
+            preprocessing.inactive().forEach(item -> builder.addEdge(anchor, item, Relation.HAS_INACTIVE_CODE));
             preprocessing.reports().forEach(item ->
                 builder.addEdge(item.occurrence(), item.diagnostic(), Relation.HAS_DIAGNOSTIC));
         }

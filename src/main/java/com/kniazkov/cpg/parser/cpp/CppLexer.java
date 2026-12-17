@@ -69,15 +69,23 @@ public final class CppLexer extends BaseLexer<CppToken> {
                 // A physical splice before the introducer is not part of its directive range.
                 input.skipSplices();
                 final Fragment candidate = skipped.get(nextSkipped);
-                if (input.physicalOffset() == candidate.begin().offset()) {
-                    input.skipPhysicalTo(candidate.end().offset());
+                final int offset = input.physicalOffset();
+                if (offset >= candidate.begin().offset()) {
+                    if (offset < candidate.end().offset()) {
+                        input.skipPhysicalTo(candidate.end().offset());
+                    }
                     nextSkipped++;
                     continue;
                 }
             }
             final int unit = peek();
             if (isWhitespace(unit)) {
-                skipWhile(CppLexer::isWhitespace);
+                // A skipped body can start with whitespace; stop to check each pending range boundary.
+                if (nextSkipped < skipped.size()) {
+                    advance();
+                } else {
+                    skipWhile(CppLexer::isWhitespace);
+                }
             } else if (unit == '/' && peek(1) == '/') {
                 skipLineComment();
             } else if (unit == '/' && peek(1) == '*') {
