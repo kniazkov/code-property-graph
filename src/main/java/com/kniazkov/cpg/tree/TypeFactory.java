@@ -69,6 +69,7 @@ public final class TypeFactory {
         register(ErrorExpression.TYPE);
         register(ErrorStatement.TYPE);
         register(Diagnostic.TYPE);
+        register(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.TYPE);
         register(Scope.TYPE);
         register(DataFlowOccurrence.TYPE);
         register(UnorderedEvaluation.TYPE);

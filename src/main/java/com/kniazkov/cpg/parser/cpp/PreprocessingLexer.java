@@ -9,6 +9,7 @@ package com.kniazkov.cpg.parser.cpp;
 import com.kniazkov.cpg.parser.BaseLexer;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.StringSource;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -18,6 +19,8 @@ final class PreprocessingLexer extends BaseLexer<PreprocessingLexer.Token> {
     private static final Set<String> PUNCTUATORS = punctuators();
 
     private final SplicedSource input;
+    private final List<Integer> lineEnds = new ArrayList<>();
+    private final List<Fragment> forbiddenWhitespace = new ArrayList<>();
     private boolean separated;
     private boolean lineStart = true;
     private Directive directive = Directive.NONE;
@@ -28,7 +31,13 @@ final class PreprocessingLexer extends BaseLexer<PreprocessingLexer.Token> {
     }
 
     static List<Token> lex(final StringSource source) {
-        return new PreprocessingLexer(new SplicedSource(source)).scanTokens();
+        return scan(source).tokens();
+    }
+
+    static Scan scan(final StringSource source) {
+        final var lexer = new PreprocessingLexer(new SplicedSource(source));
+        final var tokens = lexer.scanTokens();
+        return new Scan(tokens, List.copyOf(lexer.lineEnds), List.copyOf(lexer.forbiddenWhitespace));
     }
 
     @Override
@@ -61,10 +70,18 @@ final class PreprocessingLexer extends BaseLexer<PreprocessingLexer.Token> {
     }
 
     private void triviaUnit() {
-        if (isNewline(advance())) {
-            // Physical splices are absent from this view; only a retained newline resets the directive context.
+        final var start = mark();
+        final int unit = advance();
+        if (isNewline(unit)) {
+            lineEnds.add(fragmentFrom(start).begin().offset());
+            if (unit == '\r' && input.physicalUnit() == '\n') {
+                advance();
+            }
+            // Physical splices are absent; only a retained newline resets directive context.
             lineStart = true;
             directive = Directive.NONE;
+        } else if (unit != ' ' && unit != '\t') {
+            forbiddenWhitespace.add(fragmentFrom(start));
         }
     }
 
@@ -92,7 +109,7 @@ final class PreprocessingLexer extends BaseLexer<PreprocessingLexer.Token> {
             kind = punctuator.isEmpty() ? Kind.OTHER : Kind.PUNCTUATOR;
             spelling = punctuator.isEmpty() ? readCharacter() : punctuator;
         }
-        final Token token = new Token(kind, spelling, separated, lineStart, fragmentFrom(start));
+        final Token token = new Token(kind, spelling, separated, lineStart, lineEnds.size(), fragmentFrom(start));
         if (lineStart && kind == Kind.PUNCTUATOR && (spelling.equals("#") || spelling.equals("%:"))) {
             directive = Directive.HASH;
         } else if (directive == Directive.HASH && kind == Kind.IDENTIFIER && spelling.equals("include")) {
@@ -106,7 +123,9 @@ final class PreprocessingLexer extends BaseLexer<PreprocessingLexer.Token> {
 
     @Override
     protected Token endToken() {
-        return new Token(Kind.EOF, "", separated, lineStart, fragmentFrom(mark()));
+        final Fragment eof = fragmentFrom(mark());
+        lineEnds.add(eof.end().offset());
+        return new Token(Kind.EOF, "", separated, lineStart, lineEnds.size() - 1, eof);
     }
 
     private String readHeader() {
@@ -225,7 +244,10 @@ final class PreprocessingLexer extends BaseLexer<PreprocessingLexer.Token> {
         IDENTIFIER, NUMBER, LITERAL, HEADER_NAME, PUNCTUATOR, OTHER, EOF
     }
 
-    record Token(Kind kind, String spelling, boolean separated, boolean lineStart, Fragment fragment) {
+    record Token(Kind kind, String spelling, boolean separated, boolean lineStart, int logicalLine, Fragment fragment) {
+    }
+
+    record Scan(List<Token> tokens, List<Integer> lineEnds, List<Fragment> forbiddenWhitespace) {
     }
 
     private enum Directive {

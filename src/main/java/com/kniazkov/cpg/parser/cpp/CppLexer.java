@@ -29,20 +29,27 @@ public final class CppLexer extends BaseLexer<CppToken> {
         PUNCTUATORS.keySet().stream().mapToInt(String::length).max().orElseThrow();
 
     private final SplicedSource input;
+    private final List<Fragment> skipped;
+    private int nextSkipped;
     private final List<Diagnostic> diagnostics = new ArrayList<>();
 
     private CppLexer(final StringSource source) {
-        this(new SplicedSource(source));
+        this(new SplicedSource(source), List.of());
     }
 
-    private CppLexer(final SplicedSource input) {
+    private CppLexer(final SplicedSource input, final List<Fragment> skipped) {
         super(input);
         this.input = input;
+        this.skipped = skipped;
     }
 
     /** Returns immutable tokens (including EOF) and any lexical diagnostics. */
     public static Result lex(final StringSource source) {
         return new CppLexer(source).scan();
+    }
+
+    static Result lex(final StringSource source, final List<Fragment> skipped) {
+        return new CppLexer(new SplicedSource(source), skipped).scan();
     }
 
     private Result scan() {
@@ -58,6 +65,16 @@ public final class CppLexer extends BaseLexer<CppToken> {
     @Override
     protected void skipTrivia() {
         while (true) {
+            if (nextSkipped < skipped.size()) {
+                // A physical splice before the introducer is not part of its directive range.
+                input.skipSplices();
+                final Fragment candidate = skipped.get(nextSkipped);
+                if (input.physicalOffset() == candidate.begin().offset()) {
+                    input.skipPhysicalTo(candidate.end().offset());
+                    nextSkipped++;
+                    continue;
+                }
+            }
             final int unit = peek();
             if (isWhitespace(unit)) {
                 skipWhile(CppLexer::isWhitespace);
