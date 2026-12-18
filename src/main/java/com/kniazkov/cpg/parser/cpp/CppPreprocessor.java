@@ -77,20 +77,26 @@ public final class CppPreprocessor {
             if (!MacroArguments.directive(hash)) {
                 if (groups.active() && hash.kind() == PreprocessingLexer.Kind.IDENTIFIER) {
                     final var definition = macros.get(hash.spelling());
-                    if (definition != null && !definition.functionLike()) {
-                        expansions.add(expand(hash, macros));
-                    } else if (definition != null && tokens.get(index + 1).spelling().equals("(")) {
-                        final var call = MacroArguments.collect(source, input, index, definition);
-                        calls.add(call);
-                        if (call.issue() == null) {
-                            final var expansion = MacroSubstitution.expand(call, tokens.subList(index + 2, call.next() - 1),
-                                macros);
-                            if (expansion != null) {
-                                expansions.add(expansion);
+                    if (definition != null) {
+                        Expansion expansion = null;
+                        int next = index + 1;
+                        if (!definition.functionLike()) {
+                            expansion = expand(hash, macros);
+                        } else if (tokens.get(next).spelling().equals("(")) {
+                            final var call = MacroArguments.collect(source, input, index, definition);
+                            calls.add(call);
+                            next = call.next();
+                            if (call.issue() == null) {
+                                expansion = MacroSubstitution.expand(call, tokens.subList(index + 2, next - 1), macros);
                             }
                         }
-                        // The collector, not replacement tokens, owns the next physical boundary.
-                        index = call.next() - 1;
+                        if (expansion != null) {
+                            final var rescanned = MacroSuffixRescan.join(source, input, macros, expansion, next, calls);
+                            expansions.add(rescanned.expansion());
+                            next = rescanned.next();
+                        }
+                        // Only original tokens consumed by the collector advance the physical scan.
+                        index = next - 1;
                     }
                 }
                 continue;
@@ -365,13 +371,13 @@ public final class CppPreprocessor {
         final var definition = macros.get(root.spelling());
         final List<Trace> traces = new ArrayList<>();
         final List<Emission> emissions = new ArrayList<>();
-        rescan(definition, root.fragment(), macros, Set.of(), traces, emissions, -1, -1);
+        rescan(definition, root.fragment(), macros, Set.of(), traces, emissions, -1, -1, null);
         return materialize(root.fragment(), traces, emissions);
     }
 
     static void rescan(final MacroDefinition definition, final Fragment invocation, final Map<String, MacroDefinition> macros,
                        final Set<String> disabled, final List<Trace> traces, final List<Emission> emissions,
-                       final int parent, final int argument) {
+                       final int parent, final int argument, final MacroArguments.Call call) {
         final var stack = new ArrayDeque<Rescan>();
         final Set<String> active = new HashSet<>(disabled);
         active.add(definition.name());
@@ -392,7 +398,7 @@ public final class CppPreprocessor {
                 traces.add(new Trace(token.range(), nested, current.trace()));
                 stack.push(new Rescan(token.spelling(), nested.tokens().iterator(), child));
             } else {
-                emissions.add(new Emission(current.trace(), token, argument, true));
+                emissions.add(new Emission(current.trace(), token, argument, true, call));
             }
         }
     }
@@ -412,11 +418,15 @@ public final class CppPreprocessor {
     }
 
     /** A nested rescan records the written replacement token that triggered it. */
-    public record Trace(Fragment invocation, MacroDefinition definition, int parent) {
+    public record Trace(Fragment invocation, MacroDefinition definition, int parent, MacroArguments.Call call) {
+        Trace(final Fragment invocation, final MacroDefinition definition, final int parent) {
+            this(invocation, definition, parent, null);
+        }
     }
 
     /** An emitted token points back to the exact written token and expansion that emitted it. */
-    public record Emission(int trace, MacroToken written, int argument, boolean definitionToken) {
+    public record Emission(int trace, MacroToken written, int argument, boolean definitionToken,
+                           MacroArguments.Call call) {
     }
 
     /** One physical invocation, with its final ordinary tokens (possibly none). */
@@ -476,10 +486,11 @@ public final class CppPreprocessor {
             occurrences.forEach(item -> skipped.add(item.range()));
             inactive.forEach(item -> skipped.add(item.range()));
             final List<Expansion> edits = new ArrayList<>(expansions);
-            final var substituted = new HashSet<Fragment>();
-            expansions.forEach(expansion -> substituted.add(expansion.invocation()));
+            final var substituted = new LinkedHashMap<Integer, Integer>();
+            expansions.forEach(expansion -> substituted.put(expansion.invocation().begin().offset(),
+                expansion.invocation().end().offset()));
             for (final var call : calls) {
-                if (substituted.contains(call.range())) {
+                if (substituted.getOrDefault(call.range().begin().offset(), -1) >= call.range().end().offset()) {
                     continue;
                 }
                 final var token = call.issue() == null

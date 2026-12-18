@@ -55,16 +55,18 @@ public final class MacroProvenance {
             }
         }
         final Map<Fragment, MacroInvocation> invocations = new HashMap<>();
-        final Map<Fragment, List<MacroToken>> arguments = new HashMap<>();
+        final Map<MacroArguments.Call, MacroInvocation> calls = new IdentityHashMap<>();
+        final Map<MacroArguments.Call, List<MacroToken>> arguments = new IdentityHashMap<>();
         for (final var call : input.calls()) {
             final var invocation = new MacroInvocation(call.range(), call.definition().name(),
                 call.definition().parameters().size(), call.arguments().size(),
                 call.issue() == null ? "collected" : call.issue());
             invocations.put(call.range(), invocation);
+            calls.put(call, invocation);
             builder.addEdge(unit, invocation, Relation.HAS_MACRO_INVOCATION);
             builder.addEdge(invocation, definitions.get(call.definition()), Relation.HAS_MACRO_DEFINITION);
             final List<MacroToken> raw = new ArrayList<>();
-            arguments.put(call.range(), raw);
+            arguments.put(call, raw);
             for (int index = 0; index < call.arguments().size(); index++) {
                 final var range = call.arguments().get(index);
                 final var argument = new MacroToken(range, ((StringSource) range.source()).text(range), index);
@@ -93,11 +95,11 @@ public final class MacroProvenance {
                 if (trace.parent() < 0) {
                     roots.add(node);
                     builder.addEdge(unit, node, Relation.HAS_MACRO_EXPANSION);
-                    if (invocations.containsKey(expansion.invocation())) {
-                        builder.addEdge(node, invocations.get(expansion.invocation()), Relation.HAS_MACRO_INVOCATION);
-                    }
                 } else {
                     builder.addEdge(rescan.get(trace.parent()), node, Relation.NESTED_MACRO_EXPANSION);
+                }
+                if (trace.call() != null) {
+                    builder.addEdge(node, calls.get(trace.call()), Relation.HAS_MACRO_INVOCATION);
                 }
             }
             for (int index = 0; index < expansion.emissions().size(); index++) {
@@ -111,7 +113,7 @@ public final class MacroProvenance {
                     : written.computeIfAbsent(emission.written(), item -> new MacroToken(item.range(), item.spelling(), 0));
                 builder.addEdge(token, original, Relation.MACRO_TOKEN_ORIGIN);
                 if (emission.argument() >= 0) {
-                    final var argument = arguments.get(expansion.invocation()).get(emission.argument());
+                    final var argument = arguments.get(emission.call()).get(emission.argument());
                     builder.addEdge(token, argument, Relation.MACRO_ARGUMENT_ORIGIN);
                     sourceArguments.put(expansion.tokens().get(index).fragment().begin(), argument);
                 }

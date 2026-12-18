@@ -46,17 +46,17 @@ A checked directive needs exactly one identifier. Missing or extra operands prod
 
 In active ordinary code, a macro name is replaced by its current token list. An empty list produces no token. For example, with `EMPTY` empty, `PLUS` defined as `+` and `WIDTH` as `16`, `return EMPTY x PLUS WIDTH;` becomes a return of `x + 16`.
 
-The replacement is rescanned for other active object-like names. A name already being expanded on that chain is left as a token, which also stops indirect cycles. Generated tokens use the original invocation range; they cannot introduce new directives. Function-like expansion and expansion in directive operands remain out of scope.
+The replacement is rescanned for other active object-like names. A name already being expanded on that chain is left as a token, which also stops indirect cycles. Generated tokens use the original invocation range; they cannot introduce new directives. Macro expansion inside directive operands remains out of scope.
 
 ### Tracing a macro in the graph
 
 Follow `HAS_MACRO_EXPANSION` from a syntax node to an invocation contained in its original range. An addition can therefore point to the macro that supplied its operator as well as to a macro that supplied an operand. The translation unit also links to empty invocations, which produce no syntax or output tokens.
 
-Follow `HAS_MACRO_DEFINITION` from an expansion to the definition active at that use. `NESTED_MACRO_EXPANSION` retains rescans, using the written nested name's range. Follow `HAS_MACRO_TOKEN` from an expansion to an emitted token and then `MACRO_TOKEN_ORIGIN` to its written token in the definition. Use `macroTokenIndex` to order tokens; graph edges are unordered. Separate uses are distinct nodes, and later redefinitions do not change older links. These nodes and edges survive JSON export and import.
+Follow `HAS_MACRO_DEFINITION` from an expansion to the definition active at that use. `NESTED_MACRO_EXPANSION` retains rescans, using the written nested name's range. Follow `HAS_MACRO_TOKEN` from an expansion to an emitted token and then `MACRO_TOKEN_ORIGIN` to its written token in a definition or argument. Use `macroTokenIndex` to order tokens; graph edges are unordered. Separate uses are distinct nodes, and later redefinitions do not change older links. These nodes and edges survive JSON export and import.
 
 ### Redefining an object-like macro
 
-The written replacement lists are compared before any expansion. Token count, order, spelling and the presence of a gap at each token boundary must match. The amount of whitespace does not matter, and a comment acts as a gap. Equivalent redefinitions do not warn. For a conflicting valid object-like definition, the parser reports a warning and uses the new definition from that point. For example, redefining `TILE` from `16` to `32` does not change the definition linked to an earlier use. This warning-and-continue behavior is recovery for an ill-formed redefinition; the CLI still exits 0 if there are no errors. Function-like invocations remain deferred.
+The written replacement lists are compared before any expansion. Token count, order, spelling and the presence of a gap at each token boundary must match. The amount of whitespace does not matter, and a comment acts as a gap. Equivalent redefinitions do not warn. For a conflicting valid object-like definition, the parser reports a warning and uses the new definition from that point. For example, redefining `TILE` from `16` to `32` does not change the definition linked to an earlier use. This warning-and-continue behavior is recovery for an ill-formed redefinition; the CLI still exits 0 if there are no errors.
 
 ## Translation-unit settings
 
@@ -86,3 +86,9 @@ The scanner looks for the matching close before using a recovery delimiter. If E
 The preprocessor substitutes an argument into each ordinary parameter occurrence after expanding object-like macros in that argument. An unused argument produces no code. For example, `SQUARE(get())` with `SQUARE(x)` defined as `((x) * (x))` creates two separate call nodes. Both resolve to the function `get`; their `MACRO_ARGUMENT_ORIGIN` edges lead to the same written `get()` range. The expansion links back to the definition that was active at the call. These distinct nodes and shared origin survive JSON export. The generated syntax retains the invocation's physical span; the origin edge identifies the narrower written argument.
 
 Stringification, token pasting and general rescanning of nested function-like invocations are outside this step.
+
+### Rescanning at the source boundary
+
+With `#define APPLY(x) ((x) + 1)` and `#define ALIAS APPLY` on separate lines, `ALIAS(2)` expands to `((2) + 1)`. The generated `APPLY` takes the opening parenthesis and arguments from the original source. In JSON, follow `NESTED_MACRO_EXPANSION` from the outer `ALIAS` to `APPLY`; each expansion links to its own active definition. The nested expansion retains the written `APPLY` token in the alias definition, while its `HAS_MACRO_INVOCATION` edge gives the original `ALIAS(2)` range and argument.
+
+The closing delimiter and recovery still belong to the original source. An incomplete call cannot consume a following directive. An empty replacement leaves the next source token alone, and a generated `#` is never a directive opener. Nested scans within arguments and permanent suppression for individual tokens are separate steps.
