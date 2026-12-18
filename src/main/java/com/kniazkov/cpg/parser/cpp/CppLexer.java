@@ -52,6 +52,19 @@ public final class CppLexer extends BaseLexer<CppToken> {
         return new CppLexer(new SplicedSource(source), skipped).scan();
     }
 
+    static CppToken replacementToken(final String spelling, final boolean identifier, final Fragment invocation) {
+        final Kind kind;
+        if (identifier) {
+            kind = KEYWORDS.getOrDefault(spelling, Kind.IDENTIFIER);
+        } else if (!spelling.isEmpty() && spelling.chars().allMatch(CppLexer::isDigit)) {
+            kind = Kind.DECIMAL_INTEGER;
+        } else {
+            // No re-lexing or token pasting: a replacement token keeps its original token boundary.
+            kind = PUNCTUATORS.getOrDefault(spelling, Kind.INVALID);
+        }
+        return new CppToken(kind, spelling, invocation);
+    }
+
     private Result scan() {
         return new Result(scanTokens(), diagnostics);
     }

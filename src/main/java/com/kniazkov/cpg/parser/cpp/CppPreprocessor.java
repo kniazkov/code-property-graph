@@ -12,7 +12,10 @@ import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence;
 import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.Outcome;
 import com.kniazkov.cpg.tree.cpp.InactiveCode;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.Comparator;
 import java.util.List;
 import java.util.LinkedHashMap;
@@ -50,13 +53,24 @@ public final class CppPreprocessor {
         final List<Report> reports = new ArrayList<>();
         // Lifetime is the scan, not a C++ block or the Parser instance.
         final Map<String, MacroDefinition> macros = new LinkedHashMap<>();
+        final List<Expansion> expansions = new ArrayList<>();
         int gap = 0;
+        int directiveLine = -1;
         for (int index = 0; index < tokens.size() - 1; index++) {
             final var hash = tokens.get(index);
-            if (!hash.lineStart() || hash.kind() != PreprocessingLexer.Kind.PUNCTUATOR
-                || !(hash.spelling().equals("#") || hash.spelling().equals("%:"))) {
+            if (hash.logicalLine() == directiveLine) {
                 continue;
             }
+            if (!hash.lineStart() || hash.kind() != PreprocessingLexer.Kind.PUNCTUATOR
+                || !(hash.spelling().equals("#") || hash.spelling().equals("%:"))) {
+                if (groups.active() && hash.kind() == PreprocessingLexer.Kind.IDENTIFIER
+                    && macros.containsKey(hash.spelling())) {
+                    expansions.add(expand(hash, macros));
+                }
+                continue;
+            }
+            // The original directive stream is final. A generated hash never enters this recognition path.
+            directiveLine = hash.logicalLine();
             final var following = tokens.get(index + 1);
             // Use the untranslated directive name spelling after phase three; no macro lookup.
             final String name = following.kind() == PreprocessingLexer.Kind.EOF
@@ -171,7 +185,7 @@ public final class CppPreprocessor {
             reports.add(new Report(opener, report(opener.range(), Diagnostic.Severity.ERROR,
                 "preprocessing.unclosedConditional", List.of(opener.name()))));
         }
-        return new Result(occurrences, reports, groups.inactive(), macros);
+        return new Result(occurrences, reports, groups.inactive(), macros, expansions);
     }
 
     // Shared membership operation for directive checks and the future defined operator.
@@ -187,7 +201,8 @@ public final class CppPreprocessor {
             if (token.kind() == PreprocessingLexer.Kind.EOF || token.logicalLine() != line) {
                 break;
             }
-            replacement.add(new MacroToken(token.spelling(), index != start && token.separated(), token.fragment()));
+            replacement.add(new MacroToken(token.spelling(), index != start && token.separated(), token.fragment(),
+                token.kind() == PreprocessingLexer.Kind.IDENTIFIER));
         }
         return List.copyOf(replacement);
     }
@@ -199,7 +214,7 @@ public final class CppPreprocessor {
         for (int index = 0; index < first.size(); index++) {
             final var a = first.get(index);
             final var b = second.get(index);
-            if (!a.spelling().equals(b.spelling()) || a.separated() != b.separated()) {
+            if (!a.spelling().equals(b.spelling()) || a.separated() != b.separated() || a.identifier() != b.identifier()) {
                 return false;
             }
         }
@@ -244,8 +259,42 @@ public final class CppPreprocessor {
     public record Report(DirectiveOccurrence occurrence, Diagnostic diagnostic) {
     }
 
+    private static Expansion expand(final PreprocessingLexer.Token root, final Map<String, MacroDefinition> macros) {
+        final List<CppToken> replacement = new ArrayList<>();
+        final var stack = new ArrayDeque<Rescan>();
+        final Set<String> active = new HashSet<>();
+        active.add(root.spelling());
+        stack.push(new Rescan(root.spelling(), macros.get(root.spelling()).tokens().iterator()));
+        while (!stack.isEmpty()) {
+            final Rescan current = stack.peek();
+            if (!current.tokens().hasNext()) {
+                active.remove(stack.pop().name());
+                continue;
+            }
+            final MacroToken token = current.tokens().next();
+            final var nested = token.identifier() ? macros.get(token.spelling()) : null;
+            // The disable set is scoped to the current rescan chain, not later invocations.
+            if (nested != null && active.add(token.spelling())) {
+                stack.push(new Rescan(token.spelling(), nested.tokens().iterator()));
+            } else {
+                replacement.add(CppLexer.replacementToken(token.spelling(), token.identifier(), root.fragment()));
+            }
+        }
+        return new Expansion(root.fragment(), replacement);
+    }
+
+    private record Rescan(String name, Iterator<MacroToken> tokens) {
+    }
+
+    /** One physical invocation, with its final ordinary tokens (possibly none). */
+    public record Expansion(Fragment invocation, List<CppToken> tokens) {
+        public Expansion {
+            tokens = List.copyOf(tokens);
+        }
+    }
+
     /** A replacement token retains original coordinates and whether an internal gap preceded it. */
-    public record MacroToken(String spelling, boolean separated, Fragment range) {
+    public record MacroToken(String spelling, boolean separated, Fragment range, boolean identifier) {
     }
 
     /** An object-like macro's defining range and ordered replacement tokens. */
@@ -257,12 +306,13 @@ public final class CppPreprocessor {
 
     /** Scan product, with an immutable snapshot of definitions just before translation-unit EOF. */
     public record Result(List<DirectiveOccurrence> occurrences, List<Report> reports, List<InactiveCode> inactive,
-                         Map<String, MacroDefinition> macros) {
+                         Map<String, MacroDefinition> macros, List<Expansion> expansions) {
         public Result {
             occurrences = List.copyOf(occurrences);
             reports = List.copyOf(reports);
             inactive = List.copyOf(inactive);
             macros = Map.copyOf(macros);
+            expansions = List.copyOf(expansions);
         }
 
         /** Lexes untouched source around the recorded ranges. */
@@ -270,8 +320,22 @@ public final class CppPreprocessor {
             final List<Fragment> skipped = new ArrayList<>();
             occurrences.forEach(item -> skipped.add(item.range()));
             inactive.forEach(item -> skipped.add(item.range()));
+            expansions.forEach(item -> skipped.add(item.invocation()));
             skipped.sort(Comparator.comparingInt(item -> item.begin().offset()));
-            return CppLexer.lex(source, skipped);
+            final var ordinary = CppLexer.lex(source, skipped);
+            if (expansions.isEmpty()) {
+                return ordinary;
+            }
+            final List<CppToken> combined = new ArrayList<>();
+            int next = 0;
+            for (final CppToken token : ordinary.tokens()) {
+                while (next < expansions.size() && expansions.get(next).invocation().begin().offset()
+                    < token.fragment().begin().offset()) {
+                    combined.addAll(expansions.get(next++).tokens());
+                }
+                combined.add(token);
+            }
+            return new CppLexer.Result(combined, ordinary.diagnostics());
         }
     }
 }
