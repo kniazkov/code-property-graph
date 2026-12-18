@@ -22,9 +22,12 @@ import java.util.Optional;
 import java.util.Set;
 
 /** An occurrence of a C++ preprocessing directive, independent of syntax. */
-public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, String pragmaName) implements Node {
+public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, String pragmaName,
+                                  String macroName, String replacement) implements Node {
     public static final Property<String> OUTCOME = new Property<>("directiveOutcome", String.class);
     public static final Property<String> PRAGMA_NAME = new Property<>("pragmaName", String.class);
+    public static final Property<String> MACRO_NAME = new Property<>("macroName", String.class);
+    public static final Property<String> REPLACEMENT = new Property<>("replacement", String.class);
     public static final Type TYPE = new DirectiveType();
 
     /** Stable outcomes for the directive reader. */
@@ -33,6 +36,9 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
         UNSUPPORTED_DIRECTIVE("unsupportedDirective"),
         DEFERRED("deferred"),
         CONDITIONAL("conditional"),
+        MACRO_DEFINED("macroDefined"),
+        MACRO_UNDEFINED("macroUndefined"),
+        INVALID_MACRO_DIRECTIVE("invalidMacroDirective"),
         REPORTED_ERROR("reportedError"),
         REPORTED_WARNING("reportedWarning"),
         IGNORED_PRAGMA("ignoredPragma"),
@@ -52,7 +58,11 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
     }
 
     public DirectiveOccurrence(final Fragment range, final String name, final Outcome outcome) {
-        this(range, name, outcome, null);
+        this(range, name, outcome, null, null, null);
+    }
+
+    public DirectiveOccurrence(final Fragment range, final String name, final Outcome outcome, final String pragmaName) {
+        this(range, name, outcome, pragmaName, null, null);
     }
 
     @Override
@@ -67,6 +77,11 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
 
     @Override
     public Map<Property<?>, Object> properties() {
+        if (macroName != null) {
+            return replacement == null
+                ? Map.of(Properties.NAME, name, OUTCOME, outcome.wire, MACRO_NAME, macroName)
+                : Map.of(Properties.NAME, name, OUTCOME, outcome.wire, MACRO_NAME, macroName, REPLACEMENT, replacement);
+        }
         return pragmaName == null ? Map.of(Properties.NAME, name, OUTCOME, outcome.wire)
             : Map.of(Properties.NAME, name, OUTCOME, outcome.wire, PRAGMA_NAME, pragmaName);
     }
@@ -89,7 +104,7 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
 
         @Override
         public Set<Property<?>> properties() {
-            return Set.of(Properties.NAME, OUTCOME, PRAGMA_NAME);
+            return Set.of(Properties.NAME, OUTCOME, PRAGMA_NAME, MACRO_NAME, REPLACEMENT);
         }
 
         @Override
@@ -104,6 +119,8 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
                 private String name;
                 private Outcome outcome;
                 private String pragmaName;
+                private String macroName;
+                private String replacement;
 
                 @Override
                 public void setFragment(final Fragment fragment) {
@@ -118,6 +135,14 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
                     }
                     if (PRAGMA_NAME.equals(property) && value instanceof String text) {
                         pragmaName = text;
+                        return true;
+                    }
+                    if (MACRO_NAME.equals(property) && value instanceof String text) {
+                        macroName = text;
+                        return true;
+                    }
+                    if (REPLACEMENT.equals(property) && value instanceof String text) {
+                        replacement = text;
                         return true;
                     }
                     if (OUTCOME.equals(property) && value instanceof String text) {
@@ -143,7 +168,7 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
 
                 @Override
                 public Node create() {
-                    return new DirectiveOccurrence(range, name, outcome, pragmaName);
+                    return new DirectiveOccurrence(range, name, outcome, pragmaName, macroName, replacement);
                 }
             };
         }

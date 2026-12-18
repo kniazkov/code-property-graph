@@ -16,16 +16,22 @@ Preprocessing numbers can include suffixes such as `16UL`. The preprocessing str
 
 The ordinary `Parser` starts a directive reader for each translation unit. A line-leading `#`, `%:` or `??=` introduces a directive. A hash in another position, in a literal or in a comment does not. The directive name is read as written in the preprocessing token stream and is not expanded.
 
-The translation unit has a `HAS_DIRECTIVE` edge to each recorded occurrence; JSON preserves its original range and outcome. A null directive records `noEffect`. Other recognized directives are marked `deferred` unless described below: this step does not define macros or include headers. Unknown directives record `unsupportedDirective` and a preprocessing error; forbidden inter-token whitespace such as vertical tab records `invalidWhitespace` and a preprocessing error. Space, horizontal tab and space represented by comments are accepted. In each case the reader skips just the directive's logical line and the C++ parser can continue with the next line.
+The translation unit has a `HAS_DIRECTIVE` edge to each recorded occurrence; JSON preserves its original range and outcome. A null directive records `noEffect`. Other recognized directives are marked `deferred` unless described below: this step does not include headers. Unknown directives record `unsupportedDirective` and a preprocessing error; forbidden inter-token whitespace such as vertical tab records `invalidWhitespace` and a preprocessing error. Space, horizontal tab and space represented by comments are accepted. In each case the reader skips just the directive's logical line and the C++ parser can continue with the next line.
 
 ## Messages and pragmas
 
 `#error MSG unavailable` reports an error, and `#warning keep going` reports a warning (an extension). The message uses the original preprocessing token spellings, with gaps reduced to single spaces. For example, `#error "two   spaces"` keeps all three spaces inside the quotes. Message tokens are not macro-expanded. A bare `#error` has an empty message and still reports an error.
 
-An unrecognized pragma such as `#pragma ascend custom` records the name `ascend`, original range and `ignoredPragma` status without a diagnostic. Diagnostics link back to their directive occurrence through `HAS_DIAGNOSTIC` and survive JSON export. If export succeeds, the CLI returns 1 for an error and 0 for a warning or ignored pragma alone. Parsing still continues after the directive. Conditional activity for simple conditions is described below. Macro registration is not yet implemented.
+An unrecognized pragma such as `#pragma ascend custom` records the name `ascend`, original range and `ignoredPragma` status without a diagnostic. Diagnostics link back to their directive occurrence through `HAS_DIAGNOSTIC` and survive JSON export. If export succeeds, the CLI returns 1 for an error and 0 for a warning or ignored pragma alone. Parsing still continues after the directive. Conditional activity for simple conditions is described below. Macro expansion is not yet implemented.
 
 ## Conditional groups
 
 The conditional stack belongs to one translation unit. For `#if` and `#elif`, the default evaluator accepts only `0` and `1`. The first true branch wins; `#else` is selected only if no earlier branch won. After selection, no later condition is evaluated. Inside a skipped parent, nesting is tracked without executing ordinary directives, so a hidden `#error` stays silent. Macro-based `#ifdef` and `#ifndef` are deferred: their structure is tracked, but without a macro lookup their branches are not filtered.
 
 A skipped body is recorded as `cpp.inactiveCode` with its original half-open range and its local selection condition; the translation unit links to it via `HAS_INACTIVE_CODE`. For example, the final `#else` after `#if 0` and `#elif 1` has condition `!(0) && !(1)`. Nested skipped bodies can give overlapping ranges, but are removed from parser input only once. Unexpected or repeated boundaries and trailing operands on `#else` or `#endif` are diagnosed without blocking the next valid declaration. An unclosed group is reported at its opening directive.
+
+## Object-like macro definitions
+
+Active `#define NAME replacement` registers an object-like macro for the current translation unit, even inside a C++ block. A definition may have an empty replacement. The token list retains internal separation and physical token locations, not leading or trailing whitespace. `#define F (x)` is object-like; `#define F(x) x` is left for function-like macro support.
+
+Active `#undef NAME` removes the definition; an unknown name has no effect. Malformed directives and directives in inactive branches do not mutate the table. The graph retains written definitions and their ranges, including those subsequently removed. Macro names never replace written directive keywords. This step records definitions without expanding ordinary C++ tokens.

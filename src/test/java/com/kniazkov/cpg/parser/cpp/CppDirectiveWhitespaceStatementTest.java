@@ -22,7 +22,7 @@ class CppDirectiveWhitespaceStatementTest {
         try (var parser = CppDeclarationTest.syntaxParser()) {
             final var graph = parser.parse("#  define\t VALUE /*gap*/ 4\n#\u000bdefine VALUE 5\nint tail() {}");
             final var found = CppDirectiveStatementTest.occurrences(graph);
-            assertEquals(Outcome.DEFERRED, found.getFirst().outcome());
+            assertEquals(Outcome.MACRO_DEFINED, found.getFirst().outcome());
             assertEquals(Outcome.INVALID_WHITESPACE, found.getLast().outcome());
             final var errors = DiagnosticCollector.collect(graph);
             assertEquals(1, errors.size());
