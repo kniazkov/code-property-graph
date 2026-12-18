@@ -59,8 +59,10 @@ public enum Relation {
     HAS_MACRO_ARGUMENT,
     /** Invocation to its physically written closing parenthesis, if present. */
     HAS_MACRO_CLOSING,
-    /** An emitted token to the token physically written in its definition. */
+    /** An emitted token to the original token written in a definition or argument. */
     MACRO_TOKEN_ORIGIN,
+    /** An emitted token or syntax occurrence to the single written argument. */
+    MACRO_ARGUMENT_ORIGIN,
 
     /** A construction opens this lexical scope. */
     HAS_SCOPE,
