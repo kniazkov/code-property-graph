@@ -34,10 +34,16 @@ A skipped body is recorded as `cpp.inactiveCode` with its original half-open ran
 
 Active `#define NAME replacement` registers an object-like macro for the current translation unit, even inside a C++ block. A definition may have an empty replacement. The token list retains internal separation and physical token locations, not leading or trailing whitespace. `#define F (x)` is object-like; `#define F(x) x` is left for function-like macro support.
 
-Active `#undef NAME` removes the definition; an unknown name has no effect. Malformed directives and directives in inactive branches do not mutate the table. The graph retains written definitions and their ranges, including those subsequently removed. Macro names never replace written directive keywords. This step records definitions without expanding ordinary C++ tokens.
+Active `#undef NAME` removes the definition; an unknown name has no effect. Malformed directives and directives in inactive branches do not mutate the table. The graph retains written definitions and their ranges, including those subsequently removed. Macro names never replace written directive keywords. Object-like names in ordinary C++ code are expanded as described below.
 
 ### Testing whether a name is defined
 
 `#ifdef NAME` selects its branch when the name is in the current translation unit's macro table. `#ifndef NAME` does the reverse. Both an empty definition and a definition with replacement `0` count as defined. After `#undef NAME`, the name is absent.
 
 A checked directive needs exactly one identifier. Missing or extra operands produce a preprocessing error and the JSON outcome `invalidCondition`; recovery treats the condition as false. The same malformed directive within an inactive outer branch is not evaluated or diagnosed. The `defined` operator in expressions is not yet available.
+
+### Object-like replacement and rescanning
+
+In active ordinary code, a macro name is replaced by its current token list. An empty list produces no token. For example, with `EMPTY` empty, `PLUS` defined as `+` and `WIDTH` as `16`, `return EMPTY x PLUS WIDTH;` becomes a return of `x + 16`.
+
+The replacement is rescanned for other active object-like names. A name already being expanded on that chain is left as a token, which also stops indirect cycles. Generated tokens use the original invocation range; they cannot introduce new directives. Function-like expansion and expansion in directive operands remain out of scope.
