@@ -13,7 +13,7 @@ public record CppToken(Kind kind, String spelling, Fragment fragment) {
 
     /** The token kinds recognized by the initial C++03 lexer. */
     public enum Kind {
-        IDENTIFIER, DECIMAL_INTEGER, INVALID, EOF,
+        IDENTIFIER, DECIMAL_INTEGER, INVALID, MACRO_ERROR, MACRO_PENDING, EOF,
         BOOL("bool"), BREAK("break"), CHAR("char"), CLASS("class"), CONST("const"),
         CONTINUE("continue"), DOUBLE("double"), ELSE("else"), FALSE("false"), FOR("for"), IF("if"),
         INT("int"), PRIVATE("private"), PROTECTED("protected"), PUBLIC("public"),

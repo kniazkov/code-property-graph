@@ -87,7 +87,7 @@ public final class DiagnosticCollector {
                     reports.add((Diagnostic) edge.node());
                 }
             }
-            if (node instanceof SyntaxError error) {
+            if (node instanceof SyntaxError error && !isPreprocessingInvocation(error.code())) {
                 reports.add(syntaxDiagnostic(error));
             }
             for (final Diagnostic report : reports) {
@@ -129,7 +129,7 @@ public final class DiagnosticCollector {
     static void publishSyntax(final Graph graph, final Writer writer) {
         for (final Location location : committedNodes(graph)) {
             final Node node = location.node();
-            if (node instanceof SyntaxError error) {
+            if (node instanceof SyntaxError error && !isPreprocessingInvocation(error.code())) {
                 final Diagnostic diagnostic = syntaxDiagnostic(error);
                 final ReportKey expected = ReportKey.of(diagnostic, location);
                 if (graph.edges(node).stream().noneMatch(edge -> edge.relation() == Relation.HAS_DIAGNOSTIC
@@ -138,6 +138,11 @@ public final class DiagnosticCollector {
                 }
             }
         }
+    }
+
+    private static boolean isPreprocessingInvocation(final String code) {
+        return code.equals("preprocessing.macroArgumentCount") || code.equals("preprocessing.emptyMacroArgument")
+            || code.equals("preprocessing.unterminatedMacroInvocation");
     }
 
     private static Diagnostic syntaxDiagnostic(final SyntaxError error) {
@@ -160,7 +165,7 @@ public final class DiagnosticCollector {
             nodes.add(new Location(node, unit));
             if (node instanceof TranslationUnit) {
                 // Directive occurrences are committed but detached from C++ syntax.
-                graph.edges(node).stream().filter(edge -> edge.relation() == Relation.HAS_DIRECTIVE)
+                graph.edges(node).stream().filter(edge -> edge.relation() == Relation.HAS_DIRECTIVE || edge.relation() == Relation.HAS_MACRO_INVOCATION)
                     .forEach(edge -> pending.push(new Location(edge.node(), unit)));
             }
             final List<? extends Node> alternatives = node instanceof AlternativeNode unresolved

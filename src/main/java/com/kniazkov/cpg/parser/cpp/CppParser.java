@@ -44,6 +44,7 @@ import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -58,6 +59,7 @@ public final class CppParser {
     private static final String LEXICAL_ERROR = "lexicalError";
 
     private final boolean recovering;
+    private final Map<Fragment, List<Fragment>> recoveredArguments;
     private final TokenCursor<CppToken> tokens;
     private final PrecedenceParser<CppToken, Kind, Expression> expressions;
 
@@ -68,6 +70,12 @@ public final class CppParser {
     }
 
     private CppParser(final TokenCursor<CppToken> tokens, final boolean recovering) {
+        this(tokens, recovering, Map.of());
+    }
+
+    private CppParser(final TokenCursor<CppToken> tokens, final boolean recovering,
+                      final Map<Fragment, List<Fragment>> recoveredArguments) {
+        this.recoveredArguments = recoveredArguments;
         this.tokens = tokens;
         this.recovering = recovering;
         this.expressions = new PrecedenceParser<>(this.tokens, CppToken::kind, this::postfix,
@@ -113,6 +121,12 @@ public final class CppParser {
      * A malformed top-level function header still cannot form a translation unit.
      */
     public static TranslationUnit parseRecovering(final CppLexer.Result input) {
+        return parseRecovering(input, Map.of());
+    }
+
+    /** Recovers argument syntax identified by preprocessing, without widening the ordinary token contract. */
+    public static TranslationUnit parseRecovering(final CppLexer.Result input,
+                                                  final Map<Fragment, List<Fragment>> recoveredArguments) {
         final List<CppToken> sequence = validatedTokens(input);
         for (final CppLexer.Diagnostic diagnostic : input.diagnostics()) {
             if (diagnostic.kind() == CppLexer.ErrorKind.UNTERMINATED_BLOCK_COMMENT) {
@@ -120,10 +134,10 @@ public final class CppParser {
                 // visible to body recovery, without adding text or mutating the lexical cache.
                 final var withError = new ArrayList<>(sequence);
                 withError.add(withError.size() - 1, new CppToken(Kind.INVALID, "", diagnostic.fragment()));
-                return new CppParser(new TokenCursor<>(withError), true).translationUnit();
+                return new CppParser(new TokenCursor<>(withError), true, recoveredArguments).translationUnit();
             }
         }
-        return new CppParser(new TokenCursor<>(sequence), true).translationUnit();
+        return new CppParser(new TokenCursor<>(sequence), true, recoveredArguments).translationUnit();
     }
 
     private static List<CppToken> validatedTokens(final CppLexer.Result input) {
@@ -488,7 +502,7 @@ public final class CppParser {
     private <T extends Statement> Candidate<T> probe(final Trial<T> trial) {
         // Forking shares immutable tokens, not cursor position or parser state.
         // A strict probe cannot turn an invalid parse into a competing recovery node.
-        final var tentative = new CppParser(tokens.fork(), false);
+        final var tentative = new CppParser(tokens.fork(), false, recoveredArguments);
         try {
             final T node = trial.parse(tentative);
             return new Candidate<>(node, tentative.tokens.position());
@@ -633,6 +647,18 @@ public final class CppParser {
     private Expression primary() {
         return switch (tokens.peek().kind()) {
             case DECIMAL_INTEGER -> integer();
+            case MACRO_PENDING -> {
+                final var token = tokens.advance();
+                yield new com.kniazkov.cpg.tree.PendingMacroExpression(token.fragment(), token.spelling());
+            }
+            case MACRO_ERROR -> {
+                final var token = tokens.advance();
+                final List<Expression> recovered = new ArrayList<>();
+                for (final Fragment range : recoveredArguments.getOrDefault(token.fragment(), List.of())) {
+                    recoverMacroArgument(range).ifPresent(recovered::add);
+                }
+                yield new ErrorExpression(token.fragment(), "preprocessing." + token.spelling(), List.of(), recovered);
+            }
             case IDENTIFIER -> {
                 final CppToken identifier = tokens.advance();
                 yield new Variable(identifier.fragment(), identifier.spelling());
@@ -646,6 +672,26 @@ public final class CppParser {
             }
             default -> missingExpression();
         };
+    }
+
+    private static java.util.Optional<Expression> recoverMacroArgument(final Fragment range) {
+        if (!(range.source() instanceof com.kniazkov.cpg.tree.StringSource original) || range.begin().equals(range.end())) {
+            return java.util.Optional.empty();
+        }
+        final var input = CppLexer.lex(new com.kniazkov.cpg.tree.StringSource(original.text(range)));
+        if (!input.diagnostics().isEmpty()) {
+            return java.util.Optional.empty();
+        }
+        final int offset = range.begin().offset();
+        final var mapped = input.tokens().stream().map(token -> new CppToken(token.kind(), token.spelling(),
+            original.fragment(offset + token.fragment().begin().offset(), offset + token.fragment().end().offset()))).toList();
+        final var parser = new CppParser(new TokenCursor<>(mapped), false);
+        try {
+            final Expression value = parser.expression();
+            return parser.tokens.peek().kind() == Kind.EOF ? java.util.Optional.of(value) : java.util.Optional.empty();
+        } catch (final SyntaxException ignored) {
+            return java.util.Optional.empty();
+        }
     }
 
     private Expression missingExpression() {

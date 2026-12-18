@@ -9,6 +9,12 @@ package com.kniazkov.cpg.parser.cpp;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Diagnostic;
+import com.kniazkov.cpg.tree.ErrorExpression;
+import com.kniazkov.cpg.tree.Fragment;
+import com.kniazkov.cpg.tree.PendingMacroExpression;
+import com.kniazkov.cpg.tree.StringSource;
+import com.kniazkov.cpg.tree.cpp.MacroInvocation;
 import com.kniazkov.cpg.tree.cpp.MacroOrigin.MacroDefinition;
 import com.kniazkov.cpg.tree.cpp.MacroOrigin.MacroExpansion;
 import com.kniazkov.cpg.tree.cpp.MacroOrigin.MacroToken;
@@ -17,6 +23,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Publishes preprocessing provenance against the committed syntax, without changing that syntax. */
 public final class MacroProvenance {
@@ -45,6 +53,29 @@ public final class MacroProvenance {
                 builder.addEdge(node, vertex, Relation.HAS_MACRO_TOKEN);
             }
         }
+        final Map<Fragment, MacroInvocation> invocations = new HashMap<>();
+        for (final var call : input.calls()) {
+            final var invocation = new MacroInvocation(call.range(), call.definition().name(),
+                call.definition().parameters().size(), call.arguments().size(),
+                call.issue() == null ? "collected" : call.issue());
+            invocations.put(call.range(), invocation);
+            builder.addEdge(unit, invocation, Relation.HAS_MACRO_INVOCATION);
+            builder.addEdge(invocation, definitions.get(call.definition()), Relation.HAS_MACRO_DEFINITION);
+            for (int index = 0; index < call.arguments().size(); index++) {
+                final var range = call.arguments().get(index);
+                final var argument = new MacroToken(range, ((StringSource) range.source()).text(range), index);
+                builder.addEdge(invocation, argument, Relation.HAS_MACRO_ARGUMENT);
+            }
+            if (call.closing() != null) {
+                builder.addEdge(invocation, new MacroToken(call.closing(), ")", 0), Relation.HAS_MACRO_CLOSING);
+            }
+            if (call.issue() != null) {
+                final var diagnostic = new Diagnostic(call.range(), Diagnostic.Phase.PREPROCESSING, Diagnostic.Severity.ERROR,
+                    "preprocessing." + call.issue(), List.of(invocation.name(), String.valueOf(invocation.expected()),
+                        String.valueOf(invocation.actual())));
+                builder.addEdge(invocation, diagnostic, Relation.HAS_DIAGNOSTIC);
+            }
+        }
         final var roots = new ArrayList<MacroExpansion>();
         for (final var expansion : input.expansions()) {
             final var rescan = new ArrayList<MacroExpansion>();
@@ -70,14 +101,14 @@ public final class MacroProvenance {
                 builder.addEdge(token, written.get(emission.written()), Relation.MACRO_TOKEN_ORIGIN);
             }
         }
-        if (!roots.isEmpty()) {
-            linkSyntax(builder, unit, input.expansions(), roots);
+        if (!roots.isEmpty() || !invocations.isEmpty()) {
+            linkSyntax(builder, unit, input.expansions(), roots, invocations);
         }
     }
 
     private static void linkSyntax(final Graph.Builder builder, final Node unit,
                                    final List<CppPreprocessor.Expansion> expansions,
-                                   final List<MacroExpansion> roots) {
+                                   final List<MacroExpansion> roots, final Map<Fragment, MacroInvocation> invocations) {
         final var pending = new ArrayDeque<Node>();
         final var seen = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
         pending.push(unit);
@@ -88,6 +119,10 @@ public final class MacroProvenance {
             }
             if (node != unit) {
                 node.fragment().ifPresent(range -> {
+                    if ((node instanceof PendingMacroExpression || node instanceof ErrorExpression)
+                        && invocations.containsKey(range)) {
+                        builder.addEdge(node, invocations.get(range), Relation.HAS_MACRO_INVOCATION);
+                    }
                     // Composite syntax includes operator tokens; containment retains their expansion too.
                     for (int index = firstAt(expansions, range.begin().offset()); index < expansions.size(); index++) {
                         final var expansion = expansions.get(index);

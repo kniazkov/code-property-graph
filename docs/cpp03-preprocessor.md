@@ -74,3 +74,9 @@ With `--language cpp03` and the conditional example in `mode.cpp`:
 An opening parenthesis immediately after the name starts a function-like definition. The parameter list may be empty; otherwise it contains comma-separated unique identifiers. A duplicate name, malformed list or missing closing parenthesis reports an error and leaves the previous definition in effect. A valid redefinition compares the macro kind, ordered parameter names and written replacement list. A conflict warns and installs the new definition at that line.
 
 The definition's `macroKind` and the `HAS_MACRO_NAME` and `HAS_MACRO_PARAMETER` token edges retain the original ranges through JSON. Parameters use `macroTokenIndex` for order. A function-like name by itself is not expanded; invocation expansion is a later step.
+
+### Collecting function-like arguments
+
+A function-like name followed by `(` starts an invocation, even on the next logical line. The outer comma separates arguments; commas inside literals or nested parentheses do not. `F()` has no arguments for a zero-parameter definition but represents an empty argument for a definition that expects one. Raw argument ranges, count and closing parenthesis are available through the invocation graph. Substitution is not part of this step.
+
+The scanner looks for the matching close before using a recovery delimiter. If EOF or a new directive prevents completion, recovery leaves the nearest outer `;` or `}` available; otherwise it stops at the directive or the opening logical line boundary. A failed expression retains independently parsed complete arguments as syntax children for name lookup, not for evaluation.

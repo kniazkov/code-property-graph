@@ -17,13 +17,20 @@ public abstract class SyntaxError implements Node {
 
     private static final Set<Property<?>> KEYS = Set.of(Properties.ERROR_CODE, Properties.ERROR_PARAMETERS);
 
+    private final List<Expression> recovered;
     private final Fragment fragment;
     private final String code;
     private final ErrorParameters parameters;
     private final Map<Property<?>, Object> properties;
 
     SyntaxError(final Fragment fragment, final String code, final List<String> parameters) {
+        this(fragment, code, parameters, List.of());
+    }
+
+    SyntaxError(final Fragment fragment, final String code, final List<String> parameters,
+                final List<Expression> recovered) {
         this.fragment = fragment;
+        this.recovered = List.copyOf(recovered);
         this.code = Objects.requireNonNull(code, "code");
         this.parameters = new ErrorParameters(parameters);
         this.properties = Map.of(Properties.ERROR_CODE, this.code, Properties.ERROR_PARAMETERS, this.parameters);
@@ -51,10 +58,16 @@ public abstract class SyntaxError implements Node {
 
     @Override
     public final List<Node> children(final String tag) {
-        return List.of();
+        return "recoveredArgument".equals(tag) ? List.copyOf(recovered) : List.of();
     }
 
     static Type descriptor(final String name, final AbstractType parent, final Factory factory) {
+        return descriptor(name, parent, false, (fragment, code, parameters, ignored) ->
+            factory.create(fragment, code, parameters));
+    }
+
+    static Type descriptor(final String name, final AbstractType parent, final boolean arguments,
+                           final ArgumentFactory factory) {
         return new Type() {
             private final Set<AbstractType> parents = Set.of(parent);
 
@@ -65,7 +78,8 @@ public abstract class SyntaxError implements Node {
 
             @Override
             public Set<ChildDescriptor> children() {
-                return Set.of();
+                return arguments ? ChildDescriptor.builder().list(ExpressionType.INSTANCE, "recoveredArgument").create()
+                    : Set.of();
             }
 
             @Override
@@ -84,6 +98,7 @@ public abstract class SyntaxError implements Node {
                     private Fragment fragment;
                     private String code;
                     private List<String> parameters = List.of();
+                    private List<Expression> recovered = List.of();
 
                     @Override
                     public void setFragment(final Fragment value) {
@@ -104,7 +119,12 @@ public abstract class SyntaxError implements Node {
 
                     @Override
                     public boolean setChildren(final String tag, final List<Node> nodes) {
-                        return false;
+                        if (!arguments || !"recoveredArgument".equals(tag)
+                            || nodes.stream().anyMatch(node -> !(node instanceof Expression))) {
+                            return false;
+                        }
+                        recovered = nodes.stream().map(Expression.class::cast).toList();
+                        return true;
                     }
 
                     @Override
@@ -117,11 +137,16 @@ public abstract class SyntaxError implements Node {
                         if (!valid()) {
                             throw new IllegalStateException(name + " requires an error code");
                         }
-                        return factory.create(fragment, code, parameters);
+                        return factory.create(fragment, code, parameters, recovered);
                     }
                 };
             }
         };
+    }
+
+    @FunctionalInterface
+    interface ArgumentFactory {
+        SyntaxError create(Fragment fragment, String code, List<String> parameters, List<Expression> recovered);
     }
 
     @FunctionalInterface
