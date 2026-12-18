@@ -17,7 +17,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "16.3.5/2", title = "The #undef Directive", missing = {
-    "Check that ifndef sees the removed name, as in the corpus example."
+    "Check expansion of the branch-selected OK macro in the corpus example."
 })
 class CppUndefStatementTest {
     @Test

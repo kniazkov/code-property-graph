@@ -37,19 +37,19 @@ final class ConditionalGroups {
         };
     }
 
-    String transition(final DirectiveOccurrence directive, final String condition, final List<String> tokens) {
+    String transition(final DirectiveOccurrence directive, final String condition, final List<String> tokens,
+                      final boolean definednessSelected) {
         final String name = directive.name();
         final Fragment range = directive.range();
         final int begin = range.begin().offset();
         final int bodyStart = afterNewline(range.end().offset());
         if (name.equals("if") || name.equals("ifdef") || name.equals("ifndef")) {
-            final var frame = new Frame(active(), directive, !name.equals("if"));
+            final var frame = new Frame(active(), directive);
             stack.push(frame);
             final boolean ordinaryIf = name.equals("if");
             final String test = ordinaryIf ? condition
                 : (name.equals("ifndef") ? "!defined(" : "defined(") + condition + ")";
-            // ifdef/ifndef are still deferred; track their nesting rather than pretending to look up a macro.
-            return frame.select(test, tokens, bodyStart);
+            return frame.select(test, tokens, bodyStart, ordinaryIf ? null : definednessSelected);
         }
         final Frame frame = stack.peek();
         if (frame == null) {
@@ -68,10 +68,10 @@ final class ConditionalGroups {
             frame.hasElse = true;
             frame.guard = frame.guardBefore();
             frame.bodyStart = bodyStart;
-            frame.active = frame.parentActive && (frame.deferred || !frame.selected);
+            frame.active = frame.parentActive && !frame.selected;
             return frame.parentActive && !tokens.isEmpty() ? "conditionalTrailingTokens" : null;
         }
-        return frame.select(condition, tokens, bodyStart);
+        return frame.select(condition, tokens, bodyStart, null);
     }
 
     List<DirectiveOccurrence> finish() {
@@ -110,7 +110,6 @@ final class ConditionalGroups {
     private final class Frame {
         private final boolean parentActive;
         private final DirectiveOccurrence opener;
-        private final boolean deferred;
         private final List<String> previous = new ArrayList<>();
         private boolean selected;
         private boolean hasElse;
@@ -118,17 +117,17 @@ final class ConditionalGroups {
         private int bodyStart;
         private String guard;
 
-        Frame(final boolean parentActive, final DirectiveOccurrence opener, final boolean deferred) {
+        Frame(final boolean parentActive, final DirectiveOccurrence opener) {
             this.parentActive = parentActive;
             this.opener = opener;
-            this.deferred = deferred;
         }
 
         String guardBefore() {
             return String.join(" && ", previous);
         }
 
-        String select(final String condition, final List<String> tokens, final int start) {
+        String select(final String condition, final List<String> tokens, final int start,
+                      final Boolean knownCondition) {
             bodyStart = start;
             final String test = condition.isEmpty() ? "<missing>" : condition;
             guard = previous.isEmpty() ? test : guardBefore() + " && (" + test + ")";
@@ -138,10 +137,8 @@ final class ConditionalGroups {
                 // Do not evaluate skipped conditions, even if unsupported or malformed.
                 return null;
             }
-            if (deferred) {
-                // Leave selection to the macro-aware phase; retain the earlier pass-through behavior.
-                active = true;
-                return null;
+            if (knownCondition != null) {
+                active = knownCondition;
             } else {
                 final var result = evaluator.evaluate(tokens);
                 if (result.isEmpty()) {
