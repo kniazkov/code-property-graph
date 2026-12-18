@@ -78,13 +78,24 @@ public final class CppPreprocessor {
             String replacement = null;
             if (structural) {
                 final boolean inspectWhitespace = groups.active();
-                final var occurrence = new DirectiveOccurrence(range, name,
-                    name.equals("ifdef") || name.equals("ifndef") ? Outcome.DEFERRED : Outcome.CONDITIONAL);
+                final boolean definedness = name.equals("ifdef") || name.equals("ifndef");
                 final var operands = operandTokens(tokens, index + 2, hash.logicalLine());
-                final String fault = groups.transition(occurrence, message(tokens, index + 2, hash.logicalLine()), operands);
+                final boolean validOperand = operands.size() == 1
+                    && tokens.get(index + 2).kind() == PreprocessingLexer.Kind.IDENTIFIER;
+                final boolean malformed = inspectWhitespace && definedness && !validOperand;
+                // Do not consult the table for skipped groups or negate a malformed #ifndef operand.
+                final boolean selected = inspectWhitespace && definedness && validOperand && !invalid
+                    && (isDefined(macros, operands.getFirst()) == name.equals("ifdef"));
+                final var occurrence = new DirectiveOccurrence(range, name,
+                    malformed ? Outcome.INVALID_CONDITION : Outcome.CONDITIONAL);
+                final String fault = groups.transition(
+                    occurrence, message(tokens, index + 2, hash.logicalLine()), operands, selected);
                 // A malformed boundary still updates a recoverable stack, e.g. "endif extra" closes the group.
                 occurrences.add(occurrence);
-                if (fault != null) {
+                if (malformed) {
+                    reports.add(new Report(occurrence, report(range, Diagnostic.Severity.ERROR,
+                        "preprocessing.invalidCondition", List.of(name))));
+                } else if (fault != null) {
                     reports.add(new Report(occurrence, report(range, Diagnostic.Severity.ERROR,
                         "preprocessing." + fault, List.of(name))));
                 } else if (inspectWhitespace && invalid) {
@@ -161,6 +172,11 @@ public final class CppPreprocessor {
                 "preprocessing.unclosedConditional", List.of(opener.name()))));
         }
         return new Result(occurrences, reports, groups.inactive(), macros);
+    }
+
+    // Shared membership operation for directive checks and the future defined operator.
+    static boolean isDefined(final Map<String, MacroDefinition> macros, final String name) {
+        return macros.containsKey(name);
     }
 
     private static List<MacroToken> replacementTokens(final List<PreprocessingLexer.Token> tokens,

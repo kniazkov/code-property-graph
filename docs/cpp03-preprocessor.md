@@ -26,7 +26,7 @@ An unrecognized pragma such as `#pragma ascend custom` records the name `ascend`
 
 ## Conditional groups
 
-The conditional stack belongs to one translation unit. For `#if` and `#elif`, the default evaluator accepts only `0` and `1`. The first true branch wins; `#else` is selected only if no earlier branch won. After selection, no later condition is evaluated. Inside a skipped parent, nesting is tracked without executing ordinary directives, so a hidden `#error` stays silent. Macro-based `#ifdef` and `#ifndef` are deferred: their structure is tracked, but without a macro lookup their branches are not filtered.
+The conditional stack belongs to one translation unit. For `#if` and `#elif`, the default evaluator accepts only `0` and `1`. The first true branch wins; `#else` is selected only if no earlier branch won. After selection, no later condition is evaluated. Inside a skipped parent, nesting is tracked without executing ordinary directives, so a hidden `#error` stays silent.
 
 A skipped body is recorded as `cpp.inactiveCode` with its original half-open range and its local selection condition; the translation unit links to it via `HAS_INACTIVE_CODE`. For example, the final `#else` after `#if 0` and `#elif 1` has condition `!(0) && !(1)`. Nested skipped bodies can give overlapping ranges, but are removed from parser input only once. Unexpected or repeated boundaries and trailing operands on `#else` or `#endif` are diagnosed without blocking the next valid declaration. An unclosed group is reported at its opening directive.
 
@@ -35,3 +35,9 @@ A skipped body is recorded as `cpp.inactiveCode` with its original half-open ran
 Active `#define NAME replacement` registers an object-like macro for the current translation unit, even inside a C++ block. A definition may have an empty replacement. The token list retains internal separation and physical token locations, not leading or trailing whitespace. `#define F (x)` is object-like; `#define F(x) x` is left for function-like macro support.
 
 Active `#undef NAME` removes the definition; an unknown name has no effect. Malformed directives and directives in inactive branches do not mutate the table. The graph retains written definitions and their ranges, including those subsequently removed. Macro names never replace written directive keywords. This step records definitions without expanding ordinary C++ tokens.
+
+### Testing whether a name is defined
+
+`#ifdef NAME` selects its branch when the name is in the current translation unit's macro table. `#ifndef NAME` does the reverse. Both an empty definition and a definition with replacement `0` count as defined. After `#undef NAME`, the name is absent.
+
+A checked directive needs exactly one identifier. Missing or extra operands produce a preprocessing error and the JSON outcome `invalidCondition`; recovery treats the condition as false. The same malformed directive within an inactive outer branch is not evaluated or diagnosed. The `defined` operator in expressions is not yet available.

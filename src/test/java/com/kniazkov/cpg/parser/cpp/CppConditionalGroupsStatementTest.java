@@ -103,11 +103,11 @@ class CppConditionalGroupsStatementTest {
     }
 
     @Test
-    void defersMacroDependentSelectionAndKeepsStackLocal() {
+    void selectsUndefinedFallbackAndKeepsStackLocal() {
         try (var parser = CppDeclarationTest.syntaxParser()) {
             final var graph = parser.parse("#ifdef UNKNOWN\nint first() {}\n#else\nint fallback() {}\n#endif\n");
-            assertEquals(List.of("first", "fallback"), functions(graph));
-            assertTrue(inactive(graph).isEmpty());
+            assertEquals(List.of("fallback"), functions(graph));
+            assertEquals(1, inactive(graph).size());
             parser.parse("#if 0\n");
             assertEquals(List.of("tail"), functions(parser.parse("int tail() {}")));
         }
