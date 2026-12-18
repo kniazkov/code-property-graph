@@ -57,3 +57,14 @@ Follow `HAS_MACRO_DEFINITION` from an expansion to the definition active at that
 ### Redefining an object-like macro
 
 The written replacement lists are compared before any expansion. Token count, order, spelling and the presence of a gap at each token boundary must match. The amount of whitespace does not matter, and a comment acts as a gap. Equivalent redefinitions do not warn. For a conflicting valid object-like definition, the parser reports a warning and uses the new definition from that point. For example, redefining `TILE` from `16` to `32` does not change the definition linked to an earlier use. This warning-and-continue behavior is recovery for an ill-formed redefinition; the CLI still exits 0 if there are no errors. Function-like definitions remain deferred.
+
+## Translation-unit settings
+
+Set defaults with `ParserConfiguration.builder(Language.CPP03).translationUnit(options)`. A `TranslationUnitOptions` holds the working directory, ordered include directories and ordered `MacroOperation` values. `parse(StringSource, options)` and `parsePath(path, options)` override the defaults for one call. Lists are immutable snapshots. Relative file paths resolve against the unit directory; include paths are available to a resolver in the supplied order. Header inclusion itself is not enabled by this step.
+
+With `--language cpp03` and the conditional example in `mode.cpp`:
+
+- `-DTILE=8 -DDEBUG=1 -UDEBUG -Ione -I two mode.cpp` selects the branch returning `0`.
+- `-D TILE=16 -U DEBUG -DDEBUG=1 -I one -Itwo mode.cpp` selects the branch returning `16`.
+
+`-DNAME` means `-DNAME=1`, while `-DNAME=` uses an empty replacement. `--working-directory DIR` sets the unit's working directory. Without export options the CLI parses without writing output files. No compilation database is required.

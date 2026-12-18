@@ -6,6 +6,7 @@
 
 package com.kniazkov.cpg.parser.cpp;
 
+import com.kniazkov.cpg.parser.TranslationUnitOptions;
 import com.kniazkov.cpg.tree.Diagnostic;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.StringSource;
@@ -33,7 +34,11 @@ public final class CppPreprocessor {
 
     /** Processes one source without retaining state between translation units. */
     public static Result scan(final StringSource source) {
-        return scan(source, tokens -> tokens.equals(List.of("0")) ? Optional.of(false)
+        return scan(source, TranslationUnitOptions.DEFAULT);
+    }
+
+    public static Result scan(final StringSource source, final TranslationUnitOptions options) {
+        return scan(source, options, tokens -> tokens.equals(List.of("0")) ? Optional.of(false)
             : tokens.equals(List.of("1")) ? Optional.of(true) : Optional.empty());
     }
 
@@ -45,6 +50,10 @@ public final class CppPreprocessor {
 
     /** Processes one source with a caller-supplied condition evaluator. */
     public static Result scan(final StringSource source, final ConditionEvaluator evaluator) {
+        return scan(source, TranslationUnitOptions.DEFAULT, evaluator);
+    }
+
+    private static Result scan(final StringSource source, final TranslationUnitOptions options, final ConditionEvaluator evaluator) {
         final var groups = new ConditionalGroups(source, evaluator);
         final var input = PreprocessingLexer.scan(source);
         final var tokens = input.tokens();
@@ -55,6 +64,7 @@ public final class CppPreprocessor {
         final Map<String, MacroDefinition> macros = new LinkedHashMap<>();
         final List<Expansion> expansions = new ArrayList<>();
         final List<MacroDefinition> definitions = new ArrayList<>();
+        seed(options, macros, definitions);
         int gap = 0;
         int directiveLine = -1;
         for (int index = 0; index < tokens.size() - 1; index++) {
@@ -190,6 +200,26 @@ public final class CppPreprocessor {
                 "preprocessing.unclosedConditional", List.of(opener.name()))));
         }
         return new Result(occurrences, reports, groups.inactive(), macros, expansions, definitions);
+    }
+
+    private static void seed(final TranslationUnitOptions options, final Map<String, MacroDefinition> macros,
+                             final List<MacroDefinition> definitions) {
+        int index = 0;
+        for (final var operation : options.macroOperations()) {
+            index++;
+            if (operation.replacement() == null) {
+                macros.remove(operation.name());
+                continue;
+            }
+            // Give configured tokens their own source, not invented offsets in the user's file.
+            final var setting = new StringSource("<initial-macro:" + index + ">",
+                operation.name() + " " + operation.replacement());
+            final var tokens = PreprocessingLexer.lex(setting);
+            final var definition = new MacroDefinition(operation.name(), setting.fragment(0, setting.text().length()),
+                replacementTokens(tokens, 1, 0));
+            definitions.add(definition);
+            macros.put(operation.name(), definition);
+        }
     }
 
     // Shared membership operation for directive checks and the future defined operator.
