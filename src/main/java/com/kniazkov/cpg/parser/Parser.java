@@ -69,7 +69,14 @@ public final class Parser implements AutoCloseable {
     /** Parses the given immutable source snapshot, preserving its name and physical ranges. */
     public Graph parse(final StringSource source) {
         Objects.requireNonNull(source, "source");
-        return execution.run(context -> parse(context, source));
+        return execution.run(context -> parse(context, source, context.configuration().translationUnit()));
+    }
+
+    /** Parses in-memory source with options local to this call. */
+    public Graph parse(final StringSource source, final TranslationUnitOptions options) {
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(options, "options");
+        return execution.run(context -> parse(context, source, options));
     }
 
     /**
@@ -80,8 +87,15 @@ public final class Parser implements AutoCloseable {
      */
     public Graph parsePath(final String path) throws IOException {
         return execution.run(context -> {
-            return parse(context, resolve(context, path));
+            final var options = context.configuration().translationUnit();
+            return parse(context, resolve(context, path, options), options);
         });
+    }
+
+    /** Resolves and parses one path with options local to this call. */
+    public Graph parsePath(final String path, final TranslationUnitOptions options) throws IOException {
+        Objects.requireNonNull(options, "options");
+        return execution.run(context -> parse(context, resolve(context, path, options), options));
     }
 
     /**
@@ -109,19 +123,23 @@ public final class Parser implements AutoCloseable {
     }
 
     private static StringSource resolve(final ParseContext context, final String path) throws IOException {
-        return SourceInputs.fromPath(path, context.configuration().sourceProvider())
+        return resolve(context, path, context.configuration().translationUnit());
+    }
+
+    private static StringSource resolve(final ParseContext context, final String path, final TranslationUnitOptions options) throws IOException {
+        return SourceInputs.fromPath(options.resolve(path), context.configuration().sourceProvider())
             .orElseThrow(() -> new IOException("Source not found: " + path));
     }
 
-    private Graph parse(final ParseContext context, final StringSource source) {
-        final SyntaxUnit unit = awaitSyntax(context.workers().submit(() -> syntax(context, source)));
+    private Graph parse(final ParseContext context, final StringSource source, final TranslationUnitOptions options) {
+        final SyntaxUnit unit = awaitSyntax(context.workers().submit(() -> syntax(context, source, options)));
         return attachPreprocessing(analyze(context, unit.tree()), List.of(unit));
     }
 
     private <T> Graph project(final ParseContext context, final List<T> inputs, final SourceLoader<T> loader) {
         final var pending = new ArrayList<Future<SyntaxUnit>>(inputs.size());
         for (final T input : inputs) {
-            pending.add(context.workers().submit(() -> syntax(context, loader.load(context, input))));
+            pending.add(context.workers().submit(() -> syntax(context, loader.load(context, input), context.configuration().translationUnit())));
         }
         // Submit every unit before waiting. Collect futures in input order, not completion order.
         // The caller coordinates the project, leaving even a single worker free to parse.
@@ -135,11 +153,11 @@ public final class Parser implements AutoCloseable {
     private record SyntaxUnit(TranslationUnit tree, CppPreprocessor.Result preprocessing) {
     }
 
-    private static SyntaxUnit syntax(final ParseContext context, final StringSource source) {
+    private static SyntaxUnit syntax(final ParseContext context, final StringSource source, final TranslationUnitOptions options) {
         return switch (context.configuration().language()) {
             case CPP03 -> {
-                final var preprocessing = CppPreprocessor.scan(source);
-                final var input = preprocessing.occurrences().isEmpty()
+                final var preprocessing = CppPreprocessor.scan(source, options);
+                final var input = preprocessing.occurrences().isEmpty() && preprocessing.expansions().isEmpty()
                     ? context.tokens(source) : preprocessing.lexRemaining(source);
                 yield new SyntaxUnit(CppParser.parseRecovering(input), preprocessing);
             }
@@ -147,7 +165,7 @@ public final class Parser implements AutoCloseable {
     }
 
     private static Graph attachPreprocessing(final Graph graph, final List<SyntaxUnit> units) {
-        if (units.stream().allMatch(unit -> unit.preprocessing().occurrences().isEmpty())) {
+        if (units.stream().allMatch(unit -> unit.preprocessing().occurrences().isEmpty() && unit.preprocessing().definitions().isEmpty())) {
             return graph;
         }
         // Analysis may replace syntax nodes; attach to the final translation unit, not a speculative root.

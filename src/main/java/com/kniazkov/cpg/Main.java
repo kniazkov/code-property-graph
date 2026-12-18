@@ -38,7 +38,8 @@ public final class Main {
         try {
             final CommandLine command = CommandLine.parse(args);
             final Graph graph;
-            var configuration = ParserConfiguration.builder(command.language()).sourceProvider(sources).build();
+            var configuration = ParserConfiguration.builder(command.language()).sourceProvider(sources)
+                .translationUnit(command.translationUnit()).build();
             try (var parser = new Parser(configuration)) {
                 graph = parser.parsePath(command.input().toString());
             }

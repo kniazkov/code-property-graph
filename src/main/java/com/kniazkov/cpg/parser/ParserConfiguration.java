@@ -23,6 +23,7 @@ public final class ParserConfiguration {
     private static final SourceProvider NO_EXTERNAL_SOURCES = SourceProvider.inMemory(Map.of());
 
     private final Language language;
+    private final TranslationUnitOptions translationUnit;
     private final SourceProvider sourceProvider;
     private final int maxWorkers;
     private final DiagnosticLevel diagnosticLevel;
@@ -31,6 +32,7 @@ public final class ParserConfiguration {
 
     private ParserConfiguration(final Builder builder) {
         this.language = builder.language;
+        this.translationUnit = builder.translationUnit;
         this.sourceProvider = builder.sourceProvider;
         this.maxWorkers = builder.maxWorkers;
         this.diagnosticLevel = builder.diagnosticLevel;
@@ -46,6 +48,11 @@ public final class ParserConfiguration {
     /** Returns the language fixed when the builder was created. */
     public Language language() {
         return language;
+    }
+
+    /** Returns the default immutable settings for a translation unit. */
+    public TranslationUnitOptions translationUnit() {
+        return translationUnit;
     }
 
     /** Returns the provider for resolving source paths. */
@@ -112,6 +119,7 @@ public final class ParserConfiguration {
     public static final class Builder {
 
         private final Language language;
+        private TranslationUnitOptions translationUnit = TranslationUnitOptions.DEFAULT;
         private SourceProvider sourceProvider = NO_EXTERNAL_SOURCES;
         private int maxWorkers = Runtime.getRuntime().availableProcessors();
         private DiagnosticLevel diagnosticLevel = DiagnosticLevel.INFO;
@@ -120,6 +128,12 @@ public final class ParserConfiguration {
 
         private Builder(final Language language) {
             this.language = Objects.requireNonNull(language, "language");
+        }
+
+        /** Sets default options for calls without a per-unit override. */
+        public Builder translationUnit(final TranslationUnitOptions options) {
+            this.translationUnit = Objects.requireNonNull(options, "translationUnit");
+            return this;
         }
 
         /** Sets the shared provider. By default no external source paths are available. */

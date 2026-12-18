@@ -8,6 +8,8 @@ package com.kniazkov.cpg;
 
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.Language;
+import com.kniazkov.cpg.parser.TranslationUnitOptions;
+import com.kniazkov.cpg.parser.TranslationUnitOptions.MacroOperation;
 import com.kniazkov.cpg.tree.AbstractType;
 import com.kniazkov.cpg.tree.TypeFactory;
 import com.kniazkov.cpg.visualization.ViewOptions;
@@ -23,18 +25,41 @@ import java.util.Map;
 import java.util.Set;
 
 /** Validates the whole invocation before reading the input or opening outputs. */
-record CommandLine(Language language, Path input, Path json, Path svg, ViewOptions view) {
+record CommandLine(Language language, Path input, Path json, Path svg, ViewOptions view,
+                   TranslationUnitOptions translationUnit) {
     private static final Set<String> OPTIONS = Set.of("--language", "--json", "--svg", "--svg-relations",
-        "--svg-template", "--svg-root-type", "--svg-root-property", "--svg-max-depth");
+        "--working-directory", "--svg-template", "--svg-root-type", "--svg-root-property", "--svg-max-depth");
 
     static CommandLine parse(final String[] args) throws IOException {
         final Map<String, String> values = new LinkedHashMap<>();
         final List<ViewOptions.Filter> filters = new ArrayList<>();
         final List<String> inputs = new ArrayList<>();
+        final List<Path> includeDirectories = new ArrayList<>();
+        final List<MacroOperation> macros = new ArrayList<>();
         for (int i = 0; i < args.length; i++) {
             final String arg = args[i];
             if (!arg.startsWith("-")) {
                 inputs.add(arg);
+                continue;
+            }
+            if (arg.startsWith("-I") || arg.startsWith("-D") || arg.startsWith("-U")) {
+                final String flag = arg.substring(0, 2);
+                final String value;
+                if (arg.length() > 2) {
+                    value = arg.substring(2);
+                } else {
+                    if (++i == args.length || args[i].isEmpty() || args[i].startsWith("-")) {
+                        throw new IllegalArgumentException("Missing value for " + flag);
+                    }
+                    value = args[i];
+                }
+                // Keep operations interleaved; grouping -D and -U by flag changes their meaning.
+                switch (flag) {
+                    case "-I" -> includeDirectories.add(Path.of(value));
+                    case "-D" -> macros.add(MacroOperation.define(value));
+                    case "-U" -> macros.add(MacroOperation.undefine(value));
+                    default -> throw new AssertionError(flag);
+                }
                 continue;
             }
             if (!OPTIONS.contains(arg)) {
@@ -70,10 +95,13 @@ record CommandLine(Language language, Path input, Path json, Path svg, ViewOptio
         if (svg == null && (!filters.isEmpty() || values.keySet().stream().anyMatch(k -> k.startsWith("--svg-")))) {
             throw new IllegalArgumentException("SVG options require --svg");
         }
-        distinct(input, json);
-        distinct(input, svg);
+        final var options = new TranslationUnitOptions(Path.of(values.getOrDefault("--working-directory", "")),
+            includeDirectories, macros);
+        final Path resolvedInput = Path.of(options.resolve(input.toString()));
+        distinct(resolvedInput, json);
+        distinct(resolvedInput, svg);
         distinct(json, svg);
-        return new CommandLine(Language.CPP03, input, json, svg, view(values, filters));
+        return new CommandLine(Language.CPP03, input, json, svg, view(values, filters), options);
     }
 
     private static ViewOptions view(Map<String, String> values, List<ViewOptions.Filter> filters) {
