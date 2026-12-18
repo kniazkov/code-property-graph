@@ -38,6 +38,9 @@ public enum Relation {
     /** Translation unit to an occurrence of a preprocessing directive. */
     HAS_DIRECTIVE,
 
+    /** Translation unit to an original non-selected conditional branch body. */
+    HAS_INACTIVE_CODE,
+
     /** A construction opens this lexical scope. */
     HAS_SCOPE,
 

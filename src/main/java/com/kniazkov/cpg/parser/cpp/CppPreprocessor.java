@@ -11,20 +11,36 @@ import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence;
 import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.Outcome;
+import com.kniazkov.cpg.tree.cpp.InactiveCode;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
-/** Recognizes and records directives in one translation unit; does not execute them. */
+/** Processes supported directives for one translation unit without macro expansion. */
 public final class CppPreprocessor {
     private static final Set<String> DEFERRED = Set.of(
-        "if", "ifdef", "ifndef", "elif", "else", "endif", "include", "define", "undef", "line");
+        "include", "define", "undef", "line");
 
     private CppPreprocessor() {
     }
 
     /** Processes one source without retaining state between translation units. */
     public static Result scan(final StringSource source) {
+        return scan(source, tokens -> tokens.equals(List.of("0")) ? Optional.of(false)
+            : tokens.equals(List.of("1")) ? Optional.of(true) : Optional.empty());
+    }
+
+    /** Classifies an eligible condition, or returns empty if this evaluator does not recognize it. */
+    @FunctionalInterface
+    public interface ConditionEvaluator {
+        Optional<Boolean> evaluate(List<String> tokens);
+    }
+
+    /** Processes one source with a caller-supplied condition evaluator. */
+    public static Result scan(final StringSource source, final ConditionEvaluator evaluator) {
+        final var groups = new ConditionalGroups(source, evaluator);
         final var input = PreprocessingLexer.scan(source);
         final var tokens = input.tokens();
         final var whitespace = input.forbiddenWhitespace();
@@ -46,10 +62,31 @@ public final class CppPreprocessor {
             while (gap < whitespace.size() && whitespace.get(gap).begin().offset() < hash.fragment().end().offset()) {
                 gap++;
             }
+            final boolean structural = ConditionalGroups.structural(name);
+            if (!structural && !groups.active()) {
+                continue;
+            }
             final boolean invalid = gap < whitespace.size() && whitespace.get(gap).begin().offset() < range.end().offset();
             final Outcome outcome;
             Diagnostic diagnostic = null;
             String pragmaName = null;
+            if (structural) {
+                final boolean inspectWhitespace = groups.active();
+                final var occurrence = new DirectiveOccurrence(range, name,
+                    name.equals("ifdef") || name.equals("ifndef") ? Outcome.DEFERRED : Outcome.CONDITIONAL);
+                final var operands = operandTokens(tokens, index + 2, hash.logicalLine());
+                final String fault = groups.transition(occurrence, message(tokens, index + 2, hash.logicalLine()), operands);
+                // A malformed boundary still updates a recoverable stack, e.g. "endif extra" closes the group.
+                occurrences.add(occurrence);
+                if (fault != null) {
+                    reports.add(new Report(occurrence, report(range, Diagnostic.Severity.ERROR,
+                        "preprocessing." + fault, List.of(name))));
+                } else if (inspectWhitespace && invalid) {
+                    reports.add(new Report(occurrence, report(whitespace.get(gap), Diagnostic.Severity.ERROR,
+                        "preprocessing.invalidDirectiveWhitespace", List.of())));
+                }
+                continue;
+            }
             if (invalid) {
                 outcome = Outcome.INVALID_WHITESPACE;
                 diagnostic = report(whitespace.get(gap), Diagnostic.Severity.ERROR,
@@ -80,7 +117,24 @@ public final class CppPreprocessor {
                 reports.add(new Report(occurrence, diagnostic));
             }
         }
-        return new Result(occurrences, reports);
+        for (final var opener : groups.finish()) {
+            reports.add(new Report(opener, report(opener.range(), Diagnostic.Severity.ERROR,
+                "preprocessing.unclosedConditional", List.of(opener.name()))));
+        }
+        return new Result(occurrences, reports, groups.inactive());
+    }
+
+    private static List<String> operandTokens(final List<PreprocessingLexer.Token> tokens, final int start,
+                                              final int line) {
+        final List<String> spellings = new ArrayList<>();
+        for (int index = start; index < tokens.size(); index++) {
+            final var token = tokens.get(index);
+            if (token.kind() == PreprocessingLexer.Kind.EOF || token.logicalLine() != line) {
+                break;
+            }
+            spellings.add(token.spelling());
+        }
+        return List.copyOf(spellings);
     }
 
     private static String message(final List<PreprocessingLexer.Token> tokens, final int start, final int line) {
@@ -109,15 +163,20 @@ public final class CppPreprocessor {
     }
 
     /** The occurrences and errors belonging to a single translation unit. */
-    public record Result(List<DirectiveOccurrence> occurrences, List<Report> reports) {
+    public record Result(List<DirectiveOccurrence> occurrences, List<Report> reports, List<InactiveCode> inactive) {
         public Result {
             occurrences = List.copyOf(occurrences);
             reports = List.copyOf(reports);
+            inactive = List.copyOf(inactive);
         }
 
         /** Lexes untouched source around the recorded ranges. */
         public CppLexer.Result lexRemaining(final StringSource source) {
-            return CppLexer.lex(source, occurrences.stream().map(DirectiveOccurrence::range).toList());
+            final List<Fragment> skipped = new ArrayList<>();
+            occurrences.forEach(item -> skipped.add(item.range()));
+            inactive.forEach(item -> skipped.add(item.range()));
+            skipped.sort(Comparator.comparingInt(item -> item.begin().offset()));
+            return CppLexer.lex(source, skipped);
         }
     }
 }
