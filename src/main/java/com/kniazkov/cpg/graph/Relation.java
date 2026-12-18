@@ -41,6 +41,17 @@ public enum Relation {
     /** Translation unit to an original non-selected conditional branch body. */
     HAS_INACTIVE_CODE,
 
+    /** Translation unit or syntax node to an invocation responsible for its text. */
+    HAS_MACRO_EXPANSION,
+    /** Translation unit to a definition, or an expansion to its operative definition. */
+    HAS_MACRO_DEFINITION,
+    /** One rescan to another which it triggered. */
+    NESTED_MACRO_EXPANSION,
+    /** Definition to written token, or expansion to output token. */
+    HAS_MACRO_TOKEN,
+    /** An emitted token to the token physically written in its definition. */
+    MACRO_TOKEN_ORIGIN,
+
     /** A construction opens this lexical scope. */
     HAS_SCOPE,
 

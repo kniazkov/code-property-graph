@@ -47,3 +47,9 @@ A checked directive needs exactly one identifier. Missing or extra operands prod
 In active ordinary code, a macro name is replaced by its current token list. An empty list produces no token. For example, with `EMPTY` empty, `PLUS` defined as `+` and `WIDTH` as `16`, `return EMPTY x PLUS WIDTH;` becomes a return of `x + 16`.
 
 The replacement is rescanned for other active object-like names. A name already being expanded on that chain is left as a token, which also stops indirect cycles. Generated tokens use the original invocation range; they cannot introduce new directives. Function-like expansion and expansion in directive operands remain out of scope.
+
+### Tracing a macro in the graph
+
+Follow `HAS_MACRO_EXPANSION` from a syntax node to an invocation contained in its original range. An addition can therefore point to the macro that supplied its operator as well as to a macro that supplied an operand. The translation unit also links to empty invocations, which produce no syntax or output tokens.
+
+Follow `HAS_MACRO_DEFINITION` from an expansion to the definition active at that use. `NESTED_MACRO_EXPANSION` retains rescans, using the written nested name's range. Follow `HAS_MACRO_TOKEN` from an expansion to an emitted token and then `MACRO_TOKEN_ORIGIN` to its written token in the definition. Use `macroTokenIndex` to order tokens; graph edges are unordered. Separate uses are distinct nodes, and later redefinitions do not change older links. These nodes and edges survive JSON export and import.

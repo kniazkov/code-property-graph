@@ -1,0 +1,158 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.tree.cpp;
+
+import com.kniazkov.cpg.tree.AbstractType;
+import com.kniazkov.cpg.tree.ChildDescriptor;
+import com.kniazkov.cpg.tree.Fragment;
+import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.NodeType;
+import com.kniazkov.cpg.tree.Properties;
+import com.kniazkov.cpg.tree.Property;
+import com.kniazkov.cpg.tree.Type;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+/** Detached provenance vertices, kept separate from C++ syntax. */
+public abstract sealed class MacroOrigin implements Node
+    permits MacroOrigin.MacroDefinition, MacroOrigin.MacroExpansion, MacroOrigin.MacroToken {
+    public static final Property<Integer> TOKEN_INDEX = new Property<>("macroTokenIndex", Integer.class);
+
+    private final Fragment range;
+    private final String spelling;
+    private final Integer index;
+
+    private MacroOrigin(final Fragment range, final String spelling, final Integer index) {
+        this.range = Objects.requireNonNull(range);
+        this.spelling = Objects.requireNonNull(spelling);
+        this.index = index;
+    }
+
+    @Override
+    public final Optional<Fragment> fragment() {
+        return Optional.of(range);
+    }
+
+    @Override
+    public final Map<Property<?>, Object> properties() {
+        return index == null ? Map.of(Properties.NAME, spelling)
+            : Map.of(Properties.NAME, spelling, TOKEN_INDEX, index);
+    }
+
+    @Override
+    public final List<Node> children(final String tag) {
+        return List.of();
+    }
+
+    public static final class MacroDefinition extends MacroOrigin {
+        public static final Type TYPE = new OriginType("cpp.macroDefinition", Shape.DEFINITION);
+
+        public MacroDefinition(final Fragment range, final String name) {
+            super(range, name, null);
+        }
+
+        @Override
+        public Type type() {
+            return TYPE;
+        }
+    }
+
+    public static final class MacroExpansion extends MacroOrigin {
+        public static final Type TYPE = new OriginType("cpp.macroExpansion", Shape.EXPANSION);
+
+        public MacroExpansion(final Fragment range, final String name) {
+            super(range, name, null);
+        }
+
+        @Override
+        public Type type() {
+            return TYPE;
+        }
+    }
+
+    public static final class MacroToken extends MacroOrigin {
+        public static final Type TYPE = new OriginType("cpp.macroToken", Shape.TOKEN);
+
+        public MacroToken(final Fragment range, final String spelling, final int index) {
+            super(range, spelling, index);
+        }
+
+        @Override
+        public Type type() {
+            return TYPE;
+        }
+    }
+
+    private enum Shape { DEFINITION, EXPANSION, TOKEN }
+
+    private record OriginType(String name, Shape shape) implements Type {
+        @Override
+        public Set<ChildDescriptor> children() {
+            return Set.of();
+        }
+
+        @Override
+        public Set<Property<?>> properties() {
+            return shape == Shape.TOKEN ? Set.of(Properties.NAME, TOKEN_INDEX) : Set.of(Properties.NAME);
+        }
+
+        @Override
+        public Set<AbstractType> parents() {
+            return Set.of(NodeType.INSTANCE);
+        }
+
+        @Override
+        public com.kniazkov.cpg.tree.Builder builder() {
+            return new com.kniazkov.cpg.tree.Builder() {
+                private Fragment fragment;
+                private String spelling;
+                private Integer index;
+
+                @Override
+                public void setFragment(final Fragment range) {
+                    fragment = Objects.requireNonNull(range);
+                }
+
+                @Override
+                public <T> boolean setProperty(final Property<T> property, final T value) {
+                    if (Properties.NAME.equals(property) && value instanceof String name) {
+                        spelling = name;
+                        return true;
+                    }
+                    if (shape == Shape.TOKEN && TOKEN_INDEX.equals(property) && value instanceof Integer position
+                        && position >= 0) {
+                        index = position;
+                        return true;
+                    }
+                    return false;
+                }
+
+                @Override
+                public boolean setChildren(final String tag, final List<Node> nodes) {
+                    return false;
+                }
+
+                @Override
+                public boolean valid() {
+                    return fragment != null && spelling != null && (shape != Shape.TOKEN || index != null);
+                }
+
+                @Override
+                public Node create() {
+                    return switch (shape) {
+                        case DEFINITION -> new MacroDefinition(fragment, spelling);
+                        case EXPANSION -> new MacroExpansion(fragment, spelling);
+                        case TOKEN -> new MacroToken(fragment, spelling, index);
+                    };
+                }
+            };
+        }
+    }
+}
