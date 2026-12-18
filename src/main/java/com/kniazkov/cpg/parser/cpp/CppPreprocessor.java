@@ -147,16 +147,17 @@ public final class CppPreprocessor {
                             "preprocessing.invalidMacroDirective", List.of(name));
                     } else {
                         final var previous = macros.get(macroName);
-                        if (previous != null && !sameReplacement(previous.tokens(), rest)) {
-                            outcome = Outcome.INVALID_MACRO_DIRECTIVE;
-                            diagnostic = report(range, Diagnostic.Severity.ERROR,
-                                "preprocessing.macroRedefinition", List.of(macroName));
-                        } else {
-                            outcome = Outcome.MACRO_DEFINED;
-                            replacement = message(tokens, index + 3, hash.logicalLine());
-                            final var definition = new MacroDefinition(macroName, range, rest);
-                            definitions.add(definition);
-                            macros.putIfAbsent(macroName, definition);
+                        outcome = Outcome.MACRO_DEFINED;
+                        replacement = message(tokens, index + 3, hash.logicalLine());
+                        final var definition = new MacroDefinition(macroName, range, rest);
+                        definitions.add(definition);
+                        if (previous == null || !sameReplacement(previous.tokens(), rest)) {
+                            if (previous != null) {
+                                // Recovery installs the new list, but old expansions retain their captured definition.
+                                diagnostic = report(range, Diagnostic.Severity.WARNING,
+                                    "preprocessing.macroRedefinition", List.of(macroName));
+                            }
+                            macros.put(macroName, definition);
                         }
                     }
                 }
