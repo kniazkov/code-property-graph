@@ -63,6 +63,7 @@ public final class CppPreprocessor {
         // Lifetime is the scan, not a C++ block or the Parser instance.
         final Map<String, MacroDefinition> macros = new LinkedHashMap<>();
         final List<Expansion> expansions = new ArrayList<>();
+        final List<MacroArguments.Call> calls = new ArrayList<>();
         final List<MacroDefinition> definitions = new ArrayList<>();
         seed(options, macros, definitions);
         int gap = 0;
@@ -72,11 +73,17 @@ public final class CppPreprocessor {
             if (hash.logicalLine() == directiveLine) {
                 continue;
             }
-            if (!hash.lineStart() || hash.kind() != PreprocessingLexer.Kind.PUNCTUATOR
-                || !(hash.spelling().equals("#") || hash.spelling().equals("%:"))) {
-                if (groups.active() && hash.kind() == PreprocessingLexer.Kind.IDENTIFIER
-                    && macros.containsKey(hash.spelling()) && !macros.get(hash.spelling()).functionLike()) {
-                    expansions.add(expand(hash, macros));
+            if (!MacroArguments.directive(hash)) {
+                if (groups.active() && hash.kind() == PreprocessingLexer.Kind.IDENTIFIER) {
+                    final var definition = macros.get(hash.spelling());
+                    if (definition != null && !definition.functionLike()) {
+                        expansions.add(expand(hash, macros));
+                    } else if (definition != null && tokens.get(index + 1).spelling().equals("(")) {
+                        final var call = MacroArguments.collect(source, input, index, definition);
+                        calls.add(call);
+                        // Do not preprocess raw arguments yet. The next original token still owns its boundary.
+                        index = call.next() - 1;
+                    }
                 }
                 continue;
             }
@@ -199,7 +206,7 @@ public final class CppPreprocessor {
             reports.add(new Report(opener, report(opener.range(), Diagnostic.Severity.ERROR,
                 "preprocessing.unclosedConditional", List.of(opener.name()))));
         }
-        return new Result(occurrences, reports, groups.inactive(), macros, expansions, definitions);
+        return new Result(occurrences, reports, groups.inactive(), macros, expansions, definitions, calls);
     }
 
     private static MacroDefinition parseDefinition(final String name, final Fragment range, final Fragment nameRange,
@@ -413,7 +420,7 @@ public final class CppPreprocessor {
     /** Scan product, with an immutable snapshot of definitions just before translation-unit EOF. */
     public record Result(List<DirectiveOccurrence> occurrences, List<Report> reports, List<InactiveCode> inactive,
                          Map<String, MacroDefinition> macros, List<Expansion> expansions,
-                         List<MacroDefinition> definitions) {
+                         List<MacroDefinition> definitions, List<MacroArguments.Call> calls) {
         public Result {
             occurrences = List.copyOf(occurrences);
             reports = List.copyOf(reports);
@@ -421,6 +428,22 @@ public final class CppPreprocessor {
             macros = Map.copyOf(macros);
             expansions = List.copyOf(expansions);
             definitions = List.copyOf(definitions);
+            calls = List.copyOf(calls);
+        }
+
+        public boolean hasInvocations() {
+            return !calls.isEmpty();
+        }
+
+        /** Fully bounded failed invocations have raw recovery ranges independent of the lexer token schema. */
+        public Map<Fragment, List<Fragment>> recoveredArguments() {
+            final Map<Fragment, List<Fragment>> recovered = new LinkedHashMap<>();
+            for (final var call : calls) {
+                if (call.issue() != null && call.closing() != null) {
+                    recovered.put(call.range(), call.arguments());
+                }
+            }
+            return Map.copyOf(recovered);
         }
 
         /** Lexes untouched source around the recorded ranges. */
@@ -428,18 +451,26 @@ public final class CppPreprocessor {
             final List<Fragment> skipped = new ArrayList<>();
             occurrences.forEach(item -> skipped.add(item.range()));
             inactive.forEach(item -> skipped.add(item.range()));
-            expansions.forEach(item -> skipped.add(item.invocation()));
+            final List<Expansion> edits = new ArrayList<>(expansions);
+            for (final var call : calls) {
+                final var token = call.issue() == null
+                    ? new CppToken(CppToken.Kind.MACRO_PENDING, call.definition().name(), call.range())
+                    : new CppToken(CppToken.Kind.MACRO_ERROR, call.issue(), call.range());
+                edits.add(new Expansion(call.range(), List.of(token), List.of(), List.of()));
+            }
+            edits.sort(Comparator.comparingInt(item -> item.invocation().begin().offset()));
+            edits.forEach(item -> skipped.add(item.invocation()));
             skipped.sort(Comparator.comparingInt(item -> item.begin().offset()));
             final var ordinary = CppLexer.lex(source, skipped);
-            if (expansions.isEmpty()) {
+            if (edits.isEmpty()) {
                 return ordinary;
             }
             final List<CppToken> combined = new ArrayList<>();
             int next = 0;
             for (final CppToken token : ordinary.tokens()) {
-                while (next < expansions.size() && expansions.get(next).invocation().begin().offset()
+                while (next < edits.size() && edits.get(next).invocation().begin().offset()
                     < token.fragment().begin().offset()) {
-                    combined.addAll(expansions.get(next++).tokens());
+                    combined.addAll(edits.get(next++).tokens());
                 }
                 combined.add(token);
             }

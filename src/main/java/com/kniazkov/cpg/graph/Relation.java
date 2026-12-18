@@ -53,6 +53,12 @@ public enum Relation {
     HAS_MACRO_NAME,
     /** Definition to a written parameter, in token-index order. */
     HAS_MACRO_PARAMETER,
+    /** Translation unit or pending expression to the collected invocation. */
+    HAS_MACRO_INVOCATION,
+    /** Invocation to a raw positional argument range. */
+    HAS_MACRO_ARGUMENT,
+    /** Invocation to its physically written closing parenthesis, if present. */
+    HAS_MACRO_CLOSING,
     /** An emitted token to the token physically written in its definition. */
     MACRO_TOKEN_ORIGIN,
 

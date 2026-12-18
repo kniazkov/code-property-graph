@@ -53,6 +53,7 @@ public final class TypeFactory {
         register(Conditional.TYPE);
         register(IntegerLiteral.TYPE);
         register(Variable.TYPE);
+        register(PendingMacroExpression.TYPE);
         register(PointerSpecifier.TYPE);
         register(Declarator.TYPE);
         register(Declaration.TYPE);
@@ -71,6 +72,7 @@ public final class TypeFactory {
         register(Diagnostic.TYPE);
         register(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.TYPE);
         register(com.kniazkov.cpg.tree.cpp.InactiveCode.TYPE);
+        register(com.kniazkov.cpg.tree.cpp.MacroInvocation.TYPE);
         register(com.kniazkov.cpg.tree.cpp.MacroOrigin.MacroDefinition.TYPE);
         register(com.kniazkov.cpg.tree.cpp.MacroOrigin.MacroExpansion.TYPE);
         register(com.kniazkov.cpg.tree.cpp.MacroOrigin.MacroToken.TYPE);
