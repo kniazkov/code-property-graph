@@ -54,6 +54,7 @@ public final class CppPreprocessor {
         // Lifetime is the scan, not a C++ block or the Parser instance.
         final Map<String, MacroDefinition> macros = new LinkedHashMap<>();
         final List<Expansion> expansions = new ArrayList<>();
+        final List<MacroDefinition> definitions = new ArrayList<>();
         int gap = 0;
         int directiveLine = -1;
         for (int index = 0; index < tokens.size() - 1; index++) {
@@ -153,7 +154,9 @@ public final class CppPreprocessor {
                         } else {
                             outcome = Outcome.MACRO_DEFINED;
                             replacement = message(tokens, index + 3, hash.logicalLine());
-                            macros.putIfAbsent(macroName, new MacroDefinition(range, rest));
+                            final var definition = new MacroDefinition(macroName, range, rest);
+                            definitions.add(definition);
+                            macros.putIfAbsent(macroName, definition);
                         }
                     }
                 }
@@ -185,7 +188,7 @@ public final class CppPreprocessor {
             reports.add(new Report(opener, report(opener.range(), Diagnostic.Severity.ERROR,
                 "preprocessing.unclosedConditional", List.of(opener.name()))));
         }
-        return new Result(occurrences, reports, groups.inactive(), macros, expansions);
+        return new Result(occurrences, reports, groups.inactive(), macros, expansions, definitions);
     }
 
     // Shared membership operation for directive checks and the future defined operator.
@@ -264,7 +267,11 @@ public final class CppPreprocessor {
         final var stack = new ArrayDeque<Rescan>();
         final Set<String> active = new HashSet<>();
         active.add(root.spelling());
-        stack.push(new Rescan(root.spelling(), macros.get(root.spelling()).tokens().iterator()));
+        final List<Trace> traces = new ArrayList<>();
+        final List<Emission> emissions = new ArrayList<>();
+        final var definition = macros.get(root.spelling());
+        traces.add(new Trace(root.fragment(), definition, -1));
+        stack.push(new Rescan(definition.name(), definition.tokens().iterator(), 0));
         while (!stack.isEmpty()) {
             final Rescan current = stack.peek();
             if (!current.tokens().hasNext()) {
@@ -275,21 +282,34 @@ public final class CppPreprocessor {
             final var nested = token.identifier() ? macros.get(token.spelling()) : null;
             // The disable set is scoped to the current rescan chain, not later invocations.
             if (nested != null && active.add(token.spelling())) {
-                stack.push(new Rescan(token.spelling(), nested.tokens().iterator()));
+                final int child = traces.size();
+                traces.add(new Trace(token.range(), nested, current.trace()));
+                stack.push(new Rescan(token.spelling(), nested.tokens().iterator(), child));
             } else {
                 replacement.add(CppLexer.replacementToken(token.spelling(), token.identifier(), root.fragment()));
+                emissions.add(new Emission(current.trace(), token));
             }
         }
-        return new Expansion(root.fragment(), replacement);
+        return new Expansion(root.fragment(), replacement, traces, emissions);
     }
 
-    private record Rescan(String name, Iterator<MacroToken> tokens) {
+    private record Rescan(String name, Iterator<MacroToken> tokens, int trace) {
+    }
+
+    /** A nested rescan records the written replacement token that triggered it. */
+    public record Trace(Fragment invocation, MacroDefinition definition, int parent) {
+    }
+
+    /** An emitted token points back to the exact written token and expansion that emitted it. */
+    public record Emission(int trace, MacroToken written) {
     }
 
     /** One physical invocation, with its final ordinary tokens (possibly none). */
-    public record Expansion(Fragment invocation, List<CppToken> tokens) {
+    public record Expansion(Fragment invocation, List<CppToken> tokens, List<Trace> traces, List<Emission> emissions) {
         public Expansion {
             tokens = List.copyOf(tokens);
+            traces = List.copyOf(traces);
+            emissions = List.copyOf(emissions);
         }
     }
 
@@ -298,7 +318,7 @@ public final class CppPreprocessor {
     }
 
     /** An object-like macro's defining range and ordered replacement tokens. */
-    public record MacroDefinition(Fragment range, List<MacroToken> tokens) {
+    public record MacroDefinition(String name, Fragment range, List<MacroToken> tokens) {
         public MacroDefinition {
             tokens = List.copyOf(tokens);
         }
@@ -306,13 +326,15 @@ public final class CppPreprocessor {
 
     /** Scan product, with an immutable snapshot of definitions just before translation-unit EOF. */
     public record Result(List<DirectiveOccurrence> occurrences, List<Report> reports, List<InactiveCode> inactive,
-                         Map<String, MacroDefinition> macros, List<Expansion> expansions) {
+                         Map<String, MacroDefinition> macros, List<Expansion> expansions,
+                         List<MacroDefinition> definitions) {
         public Result {
             occurrences = List.copyOf(occurrences);
             reports = List.copyOf(reports);
             inactive = List.copyOf(inactive);
             macros = Map.copyOf(macros);
             expansions = List.copyOf(expansions);
+            definitions = List.copyOf(definitions);
         }
 
         /** Lexes untouched source around the recorded ranges. */

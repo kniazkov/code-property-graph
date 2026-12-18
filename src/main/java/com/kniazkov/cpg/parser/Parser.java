@@ -11,6 +11,7 @@ import com.kniazkov.cpg.analysis.CppAlternativeResolver;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.parser.cpp.CppParser;
 import com.kniazkov.cpg.parser.cpp.CppPreprocessor;
+import com.kniazkov.cpg.parser.cpp.MacroProvenance;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Project;
@@ -158,6 +159,7 @@ public final class Parser implements AutoCloseable {
             final var preprocessing = units.get(index).preprocessing();
             preprocessing.occurrences().forEach(item -> builder.addEdge(anchor, item, Relation.HAS_DIRECTIVE));
             preprocessing.inactive().forEach(item -> builder.addEdge(anchor, item, Relation.HAS_INACTIVE_CODE));
+            MacroProvenance.attach(builder, anchor, preprocessing);
             preprocessing.reports().forEach(item ->
                 builder.addEdge(item.occurrence(), item.diagnostic(), Relation.HAS_DIAGNOSTIC));
         }

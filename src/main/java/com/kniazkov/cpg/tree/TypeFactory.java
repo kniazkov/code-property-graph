@@ -71,6 +71,9 @@ public final class TypeFactory {
         register(Diagnostic.TYPE);
         register(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.TYPE);
         register(com.kniazkov.cpg.tree.cpp.InactiveCode.TYPE);
+        register(com.kniazkov.cpg.tree.cpp.MacroOrigin.MacroDefinition.TYPE);
+        register(com.kniazkov.cpg.tree.cpp.MacroOrigin.MacroExpansion.TYPE);
+        register(com.kniazkov.cpg.tree.cpp.MacroOrigin.MacroToken.TYPE);
         register(Scope.TYPE);
         register(DataFlowOccurrence.TYPE);
         register(UnorderedEvaluation.TYPE);
