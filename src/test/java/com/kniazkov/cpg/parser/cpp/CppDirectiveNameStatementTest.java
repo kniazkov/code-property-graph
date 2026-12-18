@@ -12,16 +12,16 @@ import com.kniazkov.cpg.coverage.Statement;
 import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.Outcome;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "16.3/7", title = "Identifier After # at Directive Position", missing = {
-    "T1: Register a macro named define and verify define remains the directive keyword."
-})
+@Statement(corpus = "cpp/03", id = "16.3/7", title = "Identifier After # at Directive Position")
 class CppDirectiveNameStatementTest {
     @Test
     void doesNotInterpretAnIdentifierAsAnotherDirective() {
         try (var parser = CppDeclarationTest.syntaxParser()) {
-            final var found = CppDirectiveStatementTest.occurrences(parser.parse("#define NAME define\n#NAME x\n"));
+            final var found = CppDirectiveStatementTest.occurrences(parser.parse("#define define 1\n#define NAME define\n#NAME x\n"));
             assertEquals("define", found.getFirst().name());
-            assertEquals(Outcome.DEFERRED, found.getFirst().outcome());
+            assertEquals(Outcome.MACRO_DEFINED, found.getFirst().outcome());
+            assertEquals("define", found.getFirst().macroName());
+            assertEquals(Outcome.MACRO_DEFINED, found.get(1).outcome());
             assertEquals("NAME", found.getLast().name());
             assertEquals(Outcome.UNSUPPORTED_DIRECTIVE, found.getLast().outcome());
         }

@@ -19,7 +19,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "16.5/1", title = "The #error Directive", missing = {
-    "Check the spelling when MSG is actually registered as a macro, and conditional activity when implemented."
+    "Verify message spelling after ordinary-token macro expansion is implemented."
 })
 class CppErrorDirectiveStatementTest {
     @Test
@@ -30,7 +30,7 @@ class CppErrorDirectiveStatementTest {
         try (var parser = CppDeclarationTest.syntaxParser()) {
             final var graph = parser.parse(source);
             final var occurrences = CppDirectiveStatementTest.occurrences(graph);
-            assertEquals(List.of(Outcome.DEFERRED, Outcome.REPORTED_ERROR, Outcome.REPORTED_ERROR),
+            assertEquals(List.of(Outcome.MACRO_DEFINED, Outcome.REPORTED_ERROR, Outcome.REPORTED_ERROR),
                 occurrences.stream().map(item -> item.outcome()).toList());
             final var findings = DiagnosticCollector.findings(graph);
             assertEquals(2, findings.size());

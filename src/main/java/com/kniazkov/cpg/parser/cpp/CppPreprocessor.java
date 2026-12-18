@@ -15,13 +15,15 @@ import com.kniazkov.cpg.tree.cpp.InactiveCode;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
 /** Processes supported directives for one translation unit without macro expansion. */
 public final class CppPreprocessor {
     private static final Set<String> DEFERRED = Set.of(
-        "include", "define", "undef", "line");
+        "include", "line");
 
     private CppPreprocessor() {
     }
@@ -46,6 +48,8 @@ public final class CppPreprocessor {
         final var whitespace = input.forbiddenWhitespace();
         final List<DirectiveOccurrence> occurrences = new ArrayList<>();
         final List<Report> reports = new ArrayList<>();
+        // Lifetime is the scan, not a C++ block or the Parser instance.
+        final Map<String, MacroDefinition> macros = new LinkedHashMap<>();
         int gap = 0;
         for (int index = 0; index < tokens.size() - 1; index++) {
             final var hash = tokens.get(index);
@@ -70,6 +74,8 @@ public final class CppPreprocessor {
             final Outcome outcome;
             Diagnostic diagnostic = null;
             String pragmaName = null;
+            String macroName = null;
+            String replacement = null;
             if (structural) {
                 final boolean inspectWhitespace = groups.active();
                 final var occurrence = new DirectiveOccurrence(range, name,
@@ -93,6 +99,39 @@ public final class CppPreprocessor {
                     "preprocessing.invalidDirectiveWhitespace", List.of());
             } else if (name.isEmpty()) {
                 outcome = Outcome.NO_EFFECT;
+            } else if (name.equals("define") || name.equals("undef")) {
+                final var operand = tokens.get(index + 2);
+                final boolean validName = operand.logicalLine() == hash.logicalLine()
+                    && operand.kind() == PreprocessingLexer.Kind.IDENTIFIER;
+                final var rest = validName ? replacementTokens(tokens, index + 3, hash.logicalLine()) : List.<MacroToken>of();
+                if (!validName || name.equals("undef") && !rest.isEmpty()) {
+                    outcome = Outcome.INVALID_MACRO_DIRECTIVE;
+                    diagnostic = report(range, Diagnostic.Severity.ERROR, "preprocessing.invalidMacroDirective", List.of(name));
+                } else {
+                    macroName = operand.spelling();
+                    if (name.equals("undef")) {
+                        outcome = macros.remove(macroName) == null ? Outcome.NO_EFFECT : Outcome.MACRO_UNDEFINED;
+                    } else if (!rest.isEmpty() && rest.getFirst().spelling().equals("(")
+                        && !tokens.get(index + 3).separated()) {
+                        // The function-like form belongs to a later phase; do not register it as object-like.
+                        outcome = Outcome.DEFERRED;
+                    } else if (!rest.isEmpty() && !tokens.get(index + 3).separated()) {
+                        outcome = Outcome.INVALID_MACRO_DIRECTIVE;
+                        diagnostic = report(range, Diagnostic.Severity.ERROR,
+                            "preprocessing.invalidMacroDirective", List.of(name));
+                    } else {
+                        final var previous = macros.get(macroName);
+                        if (previous != null && !sameReplacement(previous.tokens(), rest)) {
+                            outcome = Outcome.INVALID_MACRO_DIRECTIVE;
+                            diagnostic = report(range, Diagnostic.Severity.ERROR,
+                                "preprocessing.macroRedefinition", List.of(macroName));
+                        } else {
+                            outcome = Outcome.MACRO_DEFINED;
+                            replacement = message(tokens, index + 3, hash.logicalLine());
+                            macros.putIfAbsent(macroName, new MacroDefinition(range, rest));
+                        }
+                    }
+                }
             } else if (name.equals("error") || name.equals("warning")) {
                 final boolean error = name.equals("error");
                 outcome = error ? Outcome.REPORTED_ERROR : Outcome.REPORTED_WARNING;
@@ -111,7 +150,7 @@ public final class CppPreprocessor {
                 diagnostic = report(following.fragment(), Diagnostic.Severity.ERROR,
                     "preprocessing.unsupportedDirective", List.of(name));
             }
-            final var occurrence = new DirectiveOccurrence(range, name, outcome, pragmaName);
+            final var occurrence = new DirectiveOccurrence(range, name, outcome, pragmaName, macroName, replacement);
             occurrences.add(occurrence);
             if (diagnostic != null) {
                 reports.add(new Report(occurrence, diagnostic));
@@ -121,7 +160,34 @@ public final class CppPreprocessor {
             reports.add(new Report(opener, report(opener.range(), Diagnostic.Severity.ERROR,
                 "preprocessing.unclosedConditional", List.of(opener.name()))));
         }
-        return new Result(occurrences, reports, groups.inactive());
+        return new Result(occurrences, reports, groups.inactive(), macros);
+    }
+
+    private static List<MacroToken> replacementTokens(final List<PreprocessingLexer.Token> tokens,
+                                                       final int start, final int line) {
+        final List<MacroToken> replacement = new ArrayList<>();
+        for (int index = start; index < tokens.size(); index++) {
+            final var token = tokens.get(index);
+            if (token.kind() == PreprocessingLexer.Kind.EOF || token.logicalLine() != line) {
+                break;
+            }
+            replacement.add(new MacroToken(token.spelling(), index != start && token.separated(), token.fragment()));
+        }
+        return List.copyOf(replacement);
+    }
+
+    private static boolean sameReplacement(final List<MacroToken> first, final List<MacroToken> second) {
+        if (first.size() != second.size()) {
+            return false;
+        }
+        for (int index = 0; index < first.size(); index++) {
+            final var a = first.get(index);
+            final var b = second.get(index);
+            if (!a.spelling().equals(b.spelling()) || a.separated() != b.separated()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static List<String> operandTokens(final List<PreprocessingLexer.Token> tokens, final int start,
@@ -162,12 +228,25 @@ public final class CppPreprocessor {
     public record Report(DirectiveOccurrence occurrence, Diagnostic diagnostic) {
     }
 
-    /** The occurrences and errors belonging to a single translation unit. */
-    public record Result(List<DirectiveOccurrence> occurrences, List<Report> reports, List<InactiveCode> inactive) {
+    /** A replacement token retains original coordinates and whether an internal gap preceded it. */
+    public record MacroToken(String spelling, boolean separated, Fragment range) {
+    }
+
+    /** An object-like macro's defining range and ordered replacement tokens. */
+    public record MacroDefinition(Fragment range, List<MacroToken> tokens) {
+        public MacroDefinition {
+            tokens = List.copyOf(tokens);
+        }
+    }
+
+    /** Scan product, with an immutable snapshot of definitions just before translation-unit EOF. */
+    public record Result(List<DirectiveOccurrence> occurrences, List<Report> reports, List<InactiveCode> inactive,
+                         Map<String, MacroDefinition> macros) {
         public Result {
             occurrences = List.copyOf(occurrences);
             reports = List.copyOf(reports);
             inactive = List.copyOf(inactive);
+            macros = Map.copyOf(macros);
         }
 
         /** Lexes untouched source around the recorded ranges. */
