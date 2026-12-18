@@ -32,7 +32,7 @@ A skipped body is recorded as `cpp.inactiveCode` with its original half-open ran
 
 ## Object-like macro definitions
 
-Active `#define NAME replacement` registers an object-like macro for the current translation unit, even inside a C++ block. A definition may have an empty replacement. The token list retains internal separation and physical token locations, not leading or trailing whitespace. `#define F (x)` is object-like; `#define F(x) x` is left for function-like macro support.
+Active `#define NAME replacement` registers an object-like macro for the current translation unit, even inside a C++ block. A definition may have an empty replacement. The token list retains internal separation and physical token locations, not leading or trailing whitespace. `#define F (x)` is object-like; `#define F(x) x` registers a function-like macro.
 
 Active `#undef NAME` removes the definition; an unknown name has no effect. Malformed directives and directives in inactive branches do not mutate the table. The graph retains written definitions and their ranges, including those subsequently removed. Macro names never replace written directive keywords. Object-like names in ordinary C++ code are expanded as described below.
 
@@ -56,7 +56,7 @@ Follow `HAS_MACRO_DEFINITION` from an expansion to the definition active at that
 
 ### Redefining an object-like macro
 
-The written replacement lists are compared before any expansion. Token count, order, spelling and the presence of a gap at each token boundary must match. The amount of whitespace does not matter, and a comment acts as a gap. Equivalent redefinitions do not warn. For a conflicting valid object-like definition, the parser reports a warning and uses the new definition from that point. For example, redefining `TILE` from `16` to `32` does not change the definition linked to an earlier use. This warning-and-continue behavior is recovery for an ill-formed redefinition; the CLI still exits 0 if there are no errors. Function-like definitions remain deferred.
+The written replacement lists are compared before any expansion. Token count, order, spelling and the presence of a gap at each token boundary must match. The amount of whitespace does not matter, and a comment acts as a gap. Equivalent redefinitions do not warn. For a conflicting valid object-like definition, the parser reports a warning and uses the new definition from that point. For example, redefining `TILE` from `16` to `32` does not change the definition linked to an earlier use. This warning-and-continue behavior is recovery for an ill-formed redefinition; the CLI still exits 0 if there are no errors. Function-like invocations remain deferred.
 
 ## Translation-unit settings
 
@@ -68,3 +68,9 @@ With `--language cpp03` and the conditional example in `mode.cpp`:
 - `-D TILE=16 -U DEBUG -DDEBUG=1 -I one -Itwo mode.cpp` selects the branch returning `16`.
 
 `-DNAME` means `-DNAME=1`, while `-DNAME=` uses an empty replacement. `--working-directory DIR` sets the unit's working directory. Without export options the CLI parses without writing output files. No compilation database is required.
+
+### Function-like definitions
+
+An opening parenthesis immediately after the name starts a function-like definition. The parameter list may be empty; otherwise it contains comma-separated unique identifiers. A duplicate name, malformed list or missing closing parenthesis reports an error and leaves the previous definition in effect. A valid redefinition compares the macro kind, ordered parameter names and written replacement list. A conflict warns and installs the new definition at that line.
+
+The definition's `macroKind` and the `HAS_MACRO_NAME` and `HAS_MACRO_PARAMETER` token edges retain the original ranges through JSON. Parameters use `macroTokenIndex` for order. A function-like name by itself is not expanded; invocation expansion is a later step.

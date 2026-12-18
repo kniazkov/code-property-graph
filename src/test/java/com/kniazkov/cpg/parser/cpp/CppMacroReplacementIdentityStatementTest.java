@@ -15,7 +15,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "16.3/1", title = "Identical Replacement Lists", missing = {
-    "Check replacement-list comparison for function-like macros when they are implemented."
+    "Check token separation across a function-like invocation and its expanded replacement."
 })
 class CppMacroReplacementIdentityStatementTest {
     @Test

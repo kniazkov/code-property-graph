@@ -28,9 +28,16 @@ public final class MacroProvenance {
         final var definitions = new IdentityHashMap<CppPreprocessor.MacroDefinition, MacroDefinition>();
         final var written = new IdentityHashMap<CppPreprocessor.MacroToken, MacroToken>();
         for (final var definition : input.definitions()) {
-            final var node = new MacroDefinition(definition.range(), definition.name());
+            final var node = new MacroDefinition(definition.range(), definition.name(),
+                definition.functionLike() ? "functionLike" : "objectLike");
             definitions.put(definition, node);
             builder.addEdge(unit, node, Relation.HAS_MACRO_DEFINITION);
+            builder.addEdge(node, new MacroToken(definition.nameRange(), definition.name(), 0), Relation.HAS_MACRO_NAME);
+            for (int index = 0; index < definition.parameters().size(); index++) {
+                final var parameter = definition.parameters().get(index);
+                builder.addEdge(node, new MacroToken(parameter.range(), parameter.spelling(), index),
+                    Relation.HAS_MACRO_PARAMETER);
+            }
             for (int index = 0; index < definition.tokens().size(); index++) {
                 final var token = definition.tokens().get(index);
                 final var vertex = new MacroToken(token.range(), token.spelling(), index);
