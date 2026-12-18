@@ -31,7 +31,7 @@ final class MacroSubstitution {
             return null;
         }
         final List<Trace> traces = new ArrayList<>();
-        traces.add(new Trace(call.range(), definition, -1));
+        traces.add(new Trace(call.range(), definition, -1, call));
         final List<Emission> emissions = new ArrayList<>();
         final Map<String, Integer> parameters = new HashMap<>();
         final Map<Integer, List<Emission>> expanded = new HashMap<>();
@@ -44,9 +44,9 @@ final class MacroSubstitution {
                 final var nested = replacement.identifier() ? macros.get(replacement.spelling()) : null;
                 if (nested != null && !nested.functionLike()) {
                     CppPreprocessor.rescan(nested, replacement.range(), macros, Set.of(definition.name()), traces,
-                        emissions, 0, -1);
+                        emissions, 0, -1, null);
                 } else {
-                    emissions.add(new Emission(0, replacement, -1, true));
+                    emissions.add(new Emission(0, replacement, -1, true, null));
                 }
             } else {
                 // Prescan only used arguments, once each. The parser receives new tokens for every use.
@@ -78,9 +78,9 @@ final class MacroSubstitution {
             final var nested = identifier ? macros.get(token.spelling()) : null;
             if (nested == null || nested.functionLike()) {
                 expanded.add(new Emission(0, new MacroToken(token.spelling(), token.separated(), token.fragment(),
-                    identifier), argument, false));
+                    identifier), argument, false, call));
             } else {
-                CppPreprocessor.rescan(nested, token.fragment(), macros, Set.of(), traces, expanded, 0, argument);
+                CppPreprocessor.rescan(nested, token.fragment(), macros, Set.of(), traces, expanded, 0, argument, call);
             }
         }
         return hasFunctionInvocation(expanded, macros) ? null : expanded;
