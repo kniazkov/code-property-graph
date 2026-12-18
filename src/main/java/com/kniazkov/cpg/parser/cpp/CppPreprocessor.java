@@ -9,6 +9,7 @@ package com.kniazkov.cpg.parser.cpp;
 import com.kniazkov.cpg.parser.TranslationUnitOptions;
 import com.kniazkov.cpg.tree.Diagnostic;
 import com.kniazkov.cpg.tree.Fragment;
+import com.kniazkov.cpg.tree.Position;
 import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence;
 import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.Outcome;
@@ -24,7 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-/** Processes supported directives for one translation unit without macro expansion. */
+/** Processes supported directives and macro expansions for one translation unit. */
 public final class CppPreprocessor {
     private static final Set<String> DEFERRED = Set.of(
         "include", "line");
@@ -81,7 +82,14 @@ public final class CppPreprocessor {
                     } else if (definition != null && tokens.get(index + 1).spelling().equals("(")) {
                         final var call = MacroArguments.collect(source, input, index, definition);
                         calls.add(call);
-                        // Do not preprocess raw arguments yet. The next original token still owns its boundary.
+                        if (call.issue() == null) {
+                            final var expansion = MacroSubstitution.expand(call, tokens.subList(index + 2, call.next() - 1),
+                                macros);
+                            if (expansion != null) {
+                                expansions.add(expansion);
+                            }
+                        }
+                        // The collector, not replacement tokens, owns the next physical boundary.
                         index = call.next() - 1;
                     }
                 }
@@ -354,15 +362,22 @@ public final class CppPreprocessor {
     }
 
     private static Expansion expand(final PreprocessingLexer.Token root, final Map<String, MacroDefinition> macros) {
-        final List<CppToken> replacement = new ArrayList<>();
-        final var stack = new ArrayDeque<Rescan>();
-        final Set<String> active = new HashSet<>();
-        active.add(root.spelling());
+        final var definition = macros.get(root.spelling());
         final List<Trace> traces = new ArrayList<>();
         final List<Emission> emissions = new ArrayList<>();
-        final var definition = macros.get(root.spelling());
-        traces.add(new Trace(root.fragment(), definition, -1));
-        stack.push(new Rescan(definition.name(), definition.tokens().iterator(), 0));
+        rescan(definition, root.fragment(), macros, Set.of(), traces, emissions, -1, -1);
+        return materialize(root.fragment(), traces, emissions);
+    }
+
+    static void rescan(final MacroDefinition definition, final Fragment invocation, final Map<String, MacroDefinition> macros,
+                       final Set<String> disabled, final List<Trace> traces, final List<Emission> emissions,
+                       final int parent, final int argument) {
+        final var stack = new ArrayDeque<Rescan>();
+        final Set<String> active = new HashSet<>(disabled);
+        active.add(definition.name());
+        final int trace = traces.size();
+        traces.add(new Trace(invocation, definition, parent));
+        stack.push(new Rescan(definition.name(), definition.tokens().iterator(), trace));
         while (!stack.isEmpty()) {
             final Rescan current = stack.peek();
             if (!current.tokens().hasNext()) {
@@ -377,11 +392,20 @@ public final class CppPreprocessor {
                 traces.add(new Trace(token.range(), nested, current.trace()));
                 stack.push(new Rescan(token.spelling(), nested.tokens().iterator(), child));
             } else {
-                replacement.add(CppLexer.replacementToken(token.spelling(), token.identifier(), root.fragment()));
-                emissions.add(new Emission(current.trace(), token));
+                emissions.add(new Emission(current.trace(), token, argument, true));
             }
         }
-        return new Expansion(root.fragment(), replacement, traces, emissions);
+    }
+
+    static Expansion materialize(final Fragment invocation, final List<Trace> traces, final List<Emission> emissions) {
+        final var start = invocation.begin();
+        final var tokens = emissions.stream().map(emission -> {
+            // Distinguish occurrences without inventing physical columns: parser spans retain the starting Position.
+            final var projected = emission.argument() < 0 ? invocation : new Fragment(invocation.source(),
+                new Position(start.line(), start.column(), start.offset()), invocation.end());
+            return CppLexer.replacementToken(emission.written().spelling(), emission.written().identifier(), projected);
+        }).toList();
+        return new Expansion(invocation, tokens, traces, emissions);
     }
 
     private record Rescan(String name, Iterator<MacroToken> tokens, int trace) {
@@ -392,7 +416,7 @@ public final class CppPreprocessor {
     }
 
     /** An emitted token points back to the exact written token and expansion that emitted it. */
-    public record Emission(int trace, MacroToken written) {
+    public record Emission(int trace, MacroToken written, int argument, boolean definitionToken) {
     }
 
     /** One physical invocation, with its final ordinary tokens (possibly none). */
@@ -408,7 +432,7 @@ public final class CppPreprocessor {
     public record MacroToken(String spelling, boolean separated, Fragment range, boolean identifier) {
     }
 
-    /** An object-like macro's defining range and ordered replacement tokens. */
+    /** A macro's defining range, ordered parameters and replacement tokens. */
     public record MacroDefinition(String name, Fragment range, Fragment nameRange, boolean functionLike,
                                   List<MacroToken> parameters, List<MacroToken> tokens) {
         public MacroDefinition {
@@ -452,7 +476,12 @@ public final class CppPreprocessor {
             occurrences.forEach(item -> skipped.add(item.range()));
             inactive.forEach(item -> skipped.add(item.range()));
             final List<Expansion> edits = new ArrayList<>(expansions);
+            final var substituted = new HashSet<Fragment>();
+            expansions.forEach(expansion -> substituted.add(expansion.invocation()));
             for (final var call : calls) {
+                if (substituted.contains(call.range())) {
+                    continue;
+                }
                 final var token = call.issue() == null
                     ? new CppToken(CppToken.Kind.MACRO_PENDING, call.definition().name(), call.range())
                     : new CppToken(CppToken.Kind.MACRO_ERROR, call.issue(), call.range());
