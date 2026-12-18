@@ -75,7 +75,7 @@ public final class CppPreprocessor {
             if (!hash.lineStart() || hash.kind() != PreprocessingLexer.Kind.PUNCTUATOR
                 || !(hash.spelling().equals("#") || hash.spelling().equals("%:"))) {
                 if (groups.active() && hash.kind() == PreprocessingLexer.Kind.IDENTIFIER
-                    && macros.containsKey(hash.spelling())) {
+                    && macros.containsKey(hash.spelling()) && !macros.get(hash.spelling()).functionLike()) {
                     expansions.add(expand(hash, macros));
                 }
                 continue;
@@ -147,27 +147,27 @@ public final class CppPreprocessor {
                     macroName = operand.spelling();
                     if (name.equals("undef")) {
                         outcome = macros.remove(macroName) == null ? Outcome.NO_EFFECT : Outcome.MACRO_UNDEFINED;
-                    } else if (!rest.isEmpty() && rest.getFirst().spelling().equals("(")
-                        && !tokens.get(index + 3).separated()) {
-                        // The function-like form belongs to a later phase; do not register it as object-like.
-                        outcome = Outcome.DEFERRED;
-                    } else if (!rest.isEmpty() && !tokens.get(index + 3).separated()) {
-                        outcome = Outcome.INVALID_MACRO_DIRECTIVE;
-                        diagnostic = report(range, Diagnostic.Severity.ERROR,
-                            "preprocessing.invalidMacroDirective", List.of(name));
                     } else {
-                        final var previous = macros.get(macroName);
-                        outcome = Outcome.MACRO_DEFINED;
-                        replacement = message(tokens, index + 3, hash.logicalLine());
-                        final var definition = new MacroDefinition(macroName, range, rest);
-                        definitions.add(definition);
-                        if (previous == null || !sameReplacement(previous.tokens(), rest)) {
-                            if (previous != null) {
-                                // Recovery installs the new list, but old expansions retain their captured definition.
-                                diagnostic = report(range, Diagnostic.Severity.WARNING,
-                                    "preprocessing.macroRedefinition", List.of(macroName));
+                        final boolean adjacent = !rest.isEmpty() && !tokens.get(index + 3).separated();
+                        final var definition = adjacent && !rest.getFirst().spelling().equals("(") ? null
+                            : parseDefinition(macroName, range, operand.fragment(), adjacent, rest);
+                        if (definition == null) {
+                            outcome = Outcome.INVALID_MACRO_DIRECTIVE;
+                            diagnostic = report(range, Diagnostic.Severity.ERROR,
+                                "preprocessing.invalidMacroDirective", List.of(name));
+                        } else {
+                            final var previous = macros.get(macroName);
+                            outcome = Outcome.MACRO_DEFINED;
+                            replacement = replacementSpelling(definition.tokens());
+                            definitions.add(definition);
+                            if (previous == null || !sameDefinition(previous, definition)) {
+                                if (previous != null) {
+                                    // A valid conflict replaces the binding; malformed input never reaches here.
+                                    diagnostic = report(range, Diagnostic.Severity.WARNING,
+                                        "preprocessing.macroRedefinition", List.of(macroName));
+                                }
+                                macros.put(macroName, definition);
                             }
-                            macros.put(macroName, definition);
                         }
                     }
                 }
@@ -202,6 +202,59 @@ public final class CppPreprocessor {
         return new Result(occurrences, reports, groups.inactive(), macros, expansions, definitions);
     }
 
+    private static MacroDefinition parseDefinition(final String name, final Fragment range, final Fragment nameRange,
+                                                   final boolean functionLike, final List<MacroToken> rest) {
+        if (!functionLike) {
+            return new MacroDefinition(name, range, nameRange, false, List.of(), rest);
+        }
+        final List<MacroToken> parameters = new ArrayList<>();
+        final Set<String> names = new HashSet<>();
+        int index = 1; // Immediately adjacent '(' is already consumed by the shape check.
+        if (index < rest.size() && !rest.get(index).spelling().equals(")")) {
+            while (index < rest.size()) {
+                final var parameter = rest.get(index++);
+                if (!parameter.identifier() || !names.add(parameter.spelling())) {
+                    return null;
+                }
+                parameters.add(parameter);
+                if (index == rest.size() || !rest.get(index).spelling().equals(",")) {
+                    break;
+                }
+                index++;
+                if (index == rest.size() || rest.get(index).spelling().equals(")")) {
+                    return null;
+                }
+            }
+        }
+        if (index == rest.size() || !rest.get(index).spelling().equals(")")) {
+            return null;
+        }
+        final List<MacroToken> replacement = new ArrayList<>(rest.subList(index + 1, rest.size()));
+        if (!replacement.isEmpty()) {
+            final var first = replacement.getFirst();
+            replacement.set(0, new MacroToken(first.spelling(), false, first.range(), first.identifier()));
+        }
+        return new MacroDefinition(name, range, nameRange, true, parameters, replacement);
+    }
+
+    private static String replacementSpelling(final List<MacroToken> tokens) {
+        final var text = new StringBuilder();
+        for (final var token : tokens) {
+            if (token.separated()) {
+                text.append(' ');
+            }
+            text.append(token.spelling());
+        }
+        return text.toString();
+    }
+
+    private static boolean sameDefinition(final MacroDefinition a, final MacroDefinition b) {
+        return a.functionLike() == b.functionLike()
+            && a.parameters().stream().map(MacroToken::spelling).toList()
+                .equals(b.parameters().stream().map(MacroToken::spelling).toList())
+            && sameReplacement(a.tokens(), b.tokens());
+    }
+
     private static void seed(final TranslationUnitOptions options, final Map<String, MacroDefinition> macros,
                              final List<MacroDefinition> definitions) {
         int index = 0;
@@ -216,7 +269,7 @@ public final class CppPreprocessor {
                 operation.name() + " " + operation.replacement());
             final var tokens = PreprocessingLexer.lex(setting);
             final var definition = new MacroDefinition(operation.name(), setting.fragment(0, setting.text().length()),
-                replacementTokens(tokens, 1, 0));
+                tokens.getFirst().fragment(), false, List.of(), replacementTokens(tokens, 1, 0));
             definitions.add(definition);
             macros.put(operation.name(), definition);
         }
@@ -312,7 +365,7 @@ public final class CppPreprocessor {
             final MacroToken token = current.tokens().next();
             final var nested = token.identifier() ? macros.get(token.spelling()) : null;
             // The disable set is scoped to the current rescan chain, not later invocations.
-            if (nested != null && active.add(token.spelling())) {
+            if (nested != null && !nested.functionLike() && active.add(token.spelling())) {
                 final int child = traces.size();
                 traces.add(new Trace(token.range(), nested, current.trace()));
                 stack.push(new Rescan(token.spelling(), nested.tokens().iterator(), child));
@@ -349,8 +402,10 @@ public final class CppPreprocessor {
     }
 
     /** An object-like macro's defining range and ordered replacement tokens. */
-    public record MacroDefinition(String name, Fragment range, List<MacroToken> tokens) {
+    public record MacroDefinition(String name, Fragment range, Fragment nameRange, boolean functionLike,
+                                  List<MacroToken> parameters, List<MacroToken> tokens) {
         public MacroDefinition {
+            parameters = List.copyOf(parameters);
             tokens = List.copyOf(tokens);
         }
     }

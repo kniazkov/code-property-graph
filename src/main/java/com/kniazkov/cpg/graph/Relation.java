@@ -49,6 +49,10 @@ public enum Relation {
     NESTED_MACRO_EXPANSION,
     /** Definition to written token, or expansion to output token. */
     HAS_MACRO_TOKEN,
+    /** Definition to its physically written name token. */
+    HAS_MACRO_NAME,
+    /** Definition to a written parameter, in token-index order. */
+    HAS_MACRO_PARAMETER,
     /** An emitted token to the token physically written in its definition. */
     MACRO_TOKEN_ORIGIN,
 

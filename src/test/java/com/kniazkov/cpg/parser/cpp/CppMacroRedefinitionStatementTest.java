@@ -27,7 +27,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "16.3/2", title = "Redefining Object-Like Macros", missing = {
-    "Check an object-like name redefined with the function-like form once that form is supported."
+    "Evaluate the changed definition at a function-like invocation; conflicting definitions recover with a warning."
 })
 class CppMacroRedefinitionStatementTest {
     @Test

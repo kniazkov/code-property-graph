@@ -23,6 +23,7 @@ import java.util.Set;
 /** Detached provenance vertices, kept separate from C++ syntax. */
 public abstract sealed class MacroOrigin implements Node
     permits MacroOrigin.MacroDefinition, MacroOrigin.MacroExpansion, MacroOrigin.MacroToken {
+    public static final Property<String> MACRO_KIND = new Property<>("macroKind", String.class);
     public static final Property<Integer> TOKEN_INDEX = new Property<>("macroTokenIndex", Integer.class);
 
     private final Fragment range;
@@ -41,7 +42,7 @@ public abstract sealed class MacroOrigin implements Node
     }
 
     @Override
-    public final Map<Property<?>, Object> properties() {
+    public Map<Property<?>, Object> properties() {
         return index == null ? Map.of(Properties.NAME, spelling)
             : Map.of(Properties.NAME, spelling, TOKEN_INDEX, index);
     }
@@ -54,8 +55,16 @@ public abstract sealed class MacroOrigin implements Node
     public static final class MacroDefinition extends MacroOrigin {
         public static final Type TYPE = new OriginType("cpp.macroDefinition", Shape.DEFINITION);
 
-        public MacroDefinition(final Fragment range, final String name) {
+        private final String kind;
+
+        public MacroDefinition(final Fragment range, final String name, final String kind) {
             super(range, name, null);
+            this.kind = Objects.requireNonNull(kind);
+        }
+
+        @Override
+        public Map<Property<?>, Object> properties() {
+            return Map.of(Properties.NAME, super.properties().get(Properties.NAME), MACRO_KIND, kind);
         }
 
         @Override
@@ -100,7 +109,11 @@ public abstract sealed class MacroOrigin implements Node
 
         @Override
         public Set<Property<?>> properties() {
-            return shape == Shape.TOKEN ? Set.of(Properties.NAME, TOKEN_INDEX) : Set.of(Properties.NAME);
+            return switch (shape) {
+                case TOKEN -> Set.of(Properties.NAME, TOKEN_INDEX);
+                case DEFINITION -> Set.of(Properties.NAME, MACRO_KIND);
+                case EXPANSION -> Set.of(Properties.NAME);
+            };
         }
 
         @Override
@@ -114,6 +127,7 @@ public abstract sealed class MacroOrigin implements Node
                 private Fragment fragment;
                 private String spelling;
                 private Integer index;
+                private String kind = "objectLike";
 
                 @Override
                 public void setFragment(final Fragment range) {
@@ -124,6 +138,11 @@ public abstract sealed class MacroOrigin implements Node
                 public <T> boolean setProperty(final Property<T> property, final T value) {
                     if (Properties.NAME.equals(property) && value instanceof String name) {
                         spelling = name;
+                        return true;
+                    }
+                    if (shape == Shape.DEFINITION && MACRO_KIND.equals(property) && value instanceof String text
+                        && (text.equals("objectLike") || text.equals("functionLike"))) {
+                        kind = text;
                         return true;
                     }
                     if (shape == Shape.TOKEN && TOKEN_INDEX.equals(property) && value instanceof Integer position
@@ -147,7 +166,7 @@ public abstract sealed class MacroOrigin implements Node
                 @Override
                 public Node create() {
                     return switch (shape) {
-                        case DEFINITION -> new MacroDefinition(fragment, spelling);
+                        case DEFINITION -> new MacroDefinition(fragment, spelling, kind);
                         case EXPANSION -> new MacroExpansion(fragment, spelling);
                         case TOKEN -> new MacroToken(fragment, spelling, index);
                     };

@@ -7,7 +7,7 @@
 package com.kniazkov.cpg.parser.cpp;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.kniazkov.cpg.algorithms.GraphDeserializer;
 import com.kniazkov.cpg.algorithms.GraphSerializer;
@@ -18,7 +18,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "16.3/6", title = "Macro Names and White Space", missing = {
-    "Check the shared namespace and replacement-list edges for function-like definitions."
+    "Check that recorded function-like replacement lists expand at invocation."
 })
 class CppMacroNamesStatementTest {
     @Test
@@ -31,7 +31,7 @@ class CppMacroNamesStatementTest {
         assertEquals(List.of(false, false, false, true, true),
             tokens.stream().map(CppPreprocessor.MacroToken::separated).toList());
         assertEquals("y", source.text(tokens.get(3).range()));
-        assertFalse(result.macros().containsKey("FN"));
+        assertTrue(result.macros().get("FN").functionLike());
         try (var parser = CppDeclarationTest.syntaxParser()) {
             final var graph = GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(parser.parse(source)));
             final var definition = CppDirectiveStatementTest.occurrences(graph).getFirst();
