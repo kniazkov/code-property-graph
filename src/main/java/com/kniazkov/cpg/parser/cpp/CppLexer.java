@@ -56,6 +56,9 @@ public final class CppLexer extends BaseLexer<CppToken> {
         final Kind kind;
         if (identifier) {
             kind = KEYWORDS.getOrDefault(spelling, Kind.IDENTIFIER);
+        } else if (!spelling.isEmpty() && spelling.charAt(0) == '"'
+            || spelling.length() > 1 && spelling.charAt(0) == 'L' && spelling.charAt(1) == '"') {
+            kind = spelling.charAt(0) == 'L' ? Kind.WIDE_STRING_LITERAL : Kind.STRING_LITERAL;
         } else if (!spelling.isEmpty() && spelling.chars().allMatch(CppLexer::isDigit)) {
             kind = Kind.DECIMAL_INTEGER;
         } else {
@@ -131,6 +134,9 @@ public final class CppLexer extends BaseLexer<CppToken> {
     protected CppToken readToken() {
         final SourceCursor.Mark start = mark();
         final int unit = peek();
+        if (unit == '"' || unit == 'L' && peek(1) == '"') {
+            return stringToken(start, unit == 'L');
+        }
         if (isIdentifierStart(unit)) {
             final String spelling = readWhile(next -> isIdentifierStart(next) || isDigit(next));
             return new CppToken(KEYWORDS.getOrDefault(spelling, Kind.IDENTIFIER), spelling, fragmentFrom(start));
@@ -149,6 +155,28 @@ public final class CppLexer extends BaseLexer<CppToken> {
         final Fragment invalid = fragmentFrom(start);
         diagnostics.add(new Diagnostic(ErrorKind.UNKNOWN_SYMBOL, invalid));
         return new CppToken(Kind.INVALID, spelling, invalid);
+    }
+
+    private CppToken stringToken(final SourceCursor.Mark start, final boolean wide) {
+        final var spelling = new StringBuilder();
+        if (wide) {
+            spelling.append(readCharacter());
+        }
+        spelling.append(readCharacter());
+        boolean escaped = false;
+        while (peek() >= 0 && peek() != '\r' && peek() != '\n') {
+            final int unit = peek();
+            spelling.append(readCharacter());
+            if (!escaped && unit == '"') {
+                return new CppToken(wide ? Kind.WIDE_STRING_LITERAL : Kind.STRING_LITERAL,
+                    spelling.toString(), fragmentFrom(start));
+            }
+            // Only an unescaped quote ends this token; the cursor already removes physical splices.
+            escaped = !escaped && unit == '\\';
+        }
+        final Fragment range = fragmentFrom(start);
+        diagnostics.add(new Diagnostic(ErrorKind.UNTERMINATED_STRING_LITERAL, range));
+        return new CppToken(Kind.INVALID, spelling.toString(), range);
     }
 
     static boolean isWhitespace(final int unit) {
@@ -176,7 +204,7 @@ public final class CppLexer extends BaseLexer<CppToken> {
 
     /** The lexical errors recoverable by this lexer. */
     public enum ErrorKind {
-        UNKNOWN_SYMBOL, UNTERMINATED_BLOCK_COMMENT
+        UNKNOWN_SYMBOL, UNTERMINATED_BLOCK_COMMENT, UNTERMINATED_STRING_LITERAL
     }
 
     /** A classified error in a physical source range. */

@@ -52,6 +52,7 @@ public final class TypeFactory {
         register(AdditionAssignment.TYPE);
         register(Conditional.TYPE);
         register(IntegerLiteral.TYPE);
+        register(StringLiteral.TYPE);
         register(Variable.TYPE);
         register(PendingMacroExpression.TYPE);
         register(PointerSpecifier.TYPE);
