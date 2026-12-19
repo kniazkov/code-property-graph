@@ -17,20 +17,33 @@ public final class StringLiteral extends Literal {
     public static final Type TYPE = new StringLiteralType();
     private final String value;
     private final boolean wide;
+    private final List<StringLiteralPart> parts;
 
     public StringLiteral(final Fragment fragment, final String value, final boolean wide) {
+        this(fragment, value, wide, List.of());
+    }
+
+    public StringLiteral(final Fragment fragment, final String value, final boolean wide,
+                         final List<StringLiteralPart> parts) {
         super(fragment, Map.of(STRING_VALUE, value, WIDE, wide));
+        this.parts = List.copyOf(parts);
         this.value = value;
         this.wide = wide;
     }
 
     public String value() { return value; }
     public boolean wide() { return wide; }
+    public List<StringLiteralPart> parts() { return parts; }
+    @Override public List<Node> children(final String tag) {
+        return "part".equals(tag) ? List.copyOf(parts) : List.of();
+    }
     @Override public Type type() { return TYPE; }
 
     private static final class StringLiteralType implements Type {
         @Override public String name() { return "stringLiteral"; }
-        @Override public Set<ChildDescriptor> children() { return Set.of(); }
+        @Override public Set<ChildDescriptor> children() {
+            return ChildDescriptor.builder().list(StringLiteralPart.TYPE, "part").create();
+        }
         @Override public Set<Property<?>> properties() { return Set.of(STRING_VALUE, WIDE); }
         @Override public Set<AbstractType> parents() { return Set.of(ExpressionType.INSTANCE); }
         @Override public Builder builder() { return new StringLiteralBuilder(); }
@@ -40,6 +53,7 @@ public final class StringLiteral extends Literal {
         private Fragment fragment;
         private String value;
         private Boolean wide;
+        private List<StringLiteralPart> parts = List.of();
 
         @Override public void setFragment(final Fragment fragment) { this.fragment = fragment; }
         @Override public <T> boolean setProperty(final Property<T> key, final T item) {
@@ -53,13 +67,19 @@ public final class StringLiteral extends Literal {
             }
             return false;
         }
-        @Override public boolean setChildren(final String tag, final List<Node> nodes) { return false; }
+        @Override public boolean setChildren(final String tag, final List<Node> nodes) {
+            if (!"part".equals(tag) || !nodes.stream().allMatch(StringLiteralPart.class::isInstance)) {
+                return false;
+            }
+            parts = nodes.stream().map(StringLiteralPart.class::cast).toList();
+            return true;
+        }
         @Override public boolean valid() { return value != null && wide != null; }
         @Override public Node create() {
             if (!valid()) {
                 throw new IllegalStateException("StringLiteral requires a value and a width");
             }
-            return new StringLiteral(fragment, value, wide);
+            return new StringLiteral(fragment, value, wide, parts);
         }
     }
 }

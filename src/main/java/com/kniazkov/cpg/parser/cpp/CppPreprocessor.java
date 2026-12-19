@@ -424,7 +424,7 @@ public final class CppPreprocessor {
         final var start = invocation.begin();
         final var tokens = emissions.stream().map(emission -> {
             // Distinguish occurrences without inventing physical columns: parser spans retain the starting Position.
-            final var projected = emission.argument() < 0 && emission.inputs().isEmpty() ? invocation : new Fragment(invocation.source(),
+            final var projected = new Fragment(invocation.source(),
                 new Position(start.line(), start.column(), start.offset()), invocation.end());
             return CppLexer.replacementToken(emission.spelling(), emission.identifier(), projected);
         }).toList();
