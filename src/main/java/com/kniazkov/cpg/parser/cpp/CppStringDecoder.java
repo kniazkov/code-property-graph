@@ -1,0 +1,78 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.parser.cpp;
+
+import com.kniazkov.cpg.tree.StringLiteral;
+
+/** Decodes one C++03 token, without concatenating adjacent literals. */
+final class CppStringDecoder {
+    private CppStringDecoder() {
+    }
+
+    static StringLiteral decode(final CppToken token) {
+        final boolean wide = token.kind() == CppToken.Kind.WIDE_STRING_LITERAL;
+        final String text = token.spelling();
+        final int end = text.length() - 1;
+        if (end <= (wide ? 1 : 0) || text.charAt(end) != '"') {
+            throw new IllegalArgumentException("Missing closing quote");
+        }
+        final StringBuilder value = new StringBuilder();
+        for (int index = wide ? 2 : 1; index < end; index++) {
+            final char item = text.charAt(index);
+            if (item != '\\') {
+                value.append(item);
+                continue;
+            }
+            if (++index >= end) {
+                throw new IllegalArgumentException("Incomplete escape");
+            }
+            final char escape = text.charAt(index);
+            switch (escape) {
+                case '\'', '"', '?', '\\' -> value.append(escape);
+                case 'a' -> value.append('\u0007');
+                case 'b' -> value.append('\b');
+                case 'f' -> value.append('\f');
+                case 'n' -> value.append('\n');
+                case 'r' -> value.append('\r');
+                case 't' -> value.append('\t');
+                case 'v' -> value.append('\u000b');
+                default -> {
+                    final boolean octal = escape >= '0' && escape <= '7';
+                    final boolean universal = escape == 'u' || escape == 'U';
+                    if (!octal && !universal && escape != 'x') {
+                        throw new IllegalArgumentException("Unsupported escape");
+                    }
+                    final int first = octal ? index : index + 1;
+                    final int radix = octal ? 8 : 16;
+                    final int max = octal ? 3 : escape == 'u' ? 4 : escape == 'U' ? 8 : end;
+                    int position = first;
+                    int result = 0;
+                    while (position < end && position - first < max) {
+                        final char unit = text.charAt(position);
+                        final int digit = unit <= 127 ? Character.digit(unit, radix) : -1;
+                        if (digit < 0) {
+                            break;
+                        }
+                        result = result * radix + digit;
+                        if (result > Character.MAX_CODE_POINT) {
+                            throw new IllegalArgumentException("Escape exceeds string model");
+                        }
+                        position++;
+                    }
+                    if (position == first || universal && (position - first != max
+                        || result < 0xA0 && result != '$' && result != '@' && result != 0x60
+                        || result >= 0xD800 && result <= 0xDFFF)) {
+                        throw new IllegalArgumentException("Invalid numeric escape");
+                    }
+                    value.appendCodePoint(result);
+                    index = position - 1;
+                }
+            }
+        }
+        return new StringLiteral(token.fragment(), value.toString(), wide);
+    }
+}

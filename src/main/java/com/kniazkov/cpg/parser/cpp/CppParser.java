@@ -647,6 +647,7 @@ public final class CppParser {
     private Expression primary() {
         return switch (tokens.peek().kind()) {
             case DECIMAL_INTEGER -> integer();
+            case STRING_LITERAL, WIDE_STRING_LITERAL -> stringLiteral();
             case MACRO_PENDING -> {
                 final var token = tokens.advance();
                 yield new com.kniazkov.cpg.tree.PendingMacroExpression(token.fragment(), token.spelling());
@@ -704,6 +705,18 @@ public final class CppParser {
             return new ErrorExpression(insertion(next), MISSING_EXPRESSION, List.of(next.kind().name()));
         }
         throw unexpected("expression");
+    }
+
+    private Expression stringLiteral() {
+        final CppToken token = tokens.advance();
+        try {
+            return CppStringDecoder.decode(token);
+        } catch (final IllegalArgumentException exception) {
+            if (recovering) {
+                return new ErrorExpression(token.fragment(), "syntax.invalidStringLiteral", List.of());
+            }
+            throw new SyntaxException("Invalid string literal", token.fragment(), "syntax.invalidStringLiteral", List.of());
+        }
     }
 
     private Expression integer() {
