@@ -65,6 +65,7 @@ public final class CppParser {
     private final TokenCursor<CppToken> tokens;
     private final PrecedenceParser<CppToken, Kind, Expression> expressions;
 
+    private final boolean recoveringArgument;
     private boolean reportedEndOfInput;
 
     CppParser(final TokenCursor<CppToken> tokens) {
@@ -77,6 +78,12 @@ public final class CppParser {
 
     private CppParser(final TokenCursor<CppToken> tokens, final boolean recovering,
                       final Map<Fragment, List<Fragment>> recoveredArguments) {
+        this(tokens, recovering, recoveredArguments, false);
+    }
+
+    private CppParser(final TokenCursor<CppToken> tokens, final boolean recovering,
+                      final Map<Fragment, List<Fragment>> recoveredArguments, final boolean recoveringArgument) {
+        this.recoveringArgument = recoveringArgument;
         this.recoveredArguments = recoveredArguments;
         this.tokens = tokens;
         this.recovering = recovering;
@@ -610,6 +617,15 @@ public final class CppParser {
                     final var access = kind == Kind.DOT ? MemberAccessKind.DOT : MemberAccessKind.ARROW;
                     operand = new MemberAccess(fragment, operand, member.spelling(), access);
                 }
+                case INCREMENT -> {
+                    if (!recoveringArgument) {
+                        return operand;
+                    }
+                    final var operator = tokens.advance();
+                    // This branch is only for discarded macro operands; ordinary syntax stays unchanged.
+                    operand = new com.kniazkov.cpg.tree.RecoveredPostIncrement(
+                        span(operand.fragment().orElseThrow(), operator.fragment()), operand);
+                }
                 default -> {
                     return operand;
                 }
@@ -688,7 +704,7 @@ public final class CppParser {
         final int offset = range.begin().offset();
         final var mapped = input.tokens().stream().map(token -> new CppToken(token.kind(), token.spelling(),
             original.fragment(offset + token.fragment().begin().offset(), offset + token.fragment().end().offset()))).toList();
-        final var parser = new CppParser(new TokenCursor<>(mapped), false);
+        final var parser = new CppParser(new TokenCursor<>(mapped), false, Map.of(), true);
         try {
             final Expression value = parser.expression();
             return parser.tokens.peek().kind() == Kind.EOF ? java.util.Optional.of(value) : java.util.Optional.empty();
