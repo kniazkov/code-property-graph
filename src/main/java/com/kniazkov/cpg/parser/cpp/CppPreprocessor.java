@@ -47,6 +47,11 @@ public final class CppPreprocessor {
     @FunctionalInterface
     public interface ConditionEvaluator {
         Optional<Boolean> evaluate(List<String> tokens);
+
+        /** Receives validated syntax; token-based clients can keep their existing callback. */
+        default Optional<Boolean> evaluateParsed(final ConditionSyntax.Expression expression, final List<String> tokens) {
+            return evaluate(tokens);
+        }
     }
 
     /** Processes one source with a caller-supplied condition evaluator. */
@@ -139,8 +144,16 @@ public final class CppPreprocessor {
                 final boolean expression = name.equals("if") || name.equals("elif");
                 final var prepared = expression && inspectWhitespace
                     ? ConditionalTokens.prepare(source, input, index + 2, hash.logicalLine(), macros, range) : null;
-                final boolean malformed = inspectWhitespace && (definedness && !validOperand
-                    || prepared != null && prepared.invalid() != null);
+                ConditionSyntax.Expression parsed = null;
+                Fragment conditionFault = prepared == null ? null : prepared.invalid();
+                if (prepared != null && conditionFault == null) {
+                    try {
+                        parsed = ConditionSyntax.parse(prepared.tokens());
+                    } catch (final ConditionSyntax.InvalidCondition invalidSyntax) {
+                        conditionFault = range;
+                    }
+                }
+                final boolean malformed = inspectWhitespace && (definedness && !validOperand || conditionFault != null);
                 // Do not consult the table for skipped groups or negate a malformed #ifndef operand.
                 final boolean selected = inspectWhitespace && definedness && validOperand && !invalid
                     && (isDefined(macros, operands.getFirst()) == name.equals("ifdef"));
@@ -148,11 +161,11 @@ public final class CppPreprocessor {
                     malformed ? Outcome.INVALID_CONDITION : Outcome.CONDITIONAL);
                 final String fault = groups.transition(
                     occurrence, message(tokens, index + 2, hash.logicalLine()),
-                    prepared == null ? operands : prepared.tokens(), selected, malformed);
+                    prepared == null ? operands : prepared.tokens(), parsed, selected, malformed);
                 // A malformed boundary still updates a recoverable stack, e.g. "endif extra" closes the group.
                 occurrences.add(occurrence);
                 if (malformed) {
-                    reports.add(new Report(occurrence, report(prepared == null ? range : prepared.invalid(), Diagnostic.Severity.ERROR,
+                    reports.add(new Report(occurrence, report(conditionFault == null ? range : conditionFault, Diagnostic.Severity.ERROR,
                         "preprocessing.invalidCondition", List.of(name))));
                 } else if (fault != null) {
                     reports.add(new Report(occurrence, report(range, Diagnostic.Severity.ERROR,
