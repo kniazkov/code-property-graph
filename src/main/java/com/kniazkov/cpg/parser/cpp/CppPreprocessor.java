@@ -131,23 +131,28 @@ public final class CppPreprocessor {
             String macroName = null;
             String replacement = null;
             if (structural) {
-                final boolean inspectWhitespace = groups.active();
+                final boolean inspectWhitespace = groups.examines(name);
                 final boolean definedness = name.equals("ifdef") || name.equals("ifndef");
                 final var operands = operandTokens(tokens, index + 2, hash.logicalLine());
                 final boolean validOperand = operands.size() == 1
                     && tokens.get(index + 2).kind() == PreprocessingLexer.Kind.IDENTIFIER;
-                final boolean malformed = inspectWhitespace && definedness && !validOperand;
+                final boolean expression = name.equals("if") || name.equals("elif");
+                final var prepared = expression && inspectWhitespace
+                    ? ConditionalTokens.prepare(source, input, index + 2, hash.logicalLine(), macros, range) : null;
+                final boolean malformed = inspectWhitespace && (definedness && !validOperand
+                    || prepared != null && prepared.invalid() != null);
                 // Do not consult the table for skipped groups or negate a malformed #ifndef operand.
                 final boolean selected = inspectWhitespace && definedness && validOperand && !invalid
                     && (isDefined(macros, operands.getFirst()) == name.equals("ifdef"));
                 final var occurrence = new DirectiveOccurrence(range, name,
                     malformed ? Outcome.INVALID_CONDITION : Outcome.CONDITIONAL);
                 final String fault = groups.transition(
-                    occurrence, message(tokens, index + 2, hash.logicalLine()), operands, selected);
+                    occurrence, message(tokens, index + 2, hash.logicalLine()),
+                    prepared == null ? operands : prepared.tokens(), selected, malformed);
                 // A malformed boundary still updates a recoverable stack, e.g. "endif extra" closes the group.
                 occurrences.add(occurrence);
                 if (malformed) {
-                    reports.add(new Report(occurrence, report(range, Diagnostic.Severity.ERROR,
+                    reports.add(new Report(occurrence, report(prepared == null ? range : prepared.invalid(), Diagnostic.Severity.ERROR,
                         "preprocessing.invalidCondition", List.of(name))));
                 } else if (fault != null) {
                     reports.add(new Report(occurrence, report(range, Diagnostic.Severity.ERROR,
@@ -382,7 +387,7 @@ public final class CppPreprocessor {
     public record Report(DirectiveOccurrence occurrence, Diagnostic diagnostic) {
     }
 
-    private static Expansion expand(final PreprocessingLexer.Token root, final Map<String, MacroDefinition> macros) {
+    static Expansion expand(final PreprocessingLexer.Token root, final Map<String, MacroDefinition> macros) {
         final var definition = macros.get(root.spelling());
         final List<Trace> traces = new ArrayList<>();
         final List<Emission> emissions = new ArrayList<>();
