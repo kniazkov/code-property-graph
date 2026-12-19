@@ -115,6 +115,10 @@ final class MacroArguments {
     }
 
     record Call(Fragment range, CppPreprocessor.MacroDefinition definition, List<Fragment> arguments,
-                Fragment closing, int next, String issue) {
+                Fragment closing, int next, String issue, List<List<CppPreprocessor.Emission>> generated) {
+        Call(final Fragment range, final CppPreprocessor.MacroDefinition definition, final List<Fragment> arguments,
+             final Fragment closing, final int next, final String issue) {
+            this(range, definition, arguments, closing, next, issue, List.of());
+        }
     }
 }

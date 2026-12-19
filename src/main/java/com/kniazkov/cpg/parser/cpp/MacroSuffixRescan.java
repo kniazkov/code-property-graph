@@ -63,7 +63,7 @@ final class MacroSuffixRescan {
             }
             for (final Emission emission : child.emissions()) {
                 output.add(new Emission(emission.trace() + offset, emission.written(), emission.argument(),
-                    emission.definitionToken(), emission.call(), emission.unavailable(), emission.generated()));
+                    emission.definitionToken(), emission.call(), emission.unavailable(), emission.generated(), emission.separated()));
             }
         }
         return new Result(next == following ? first : CppPreprocessor.materialize(range, traces, output), next);
