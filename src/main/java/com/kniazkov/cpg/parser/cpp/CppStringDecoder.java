@@ -15,9 +15,13 @@ final class CppStringDecoder {
 
     static StringLiteral decode(final CppToken token) {
         final boolean wide = token.kind() == CppToken.Kind.WIDE_STRING_LITERAL;
-        final String text = token.spelling();
+        return new StringLiteral(token.fragment(), decodeText(token.spelling(), wide, '"'), wide);
+    }
+
+    /** Shared escape decoding; the caller chooses the delimiter and execution-character profile. */
+    static String decodeText(final String text, final boolean wide, final char quote) {
         final int end = text.length() - 1;
-        if (end <= (wide ? 1 : 0) || text.charAt(end) != '"') {
+        if (end <= (wide ? 1 : 0) || text.charAt(end) != quote) {
             throw new IllegalArgumentException("Missing closing quote");
         }
         final StringBuilder value = new StringBuilder();
@@ -73,6 +77,6 @@ final class CppStringDecoder {
                 }
             }
         }
-        return new StringLiteral(token.fragment(), value.toString(), wide);
+        return value.toString();
     }
 }
