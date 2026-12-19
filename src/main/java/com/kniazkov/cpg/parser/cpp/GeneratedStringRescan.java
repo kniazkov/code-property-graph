@@ -27,7 +27,7 @@ final class GeneratedStringRescan {
         final List<Emission> output = new ArrayList<>();
         while (!pending.isEmpty()) {
             final var trigger = pending.removeFirst();
-            final var definition = trigger.written().identifier() ? macros.get(trigger.spelling()) : null;
+            final var definition = trigger.identifier() ? macros.get(trigger.spelling()) : null;
             if (trigger.unavailable() || definition == null || !definition.functionLike()
                 || pending.isEmpty() || !pending.peekFirst().spelling().equals("(")) {
                 output.add(trigger);

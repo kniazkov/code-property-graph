@@ -146,7 +146,8 @@ public final class DiagnosticCollector {
     }
 
     private static Diagnostic syntaxDiagnostic(final SyntaxError error) {
-        return new Diagnostic(error.fragment().orElse(null), Phase.SYNTAX, Severity.ERROR,
+        return new Diagnostic(error.fragment().orElse(null),
+            "preprocessing.invalidTokenPaste".equals(error.code()) ? Phase.PREPROCESSING : Phase.SYNTAX, Severity.ERROR,
             error.code(), error.parameters());
     }
 

@@ -106,7 +106,7 @@ public final class MacroProvenance {
             }
         }
         final var roots = new ArrayList<MacroExpansion>();
-        final Map<Position, MacroToken> sourceArguments = new IdentityHashMap<>();
+        final Map<Position, List<MacroToken>> sourceArguments = new IdentityHashMap<>();
         for (final var expansion : input.expansions()) {
             final var rescan = new ArrayList<MacroExpansion>();
             for (final var trace : expansion.traces()) {
@@ -134,10 +134,29 @@ public final class MacroProvenance {
                 final var original = emission.definitionToken() ? written.get(emission.written())
                     : written.computeIfAbsent(emission.written(), item -> new MacroToken(item.range(), item.spelling(), 0));
                 builder.addEdge(token, original, Relation.MACRO_TOKEN_ORIGIN);
-                if (emission.argument() >= 0) {
-                    final var argument = arguments.get(emission.call()).get(emission.argument());
-                    builder.addEdge(token, argument, Relation.MACRO_ARGUMENT_ORIGIN);
-                    sourceArguments.put(expansion.tokens().get(index).fragment().begin(), argument);
+                final var ancestry = new ArrayDeque<CppPreprocessor.Emission>();
+                ancestry.push(emission);
+                final var seenArguments = Collections.newSetFromMap(new IdentityHashMap<MacroToken, Boolean>());
+                final List<MacroToken> exactArguments = new ArrayList<>();
+                while (!ancestry.isEmpty()) {
+                    final var contributor = ancestry.pop();
+                    if (contributor.argument() >= 0) {
+                        final var argument = arguments.get(contributor.call()).get(contributor.argument());
+                        if (seenArguments.add(argument)) {
+                            exactArguments.add(argument);
+                            builder.addEdge(token, argument, Relation.MACRO_ARGUMENT_ORIGIN);
+                        }
+                    }
+                    if (contributor.inputs().isEmpty() && contributor != emission) {
+                        final var exact = contributor.definitionToken() ? written.get(contributor.written())
+                            : written.computeIfAbsent(contributor.written(),
+                                item -> new MacroToken(item.range(), item.spelling(), 0));
+                        builder.addEdge(token, exact, Relation.MACRO_TOKEN_ORIGIN);
+                    }
+                    ancestry.addAll(contributor.inputs());
+                }
+                if (!exactArguments.isEmpty()) {
+                    sourceArguments.put(expansion.tokens().get(index).fragment().begin(), exactArguments);
                 }
             }
         }
@@ -149,7 +168,7 @@ public final class MacroProvenance {
     private static void linkSyntax(final Graph.Builder builder, final Node unit,
                                    final List<CppPreprocessor.Expansion> expansions,
                                    final List<MacroExpansion> roots, final Map<Fragment, MacroInvocation> invocations,
-                                   final Map<Position, MacroToken> sourceArguments) {
+                                   final Map<Position, List<MacroToken>> sourceArguments) {
         final var pending = new ArrayDeque<Node>();
         final var seen = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
         pending.push(unit);
@@ -161,10 +180,8 @@ public final class MacroProvenance {
             if (node != unit) {
                 node.fragment().ifPresent(range -> {
                     // Equal physical spans can have distinct token starts. Do not infer argument ownership by containment.
-                    final var argument = sourceArguments.get(range.begin());
-                    if (argument != null) {
-                        builder.addEdge(node, argument, Relation.MACRO_ARGUMENT_ORIGIN);
-                    }
+                    sourceArguments.getOrDefault(range.begin(), List.of()).forEach(argument ->
+                        builder.addEdge(node, argument, Relation.MACRO_ARGUMENT_ORIGIN));
                     if ((node instanceof PendingMacroExpression || node instanceof ErrorExpression)
                         && invocations.containsKey(range)) {
                         builder.addEdge(node, invocations.get(range), Relation.HAS_MACRO_INVOCATION);

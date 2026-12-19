@@ -33,7 +33,7 @@ final class MacroSuffixRescan {
         var range = first.invocation();
         while (!output.isEmpty() && input.tokens().get(next).spelling().equals("(")) {
             final var trigger = output.getLast();
-            final var definition = trigger.written().identifier() ? macros.get(trigger.written().spelling()) : null;
+            final var definition = trigger.identifier() ? macros.get(trigger.spelling()) : null;
             if (trigger.unavailable() || definition == null || !definition.functionLike()) {
                 break;
             }
@@ -63,7 +63,7 @@ final class MacroSuffixRescan {
             }
             for (final Emission emission : child.emissions()) {
                 output.add(new Emission(emission.trace() + offset, emission.written(), emission.argument(),
-                    emission.definitionToken(), emission.call(), emission.unavailable(), emission.generated(), emission.separated()));
+                    emission.definitionToken(), emission.call(), emission.unavailable(), emission.generated(), emission.separated(), emission.inputs(), emission.generatedIdentifier()));
             }
         }
         return new Result(next == following ? first : CppPreprocessor.materialize(range, traces, output), next);
