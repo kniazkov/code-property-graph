@@ -112,7 +112,7 @@ public final class MacroProvenance {
             }
             for (int index = 0; index < expansion.emissions().size(); index++) {
                 final var emission = expansion.emissions().get(index);
-                final var token = new MacroToken(expansion.invocation(), emission.written().spelling(), index);
+                final var token = new MacroToken(expansion.invocation(), emission.spelling(), index);
                 builder.addEdge(rescan.getFirst(), token, Relation.HAS_MACRO_TOKEN);
                 if (emission.trace() != 0) {
                     builder.addEdge(rescan.get(emission.trace()), token, Relation.HAS_MACRO_TOKEN);

@@ -255,6 +255,13 @@ public final class CppPreprocessor {
             final var first = replacement.getFirst();
             replacement.set(0, new MacroToken(first.spelling(), false, first.range(), first.identifier()));
         }
+        for (int item = 0; item < replacement.size(); item++) {
+            if (MacroSubstitution.hash(replacement.get(item).spelling())
+                && (item + 1 == replacement.size() || !replacement.get(item + 1).identifier()
+                    || !names.contains(replacement.get(item + 1).spelling()))) {
+                return null;
+            }
+        }
         return new MacroDefinition(name, range, nameRange, true, parameters, replacement);
     }
 
@@ -409,7 +416,7 @@ public final class CppPreprocessor {
             // Distinguish occurrences without inventing physical columns: parser spans retain the starting Position.
             final var projected = emission.argument() < 0 ? invocation : new Fragment(invocation.source(),
                 new Position(start.line(), start.column(), start.offset()), invocation.end());
-            return CppLexer.replacementToken(emission.written().spelling(), emission.written().identifier(), projected);
+            return CppLexer.replacementToken(emission.spelling(), emission.written().identifier(), projected);
         }).toList();
         return new Expansion(invocation, tokens, traces, emissions);
     }
@@ -426,7 +433,15 @@ public final class CppPreprocessor {
 
     /** An emitted token points back to the exact written token and expansion that emitted it. */
     public record Emission(int trace, MacroToken written, int argument, boolean definitionToken,
-                           MacroArguments.Call call, boolean unavailable) {
+                           MacroArguments.Call call, boolean unavailable, String generated) {
+        Emission(final int trace, final MacroToken written, final int argument, final boolean definitionToken,
+                 final MacroArguments.Call call, final boolean unavailable) {
+            this(trace, written, argument, definitionToken, call, unavailable, null);
+        }
+
+        String spelling() {
+            return generated == null ? written.spelling() : generated;
+        }
         Emission(final int trace, final MacroToken written, final int argument, final boolean definitionToken,
                  final MacroArguments.Call call) {
             this(trace, written, argument, definitionToken, call, false);
@@ -434,7 +449,7 @@ public final class CppPreprocessor {
 
         Emission suppress(final String name) {
             return !unavailable && written.identifier() && written.spelling().equals(name)
-                ? new Emission(trace, written, argument, definitionToken, call, true) : this;
+                ? new Emission(trace, written, argument, definitionToken, call, true, generated) : this;
         }
     }
 

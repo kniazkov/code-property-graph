@@ -96,3 +96,7 @@ The closing delimiter and recovery still belong to the original source. An incom
 ### String literal nodes
 
 A single ordinary string token and a single L-prefixed token both produce a StringLiteral. Its stringValue is decoded, its wide flag distinguishes the two spellings, and its physical range identifies the written token, including quotes and any prefix. JSON retains these fields separately. Macro-emitted tokens use their invocation range and the existing token-origin edges. C++03 escape decoding lives in the parser; the shared node does not assume C++ syntax or a target execution encoding. Adjacent-token concatenation is not implemented here.
+
+### Direct stringizing
+
+A functional replacement may use # (or %:) only before a parameter. STR(N) with STR(x) defined as #x yields N even when N is a macro. One space replaces separating whitespace or comments; edge whitespace is discarded. Quotes and backslashes within literal tokens are escaped in the generated token. The StringLiteral retains the invocation range; MACRO_ARGUMENT_ORIGIN and the expansion edges preserve the written argument and definition. Generated nested stringizing calls such as XSTR(N), token pasting and concatenation are separate work.

@@ -20,7 +20,7 @@ import java.util.Set;
 
 /** Performs ordinary argument substitution within one collected invocation. */
 final class MacroSubstitution {
-    private static final Set<String> SPECIAL = Set.of("#", "##", "%:", "%:%:");
+    private static final Set<String> SPECIAL = Set.of("##", "%:%:");
 
     private MacroSubstitution() {
     }
@@ -37,7 +37,7 @@ final class MacroSubstitution {
                 return null;
             }
             if (frame.parameter == frame.call.arguments().size()) {
-                final var result = substitute(frame, macros, traces);
+                final var result = substitute(frame, raw, macros, traces);
                 frames.pop();
                 if (frames.isEmpty()) {
                     return hasFunctionInvocation(result, macros) ? null
@@ -46,7 +46,7 @@ final class MacroSubstitution {
                 final var parent = frames.peek();
                 for (final var token : result) {
                     parent.argument().add(token.argument() >= 0 ? token
-                        : new Emission(token.trace(), token.written(), parent.parameter, token.definitionToken(), parent.call, token.unavailable()));
+                        : new Emission(token.trace(), token.written(), parent.parameter, token.definitionToken(), parent.call, token.unavailable(), token.generated()));
                 }
                 continue;
             }
@@ -85,11 +85,19 @@ final class MacroSubstitution {
         throw new IllegalStateException("Missing root rescan frame");
     }
 
-    private static List<Emission> substitute(final Frame frame, final Map<String, MacroDefinition> macros,
+    private static List<Emission> substitute(final Frame frame, final List<PreprocessingLexer.Token> raw,
+                                             final Map<String, MacroDefinition> macros,
                                              final List<Trace> traces) {
         final var definition = frame.call.definition();
         final List<Emission> emissions = new ArrayList<>();
-        for (final var replacement : definition.tokens()) {
+        for (int index = 0; index < definition.tokens().size(); index++) {
+            final var replacement = definition.tokens().get(index);
+            if (hash(replacement.spelling())) {
+                final int argument = frame.parameters.get(definition.tokens().get(++index).spelling());
+                emissions.add(new Emission(frame.trace, replacement, argument, true, frame.call, false,
+                    stringize(raw, frame.call.arguments().get(argument))));
+                continue;
+            }
             final var parameter = replacement.identifier() ? frame.parameters.get(replacement.spelling()) : null;
             if (parameter == null) {
                 final var nested = replacement.identifier() ? macros.get(replacement.spelling()) : null;
@@ -124,8 +132,12 @@ final class MacroSubstitution {
             for (int index = 0; index < call.definition().parameters().size(); index++) {
                 parameters.put(call.definition().parameters().get(index).spelling(), index);
             }
-            for (final var token : call.definition().tokens()) {
-                if (token.identifier() && parameters.containsKey(token.spelling())) {
+            for (int index = 0; index < call.definition().tokens().size(); index++) {
+                final var token = call.definition().tokens().get(index);
+                if (hash(token.spelling())) {
+                    // A parameter used only by # must never trigger argument prescan.
+                    index++;
+                } else if (token.identifier() && parameters.containsKey(token.spelling())) {
                     used.add(parameters.get(token.spelling()));
                 }
             }
@@ -134,6 +146,32 @@ final class MacroSubstitution {
         private List<Emission> argument() {
             return expanded.computeIfAbsent(parameter, ignored -> new ArrayList<>());
         }
+    }
+
+    static boolean hash(final String spelling) {
+        return spelling.equals("#") || spelling.equals("%:");
+    }
+
+    private static String stringize(final List<PreprocessingLexer.Token> raw, final com.kniazkov.cpg.tree.Fragment range) {
+        final int first = firstAt(raw, range.begin().offset());
+        final var spelling = new StringBuilder("\"");
+        for (int index = first; index < raw.size(); index++) {
+            final var token = raw.get(index);
+            if (token.fragment().end().offset() > range.end().offset()) {
+                break;
+            }
+            if (index > first && token.separated()) {
+                spelling.append(' ');
+            }
+            for (int offset = 0; offset < token.spelling().length(); offset++) {
+                final char unit = token.spelling().charAt(offset);
+                if (token.kind() == PreprocessingLexer.Kind.LITERAL && (unit == '"' || unit == '\\')) {
+                    spelling.append('\\');
+                }
+                spelling.append(unit);
+            }
+        }
+        return spelling.append('"').toString();
     }
 
     private static int firstAt(final List<PreprocessingLexer.Token> raw, final int offset) {
