@@ -16,8 +16,7 @@ import java.util.Optional;
 /**
  * An abstract literal expression.
  *
- * <p>A literal has a source fragment and a set of typed properties, and never
- * has child nodes.</p>
+ * <p>A literal has a source fragment and a set of typed properties, and has no children by default.</p>
  */
 public abstract class Literal implements Expression {
 
@@ -48,7 +47,7 @@ public abstract class Literal implements Expression {
     }
 
     @Override
-    public final List<Node> children(final String tag) {
+    public List<Node> children(final String tag) {
         return Collections.emptyList();
     }
 }

@@ -15,6 +15,8 @@ import com.kniazkov.cpg.tree.ErrorExpression;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.PendingMacroExpression;
 import com.kniazkov.cpg.tree.StringSource;
+import com.kniazkov.cpg.tree.StringLiteral;
+import com.kniazkov.cpg.tree.StringLiteralPart;
 import com.kniazkov.cpg.tree.cpp.MacroInvocation;
 import com.kniazkov.cpg.tree.cpp.MacroOrigin.MacroDefinition;
 import com.kniazkov.cpg.tree.cpp.MacroOrigin.MacroExpansion;
@@ -104,6 +106,7 @@ public final class MacroProvenance {
         // A generated operand can reference an earlier or nested detached call. Resolve after allocating all of them.
         pendingArgumentOrigins.forEach(Runnable::run);
         final var roots = new ArrayList<MacroExpansion>();
+        final Map<Position, MacroToken> emittedStrings = new IdentityHashMap<>();
         final Map<Position, List<MacroToken>> sourceArguments = new IdentityHashMap<>();
         for (final var expansion : input.expansions()) {
             final var rescan = new ArrayList<MacroExpansion>();
@@ -129,6 +132,10 @@ public final class MacroProvenance {
                 if (emission.trace() != 0) {
                     builder.addEdge(rescan.get(emission.trace()), token, Relation.HAS_MACRO_TOKEN);
                 }
+                final var parserToken = expansion.tokens().get(index);
+                if (parserToken.kind() == CppToken.Kind.STRING_LITERAL || parserToken.kind() == CppToken.Kind.WIDE_STRING_LITERAL) {
+                    emittedStrings.put(parserToken.fragment().begin(), token);
+                }
                 final var exactArguments = linkOrigins(builder, token, emission, written, arguments);
                 if (!exactArguments.isEmpty()) {
                     sourceArguments.put(expansion.tokens().get(index).fragment().begin(), exactArguments);
@@ -136,7 +143,7 @@ public final class MacroProvenance {
             }
         }
         if (!roots.isEmpty() || !invocations.isEmpty()) {
-            linkSyntax(builder, unit, input.expansions(), roots, invocations, sourceArguments);
+            linkSyntax(builder, unit, input.expansions(), roots, invocations, sourceArguments, emittedStrings);
         }
     }
 
@@ -178,7 +185,8 @@ public final class MacroProvenance {
     private static void linkSyntax(final Graph.Builder builder, final Node unit,
                                    final List<CppPreprocessor.Expansion> expansions,
                                    final List<MacroExpansion> roots, final Map<Fragment, MacroInvocation> invocations,
-                                   final Map<Position, List<MacroToken>> sourceArguments) {
+                                   final Map<Position, List<MacroToken>> sourceArguments,
+                                   final Map<Position, MacroToken> emittedStrings) {
         final var pending = new ArrayDeque<Node>();
         final var seen = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>());
         pending.push(unit);
@@ -192,6 +200,11 @@ public final class MacroProvenance {
                     // Equal physical spans can have distinct token starts. Do not infer argument ownership by containment.
                     sourceArguments.getOrDefault(range.begin(), List.of()).forEach(argument ->
                         builder.addEdge(node, argument, Relation.MACRO_ARGUMENT_ORIGIN));
+                    final var emitted = emittedStrings.get(range.begin());
+                    if (emitted != null && (node instanceof StringLiteralPart
+                        || node instanceof StringLiteral literal && literal.parts().isEmpty())) {
+                        builder.addEdge(node, emitted, Relation.STRING_PART_ORIGIN);
+                    }
                     if ((node instanceof PendingMacroExpression || node instanceof ErrorExpression)
                         && invocations.containsKey(range)) {
                         builder.addEdge(node, invocations.get(range), Relation.HAS_MACRO_INVOCATION);

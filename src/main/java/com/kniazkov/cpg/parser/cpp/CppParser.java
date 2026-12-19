@@ -26,6 +26,8 @@ import com.kniazkov.cpg.tree.Grouping;
 import com.kniazkov.cpg.tree.Identifier;
 import com.kniazkov.cpg.tree.If;
 import com.kniazkov.cpg.tree.IntegerLiteral;
+import com.kniazkov.cpg.tree.StringLiteral;
+import com.kniazkov.cpg.tree.StringLiteralPart;
 import com.kniazkov.cpg.tree.MemberAccess;
 import com.kniazkov.cpg.tree.MemberAccessKind;
 import com.kniazkov.cpg.tree.MemberCall;
@@ -708,15 +710,40 @@ public final class CppParser {
     }
 
     private Expression stringLiteral() {
-        final CppToken token = tokens.advance();
-        try {
-            return CppStringDecoder.decode(token);
-        } catch (final IllegalArgumentException exception) {
-            if (recovering) {
-                return new ErrorExpression(token.fragment(), "syntax.invalidStringLiteral", List.of());
+        final List<Expression> recovered = new ArrayList<>();
+        final List<StringLiteralPart> parts = new ArrayList<>();
+        final CppToken first = tokens.peek();
+        CppToken last;
+        boolean invalid = false;
+        boolean mixed = false;
+        do {
+            last = tokens.advance();
+            mixed |= last.kind() != first.kind();
+            try {
+                // Decode before joining: digits in the next token cannot extend a hexadecimal escape.
+                final var string = CppStringDecoder.decode(last);
+                recovered.add(string);
+                parts.add(new StringLiteralPart(last.fragment(), string.value(), string.wide(), last.spelling()));
+            } catch (final IllegalArgumentException exception) {
+                invalid = true;
+
             }
-            throw new SyntaxException("Invalid string literal", token.fragment(), "syntax.invalidStringLiteral", List.of());
+        } while (tokens.peek().kind() == Kind.STRING_LITERAL || tokens.peek().kind() == Kind.WIDE_STRING_LITERAL);
+        final Fragment range = span(first.fragment(), last.fragment());
+        if (invalid || mixed) {
+            final String code = invalid ? "syntax.invalidStringLiteral" : "syntax.mixedStringLiteralKinds";
+            if (recovering) {
+                // Original C++03 leaves mixed width undefined. Keep the source pieces, not a guessed value.
+                return new ErrorExpression(range, code, List.of(), recovered);
+            }
+            throw new SyntaxException("Invalid string literal sequence", range, code, List.of());
         }
+        if (parts.size() == 1) {
+            return recovered.getFirst();
+        }
+        final var joined = new StringBuilder();
+        parts.forEach(part -> joined.append(part.value()));
+        return new StringLiteral(range, joined.toString(), parts.getFirst().wide(), parts);
     }
 
     private Expression integer() {

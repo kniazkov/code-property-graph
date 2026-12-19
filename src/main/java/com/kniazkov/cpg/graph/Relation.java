@@ -61,6 +61,8 @@ public enum Relation {
     HAS_MACRO_CLOSING,
     /** An emitted token to the original token written in a definition or argument. */
     MACRO_TOKEN_ORIGIN,
+    /** A string token constituent to its exact emitted preprocessing token. */
+    STRING_PART_ORIGIN,
     /** An emitted token or syntax occurrence to the single written argument. */
     MACRO_ARGUMENT_ORIGIN,
 

@@ -95,7 +95,7 @@ The closing delimiter and recovery still belong to the original source. An incom
 
 ### String literal nodes
 
-A single ordinary string token and a single L-prefixed token both produce a StringLiteral. Its stringValue is decoded, its wide flag distinguishes the two spellings, and its physical range identifies the written token, including quotes and any prefix. JSON retains these fields separately. Macro-emitted tokens use their invocation range and the existing token-origin edges. C++03 escape decoding lives in the parser; the shared node does not assume C++ syntax or a target execution encoding. Adjacent-token concatenation is not implemented here.
+A single ordinary string token and a single L-prefixed token both produce a StringLiteral. Its stringValue is decoded, its wide flag distinguishes the two spellings, and its physical range identifies the written token, including quotes and any prefix. JSON retains these fields separately. Macro-emitted tokens use their invocation range and the existing token-origin edges. C++03 escape decoding lives in the parser; the shared node does not assume C++ syntax or a target execution encoding. Adjacent ordinary strings are joined, and adjacent wide strings are joined separately. Each token is decoded first: "\\xA" "B" is a newline and B, not one larger hex escape. A joined StringLiteral has ordered part nodes with their own spelling and range; a macro-generated part links to its exact emitted token. JSON retains that order and provenance. Original C++03 leaves mixed width undefined; this parser reports one diagnostic and keeps the individual fragments without inventing a joined value.
 
 ### Direct stringizing
 
