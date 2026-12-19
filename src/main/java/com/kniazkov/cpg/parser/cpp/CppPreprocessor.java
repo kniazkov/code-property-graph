@@ -398,7 +398,7 @@ public final class CppPreprocessor {
                 traces.add(new Trace(token.range(), nested, current.trace()));
                 stack.push(new Rescan(token.spelling(), nested.tokens().iterator(), child));
             } else {
-                emissions.add(new Emission(current.trace(), token, argument, true, call));
+                emissions.add(new Emission(current.trace(), token, argument, true, call, nested != null && active.contains(token.spelling())));
             }
         }
     }
@@ -426,7 +426,16 @@ public final class CppPreprocessor {
 
     /** An emitted token points back to the exact written token and expansion that emitted it. */
     public record Emission(int trace, MacroToken written, int argument, boolean definitionToken,
-                           MacroArguments.Call call) {
+                           MacroArguments.Call call, boolean unavailable) {
+        Emission(final int trace, final MacroToken written, final int argument, final boolean definitionToken,
+                 final MacroArguments.Call call) {
+            this(trace, written, argument, definitionToken, call, false);
+        }
+
+        Emission suppress(final String name) {
+            return !unavailable && written.identifier() && written.spelling().equals(name)
+                ? new Emission(trace, written, argument, definitionToken, call, true) : this;
+        }
     }
 
     /** One physical invocation, with its final ordinary tokens (possibly none). */

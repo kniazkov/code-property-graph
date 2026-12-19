@@ -11,6 +11,7 @@ import com.kniazkov.cpg.parser.cpp.CppPreprocessor.Expansion;
 import com.kniazkov.cpg.parser.cpp.CppPreprocessor.MacroDefinition;
 import com.kniazkov.cpg.parser.cpp.CppPreprocessor.MacroToken;
 import com.kniazkov.cpg.parser.cpp.CppPreprocessor.Trace;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -26,64 +27,113 @@ final class MacroSubstitution {
 
     static Expansion expand(final MacroArguments.Call call, final List<PreprocessingLexer.Token> raw,
                             final Map<String, MacroDefinition> macros) {
-        final var definition = call.definition();
-        if (definition.tokens().stream().anyMatch(token -> SPECIAL.contains(token.spelling()))) {
-            return null;
-        }
+        final var frames = new ArrayDeque<Frame>();
         final List<Trace> traces = new ArrayList<>();
-        traces.add(new Trace(call.range(), definition, -1, call));
-        final List<Emission> emissions = new ArrayList<>();
-        final Map<String, Integer> parameters = new HashMap<>();
-        final Map<Integer, List<Emission>> expanded = new HashMap<>();
-        for (int index = 0; index < definition.parameters().size(); index++) {
-            parameters.put(definition.parameters().get(index).spelling(), index);
+        final var root = new Frame(call, -1, traces);
+        frames.push(root);
+        while (!frames.isEmpty()) {
+            final var frame = frames.peek();
+            if (frame.call.definition().tokens().stream().anyMatch(token -> SPECIAL.contains(token.spelling()))) {
+                return null;
+            }
+            if (frame.parameter == frame.call.arguments().size()) {
+                final var result = substitute(frame, macros, traces);
+                frames.pop();
+                if (frames.isEmpty()) {
+                    return hasFunctionInvocation(result, macros) ? null
+                        : CppPreprocessor.materialize(call.range(), traces, result);
+                }
+                final var parent = frames.peek();
+                for (final var token : result) {
+                    parent.argument().add(token.argument() >= 0 ? token
+                        : new Emission(token.trace(), token.written(), parent.parameter, token.definitionToken(), parent.call, token.unavailable()));
+                }
+                continue;
+            }
+            if (frame.cursor < 0) {
+                frame.cursor = firstAt(raw, frame.call.arguments().get(frame.parameter).begin().offset());
+            }
+            final var range = frame.call.arguments().get(frame.parameter);
+            if (!frame.used.contains(frame.parameter) || frame.cursor >= raw.size()
+                || raw.get(frame.cursor).fragment().end().offset() > range.end().offset()) {
+                frame.parameter++;
+                frame.cursor = -1;
+                continue;
+            }
+            final var token = raw.get(frame.cursor++);
+            final boolean identifier = token.kind() == PreprocessingLexer.Kind.IDENTIFIER;
+            final var nested = identifier ? macros.get(token.spelling()) : null;
+            if (nested != null && nested.functionLike() && frame.cursor < raw.size()
+                && raw.get(frame.cursor).spelling().equals("(")
+                && raw.get(frame.cursor).fragment().end().offset() <= range.end().offset()) {
+                final var nestedCall = MacroArguments.collectBounded(raw, frame.cursor - 1,
+                    firstAt(raw, range.end().offset()), nested);
+                if (nestedCall == null || nestedCall.issue() != null) {
+                    return null;
+                }
+                frame.cursor = nestedCall.next();
+                frames.push(new Frame(nestedCall, frame.trace, traces));
+            } else if (nested != null && !nested.functionLike()) {
+                CppPreprocessor.rescan(nested, token.fragment(), macros, Set.of(), traces, frame.argument(),
+                    frame.trace, frame.parameter, frame.call);
+            } else {
+                frame.argument().add(new Emission(frame.trace,
+                    new MacroToken(token.spelling(), token.separated(), token.fragment(), identifier),
+                    frame.parameter, false, frame.call));
+            }
         }
+        throw new IllegalStateException("Missing root rescan frame");
+    }
+
+    private static List<Emission> substitute(final Frame frame, final Map<String, MacroDefinition> macros,
+                                             final List<Trace> traces) {
+        final var definition = frame.call.definition();
+        final List<Emission> emissions = new ArrayList<>();
         for (final var replacement : definition.tokens()) {
-            final var parameter = replacement.identifier() ? parameters.get(replacement.spelling()) : null;
+            final var parameter = replacement.identifier() ? frame.parameters.get(replacement.spelling()) : null;
             if (parameter == null) {
                 final var nested = replacement.identifier() ? macros.get(replacement.spelling()) : null;
                 if (nested != null && !nested.functionLike()) {
                     CppPreprocessor.rescan(nested, replacement.range(), macros, Set.of(definition.name()), traces,
-                        emissions, 0, -1, null);
+                        emissions, frame.trace, -1, null);
                 } else {
-                    emissions.add(new Emission(0, replacement, -1, true, null));
+                    emissions.add(new Emission(frame.trace, replacement, -1, true, null));
                 }
             } else {
-                // Prescan only used arguments, once each. The parser receives new tokens for every use.
-                if (!expanded.containsKey(parameter)) {
-                    final var argument = prescan(call, raw, macros, traces, parameter);
-                    if (argument == null) {
-                        return null;
-                    }
-                    expanded.put(parameter, argument);
-                }
-                emissions.addAll(expanded.get(parameter));
+                emissions.addAll(frame.expanded.getOrDefault(parameter, List.of()));
             }
         }
-        return hasFunctionInvocation(emissions, macros) ? null
-            : CppPreprocessor.materialize(call.range(), traces, emissions);
+        // A blocked occurrence carries its state when copied into a later replacement.
+        return emissions.stream().map(token -> token.suppress(definition.name())).toList();
     }
 
-    private static List<Emission> prescan(final MacroArguments.Call call, final List<PreprocessingLexer.Token> raw,
-                                         final Map<String, MacroDefinition> macros, final List<Trace> traces,
-                                         final int argument) {
-        final var range = call.arguments().get(argument);
-        final List<Emission> expanded = new ArrayList<>();
-        for (int index = firstAt(raw, range.begin().offset()); index < raw.size(); index++) {
-            final var token = raw.get(index);
-            if (token.fragment().end().offset() > range.end().offset()) {
-                break;
+    /** A suspended argument prescan, separate from the expansion's provenance ancestry. */
+    private static final class Frame {
+        private final MacroArguments.Call call;
+        private final int trace;
+        private final Map<String, Integer> parameters = new HashMap<>();
+        private final Map<Integer, List<Emission>> expanded = new HashMap<>();
+        private final Set<Integer> used = new java.util.HashSet<>();
+        private int parameter;
+        private int cursor = -1;
+
+        private Frame(final MacroArguments.Call call, final int parent, final List<Trace> traces) {
+            this.call = call;
+            this.trace = traces.size();
+            traces.add(new Trace(call.range(), call.definition(), parent, call));
+            for (int index = 0; index < call.definition().parameters().size(); index++) {
+                parameters.put(call.definition().parameters().get(index).spelling(), index);
             }
-            final boolean identifier = token.kind() == PreprocessingLexer.Kind.IDENTIFIER;
-            final var nested = identifier ? macros.get(token.spelling()) : null;
-            if (nested == null || nested.functionLike()) {
-                expanded.add(new Emission(0, new MacroToken(token.spelling(), token.separated(), token.fragment(),
-                    identifier), argument, false, call));
-            } else {
-                CppPreprocessor.rescan(nested, token.fragment(), macros, Set.of(), traces, expanded, 0, argument, call);
+            for (final var token : call.definition().tokens()) {
+                if (token.identifier() && parameters.containsKey(token.spelling())) {
+                    used.add(parameters.get(token.spelling()));
+                }
             }
         }
-        return hasFunctionInvocation(expanded, macros) ? null : expanded;
+
+        private List<Emission> argument() {
+            return expanded.computeIfAbsent(parameter, ignored -> new ArrayList<>());
+        }
     }
 
     private static int firstAt(final List<PreprocessingLexer.Token> raw, final int offset) {
@@ -106,7 +156,7 @@ final class MacroSubstitution {
         for (int index = 0; index + 1 < tokens.size(); index++) {
             final var token = tokens.get(index).written();
             final var nested = token.identifier() ? macros.get(token.spelling()) : null;
-            if (nested != null && nested.functionLike() && tokens.get(index + 1).written().spelling().equals("(")) {
+            if (!tokens.get(index).unavailable() && nested != null && nested.functionLike() && tokens.get(index + 1).written().spelling().equals("(")) {
                 return true;
             }
         }

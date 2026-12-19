@@ -15,14 +15,13 @@ import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.Language;
 import com.kniazkov.cpg.parser.Parser;
 import com.kniazkov.cpg.tree.IntegerLiteral;
-import com.kniazkov.cpg.tree.PendingMacroExpression;
 import com.kniazkov.cpg.tree.NamedCall;
 import com.kniazkov.cpg.tree.Variable;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "16.3.1/1", title = "Argument Substitution", missing = {
-    "Check nested function-like prescan and combined rescanning.",
+    "Check invocation formed from generated tokens wholly inside an argument.",
     "Check parameters excluded from ordinary substitution by # or ##."
 })
 class CppMacroSubstitutionStatementTest {
@@ -58,7 +57,7 @@ class CppMacroSubstitutionStatementTest {
         }
     }
     @Test
-    void leavesDeferredNestedExpansionPendingInsteadOfInventingAResolvedCall() {
+    void prescansNestedWrittenInvocationWithoutInventingAResolvedCall() {
         final String source = """
             int INNER(int value);
             #define INNER(x) (x)
@@ -67,7 +66,7 @@ class CppMacroSubstitutionStatementTest {
             """;
         try (var parser = new Parser(Language.CPP03)) {
             final var graph = parser.parse(source);
-            assertTrue(graph.treeNodes().stream().anyMatch(PendingMacroExpression.class::isInstance));
+            assertTrue(graph.treeNodes().stream().anyMatch(node -> node instanceof IntegerLiteral value && value.value() == 4));
             assertTrue(graph.treeNodes().stream().noneMatch(NamedCall.class::isInstance));
         }
     }
