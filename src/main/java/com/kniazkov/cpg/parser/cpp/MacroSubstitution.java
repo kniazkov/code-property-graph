@@ -20,7 +20,6 @@ import java.util.Set;
 
 /** Performs ordinary argument substitution within one collected invocation. */
 final class MacroSubstitution {
-    private static final Set<String> SPECIAL = Set.of("##", "%:%:");
 
     private MacroSubstitution() {
     }
@@ -33,9 +32,6 @@ final class MacroSubstitution {
         frames.push(root);
         while (!frames.isEmpty()) {
             final var frame = frames.peek();
-            if (frame.call.definition().tokens().stream().anyMatch(token -> SPECIAL.contains(token.spelling()))) {
-                return null;
-            }
             if (frame.parameter == frame.call.arguments().size()) {
                 final var result = GeneratedStringRescan.expand(
                     substitute(frame, raw, macros, traces), frame.call.range(), macros, traces);
@@ -95,6 +91,9 @@ final class MacroSubstitution {
                                              final Map<String, MacroDefinition> macros,
                                              final List<Trace> traces) {
         final var definition = frame.call.definition();
+        if (TokenPaste.present(definition)) {
+            return paste(frame, raw, macros, traces);
+        }
         final List<Emission> emissions = new ArrayList<>();
         for (int index = 0; index < definition.tokens().size(); index++) {
             final var replacement = definition.tokens().get(index);
@@ -128,6 +127,61 @@ final class MacroSubstitution {
         return emissions.stream().map(token -> token.suppress(definition.name())).toList();
     }
 
+    private static List<Emission> paste(final Frame frame, final List<PreprocessingLexer.Token> raw,
+                                        final Map<String, MacroDefinition> macros, final List<Trace> traces) {
+        final var definition = frame.call.definition();
+        final List<TokenPaste.Piece> pieces = new ArrayList<>();
+        for (int index = 0; index < definition.tokens().size(); index++) {
+            final var token = definition.tokens().get(index);
+            final var parameter = token.identifier() ? frame.parameters.get(token.spelling()) : null;
+            if (hash(token.spelling())) {
+                final int number = frame.parameters.get(definition.tokens().get(++index).spelling());
+                pieces.add(new TokenPaste.Piece(new Emission(frame.trace, token, number, true, frame.call, false,
+                    stringize(raw, frame.call.arguments().get(number))), false));
+            } else if (parameter == null) {
+                pieces.add(new TokenPaste.Piece(new Emission(frame.trace, token, -1, true, null),
+                    TokenPaste.operator(token.spelling())));
+            } else if (TokenPaste.adjacent(definition.tokens(), index)) {
+                final var range = frame.call.arguments().get(parameter);
+                final int first = firstAt(raw, range.begin().offset());
+                int cursor = first;
+                while (!range.begin().equals(range.end()) && cursor < raw.size()
+                    && raw.get(cursor).fragment().end().offset() <= range.end().offset()) {
+                    final var original = raw.get(cursor);
+                    final var written = new MacroToken(original.spelling(), original.separated(), original.fragment(),
+                        original.kind() == PreprocessingLexer.Kind.IDENTIFIER);
+                    final var emission = new Emission(frame.trace, written, parameter, false, frame.call);
+                    pieces.add(new TokenPaste.Piece(cursor == first ? emission.withSeparation(token.separated()) : emission,
+                        false));
+                    cursor++;
+                }
+                if (cursor == first) {
+                    pieces.add(new TokenPaste.Piece(null, false));
+                }
+            } else {
+                final var argument = frame.expanded.getOrDefault(parameter, List.of());
+                for (int item = 0; item < argument.size(); item++) {
+                    final var emission = argument.get(item);
+                    pieces.add(new TokenPaste.Piece(item == 0 ? emission.withSeparation(token.separated()) : emission, false));
+                }
+            }
+        }
+        final List<Emission> output = new ArrayList<>();
+        for (final var token : TokenPaste.reduce(pieces)) {
+            final var nested = token.identifier() ? macros.get(token.spelling()) : null;
+            if (!token.unavailable() && nested != null && !nested.functionLike() && nested != definition) {
+                final List<Emission> replacement = new ArrayList<>();
+                CppPreprocessor.rescan(nested, token.written().range(), macros, Set.of(definition.name()), traces,
+                    replacement, token.trace(), token.argument(), token.call());
+                inheritGap(replacement, 0, token.separated());
+                replacement.forEach(piece -> output.add(piece.carryInputs(token.inputs())));
+            } else {
+                output.add(token.suppress(definition.name()));
+            }
+        }
+        return output;
+    }
+
     /** A suspended argument prescan, separate from the expansion's provenance ancestry. */
     private static final class Frame {
         private final MacroArguments.Call call;
@@ -150,7 +204,8 @@ final class MacroSubstitution {
                 if (hash(token.spelling())) {
                     // A parameter used only by # must never trigger argument prescan.
                     index++;
-                } else if (token.identifier() && parameters.containsKey(token.spelling())) {
+                } else if (token.identifier() && parameters.containsKey(token.spelling())
+                    && !TokenPaste.adjacent(call.definition().tokens(), index)) {
                     used.add(parameters.get(token.spelling()));
                 }
             }

@@ -80,20 +80,28 @@ public final class CppPreprocessor {
                     if (definition != null) {
                         Expansion expansion = null;
                         int next = index + 1;
-                        if (!definition.functionLike()) {
-                            expansion = expand(hash, macros);
-                        } else if (tokens.get(next).spelling().equals("(")) {
-                            final var call = MacroArguments.collect(source, input, index, definition);
-                            calls.add(call);
-                            next = call.next();
-                            if (call.issue() == null) {
-                                expansion = MacroSubstitution.expand(call, tokens.subList(index + 2, next - 1), macros);
+                        try {
+                            if (!definition.functionLike()) {
+                                expansion = expand(hash, macros);
+                            } else if (tokens.get(next).spelling().equals("(")) {
+                                final var call = MacroArguments.collect(source, input, index, definition);
+                                calls.add(call);
+                                next = call.next();
+                                if (call.issue() == null) {
+                                    expansion = MacroSubstitution.expand(call, tokens.subList(index + 2, next - 1), macros);
+                                }
                             }
-                        }
-                        if (expansion != null) {
-                            final var rescanned = MacroSuffixRescan.join(source, input, macros, expansion, next, calls);
-                            expansions.add(rescanned.expansion());
-                            next = rescanned.next();
+                            if (expansion != null) {
+                                final var rescanned = MacroSuffixRescan.join(source, input, macros, expansion, next, calls);
+                                expansions.add(rescanned.expansion());
+                                next = rescanned.next();
+                            }
+                        } catch (final TokenPaste.InvalidPaste invalid) {
+                            final int end = next == index + 1 ? hash.fragment().end().offset()
+                                : tokens.get(next - 1).fragment().end().offset();
+                            final var range = source.fragment(hash.fragment().begin().offset(), end);
+                            expansions.add(new Expansion(range, List.of(new CppToken(CppToken.Kind.MACRO_ERROR,
+                                "invalidTokenPaste", range)), List.of(new Trace(range, definition, -1)), List.of()));
                         }
                         // Only original tokens consumed by the collector advance the physical scan.
                         index = next - 1;
@@ -226,7 +234,7 @@ public final class CppPreprocessor {
     private static MacroDefinition parseDefinition(final String name, final Fragment range, final Fragment nameRange,
                                                    final boolean functionLike, final List<MacroToken> rest) {
         if (!functionLike) {
-            return new MacroDefinition(name, range, nameRange, false, List.of(), rest);
+            return TokenPaste.validPlacement(rest) ? new MacroDefinition(name, range, nameRange, false, List.of(), rest) : null;
         }
         final List<MacroToken> parameters = new ArrayList<>();
         final Set<String> names = new HashSet<>();
@@ -262,7 +270,7 @@ public final class CppPreprocessor {
                 return null;
             }
         }
-        return new MacroDefinition(name, range, nameRange, true, parameters, replacement);
+        return TokenPaste.validPlacement(replacement) ? new MacroDefinition(name, range, nameRange, true, parameters, replacement) : null;
     }
 
     private static String replacementSpelling(final List<MacroToken> tokens) {
@@ -390,22 +398,24 @@ public final class CppPreprocessor {
         active.add(definition.name());
         final int trace = traces.size();
         traces.add(new Trace(invocation, definition, parent));
-        stack.push(new Rescan(definition.name(), definition.tokens().iterator(), trace));
+        stack.push(new Rescan(definition.name(), TokenPaste.object(definition, trace).iterator(), trace, List.of()));
         while (!stack.isEmpty()) {
             final Rescan current = stack.peek();
             if (!current.tokens().hasNext()) {
                 active.remove(stack.pop().name());
                 continue;
             }
-            final MacroToken token = current.tokens().next();
-            final var nested = token.identifier() ? macros.get(token.spelling()) : null;
+            final Emission piece = current.tokens().next();
+            final MacroToken token = piece.written();
+            final var nested = piece.identifier() ? macros.get(piece.spelling()) : null;
             // The disable set is scoped to the current rescan chain, not later invocations.
-            if (nested != null && !nested.functionLike() && active.add(token.spelling())) {
+            if (nested != null && !nested.functionLike() && active.add(piece.spelling())) {
                 final int child = traces.size();
                 traces.add(new Trace(token.range(), nested, current.trace()));
-                stack.push(new Rescan(token.spelling(), nested.tokens().iterator(), child));
+                stack.push(new Rescan(piece.spelling(), TokenPaste.object(nested, child).iterator(), child, piece.inputs().isEmpty() ? current.inputs() : piece.inputs()));
             } else {
-                emissions.add(new Emission(current.trace(), token, argument, true, call, nested != null && active.contains(token.spelling())));
+                emissions.add(new Emission(current.trace(), token, argument, true, call, nested != null && active.contains(piece.spelling()), piece.generated(), piece.separated(), piece.inputs(), piece.generatedIdentifier())
+                    .carryInputs(current.inputs()));
             }
         }
     }
@@ -414,14 +424,14 @@ public final class CppPreprocessor {
         final var start = invocation.begin();
         final var tokens = emissions.stream().map(emission -> {
             // Distinguish occurrences without inventing physical columns: parser spans retain the starting Position.
-            final var projected = emission.argument() < 0 ? invocation : new Fragment(invocation.source(),
+            final var projected = emission.argument() < 0 && emission.inputs().isEmpty() ? invocation : new Fragment(invocation.source(),
                 new Position(start.line(), start.column(), start.offset()), invocation.end());
-            return CppLexer.replacementToken(emission.spelling(), emission.written().identifier(), projected);
+            return CppLexer.replacementToken(emission.spelling(), emission.identifier(), projected);
         }).toList();
         return new Expansion(invocation, tokens, traces, emissions);
     }
 
-    private record Rescan(String name, Iterator<MacroToken> tokens, int trace) {
+    private record Rescan(String name, Iterator<Emission> tokens, int trace, List<Emission> inputs) {
     }
 
     /** A nested rescan records the written replacement token that triggered it. */
@@ -433,14 +443,35 @@ public final class CppPreprocessor {
 
     /** An emitted token points back to the exact written token and expansion that emitted it. */
     public record Emission(int trace, MacroToken written, int argument, boolean definitionToken,
-                           MacroArguments.Call call, boolean unavailable, String generated, boolean separated) {
+                           MacroArguments.Call call, boolean unavailable, String generated, boolean separated,
+                           List<Emission> inputs, boolean generatedIdentifier) {
+        Emission(final int trace, final MacroToken written, final int argument, final boolean definitionToken,
+                 final MacroArguments.Call call, final boolean unavailable, final String generated, final boolean separated) {
+            this(trace, written, argument, definitionToken, call, unavailable, generated, separated, List.of(), false);
+        }
+
+        boolean identifier() {
+            return generated == null || inputs.isEmpty() ? written.identifier() : generatedIdentifier;
+        }
+
+        Emission carryInputs(final List<Emission> origins) {
+            if (origins.isEmpty() || !inputs.isEmpty()) {
+                return this;
+            }
+            return new Emission(trace, written, argument, definitionToken, call, unavailable, generated,
+                separated, origins, identifier());
+        }
+
+        Emission pasted(final String value, final boolean identifier, final List<Emission> origins) {
+            return new Emission(trace, written, argument, definitionToken, call, false, value, separated, origins, identifier);
+        }
         Emission(final int trace, final MacroToken written, final int argument, final boolean definitionToken,
                  final MacroArguments.Call call, final boolean unavailable, final String generated) {
             this(trace, written, argument, definitionToken, call, unavailable, generated, written.separated());
         }
 
         Emission withSeparation(final boolean value) {
-            return new Emission(trace, written, argument, definitionToken, call, unavailable, generated, value);
+            return new Emission(trace, written, argument, definitionToken, call, unavailable, generated, value, inputs, generatedIdentifier);
         }
         Emission(final int trace, final MacroToken written, final int argument, final boolean definitionToken,
                  final MacroArguments.Call call, final boolean unavailable) {
@@ -456,8 +487,8 @@ public final class CppPreprocessor {
         }
 
         Emission suppress(final String name) {
-            return !unavailable && written.identifier() && written.spelling().equals(name)
-                ? new Emission(trace, written, argument, definitionToken, call, true, generated, separated) : this;
+            return !unavailable && identifier() && spelling().equals(name)
+                ? new Emission(trace, written, argument, definitionToken, call, true, generated, separated, inputs, generatedIdentifier) : this;
         }
     }
 

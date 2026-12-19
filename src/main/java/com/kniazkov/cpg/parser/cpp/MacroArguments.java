@@ -99,9 +99,33 @@ final class MacroArguments {
         }
         final String issue = closing == null ? "unterminatedMacroInvocation"
             : arguments.size() != definition.parameters().size() ? "macroArgumentCount"
-            : arguments.stream().anyMatch(item -> item.begin().equals(item.end())) ? "emptyMacroArgument" : null;
+            : emptyNotPasted(definition, arguments) ? "emptyMacroArgument" : null;
         return new Call(source.fragment(tokens.get(start).fragment().begin().offset(), end), definition,
             List.copyOf(arguments), closing, next, issue);
+    }
+
+    private static boolean emptyNotPasted(final CppPreprocessor.MacroDefinition definition,
+                                          final List<Fragment> arguments) {
+        for (int argument = 0; argument < arguments.size(); argument++) {
+            final var range = arguments.get(argument);
+            if (!range.begin().equals(range.end())) {
+                continue;
+            }
+            boolean pasted = false;
+            for (int index = 0; index < definition.tokens().size(); index++) {
+                final var token = definition.tokens().get(index);
+                if (token.identifier() && token.spelling().equals(definition.parameters().get(argument).spelling())) {
+                    if (!TokenPaste.adjacent(definition.tokens(), index)) {
+                        return true;
+                    }
+                    pasted = true;
+                }
+            }
+            if (!pasted) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Fragment argument(final StringSource source, final List<PreprocessingLexer.Token> tokens,
