@@ -37,16 +37,19 @@ final class MacroSubstitution {
                 return null;
             }
             if (frame.parameter == frame.call.arguments().size()) {
-                final var result = substitute(frame, raw, macros, traces);
+                final var result = GeneratedStringRescan.expand(
+                    substitute(frame, raw, macros, traces), frame.call.range(), macros, traces);
+                if (result == null) {
+                    return null;
+                }
                 frames.pop();
                 if (frames.isEmpty()) {
-                    return hasFunctionInvocation(result, macros) ? null
-                        : CppPreprocessor.materialize(call.range(), traces, result);
+                    return CppPreprocessor.materialize(call.range(), traces, result);
                 }
                 final var parent = frames.peek();
                 for (final var token : result) {
                     parent.argument().add(token.argument() >= 0 ? token
-                        : new Emission(token.trace(), token.written(), parent.parameter, token.definitionToken(), parent.call, token.unavailable(), token.generated()));
+                        : new Emission(token.trace(), token.written(), parent.parameter, token.definitionToken(), parent.call, token.unavailable(), token.generated(), token.separated()));
                 }
                 continue;
             }
@@ -74,8 +77,11 @@ final class MacroSubstitution {
                 frame.cursor = nestedCall.next();
                 frames.push(new Frame(nestedCall, frame.trace, traces));
             } else if (nested != null && !nested.functionLike()) {
-                CppPreprocessor.rescan(nested, token.fragment(), macros, Set.of(), traces, frame.argument(),
+                final var argument = frame.argument();
+                final int start = argument.size();
+                CppPreprocessor.rescan(nested, token.fragment(), macros, Set.of(), traces, argument,
                     frame.trace, frame.parameter, frame.call);
+                inheritGap(argument, start, token.separated());
             } else {
                 frame.argument().add(new Emission(frame.trace,
                     new MacroToken(token.spelling(), token.separated(), token.fragment(), identifier),
@@ -102,13 +108,20 @@ final class MacroSubstitution {
             if (parameter == null) {
                 final var nested = replacement.identifier() ? macros.get(replacement.spelling()) : null;
                 if (nested != null && !nested.functionLike()) {
+                    final int start = emissions.size();
                     CppPreprocessor.rescan(nested, replacement.range(), macros, Set.of(definition.name()), traces,
                         emissions, frame.trace, -1, null);
+                    inheritGap(emissions, start, replacement.separated());
                 } else {
                     emissions.add(new Emission(frame.trace, replacement, -1, true, null));
                 }
             } else {
-                emissions.addAll(frame.expanded.getOrDefault(parameter, List.of()));
+                final var argument = frame.expanded.getOrDefault(parameter, List.of());
+                if (!argument.isEmpty()) {
+                    // The use site supplies the boundary gap, not the argument's original leading whitespace.
+                    emissions.add(argument.getFirst().withSeparation(replacement.separated()));
+                    emissions.addAll(argument.subList(1, argument.size()));
+                }
             }
         }
         // A blocked occurrence carries its state when copied into a later replacement.
@@ -145,6 +158,12 @@ final class MacroSubstitution {
 
         private List<Emission> argument() {
             return expanded.computeIfAbsent(parameter, ignored -> new ArrayList<>());
+        }
+    }
+
+    static void inheritGap(final List<Emission> output, final int start, final boolean separated) {
+        if (start < output.size()) {
+            output.set(start, output.get(start).withSeparation(separated));
         }
     }
 
@@ -189,15 +208,4 @@ final class MacroSubstitution {
         return low;
     }
 
-    private static boolean hasFunctionInvocation(final List<Emission> tokens, final Map<String, MacroDefinition> macros) {
-        // Leave unsupported nested invocations pending rather than presenting them as evaluated C++ calls.
-        for (int index = 0; index + 1 < tokens.size(); index++) {
-            final var token = tokens.get(index).written();
-            final var nested = token.identifier() ? macros.get(token.spelling()) : null;
-            if (!tokens.get(index).unavailable() && nested != null && nested.functionLike() && tokens.get(index + 1).written().spelling().equals("(")) {
-                return true;
-            }
-        }
-        return false;
-    }
 }

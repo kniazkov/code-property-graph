@@ -433,7 +433,15 @@ public final class CppPreprocessor {
 
     /** An emitted token points back to the exact written token and expansion that emitted it. */
     public record Emission(int trace, MacroToken written, int argument, boolean definitionToken,
-                           MacroArguments.Call call, boolean unavailable, String generated) {
+                           MacroArguments.Call call, boolean unavailable, String generated, boolean separated) {
+        Emission(final int trace, final MacroToken written, final int argument, final boolean definitionToken,
+                 final MacroArguments.Call call, final boolean unavailable, final String generated) {
+            this(trace, written, argument, definitionToken, call, unavailable, generated, written.separated());
+        }
+
+        Emission withSeparation(final boolean value) {
+            return new Emission(trace, written, argument, definitionToken, call, unavailable, generated, value);
+        }
         Emission(final int trace, final MacroToken written, final int argument, final boolean definitionToken,
                  final MacroArguments.Call call, final boolean unavailable) {
             this(trace, written, argument, definitionToken, call, unavailable, null);
@@ -449,7 +457,7 @@ public final class CppPreprocessor {
 
         Emission suppress(final String name) {
             return !unavailable && written.identifier() && written.spelling().equals(name)
-                ? new Emission(trace, written, argument, definitionToken, call, true, generated) : this;
+                ? new Emission(trace, written, argument, definitionToken, call, true, generated, separated) : this;
         }
     }
 

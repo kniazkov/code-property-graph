@@ -77,7 +77,21 @@ public final class MacroProvenance {
             arguments.put(call, raw);
             for (int index = 0; index < call.arguments().size(); index++) {
                 final var range = call.arguments().get(index);
-                final var argument = new MacroToken(range, ((StringSource) range.source()).text(range), index);
+                final var pieces = call.generated().isEmpty() ? List.<CppPreprocessor.Emission>of()
+                    : call.generated().get(index);
+                final var argument = new MacroToken(range, pieces.isEmpty() ? ((StringSource) range.source()).text(range)
+                    : GeneratedStringRescan.spell(pieces, false), index);
+                for (int occurrence = 0; occurrence < pieces.size(); occurrence++) {
+                    final var piece = pieces.get(occurrence);
+                    final var emitted = new MacroToken(range, piece.spelling(), occurrence);
+                    builder.addEdge(argument, emitted, Relation.HAS_MACRO_TOKEN);
+                    final var exact = piece.definitionToken() ? written.get(piece.written())
+                        : written.computeIfAbsent(piece.written(), item -> new MacroToken(item.range(), item.spelling(), 0));
+                    builder.addEdge(emitted, exact, Relation.MACRO_TOKEN_ORIGIN);
+                    if (piece.argument() >= 0 && arguments.containsKey(piece.call())) {
+                        builder.addEdge(emitted, arguments.get(piece.call()).get(piece.argument()), Relation.MACRO_ARGUMENT_ORIGIN);
+                    }
+                }
                 raw.add(argument);
                 builder.addEdge(invocation, argument, Relation.HAS_MACRO_ARGUMENT);
             }
