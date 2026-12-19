@@ -119,7 +119,7 @@ final class ConditionalTokens {
                 return false;
             }
             output.add(spelling.equals("true") ? "1" : spelling.equals("false") ? "0"
-                : OPERATORS.contains(spelling) ? spelling : "0");
+                : OPERATORS.contains(spelling) || ConditionSyntax.typeWord(spelling) ? spelling : "0");
             return true;
         }
         final boolean valid = switch (kind) {
