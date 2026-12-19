@@ -20,7 +20,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "16.3.3/3", title = "Concatenation by ##", missing = {
-    "Check a generated nested paste invocation and retain its input lineage."
+    "Check generated calls that mix ordinary substitution with pasting in the inner callee."
 })
 class CppPasteRescanStatementTest {
     @Test
@@ -64,6 +64,51 @@ class CppPasteRescanStatementTest {
             assertEquals(List.of("preprocessing.invalidTokenPaste"), errors.stream().map(e -> e.code()).toList());
             assertEquals(List.of(9), graph.treeNodes().stream().filter(IntegerLiteral.class::isInstance)
                 .map(IntegerLiteral.class::cast).map(IntegerLiteral::value).toList());
+        }
+    }
+    @Test
+    void generatedPastePreservesEachOperandAndLaterCodeAfterJson() throws Exception {
+        final String source = """
+            #define N 16
+            #define CAT(a,b) a ## b
+            #define XCAT(a,b) CAT(a,b)
+            void tile_step() {}
+            int f() { CAT(tile,_step)(); return XCAT(1,N) + XCAT(2,N); }
+            int bad() { return XCAT(+,*); }
+            int tail() { return 9; }
+            """;
+        try (var parser = new Parser(Language.CPP03)) {
+            final var original = parser.parse(source);
+            final var restored = com.kniazkov.cpg.algorithms.GraphDeserializer.deserializeOrThrow(
+                com.kniazkov.cpg.algorithms.GraphSerializer.serialize(original));
+            for (final var graph : List.of(original, restored)) {
+                assertEquals(List.of("preprocessing.invalidTokenPaste"),
+                    DiagnosticCollector.collect(graph).stream().map(e -> e.code()).toList());
+                final var integers = graph.treeNodes().stream().filter(IntegerLiteral.class::isInstance)
+                    .map(IntegerLiteral.class::cast).toList();
+                assertEquals(List.of(9, 116, 216), integers.stream().map(IntegerLiteral::value).sorted().toList());
+                final var value = integers.stream().filter(n -> n.value() == 116).findFirst().orElseThrow();
+                final var wrapper = CppFunctionMacroExpansionStatementTest.only(graph, value, Relation.HAS_MACRO_EXPANSION);
+                final var inner = graph.edges(wrapper).stream().filter(e -> e.relation() == Relation.NESTED_MACRO_EXPANSION)
+                    .map(e -> e.node()).filter(n -> graph.property(n, com.kniazkov.cpg.tree.Properties.NAME)
+                        .orElseThrow().equals("CAT")).findFirst().orElseThrow();
+                final var invocation = CppFunctionMacroExpansionStatementTest.only(graph, inner, Relation.HAS_MACRO_INVOCATION);
+                final var operands = graph.edges(invocation).stream().filter(e -> e.relation() == Relation.HAS_MACRO_ARGUMENT)
+                    .map(e -> e.node()).toList();
+                assertEquals(List.of("1", "16"), operands.stream().map(n -> graph.property(n,
+                    com.kniazkov.cpg.tree.Properties.NAME).orElseThrow()).sorted().toList());
+                final var written = operands.stream().map(n -> CppFunctionMacroExpansionStatementTest.only(graph, n,
+                    Relation.HAS_MACRO_TOKEN)).map(n ->
+                    CppFunctionMacroExpansionStatementTest.only(graph, n, Relation.MACRO_ARGUMENT_ORIGIN))
+                    .map(n -> CppMacroArgumentCountStatementTest.text(source, n)).sorted().toList();
+                assertEquals(List.of("1", "N"), written);
+                final var pasted = CppFunctionMacroExpansionStatementTest.only(graph, inner, Relation.HAS_MACRO_TOKEN);
+                assertEquals(List.of("1", "16"), graph.edges(pasted).stream()
+                    .filter(e -> e.relation() == Relation.MACRO_TOKEN_ORIGIN)
+                    .map(e -> CppMacroArgumentCountStatementTest.text(source, e.node())).sorted().toList());
+                final var call = graph.treeNodes().stream().filter(NamedCall.class::isInstance).findFirst().orElseThrow();
+                assertTrue(graph.edges(call).stream().anyMatch(e -> e.relation() == Relation.CALLS));
+            }
         }
     }
 }

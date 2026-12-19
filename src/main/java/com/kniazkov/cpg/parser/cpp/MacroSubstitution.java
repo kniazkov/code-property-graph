@@ -33,7 +33,7 @@ final class MacroSubstitution {
         while (!frames.isEmpty()) {
             final var frame = frames.peek();
             if (frame.parameter == frame.call.arguments().size()) {
-                final var result = GeneratedStringRescan.expand(
+                final var result = GeneratedOperatorRescan.expand(
                     substitute(frame, raw, macros, traces), frame.call.range(), macros, traces);
                 if (result == null) {
                     return null;
@@ -45,7 +45,7 @@ final class MacroSubstitution {
                 final var parent = frames.peek();
                 for (final var token : result) {
                     parent.argument().add(token.argument() >= 0 ? token
-                        : new Emission(token.trace(), token.written(), parent.parameter, token.definitionToken(), parent.call, token.unavailable(), token.generated(), token.separated()));
+                        : new Emission(token.trace(), token.written(), parent.parameter, token.definitionToken(), parent.call, token.unavailable(), token.generated(), token.separated(), token.inputs(), token.generatedIdentifier()));
                 }
                 continue;
             }

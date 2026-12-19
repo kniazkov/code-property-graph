@@ -16,9 +16,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
-/** Rescans complete generated invocations that use their arguments only for stringizing. */
-final class GeneratedStringRescan {
-    private GeneratedStringRescan() {
+/** Rescans complete generated invocations that use parameters as raw operator operands. */
+final class GeneratedOperatorRescan {
+    private GeneratedOperatorRescan() {
     }
 
     static List<Emission> expand(final List<Emission> replacement, final Fragment range,
@@ -41,10 +41,10 @@ final class GeneratedStringRescan {
                 output.add(trigger.suppress(definition.name()));
                 continue;
             }
-            if (!stringizingOnly(definition)) {
+            if (!rawOperandsOnly(definition)) {
                 return null;
             }
-            final var arguments = collect(pending, definition.parameters().size());
+            final var arguments = collect(pending, definition);
             if (arguments == null) {
                 return null;
             }
@@ -54,23 +54,42 @@ final class GeneratedStringRescan {
                 java.util.Collections.nCopies(arguments.size(), range), null, -1, null, arguments);
             final int trace = traces.size();
             traces.add(new Trace(trigger.written().range(), definition, trigger.trace(), call));
-            final List<Emission> expanded = new ArrayList<>();
             disabled.add(definition.name());
+            final List<TokenPaste.Piece> pieces = new ArrayList<>();
             for (int item = 0; item < definition.tokens().size(); item++) {
                 final var token = definition.tokens().get(item);
+                final int operand = token.identifier() ? parameter(definition, token.spelling()) : -1;
                 if (MacroSubstitution.hash(token.spelling())) {
                     final int argument = parameter(definition, definition.tokens().get(++item).spelling());
-                    expanded.add(new Emission(trace, token, argument, true, call, false,
-                        spell(arguments.get(argument), true)));
-                } else {
-                    final var object = token.identifier() ? macros.get(token.spelling()) : null;
-                    if (object != null && !object.functionLike() && !disabled.contains(object.name())) {
-                        final int start = expanded.size();
-                        CppPreprocessor.rescan(object, token.range(), macros, disabled, traces, expanded, trace, -1, null);
-                        MacroSubstitution.inheritGap(expanded, start, token.separated());
-                    } else {
-                        expanded.add(new Emission(trace, token, -1, true, null, disabled.contains(token.spelling())));
+                    pieces.add(new TokenPaste.Piece(new Emission(trace, token, argument, true, call, false,
+                        spell(arguments.get(argument), true)), false));
+                } else if (operand >= 0) {
+                    final var actual = arguments.get(operand);
+                    for (int offset = 0; offset < actual.size(); offset++) {
+                        final var source = actual.get(offset);
+                        // A raw operand belongs to this call, but still links to the incoming occurrence.
+                        pieces.add(new TokenPaste.Piece(new Emission(trace, source.written(), operand,
+                            source.definitionToken(), call, source.unavailable(), source.generated(),
+                            offset == 0 ? token.separated() : source.separated(), List.of(source), source.identifier()), false));
                     }
+                    if (actual.isEmpty()) {
+                        pieces.add(new TokenPaste.Piece(null, false));
+                    }
+                } else {
+                    pieces.add(new TokenPaste.Piece(new Emission(trace, token, -1, true, null), TokenPaste.operator(token.spelling())));
+                }
+            }
+            final List<Emission> expanded = new ArrayList<>();
+            for (final var piece : TokenPaste.reduce(pieces)) {
+                final var object = piece.identifier() ? macros.get(piece.spelling()) : null;
+                if (!piece.unavailable() && object != null && !object.functionLike() && !disabled.contains(object.name())) {
+                    final List<Emission> nested = new ArrayList<>();
+                    CppPreprocessor.rescan(object, piece.written().range(), macros, disabled, traces, nested, trace,
+                        piece.argument(), piece.call());
+                    MacroSubstitution.inheritGap(nested, 0, piece.separated());
+                    nested.forEach(emission -> expanded.add(emission.carryInputs(piece.inputs())));
+                } else {
+                    expanded.add(disabled.contains(piece.spelling()) ? piece.suppress(piece.spelling()) : piece);
                 }
             }
             for (int i = expanded.size() - 1; i >= 0; i--) {
@@ -80,15 +99,17 @@ final class GeneratedStringRescan {
         return output;
     }
 
-    private static boolean stringizingOnly(final MacroDefinition definition) {
+    private static boolean rawOperandsOnly(final MacroDefinition definition) {
         boolean usesHash = false;
         for (int index = 0; index < definition.tokens().size(); index++) {
             final var token = definition.tokens().get(index);
             if (MacroSubstitution.hash(token.spelling())) {
                 usesHash = true;
                 index++;
-            } else if (token.spelling().equals("##") || token.spelling().equals("%:%:")
-                || token.identifier() && parameter(definition, token.spelling()) >= 0) {
+            } else if (TokenPaste.operator(token.spelling())) {
+                usesHash = true;
+            } else if (token.identifier() && parameter(definition, token.spelling()) >= 0
+                && !TokenPaste.adjacent(definition.tokens(), index)) {
                 return false;
             }
         }
@@ -104,7 +125,8 @@ final class GeneratedStringRescan {
         return -1;
     }
 
-    private static List<List<Emission>> collect(final ArrayDeque<Emission> pending, final int count) {
+    private static List<List<Emission>> collect(final ArrayDeque<Emission> pending, final MacroDefinition definition) {
+        final int count = definition.parameters().size();
         pending.removeFirst();
         final List<List<Emission>> arguments = new ArrayList<>();
         List<Emission> current = new ArrayList<>();
@@ -113,17 +135,12 @@ final class GeneratedStringRescan {
             final var token = pending.removeFirst();
             final var spelling = token.spelling();
             if (spelling.equals(")") && depth == 0) {
-                if (!current.isEmpty()) {
+                if (!current.isEmpty() || count != 0 || !arguments.isEmpty()) {
                     arguments.add(List.copyOf(current));
-                } else if (count != 0 || !arguments.isEmpty()) {
-                    return null;
                 }
-                return arguments.size() == count ? List.copyOf(arguments) : null;
+                return arguments.size() == count && validEmptyOperands(definition, arguments) ? List.copyOf(arguments) : null;
             }
             if (spelling.equals(",") && depth == 0) {
-                if (current.isEmpty()) {
-                    return null;
-                }
                 arguments.add(List.copyOf(current));
                 current = new ArrayList<>();
             } else {
@@ -136,6 +153,28 @@ final class GeneratedStringRescan {
             }
         }
         return null;
+    }
+
+    private static boolean validEmptyOperands(final MacroDefinition definition, final List<List<Emission>> arguments) {
+        for (int index = 0; index < arguments.size(); index++) {
+            if (arguments.get(index).isEmpty()) {
+                final var parameter = definition.parameters().get(index).spelling();
+                boolean pasted = false;
+                for (int token = 0; token < definition.tokens().size(); token++) {
+                    final var item = definition.tokens().get(token);
+                    if (item.identifier() && item.spelling().equals(parameter)) {
+                        if (!TokenPaste.adjacent(definition.tokens(), token)) {
+                            return false;
+                        }
+                        pasted = true;
+                    }
+                }
+                if (!pasted) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     static String spell(final List<Emission> argument, final boolean quote) {
