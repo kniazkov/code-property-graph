@@ -40,7 +40,7 @@ Active `#undef NAME` removes the definition; an unknown name has no effect. Malf
 
 `#ifdef NAME` selects its branch when the name is in the current translation unit's macro table. `#ifndef NAME` does the reverse. Both an empty definition and a definition with replacement `0` count as defined. After `#undef NAME`, the name is absent.
 
-A checked directive needs exactly one identifier. Missing or extra operands produce a preprocessing error and the JSON outcome `invalidCondition`; recovery treats the condition as false. The same malformed directive within an inactive outer branch is not evaluated or diagnosed. The `defined` operator in expressions is not yet available.
+A checked directive needs exactly one identifier. Missing or extra operands produce a preprocessing error and the JSON outcome `invalidCondition`; recovery treats the condition as false. The same malformed directive within an inactive outer branch is not evaluated or diagnosed.
 
 ### Object-like replacement and rescanning
 
@@ -108,3 +108,7 @@ Object-like and direct function-like replacements support ## (also %:%:), but no
 ### Recovered macro arguments are not executed
 
 A call with the wrong argument count carries one preprocessing diagnostic and one error expression spanning the full call. Its recoverable written arguments retain order, coordinates and ordinary name lookup; a malformed argument can be omitted, and unknown names keep no declaration link. A written a++ in a discarded argument is retained as recovery-only postfix syntax. Its operand can resolve, but recovery establishes no executed increment, call or data/control flow. Existing JSON error expressions without children remain readable.
+
+### Preparing condition tokens
+
+For an eligible #if or #elif, both defined NAME and defined(NAME) check the current macro table without expanding NAME. Other macros are expanded within the directive line, and an ordinary remaining identifier contributes 0. A malformed written defined, a macro-generated defined, or a token outside the supported condition token profile produces one invalidCondition mark and takes the false branch. Skipped #elif is not checked. A valid #if 0 has no mark. Parsing operator precedence and general integer evaluation are separate steps.

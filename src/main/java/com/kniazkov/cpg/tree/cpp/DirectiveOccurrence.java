@@ -24,6 +24,7 @@ import java.util.Set;
 /** An occurrence of a C++ preprocessing directive, independent of syntax. */
 public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, String pragmaName,
                                   String macroName, String replacement) implements Node {
+    public static final Property<Boolean> INVALID_CONDITION = new Property<>("invalidCondition", Boolean.class);
     public static final Property<String> OUTCOME = new Property<>("directiveOutcome", String.class);
     public static final Property<String> PRAGMA_NAME = new Property<>("pragmaName", String.class);
     public static final Property<String> MACRO_NAME = new Property<>("macroName", String.class);
@@ -78,6 +79,9 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
 
     @Override
     public Map<Property<?>, Object> properties() {
+        if (outcome == Outcome.INVALID_CONDITION) {
+            return Map.of(Properties.NAME, name, OUTCOME, outcome.wire, INVALID_CONDITION, true);
+        }
         if (macroName != null) {
             return replacement == null
                 ? Map.of(Properties.NAME, name, OUTCOME, outcome.wire, MACRO_NAME, macroName)
@@ -105,7 +109,7 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
 
         @Override
         public Set<Property<?>> properties() {
-            return Set.of(Properties.NAME, OUTCOME, PRAGMA_NAME, MACRO_NAME, REPLACEMENT);
+            return Set.of(Properties.NAME, OUTCOME, PRAGMA_NAME, MACRO_NAME, REPLACEMENT, INVALID_CONDITION);
         }
 
         @Override
@@ -144,6 +148,10 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
                     }
                     if (REPLACEMENT.equals(property) && value instanceof String text) {
                         replacement = text;
+                        return true;
+                    }
+                    if (INVALID_CONDITION.equals(property) && Boolean.TRUE.equals(value)) {
+                        // This flag is derived from the persisted outcome; old JSON remains valid.
                         return true;
                     }
                     if (OUTCOME.equals(property) && value instanceof String text) {

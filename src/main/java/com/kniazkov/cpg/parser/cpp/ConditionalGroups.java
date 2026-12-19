@@ -30,6 +30,14 @@ final class ConditionalGroups {
         return stack.isEmpty() || stack.peek().active;
     }
 
+    boolean examines(final String name) {
+        if (name.equals("elif")) {
+            final var frame = stack.peek();
+            return frame != null && frame.parentActive && !frame.selected && !frame.hasElse;
+        }
+        return active();
+    }
+
     static boolean structural(final String name) {
         return switch (name) {
             case "if", "ifdef", "ifndef", "elif", "else", "endif" -> true;
@@ -38,7 +46,7 @@ final class ConditionalGroups {
     }
 
     String transition(final DirectiveOccurrence directive, final String condition, final List<String> tokens,
-                      final boolean definednessSelected) {
+                      final boolean definednessSelected, final boolean invalidCondition) {
         final String name = directive.name();
         final Fragment range = directive.range();
         final int begin = range.begin().offset();
@@ -49,7 +57,7 @@ final class ConditionalGroups {
             final boolean ordinaryIf = name.equals("if");
             final String test = ordinaryIf ? condition
                 : (name.equals("ifndef") ? "!defined(" : "defined(") + condition + ")";
-            return frame.select(test, tokens, bodyStart, ordinaryIf ? null : definednessSelected);
+            return frame.select(test, tokens, bodyStart, ordinaryIf && !invalidCondition ? null : definednessSelected);
         }
         final Frame frame = stack.peek();
         if (frame == null) {
@@ -71,7 +79,7 @@ final class ConditionalGroups {
             frame.active = frame.parentActive && !frame.selected;
             return frame.parentActive && !tokens.isEmpty() ? "conditionalTrailingTokens" : null;
         }
-        return frame.select(condition, tokens, bodyStart, null);
+        return frame.select(condition, tokens, bodyStart, invalidCondition ? Boolean.FALSE : null);
     }
 
     List<DirectiveOccurrence> finish() {
