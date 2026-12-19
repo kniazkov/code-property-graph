@@ -65,6 +65,7 @@ public final class MacroProvenance {
                 collected.add(trace.call());
             }
         }));
+        final List<Runnable> pendingArgumentOrigins = new ArrayList<>();
         for (final var call : collected) {
             final var invocation = new MacroInvocation(call.range(), call.definition().name(),
                 call.definition().parameters().size(), call.arguments().size(),
@@ -79,18 +80,13 @@ public final class MacroProvenance {
                 final var range = call.arguments().get(index);
                 final var pieces = call.generated().isEmpty() ? List.<CppPreprocessor.Emission>of()
                     : call.generated().get(index);
-                final var argument = new MacroToken(range, pieces.isEmpty() ? ((StringSource) range.source()).text(range)
-                    : GeneratedStringRescan.spell(pieces, false), index);
+                final var argument = new MacroToken(range, call.generated().isEmpty() ? ((StringSource) range.source()).text(range)
+                    : GeneratedOperatorRescan.spell(pieces, false), index);
                 for (int occurrence = 0; occurrence < pieces.size(); occurrence++) {
                     final var piece = pieces.get(occurrence);
                     final var emitted = new MacroToken(range, piece.spelling(), occurrence);
                     builder.addEdge(argument, emitted, Relation.HAS_MACRO_TOKEN);
-                    final var exact = piece.definitionToken() ? written.get(piece.written())
-                        : written.computeIfAbsent(piece.written(), item -> new MacroToken(item.range(), item.spelling(), 0));
-                    builder.addEdge(emitted, exact, Relation.MACRO_TOKEN_ORIGIN);
-                    if (piece.argument() >= 0 && arguments.containsKey(piece.call())) {
-                        builder.addEdge(emitted, arguments.get(piece.call()).get(piece.argument()), Relation.MACRO_ARGUMENT_ORIGIN);
-                    }
+                    pendingArgumentOrigins.add(() -> linkOrigins(builder, emitted, piece, written, arguments));
                 }
                 raw.add(argument);
                 builder.addEdge(invocation, argument, Relation.HAS_MACRO_ARGUMENT);
@@ -105,6 +101,8 @@ public final class MacroProvenance {
                 builder.addEdge(invocation, diagnostic, Relation.HAS_DIAGNOSTIC);
             }
         }
+        // A generated operand can reference an earlier or nested detached call. Resolve after allocating all of them.
+        pendingArgumentOrigins.forEach(Runnable::run);
         final var roots = new ArrayList<MacroExpansion>();
         final Map<Position, List<MacroToken>> sourceArguments = new IdentityHashMap<>();
         for (final var expansion : input.expansions()) {
@@ -131,30 +129,7 @@ public final class MacroProvenance {
                 if (emission.trace() != 0) {
                     builder.addEdge(rescan.get(emission.trace()), token, Relation.HAS_MACRO_TOKEN);
                 }
-                final var original = emission.definitionToken() ? written.get(emission.written())
-                    : written.computeIfAbsent(emission.written(), item -> new MacroToken(item.range(), item.spelling(), 0));
-                builder.addEdge(token, original, Relation.MACRO_TOKEN_ORIGIN);
-                final var ancestry = new ArrayDeque<CppPreprocessor.Emission>();
-                ancestry.push(emission);
-                final var seenArguments = Collections.newSetFromMap(new IdentityHashMap<MacroToken, Boolean>());
-                final List<MacroToken> exactArguments = new ArrayList<>();
-                while (!ancestry.isEmpty()) {
-                    final var contributor = ancestry.pop();
-                    if (contributor.argument() >= 0) {
-                        final var argument = arguments.get(contributor.call()).get(contributor.argument());
-                        if (seenArguments.add(argument)) {
-                            exactArguments.add(argument);
-                            builder.addEdge(token, argument, Relation.MACRO_ARGUMENT_ORIGIN);
-                        }
-                    }
-                    if (contributor.inputs().isEmpty() && contributor != emission) {
-                        final var exact = contributor.definitionToken() ? written.get(contributor.written())
-                            : written.computeIfAbsent(contributor.written(),
-                                item -> new MacroToken(item.range(), item.spelling(), 0));
-                        builder.addEdge(token, exact, Relation.MACRO_TOKEN_ORIGIN);
-                    }
-                    ancestry.addAll(contributor.inputs());
-                }
+                final var exactArguments = linkOrigins(builder, token, emission, written, arguments);
                 if (!exactArguments.isEmpty()) {
                     sourceArguments.put(expansion.tokens().get(index).fragment().begin(), exactArguments);
                 }
@@ -163,6 +138,41 @@ public final class MacroProvenance {
         if (!roots.isEmpty() || !invocations.isEmpty()) {
             linkSyntax(builder, unit, input.expansions(), roots, invocations, sourceArguments);
         }
+    }
+
+    private static List<MacroToken> linkOrigins(final Graph.Builder builder, final MacroToken token,
+                                               final CppPreprocessor.Emission emission,
+                                               final Map<CppPreprocessor.MacroToken, MacroToken> written,
+                                               final Map<MacroArguments.Call, List<MacroToken>> arguments) {
+        final var original = emission.definitionToken() ? written.get(emission.written())
+            : written.computeIfAbsent(emission.written(), item -> new MacroToken(item.range(), item.spelling(), 0));
+        builder.addEdge(token, original, Relation.MACRO_TOKEN_ORIGIN);
+        final var ancestry = new ArrayDeque<CppPreprocessor.Emission>();
+        ancestry.push(emission);
+        final var seenTokens = Collections.newSetFromMap(new IdentityHashMap<CppPreprocessor.Emission, Boolean>());
+        final var seenArguments = Collections.newSetFromMap(new IdentityHashMap<MacroToken, Boolean>());
+        final List<MacroToken> exactArguments = new ArrayList<>();
+        while (!ancestry.isEmpty()) {
+            final var contributor = ancestry.pop();
+            if (!seenTokens.add(contributor)) {
+                continue;
+            }
+            if (contributor.argument() >= 0) {
+                final var argument = arguments.get(contributor.call()).get(contributor.argument());
+                if (seenArguments.add(argument)) {
+                    exactArguments.add(argument);
+                    builder.addEdge(token, argument, Relation.MACRO_ARGUMENT_ORIGIN);
+                }
+            }
+            if (contributor.inputs().isEmpty() && contributor != emission) {
+                final var exact = contributor.definitionToken() ? written.get(contributor.written())
+                    : written.computeIfAbsent(contributor.written(),
+                        item -> new MacroToken(item.range(), item.spelling(), 0));
+                builder.addEdge(token, exact, Relation.MACRO_TOKEN_ORIGIN);
+            }
+            ancestry.addAll(contributor.inputs());
+        }
+        return exactArguments;
     }
 
     private static void linkSyntax(final Graph.Builder builder, final Node unit,
