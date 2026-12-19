@@ -60,6 +60,22 @@ final class MacroArguments {
         return finish(source, tokens, start, cursor, cursor, tokens.get(cursor).fragment().begin().offset(), definition, null);
     }
 
+    /** Reads an invocation strictly within the bounds of a single written argument. */
+    static Call collectBounded(final List<PreprocessingLexer.Token> tokens, final int start, final int limit,
+                               final CppPreprocessor.MacroDefinition definition) {
+        int depth = 0;
+        for (int index = start + 2; index < limit; index++) {
+            final var token = tokens.get(index);
+            if (punct(token, "(")) {
+                depth++;
+            } else if (punct(token, ")") && depth-- == 0) {
+                return finish((StringSource) token.fragment().source(), tokens, start, index, index + 1,
+                    token.fragment().end().offset(), definition, token.fragment());
+            }
+        }
+        return null;
+    }
+
     private static Call finish(final StringSource source, final List<PreprocessingLexer.Token> tokens, final int start,
                                final int limit, final int next, final int end,
                                final CppPreprocessor.MacroDefinition definition, final Fragment closing) {

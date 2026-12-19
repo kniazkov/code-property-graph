@@ -34,7 +34,7 @@ final class MacroSuffixRescan {
         while (!output.isEmpty() && input.tokens().get(next).spelling().equals("(")) {
             final var trigger = output.getLast();
             final var definition = trigger.written().identifier() ? macros.get(trigger.written().spelling()) : null;
-            if (definition == null || !definition.functionLike() || active(traces, trigger.trace(), definition)) {
+            if (trigger.unavailable() || definition == null || !definition.functionLike()) {
                 break;
             }
             // Only the opener and its arguments are original here. The collector still owns physical recovery;
@@ -63,21 +63,10 @@ final class MacroSuffixRescan {
             }
             for (final Emission emission : child.emissions()) {
                 output.add(new Emission(emission.trace() + offset, emission.written(), emission.argument(),
-                    emission.definitionToken(), emission.call()));
+                    emission.definitionToken(), emission.call(), emission.unavailable()));
             }
         }
         return new Result(next == following ? first : CppPreprocessor.materialize(range, traces, output), next);
-    }
-
-    private static boolean active(final List<Trace> traces, final int current, final MacroDefinition definition) {
-        // Direct ancestry catches a name produced by its own active expansion. The general
-        // per-token suppression and nested argument rescan are handled separately.
-        for (int index = current; index >= 0; index = traces.get(index).parent()) {
-            if (traces.get(index).definition() == definition) {
-                return true;
-            }
-        }
-        return false;
     }
 
     record Result(Expansion expansion, int next) {

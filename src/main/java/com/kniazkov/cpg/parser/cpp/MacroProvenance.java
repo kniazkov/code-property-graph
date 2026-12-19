@@ -57,7 +57,15 @@ public final class MacroProvenance {
         final Map<Fragment, MacroInvocation> invocations = new HashMap<>();
         final Map<MacroArguments.Call, MacroInvocation> calls = new IdentityHashMap<>();
         final Map<MacroArguments.Call, List<MacroToken>> arguments = new IdentityHashMap<>();
-        for (final var call : input.calls()) {
+        final var recorded = Collections.newSetFromMap(new IdentityHashMap<MacroArguments.Call, Boolean>());
+        final var collected = new ArrayList<>(input.calls());
+        recorded.addAll(collected);
+        input.expansions().forEach(expansion -> expansion.traces().forEach(trace -> {
+            if (trace.call() != null && recorded.add(trace.call())) {
+                collected.add(trace.call());
+            }
+        }));
+        for (final var call : collected) {
             final var invocation = new MacroInvocation(call.range(), call.definition().name(),
                 call.definition().parameters().size(), call.arguments().size(),
                 call.issue() == null ? "collected" : call.issue());

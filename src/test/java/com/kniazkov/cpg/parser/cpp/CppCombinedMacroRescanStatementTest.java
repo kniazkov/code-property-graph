@@ -30,7 +30,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "16.3.4/1", title = "Rescanning After Substitution", missing = {
-    "Check nested function-like prescan and rescanning with mixed generated argument lists.",
+    "Check rescanning with mixed generated argument lists.",
     "Check rescanning after stringification and token pasting when these operators are supported."
 })
 class CppCombinedMacroRescanStatementTest {
@@ -119,6 +119,31 @@ class CppCombinedMacroRescanStatementTest {
             assertEquals(List.of(), DiagnosticCollector.collect(graph));
             assertEquals(List.of(4), graph.treeNodes().stream().filter(IntegerLiteral.class::isInstance)
                 .map(IntegerLiteral.class::cast).map(IntegerLiteral::value).toList());
+        }
+    }
+
+    @Test
+    void nestedPrescanKeepsSeparateInvocationAncestryAfterJson() throws Exception {
+        final String source = """
+            #define PLUS(x) ((x) + 1)
+            int f() { return PLUS(PLUS(2)); }
+            """;
+        try (var parser = new Parser(Language.CPP03)) {
+            final var original = parser.parse(source);
+            for (final var graph : List.of(original, GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(original)))) {
+                assertEquals(List.of(), DiagnosticCollector.collect(graph));
+                final var outer = only(graph, graph.root(), Relation.HAS_MACRO_EXPANSION);
+                final var inner = only(graph, outer, Relation.NESTED_MACRO_EXPANSION);
+                assertEquals("PLUS(PLUS(2))", text(source, only(graph, outer, Relation.HAS_MACRO_INVOCATION)));
+                final var innerCall = only(graph, inner, Relation.HAS_MACRO_INVOCATION);
+                assertEquals("PLUS(2)", text(source, innerCall));
+                assertEquals("2", text(source, only(graph, innerCall, Relation.HAS_MACRO_ARGUMENT)));
+                final var additions = graph.treeNodes().stream().filter(Addition.class::isInstance).toList();
+                assertEquals(2, additions.size());
+                assertEquals(additions.getFirst().fragment(), additions.getLast().fragment());
+                assertEquals(4, graph.treeNodes().stream().filter(IntegerLiteral.class::isInstance)
+                    .map(IntegerLiteral.class::cast).mapToInt(IntegerLiteral::value).sum());
+            }
         }
     }
 
