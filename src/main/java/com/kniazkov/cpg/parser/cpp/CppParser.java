@@ -61,7 +61,7 @@ public final class CppParser {
     private static final String LEXICAL_ERROR = "lexicalError";
 
     private final boolean recovering;
-    private final Map<Fragment, List<Fragment>> recoveredArguments;
+    private final CppSyntaxInput syntaxInput;
     private final TokenCursor<CppToken> tokens;
     private final PrecedenceParser<CppToken, Kind, Expression> expressions;
 
@@ -73,18 +73,18 @@ public final class CppParser {
     }
 
     private CppParser(final TokenCursor<CppToken> tokens, final boolean recovering) {
-        this(tokens, recovering, Map.of());
+        this(tokens, recovering, null);
     }
 
     private CppParser(final TokenCursor<CppToken> tokens, final boolean recovering,
-                      final Map<Fragment, List<Fragment>> recoveredArguments) {
-        this(tokens, recovering, recoveredArguments, false);
+                      final CppSyntaxInput syntaxInput) {
+        this(tokens, recovering, syntaxInput, false);
     }
 
     private CppParser(final TokenCursor<CppToken> tokens, final boolean recovering,
-                      final Map<Fragment, List<Fragment>> recoveredArguments, final boolean recoveringArgument) {
+                      final CppSyntaxInput syntaxInput, final boolean recoveringArgument) {
         this.recoveringArgument = recoveringArgument;
-        this.recoveredArguments = recoveredArguments;
+        this.syntaxInput = syntaxInput;
         this.tokens = tokens;
         this.recovering = recovering;
         this.expressions = new PrecedenceParser<>(this.tokens, CppToken::kind, this::postfix,
@@ -136,17 +136,11 @@ public final class CppParser {
     /** Recovers argument syntax identified by preprocessing, without widening the ordinary token contract. */
     public static TranslationUnit parseRecovering(final CppLexer.Result input,
                                                   final Map<Fragment, List<Fragment>> recoveredArguments) {
-        final List<CppToken> sequence = validatedTokens(input);
-        for (final CppLexer.Diagnostic diagnostic : input.diagnostics()) {
-            if (diagnostic.kind() == CppLexer.ErrorKind.UNTERMINATED_BLOCK_COMMENT) {
-                // The lexer emits no token for an open comment. Make its physical error span
-                // visible to body recovery, without adding text or mutating the lexical cache.
-                final var withError = new ArrayList<>(sequence);
-                withError.add(withError.size() - 1, new CppToken(Kind.INVALID, "", diagnostic.fragment()));
-                return new CppParser(new TokenCursor<>(withError), true, recoveredArguments).translationUnit();
-            }
-        }
-        return new CppParser(new TokenCursor<>(sequence), true, recoveredArguments).translationUnit();
+        return parseSyntaxInput(CppSyntaxInput.fromLexer(input, recoveredArguments));
+    }
+
+    static TranslationUnit parseSyntaxInput(final CppSyntaxInput input) {
+        return new CppParser(new TokenCursor<>(input.tokens()), true, input).translationUnit();
     }
 
     private static List<CppToken> validatedTokens(final CppLexer.Result input) {
@@ -511,7 +505,7 @@ public final class CppParser {
     private <T extends Statement> Candidate<T> probe(final Trial<T> trial) {
         // Forking shares immutable tokens, not cursor position or parser state.
         // A strict probe cannot turn an invalid parse into a competing recovery node.
-        final var tentative = new CppParser(tokens.fork(), false, recoveredArguments);
+        final var tentative = new CppParser(tokens.fork(), false, syntaxInput);
         try {
             final T node = trial.parse(tentative);
             return new Candidate<>(node, tentative.tokens.position());
@@ -673,7 +667,7 @@ public final class CppParser {
             case MACRO_ERROR -> {
                 final var token = tokens.advance();
                 final List<Expression> recovered = new ArrayList<>();
-                for (final Fragment range : recoveredArguments.getOrDefault(token.fragment(), List.of())) {
+                for (final Fragment range : syntaxInput == null ? List.<Fragment>of() : syntaxInput.recoveredFor(token)) {
                     recoverMacroArgument(range).ifPresent(recovered::add);
                 }
                 yield new ErrorExpression(token.fragment(), "preprocessing." + token.spelling(), List.of(), recovered);
@@ -694,17 +688,22 @@ public final class CppParser {
     }
 
     private static java.util.Optional<Expression> recoverMacroArgument(final Fragment range) {
-        if (!(range.source() instanceof com.kniazkov.cpg.tree.StringSource original) || range.begin().equals(range.end())) {
+        final var occurrence = range.source() instanceof CppSyntaxInput.Occurrence item ? item : null;
+        final var source = occurrence == null ? range.source() : occurrence.physical();
+        if (!(source instanceof com.kniazkov.cpg.tree.StringSource original) || range.begin().equals(range.end())) {
             return java.util.Optional.empty();
         }
-        final var input = CppLexer.lex(new com.kniazkov.cpg.tree.StringSource(original.text(range)));
+        final var input = CppLexer.lex(new com.kniazkov.cpg.tree.StringSource(range.source().text(range)));
         if (!input.diagnostics().isEmpty()) {
             return java.util.Optional.empty();
         }
         final int offset = range.begin().offset();
-        final var mapped = input.tokens().stream().map(token -> new CppToken(token.kind(), token.spelling(),
-            original.fragment(offset + token.fragment().begin().offset(), offset + token.fragment().end().offset()))).toList();
-        final var parser = new CppParser(new TokenCursor<>(mapped), false, Map.of(), true);
+        final var mapped = input.tokens().stream().map(token -> {
+            final var physical = original.fragment(offset + token.fragment().begin().offset(),
+                offset + token.fragment().end().offset());
+            return new CppToken(token.kind(), token.spelling(), occurrence == null ? physical : occurrence.locate(physical));
+        }).toList();
+        final var parser = new CppParser(new TokenCursor<>(mapped), false, null, true);
         try {
             final Expression value = parser.expression();
             return parser.tokens.peek().kind() == Kind.EOF ? java.util.Optional.of(value) : java.util.Optional.empty();
@@ -807,7 +806,10 @@ public final class CppParser {
     }
 
     static Fragment span(final Fragment begin, final Fragment end) {
-        return new Fragment(begin.source(), begin.begin(), end.end());
+        // An aggregate crossing an occurrence cannot claim the other occurrence's offsets.
+        // Anchor it to the first physical part; individual children retain their own ranges.
+        return begin.source() != end.source() || begin.begin().offset() > end.end().offset()
+            ? begin : new Fragment(begin.source(), begin.begin(), end.end());
     }
 
     /** The first error, with its range in the original physical input. */
