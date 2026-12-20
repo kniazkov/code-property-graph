@@ -37,7 +37,7 @@ final class PreprocessingLexer extends BaseLexer<PreprocessingLexer.Token> {
     static Scan scan(final StringSource source) {
         final var lexer = new PreprocessingLexer(new SplicedSource(source));
         final var tokens = lexer.scanTokens();
-        return new Scan(tokens, List.copyOf(lexer.lineEnds), List.copyOf(lexer.forbiddenWhitespace));
+        return new Scan(tokens, lexer.lineEnds, lexer.forbiddenWhitespace);
     }
 
     @Override
@@ -248,6 +248,11 @@ final class PreprocessingLexer extends BaseLexer<PreprocessingLexer.Token> {
     }
 
     record Scan(List<Token> tokens, List<Integer> lineEnds, List<Fragment> forbiddenWhitespace) {
+        Scan {
+            tokens = List.copyOf(tokens);
+            lineEnds = List.copyOf(lineEnds);
+            forbiddenWhitespace = List.copyOf(forbiddenWhitespace);
+        }
     }
 
     private enum Directive {

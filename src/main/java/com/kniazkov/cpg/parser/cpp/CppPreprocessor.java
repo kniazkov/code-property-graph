@@ -40,7 +40,33 @@ public final class CppPreprocessor {
     }
 
     public static Result scan(final StringSource source, final TranslationUnitOptions options) {
-        return scan(source, options, new ConditionEvaluator() {
+        return process(snapshot(source), options);
+    }
+
+    /** An opaque, immutable token snapshot of one source version, before any directives run. */
+    public static final class Snapshot {
+        private final StringSource source;
+        private final PreprocessingLexer.Scan input;
+
+        private Snapshot(final StringSource source) {
+            this.source = source;
+            this.input = PreprocessingLexer.scan(source);
+        }
+
+        /** The canonical physical source for all fragments in this snapshot. */
+        public StringSource source() {
+            return source;
+        }
+    }
+
+    /** Lexes the source without applying per-unit options or evaluating directives. */
+    public static Snapshot snapshot(final StringSource source) {
+        return new Snapshot(source);
+    }
+
+    /** Processes the shared input using new state for each translation unit. */
+    public static Result process(final Snapshot snapshot, final TranslationUnitOptions options) {
+        return process(snapshot, options, new ConditionEvaluator() {
             @Override public Optional<Boolean> evaluate(final List<String> tokens) {
                 return Optional.empty();
             }
@@ -72,12 +98,15 @@ public final class CppPreprocessor {
 
     /** Processes one source with a caller-supplied condition evaluator. */
     public static Result scan(final StringSource source, final ConditionEvaluator evaluator) {
-        return scan(source, TranslationUnitOptions.DEFAULT, evaluator);
+        return process(snapshot(source), TranslationUnitOptions.DEFAULT, evaluator);
     }
 
-    private static Result scan(final StringSource source, final TranslationUnitOptions options, final ConditionEvaluator evaluator) {
+    private static Result process(final Snapshot snapshot, final TranslationUnitOptions options,
+                                  final ConditionEvaluator evaluator) {
+        // All ranges use the cache entry's source, even when a caller supplied an equal copy.
+        final var source = snapshot.source();
         final var groups = new ConditionalGroups(source);
-        final var input = PreprocessingLexer.scan(source);
+        final var input = snapshot.input;
         final var tokens = input.tokens();
         final var whitespace = input.forbiddenWhitespace();
         final List<DirectiveOccurrence> occurrences = new ArrayList<>();

@@ -7,6 +7,7 @@
 package com.kniazkov.cpg.parser;
 
 import com.kniazkov.cpg.parser.cpp.CppLexer;
+import com.kniazkov.cpg.parser.cpp.CppPreprocessor;
 import com.kniazkov.cpg.parser.cpp.CppToken;
 import com.kniazkov.cpg.tree.StringSource;
 import java.io.IOException;
@@ -20,6 +21,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Function;
 
 /**
  * One admitted run's configuration and worker view. Mutable run state belongs here,
@@ -33,9 +35,19 @@ final class ParseContext {
         case CPP03 -> CppLexer.lex(source);
     });
 
-    ParseContext(final ParserConfiguration configuration, final Executor delegate) {
+    private final TokenCache<CppPreprocessor.Snapshot> preprocessing;
+
+    ParseContext(final ParserConfiguration configuration, final Executor delegate,
+                 final Function<StringSource, CppPreprocessor.Snapshot> preprocessLexer) {
         this.configuration = configuration;
         this.workers = new RunWorkers(delegate);
+        this.preprocessing = new TokenCache<>((language, source) -> switch (language) {
+            case CPP03 -> preprocessLexer.apply(source);
+        });
+    }
+
+    CppPreprocessor.Snapshot preprocessingTokens(final StringSource source) {
+        return preprocessing.get(configuration.language(), source);
     }
 
     ParserConfiguration configuration() {
@@ -68,6 +80,7 @@ final class ParseContext {
         workers.finish();
         // Accepted workers may still need tokens while finish is draining them.
         tokens.finish();
+        preprocessing.finish();
     }
 
     private static final class RunWorkers extends AbstractExecutorService {
