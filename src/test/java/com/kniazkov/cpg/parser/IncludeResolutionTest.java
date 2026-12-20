@@ -30,12 +30,12 @@ import org.junit.jupiter.api.Test;
 
 class IncludeResolutionTest {
     @Test
-    void directFormsUseOwnSearchOrderAndDoNotReadInactiveOrHeaderContents() throws Exception {
+    void directFormsUseOwnSearchOrderAndDoNotReadInactive() throws Exception {
         final var requested = new ArrayList<String>();
         final var stored = SourceProvider.inMemory(Map.of(
             "src/main.cpp", "#include \"tile.h\"\n#include <tile.h>\n#if 0\n#include \"unused.h\"\n#endif\nint tail();",
             "src/tile.h", "",
-            "first/tile.h", "#include <unwanted.h>\nint fromHeader();",
+            "first/tile.h", "int fromHeader();",
             "second/tile.h", ""));
         try (var parser = parser(path -> {
             requested.add(path);
@@ -48,7 +48,7 @@ class IncludeResolutionTest {
             assertEquals(List.of(1, 2), includes(graph).stream().map(d -> d.range().begin().line()).toList());
             final var inactive = targets(graph, graph.root(), Relation.HAS_INACTIVE_CODE).getFirst().fragment().orElseThrow();
             assertEquals("#include \"unused.h\"", inactive.source().text(inactive).strip());
-            assertEquals(List.of("tail"), ((TranslationUnit) graph.root()).functions().stream()
+            assertEquals(List.of("fromHeader", "tail"), ((TranslationUnit) graph.root()).functions().stream()
                 .map(function -> function.name()).toList());
             assertResults(GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(graph)),
                 List.of("src/tile.h", "first/tile.h"));

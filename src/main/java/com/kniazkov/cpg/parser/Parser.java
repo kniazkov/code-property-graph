@@ -9,7 +9,6 @@ package com.kniazkov.cpg.parser;
 import com.kniazkov.cpg.analysis.AnalysisPipeline;
 import com.kniazkov.cpg.analysis.CppAlternativeResolver;
 import com.kniazkov.cpg.graph.Graph;
-import com.kniazkov.cpg.parser.cpp.CppParser;
 import com.kniazkov.cpg.parser.cpp.CppPreprocessor;
 import com.kniazkov.cpg.parser.cpp.MacroProvenance;
 import com.kniazkov.cpg.graph.Relation;
@@ -182,10 +181,9 @@ public final class Parser implements AutoCloseable {
         return switch (context.configuration().language()) {
             case CPP03 -> {
                 final var snapshot = context.preprocessingTokens(source);
-                final var preprocessing = CppPreprocessor.process(snapshot, options, context.configuration().sourceProvider());
-                final var input = preprocessing.occurrences().isEmpty() && preprocessing.expansions().isEmpty() && !preprocessing.hasInvocations()
-                    ? context.tokens(snapshot.source()) : preprocessing.lexRemaining(snapshot.source());
-                yield new SyntaxUnit(CppParser.parseRecovering(input, preprocessing.recoveredArguments()), preprocessing);
+                final var translation = CppPreprocessor.parseTranslation(snapshot, options,
+                    context.configuration().sourceProvider(), context::preprocessingTokens, context::tokens);
+                yield new SyntaxUnit(translation.tree(), translation.preprocessing());
             }
         };
     }
