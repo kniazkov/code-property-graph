@@ -19,6 +19,7 @@ import com.kniazkov.cpg.visualization.Graphviz;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.Optional;
 
@@ -31,7 +32,13 @@ public final class Main {
     }
 
     static int run(final String[] args, final PrintStream errors) {
-        return run(args, errors, path -> Optional.of(new StringSource(path, Files.readString(Path.of(path)))));
+        return run(args, errors, path -> {
+            try {
+                return Optional.of(new StringSource(path, Files.readString(Path.of(path))));
+            } catch (final NoSuchFileException absent) {
+                return Optional.empty();
+            }
+        });
     }
 
     static int run(final String[] args, final PrintStream errors, final SourceProvider sources) {

@@ -23,12 +23,13 @@ import java.util.Set;
 
 /** An occurrence of a C++ preprocessing directive, independent of syntax. */
 public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, String pragmaName,
-                                  String macroName, String replacement) implements Node {
+                                  String macroName, String replacement, String resolvedIncludeName) implements Node {
     public static final Property<Boolean> INVALID_CONDITION = new Property<>("invalidCondition", Boolean.class);
     public static final Property<String> OUTCOME = new Property<>("directiveOutcome", String.class);
     public static final Property<String> PRAGMA_NAME = new Property<>("pragmaName", String.class);
     public static final Property<String> MACRO_NAME = new Property<>("macroName", String.class);
     public static final Property<String> REPLACEMENT = new Property<>("replacement", String.class);
+    public static final Property<String> RESOLVED_INCLUDE_NAME = new Property<>("resolvedIncludeName", String.class);
     public static final Type TYPE = new DirectiveType();
 
     /** Stable outcomes for the directive reader. */
@@ -44,6 +45,9 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
         REPORTED_ERROR("reportedError"),
         REPORTED_WARNING("reportedWarning"),
         IGNORED_PRAGMA("ignoredPragma"),
+        INCLUDE_RESOLVED("includeResolved"),
+        INCLUDE_FAILED("includeFailed"),
+        INVALID_INCLUDE("invalidInclude"),
         INVALID_WHITESPACE("invalidWhitespace");
 
         private final String wire;
@@ -67,6 +71,12 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
         this(range, name, outcome, pragmaName, null, null);
     }
 
+    /** Preserves construction of occurrences without a resolved header. */
+    public DirectiveOccurrence(final Fragment range, final String name, final Outcome outcome, final String pragmaName,
+                               final String macroName, final String replacement) {
+        this(range, name, outcome, pragmaName, macroName, replacement, null);
+    }
+
     @Override
     public Type type() {
         return TYPE;
@@ -81,6 +91,9 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
     public Map<Property<?>, Object> properties() {
         if (outcome == Outcome.INVALID_CONDITION) {
             return Map.of(Properties.NAME, name, OUTCOME, outcome.wire, INVALID_CONDITION, true);
+        }
+        if (resolvedIncludeName != null) {
+            return Map.of(Properties.NAME, name, OUTCOME, outcome.wire, RESOLVED_INCLUDE_NAME, resolvedIncludeName);
         }
         if (macroName != null) {
             return replacement == null
@@ -109,7 +122,7 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
 
         @Override
         public Set<Property<?>> properties() {
-            return Set.of(Properties.NAME, OUTCOME, PRAGMA_NAME, MACRO_NAME, REPLACEMENT, INVALID_CONDITION);
+            return Set.of(Properties.NAME, OUTCOME, PRAGMA_NAME, MACRO_NAME, REPLACEMENT, INVALID_CONDITION, RESOLVED_INCLUDE_NAME);
         }
 
         @Override
@@ -126,6 +139,7 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
                 private String pragmaName;
                 private String macroName;
                 private String replacement;
+                private String resolvedIncludeName;
 
                 @Override
                 public void setFragment(final Fragment fragment) {
@@ -148,6 +162,10 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
                     }
                     if (REPLACEMENT.equals(property) && value instanceof String text) {
                         replacement = text;
+                        return true;
+                    }
+                    if (RESOLVED_INCLUDE_NAME.equals(property) && value instanceof String text) {
+                        resolvedIncludeName = text;
                         return true;
                     }
                     if (INVALID_CONDITION.equals(property) && Boolean.TRUE.equals(value)) {
@@ -177,7 +195,7 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
 
                 @Override
                 public Node create() {
-                    return new DirectiveOccurrence(range, name, outcome, pragmaName, macroName, replacement);
+                    return new DirectiveOccurrence(range, name, outcome, pragmaName, macroName, replacement, resolvedIncludeName);
                 }
             };
         }

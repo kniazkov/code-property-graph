@@ -1,0 +1,43 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.kniazkov.cpg.algorithms.GraphDeserializer;
+import com.kniazkov.cpg.graph.Relation;
+import com.kniazkov.cpg.tree.TranslationUnit;
+import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence;
+import java.nio.file.Files;
+import java.util.Comparator;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class IncludeResolutionCliIT extends CliTestSupport {
+    @Test
+    void cliFallsBackOnMissingLocalCandidateAndKeepsDirectiveDiagnostics() throws Exception {
+        Files.createDirectory(temp.resolve("src"));
+        Files.createDirectory(temp.resolve("sdk"));
+        Files.writeString(temp.resolve("sdk/tile.h"), "");
+        Files.writeString(temp.resolve("src/good.cpp"), "#include \"tile.h\"\nint tail();");
+        assertEquals(0, run("--language", "cpp03", "-Isdk", "src/good.cpp", "--json", "good.json").status());
+        Files.writeString(temp.resolve("src/mixed.cpp"), "#include <tile.h>\n#include <missing.h>\nint tail();");
+        final var mixed = run("--language", "cpp03", "-Isdk", "src/mixed.cpp", "--json", "mixed.json");
+        assertEquals(1, mixed.status());
+        assertTrue(mixed.error().contains(":2:1: ERROR preprocessing.includeNotFound missing.h"));
+
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("mixed.json")));
+        final var directives = graph.edges(graph.root()).stream().filter(edge -> edge.relation() == Relation.HAS_DIRECTIVE)
+            .map(edge -> (DirectiveOccurrence) edge.node())
+            .sorted(Comparator.comparingInt(directive -> directive.range().begin().line())).toList();
+        assertEquals(List.of(DirectiveOccurrence.Outcome.INCLUDE_RESOLVED, DirectiveOccurrence.Outcome.INCLUDE_FAILED),
+            directives.stream().map(DirectiveOccurrence::outcome).toList());
+        assertEquals("sdk/tile.h", directives.getFirst().resolvedIncludeName());
+        assertEquals("tail", ((TranslationUnit) graph.root()).functions().getFirst().name());
+    }
+}
