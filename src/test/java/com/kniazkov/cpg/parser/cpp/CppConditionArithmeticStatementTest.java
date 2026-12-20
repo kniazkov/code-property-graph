@@ -19,7 +19,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "16.1/4", title = "Evaluating the Controlling Expression", missing = {
-    "Connect checked evaluation to the default directive reader, diagnostics and branch selection."
+    "Check target-specific implementation-defined behavior beyond the default 64-bit profile."
 })
 class CppConditionArithmeticStatementTest {
     @Test
@@ -52,10 +52,45 @@ class CppConditionArithmeticStatementTest {
     }
 
     @Test
-    void handlesLongLeftAssociativeChainsAndDoesNotEnableDefaultBranchEvaluation() {
+    void handlesLongLeftAssociativeChains() {
         assertValue("1" + " + 1".repeat(1500), "1501", false);
-        final var scan = CppPreprocessor.scan(new StringSource("#if 2 + 1\n#endif\n"));
-        assertTrue(scan.reports().stream().anyMatch(report -> report.diagnostic().code().equals("preprocessing.unsupportedCondition")));
+    }
+
+    @Test
+    void faultyConditionsFallThroughWhileSkippedElifIsNeverEvaluated() {
+        final var source = """
+            #define FLAG
+            #define CAT(x,y) x ## y
+            #ifdef FLAG
+            int flagged();
+            #endif
+            #if FLAG
+            #error blank
+            #elif defined(1)
+            #error malformed
+            #elif CAT(+,*)
+            #error paste
+            #elif 0 && (1 + )
+            #error syntax
+            #elif 1 ? (true + true == 2 && -1 < 1U == 0 && 0x100000000 != 0) : (1 / 0)
+            int chosen();
+            #elif 1 / 0
+            #error skipped
+            #endif
+            #if 0
+            #error false
+            #endif
+            """;
+        try (var parser = new com.kniazkov.cpg.parser.Parser(com.kniazkov.cpg.parser.Language.CPP03)) {
+            final var graph = parser.parse(source);
+            assertEquals(List.of("flagged", "chosen"), ((com.kniazkov.cpg.tree.TranslationUnit) graph.root()).functions()
+                .stream().map(com.kniazkov.cpg.tree.Function::name).toList());
+            assertEquals(List.of(6, 8, 10, 12), com.kniazkov.cpg.analysis.DiagnosticCollector.collect(graph).stream()
+                .map(report -> report.fragment().orElseThrow().begin().line()).toList());
+            assertEquals(4, graph.nodes().stream().filter(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.class::isInstance)
+                .filter(node -> graph.property(node, com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.INVALID_CONDITION)
+                    .orElse(false)).count());
+        }
     }
 
     private static void assertValue(final String expression, final String number, final boolean unsigned) {
@@ -66,6 +101,7 @@ class CppConditionArithmeticStatementTest {
 
     private static ConditionArithmetic.Value evaluate(final String expression) {
         final List<ConditionArithmetic.Value> values = new ArrayList<>();
+        final List<ConditionArithmetic.Fault> faults = new ArrayList<>();
         CppPreprocessor.scan(new StringSource("#if " + expression + "\n#endif\n"), new CppPreprocessor.ConditionEvaluator() {
             @Override public Optional<Boolean> evaluate(final List<String> tokens) {
                 throw new AssertionError("Expected checked operands");
@@ -74,11 +110,20 @@ class CppConditionArithmeticStatementTest {
             @Override public Optional<Boolean> evaluateOperands(final ConditionSyntax.Expression expression,
                                                                 final List<String> tokens,
                                                                 final List<ConditionOperand> operands) {
-                final var result = ConditionArithmetic.evaluate(expression, tokens, operands);
-                values.add(result);
-                return Optional.of(result.nonzero());
+                try {
+                    final var result = ConditionArithmetic.evaluate(expression, tokens, operands);
+                    values.add(result);
+                    return Optional.of(result.nonzero());
+                } catch (final ConditionArithmetic.Fault fault) {
+                    // Keep this helper at the kernel boundary; the production scanner now recovers faults.
+                    faults.add(fault);
+                    return Optional.of(false);
+                }
             }
         });
+        if (!faults.isEmpty()) {
+            throw faults.getFirst();
+        }
         return values.getFirst();
     }
 }

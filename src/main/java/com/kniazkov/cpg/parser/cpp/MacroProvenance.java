@@ -62,7 +62,13 @@ public final class MacroProvenance {
         final var recorded = Collections.newSetFromMap(new IdentityHashMap<MacroArguments.Call, Boolean>());
         final var collected = new ArrayList<>(input.calls());
         recorded.addAll(collected);
-        input.expansions().forEach(expansion -> expansion.traces().forEach(trace -> {
+        final var allExpansions = new ArrayList<>(input.expansions());
+        final var conditionOwners = new IdentityHashMap<CppPreprocessor.Expansion, Node>();
+        input.conditions().forEach(condition -> condition.expansions().forEach(expansion -> {
+            allExpansions.add(expansion);
+            conditionOwners.put(expansion, condition.directive());
+        }));
+        allExpansions.forEach(expansion -> expansion.traces().forEach(trace -> {
             if (trace.call() != null && recorded.add(trace.call())) {
                 collected.add(trace.call());
             }
@@ -108,7 +114,7 @@ public final class MacroProvenance {
         final var roots = new ArrayList<MacroExpansion>();
         final Map<Position, MacroToken> emittedStrings = new IdentityHashMap<>();
         final Map<Position, List<MacroToken>> sourceArguments = new IdentityHashMap<>();
-        for (final var expansion : input.expansions()) {
+        for (final var expansion : allExpansions) {
             final var rescan = new ArrayList<MacroExpansion>();
             for (final var trace : expansion.traces()) {
                 final var node = new MacroExpansion(trace.invocation(), trace.definition().name());
@@ -116,8 +122,12 @@ public final class MacroProvenance {
                 // Resolve against the exact definition captured during scanning, not the table at EOF.
                 builder.addEdge(node, definitions.get(trace.definition()), Relation.HAS_MACRO_DEFINITION);
                 if (trace.parent() < 0) {
-                    roots.add(node);
-                    builder.addEdge(unit, node, Relation.HAS_MACRO_EXPANSION);
+                    final var owner = conditionOwners.get(expansion);
+                    // Conditional expansions are provenance only; they never enter ordinary C++ syntax edits.
+                    if (owner == null) {
+                        roots.add(node);
+                    }
+                    builder.addEdge(owner == null ? unit : owner, node, Relation.HAS_MACRO_EXPANSION);
                 } else {
                     builder.addEdge(rescan.get(trace.parent()), node, Relation.NESTED_MACRO_EXPANSION);
                 }

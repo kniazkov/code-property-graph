@@ -62,6 +62,7 @@ final class ConditionalTokens {
         final var bounded = new PreprocessingLexer.Scan(normalized, input.lineEnds(), List.of());
         final List<String> result = new ArrayList<>();
         final List<ConditionOperand> operands = new ArrayList<>();
+        final List<CppPreprocessor.Expansion> expansions = new ArrayList<>();
         for (int index = 0; index < normalized.size() - 1; index++) {
             final var token = normalized.get(index);
             final var macro = token.kind() == PreprocessingLexer.Kind.IDENTIFIER ? macros.get(token.spelling()) : null;
@@ -90,6 +91,7 @@ final class ConditionalTokens {
                 final var rescanned = MacroSuffixRescan.join(source, bounded, macros, initial, next, new ArrayList<>());
                 index = rescanned.next() - 1;
                 final var expansion = rescanned.expansion();
+                expansions.add(expansion);
                 if (expansion.emissions().size() != expansion.tokens().size()) {
                     return Result.failure(expansion.invocation());
                 }
@@ -104,7 +106,7 @@ final class ConditionalTokens {
                 return Result.failure(token.fragment());
             }
         }
-        return result.isEmpty() ? Result.failure(directive) : new Result(List.copyOf(result), List.copyOf(operands), null);
+        return result.isEmpty() ? Result.failure(directive) : new Result(List.copyOf(result), List.copyOf(operands), null, List.copyOf(expansions));
     }
 
     private static String following(final List<PreprocessingLexer.Token> tokens, final int index) {
@@ -149,9 +151,10 @@ final class ConditionalTokens {
         return valid;
     }
 
-    record Result(List<String> tokens, List<ConditionOperand> operands, Fragment invalid) {
+    record Result(List<String> tokens, List<ConditionOperand> operands, Fragment invalid,
+                  List<CppPreprocessor.Expansion> expansions) {
         static Result failure(final Fragment range) {
-            return new Result(List.of(), List.of(), range);
+            return new Result(List.of(), List.of(), range, List.of());
         }
     }
 }

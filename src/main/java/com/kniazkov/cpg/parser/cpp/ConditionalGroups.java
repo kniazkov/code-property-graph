@@ -9,7 +9,6 @@ package com.kniazkov.cpg.parser.cpp;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence;
-import com.kniazkov.cpg.tree.cpp.ConditionOperand;
 import com.kniazkov.cpg.tree.cpp.InactiveCode;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -18,13 +17,11 @@ import java.util.List;
 /** One source occurrence's conditional stack. It has no effect on other translation units. */
 final class ConditionalGroups {
     private final StringSource source;
-    private final CppPreprocessor.ConditionEvaluator evaluator;
     private final ArrayDeque<Frame> stack = new ArrayDeque<>();
     private final List<InactiveCode> inactive = new ArrayList<>();
 
-    ConditionalGroups(final StringSource source, final CppPreprocessor.ConditionEvaluator evaluator) {
+    ConditionalGroups(final StringSource source) {
         this.source = source;
-        this.evaluator = evaluator;
     }
 
     boolean active() {
@@ -47,8 +44,7 @@ final class ConditionalGroups {
     }
 
     String transition(final DirectiveOccurrence directive, final String condition, final List<String> tokens,
-                      final ConditionSyntax.Expression expression, final List<ConditionOperand> operands,
-                      final boolean definednessSelected, final boolean invalidCondition) {
+                      final Boolean knownCondition) {
         final String name = directive.name();
         final Fragment range = directive.range();
         final int begin = range.begin().offset();
@@ -59,7 +55,7 @@ final class ConditionalGroups {
             final boolean ordinaryIf = name.equals("if");
             final String test = ordinaryIf ? condition
                 : (name.equals("ifndef") ? "!defined(" : "defined(") + condition + ")";
-            return frame.select(test, tokens, expression, operands, bodyStart, ordinaryIf && !invalidCondition ? null : definednessSelected);
+            return frame.select(test, bodyStart, knownCondition);
         }
         final Frame frame = stack.peek();
         if (frame == null) {
@@ -81,7 +77,7 @@ final class ConditionalGroups {
             frame.active = frame.parentActive && !frame.selected;
             return frame.parentActive && !tokens.isEmpty() ? "conditionalTrailingTokens" : null;
         }
-        return frame.select(condition, tokens, expression, operands, bodyStart, invalidCondition ? Boolean.FALSE : null);
+        return frame.select(condition, bodyStart, knownCondition);
     }
 
     List<DirectiveOccurrence> finish() {
@@ -136,9 +132,7 @@ final class ConditionalGroups {
             return String.join(" && ", previous);
         }
 
-        String select(final String condition, final List<String> tokens,
-                      final ConditionSyntax.Expression expression, final List<ConditionOperand> operands, final int start,
-                      final Boolean knownCondition) {
+        String select(final String condition, final int start, final Boolean knownCondition) {
             bodyStart = start;
             final String test = condition.isEmpty() ? "<missing>" : condition;
             guard = previous.isEmpty() ? test : guardBefore() + " && (" + test + ")";
@@ -148,15 +142,10 @@ final class ConditionalGroups {
                 // Do not evaluate skipped conditions, even if unsupported or malformed.
                 return null;
             }
-            if (knownCondition != null) {
-                active = knownCondition;
-            } else {
-                final var result = evaluator.evaluateOperands(expression, tokens, operands);
-                if (result.isEmpty()) {
-                    return "unsupportedCondition";
-                }
-                active = result.get();
+            if (knownCondition == null) {
+                return "unsupportedCondition";
             }
+            active = knownCondition;
             selected |= active;
             return null;
         }
