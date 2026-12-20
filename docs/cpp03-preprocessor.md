@@ -116,3 +116,7 @@ For an eligible #if or #elif, both defined NAME and defined(NAME) check the curr
 ### Decoded condition operands
 
 The default C++03 preprocessing profile decodes integer operands in collapsed signed and unsigned 64-bit ranges, with decimal, octal, hexadecimal and the U/L suffix families. A single narrow character uses the profile’s 8-bit Unicode mapping; a wide character uses the code point, with the same escape decoding as string literals. Multi-character literals are not assigned a host-dependent value. A checked directive has HAS_CONDITION_OPERAND links to spelling, exact decimal value, sign, kind and token order. JSON uses a string for the decimal value to preserve every bit. Invalid or out-of-range literals are marked at the operand. This step does not add arithmetic or alter the default evaluator’s branch subset.
+
+### Condition arithmetic kernel
+
+The condition evaluator kernel operates on the normalized signed/unsigned 64-bit preprocessing profile. Unsigned calculations wrap; unrepresentable signed results, division by zero and out-of-range shift counts are faults. Negative signed right shift is arithmetic in this target. Logical and conditional operands are evaluated lazily; the conditional common type is determined independently of evaluating the unselected arm. This kernel is not yet used for the default Parser or CLI branch selection. The next step will connect it to conditional directives and localized diagnostics.
