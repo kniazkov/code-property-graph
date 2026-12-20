@@ -40,8 +40,17 @@ public final class CppPreprocessor {
     }
 
     public static Result scan(final StringSource source, final TranslationUnitOptions options) {
-        return scan(source, options, tokens -> tokens.equals(List.of("0")) ? Optional.of(false)
-            : tokens.equals(List.of("1")) ? Optional.of(true) : Optional.empty());
+        return scan(source, options, new ConditionEvaluator() {
+            @Override public Optional<Boolean> evaluate(final List<String> tokens) {
+                return Optional.empty();
+            }
+
+            @Override public Optional<Boolean> evaluateOperands(final ConditionSyntax.Expression expression,
+                                                               final List<String> tokens,
+                                                               final List<ConditionOperand> operands) {
+                return Optional.of(ConditionArithmetic.evaluate(expression, tokens, operands).nonzero());
+            }
+        });
     }
 
     /** Classifies an eligible condition, or returns empty if this evaluator does not recognize it. */
@@ -67,7 +76,7 @@ public final class CppPreprocessor {
     }
 
     private static Result scan(final StringSource source, final TranslationUnitOptions options, final ConditionEvaluator evaluator) {
-        final var groups = new ConditionalGroups(source, evaluator);
+        final var groups = new ConditionalGroups(source);
         final var input = PreprocessingLexer.scan(source);
         final var tokens = input.tokens();
         final var whitespace = input.forbiddenWhitespace();
@@ -161,24 +170,37 @@ public final class CppPreprocessor {
                         conditionFault = range;
                     }
                 }
+                String evaluationFault = null;
+                Boolean evaluated = null;
+                final var decoded = prepared == null ? List.<ConditionOperand>of() : prepared.operands();
+                // Do not evaluate until the complete eligible expression has passed syntax validation.
+                if (parsed != null && !invalid) {
+                    try {
+                        evaluated = evaluator.evaluateOperands(parsed, prepared.tokens(), decoded).orElse(null);
+                    } catch (final ConditionArithmetic.Fault arithmetic) {
+                        conditionFault = range;
+                        evaluationFault = arithmetic.getMessage();
+                    }
+                }
                 final boolean malformed = inspectWhitespace && (definedness && !validOperand || conditionFault != null);
                 // Do not consult the table for skipped groups or negate a malformed #ifndef operand.
                 final boolean selected = inspectWhitespace && definedness && validOperand && !invalid
                     && (isDefined(macros, operands.getFirst()) == name.equals("ifdef"));
                 final var occurrence = new DirectiveOccurrence(range, name,
                     malformed ? Outcome.INVALID_CONDITION : Outcome.CONDITIONAL);
-                final var decoded = prepared == null ? List.<ConditionOperand>of() : prepared.operands();
-                if (!malformed && !decoded.isEmpty()) {
-                    conditionData.add(new ConditionData(occurrence, decoded));
+                if (prepared != null && (!decoded.isEmpty() || !prepared.expansions().isEmpty())) {
+                    conditionData.add(new ConditionData(occurrence, decoded, prepared.expansions()));
                 }
                 final String fault = groups.transition(
                     occurrence, message(tokens, index + 2, hash.logicalLine()),
-                    prepared == null ? operands : prepared.tokens(), parsed, decoded, selected, malformed);
+                    prepared == null ? operands : prepared.tokens(),
+                    definedness ? Boolean.valueOf(selected) : malformed || invalid ? Boolean.FALSE : evaluated);
                 // A malformed boundary still updates a recoverable stack, e.g. "endif extra" closes the group.
                 occurrences.add(occurrence);
                 if (malformed) {
                     reports.add(new Report(occurrence, report(conditionFault == null ? range : conditionFault, Diagnostic.Severity.ERROR,
-                        "preprocessing.invalidCondition", List.of(name))));
+                        evaluationFault == null ? "preprocessing.invalidCondition" : "preprocessing." + evaluationFault,
+                        List.of(name))));
                 } else if (fault != null) {
                     reports.add(new Report(occurrence, report(range, Diagnostic.Severity.ERROR,
                         "preprocessing." + fault, List.of(name))));
@@ -546,9 +568,10 @@ public final class CppPreprocessor {
 
     /** Scan product, with an immutable snapshot of definitions just before translation-unit EOF. */
     /** Decoded operands for one checked directive, in preprocessed token order. */
-    public record ConditionData(DirectiveOccurrence directive, List<ConditionOperand> operands) {
+    public record ConditionData(DirectiveOccurrence directive, List<ConditionOperand> operands, List<Expansion> expansions) {
         public ConditionData {
             operands = List.copyOf(operands);
+            expansions = List.copyOf(expansions);
         }
     }
 
