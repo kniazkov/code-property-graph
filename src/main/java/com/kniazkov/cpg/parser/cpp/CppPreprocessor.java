@@ -6,6 +6,7 @@
 
 package com.kniazkov.cpg.parser.cpp;
 
+import com.kniazkov.cpg.parser.SourceProvider;
 import com.kniazkov.cpg.parser.TranslationUnitOptions;
 import com.kniazkov.cpg.tree.Diagnostic;
 import com.kniazkov.cpg.tree.Fragment;
@@ -28,9 +29,6 @@ import java.util.Set;
 
 /** Processes supported directives and macro expansions for one translation unit. */
 public final class CppPreprocessor {
-    private static final Set<String> DEFERRED = Set.of(
-        "include", "line");
-
     private CppPreprocessor() {
     }
 
@@ -66,7 +64,13 @@ public final class CppPreprocessor {
 
     /** Processes the shared input using new state for each translation unit. */
     public static Result process(final Snapshot snapshot, final TranslationUnitOptions options) {
-        return process(snapshot, options, new ConditionEvaluator() {
+        return process(snapshot, options, path -> Optional.empty());
+    }
+
+    /** Processes input and resolves direct includes through the supplied source provider. */
+    public static Result process(final Snapshot snapshot, final TranslationUnitOptions options,
+                                 final SourceProvider provider) {
+        return process(snapshot, options, provider, new ConditionEvaluator() {
             @Override public Optional<Boolean> evaluate(final List<String> tokens) {
                 return Optional.empty();
             }
@@ -98,11 +102,11 @@ public final class CppPreprocessor {
 
     /** Processes one source with a caller-supplied condition evaluator. */
     public static Result scan(final StringSource source, final ConditionEvaluator evaluator) {
-        return process(snapshot(source), TranslationUnitOptions.DEFAULT, evaluator);
+        return process(snapshot(source), TranslationUnitOptions.DEFAULT, path -> Optional.empty(), evaluator);
     }
 
     private static Result process(final Snapshot snapshot, final TranslationUnitOptions options,
-                                  final ConditionEvaluator evaluator) {
+                                  final SourceProvider provider, final ConditionEvaluator evaluator) {
         // All ranges use the cache entry's source, even when a caller supplied an equal copy.
         final var source = snapshot.source();
         final var groups = new ConditionalGroups(source);
@@ -181,6 +185,7 @@ public final class CppPreprocessor {
             String pragmaName = null;
             String macroName = null;
             String replacement = null;
+            String resolvedIncludeName = null;
             if (structural) {
                 final boolean inspectWhitespace = groups.examines(name);
                 final boolean definedness = name.equals("ifdef") || name.equals("ifndef");
@@ -292,14 +297,37 @@ public final class CppPreprocessor {
                 final var operand = tokens.get(index + 2);
                 pragmaName = operand.kind() != PreprocessingLexer.Kind.EOF && operand.logicalLine() == hash.logicalLine()
                     ? operand.spelling() : "";
-            } else if (DEFERRED.contains(name)) {
+            } else if (name.equals("include")) {
+                final var operand = tokens.get(index + 2);
+                final var operands = operandTokens(tokens, index + 2, hash.logicalLine());
+                final boolean headerName = operand.kind() == PreprocessingLexer.Kind.HEADER_NAME;
+                // The lexer reverts incomplete/empty literal header names to ordinary tokens.
+                final boolean literalStart = operand.spelling().startsWith("<") || operand.spelling().startsWith("\"");
+                if (operands.isEmpty() || (headerName ? operands.size() != 1 : literalStart)) {
+                    outcome = Outcome.INVALID_INCLUDE;
+                    diagnostic = report(range, Diagnostic.Severity.ERROR, "preprocessing.invalidInclude", List.of());
+                } else if (headerName) {
+                    final String spelling = operand.spelling();
+                    final String header = spelling.substring(1, spelling.length() - 1);
+                    final var lookup = IncludeResolver.resolve(provider, source, options, header, spelling.charAt(0) == '"');
+                    resolvedIncludeName = lookup.resolvedName();
+                    outcome = lookup.issue() == null ? Outcome.INCLUDE_RESOLVED : Outcome.INCLUDE_FAILED;
+                    if (lookup.issue() != null) {
+                        diagnostic = report(range, Diagnostic.Severity.ERROR, lookup.issue(), List.of(header));
+                    }
+                } else {
+                    // Macro-formed header names are not part of direct include resolution.
+                    outcome = Outcome.DEFERRED;
+                }
+            } else if (name.equals("line")) {
                 outcome = Outcome.DEFERRED;
             } else {
                 outcome = Outcome.UNSUPPORTED_DIRECTIVE;
                 diagnostic = report(following.fragment(), Diagnostic.Severity.ERROR,
                     "preprocessing.unsupportedDirective", List.of(name));
             }
-            final var occurrence = new DirectiveOccurrence(range, name, outcome, pragmaName, macroName, replacement);
+            final var occurrence = new DirectiveOccurrence(range, name, outcome, pragmaName, macroName, replacement,
+                resolvedIncludeName);
             occurrences.add(occurrence);
             if (diagnostic != null) {
                 reports.add(new Report(occurrence, diagnostic));

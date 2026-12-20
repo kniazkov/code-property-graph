@@ -60,7 +60,7 @@ The written replacement lists are compared before any expansion. Token count, or
 
 ## Translation-unit settings
 
-Set defaults with `ParserConfiguration.builder(Language.CPP03).translationUnit(options)`. A `TranslationUnitOptions` holds the working directory, ordered include directories and ordered `MacroOperation` values. `parse(StringSource, options)` and `parsePath(path, options)` override the defaults for one call. Lists are immutable snapshots. Relative file paths resolve against the unit directory; include paths are available to a resolver in the supplied order. Header inclusion itself is not enabled by this step.
+Set defaults with `ParserConfiguration.builder(Language.CPP03).translationUnit(options)`. A `TranslationUnitOptions` holds the working directory, ordered include directories and ordered `MacroOperation` values. `parse(StringSource, options)` and `parsePath(path, options)` override the defaults for one call. Lists are immutable snapshots. Relative file paths resolve against the unit directory; include paths are available to a resolver in the supplied order. Only header lookup is implemented; header contents are not inserted.
 
 With `--language cpp03` and the conditional example in `mode.cpp`:
 
@@ -124,3 +124,9 @@ The condition evaluator kernel operates on the normalized signed/unsigned 64-bit
 ### Shared input within a project run
 
 `parseProjectUnits(List<Parser.ProjectInput>)` accepts ordered in-memory units with individual translation-unit options; `parseProject` and `parseProjectPaths` still use the configured defaults. Within one run, equal language, source name and complete text share an immutable preprocessing token snapshot, including physical ranges and logical line boundaries. Each unit scans that input independently: macro definitions and expansions, active branches, inactive ranges and preprocessing diagnostics are recomputed using its own options. Separate parser calls start a new cache, and nothing is written to disk.
+
+### Resolving direct headers
+
+Active literal `#include "tile.h"` tries the directory of the current source, then the configured `-I` directories in order. For an unnamed string, the first step is used only with an explicit working directory. `#include <tile.h>` searches only the `-I` list; relative entries resolve against the translation unit's working directory. There are no implicit system directories. Names inside the delimiters are taken literally. A name must be relative and stay inside its candidate directory after lexical path normalization; nested names such as `nested/tile.h` are allowed. This check does not inspect the filesystem or resolve symbolic links: the configured provider controls what can actually be read.
+
+Only the configured `SourceProvider` is queried. An absent candidate allows the next lookup; any returned source, including an empty file, ends the search. A read error stops this include and reports a diagnostic without blocking later directives or declarations. Malformed literal includes are diagnosed without lookup. Inactive includes are not read. A successful directive records the provider's resolved source name as `resolvedIncludeName`; this step does not insert the header's content or expand macro-formed header names.

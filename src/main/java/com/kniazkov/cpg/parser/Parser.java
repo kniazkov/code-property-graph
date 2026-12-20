@@ -182,7 +182,7 @@ public final class Parser implements AutoCloseable {
         return switch (context.configuration().language()) {
             case CPP03 -> {
                 final var snapshot = context.preprocessingTokens(source);
-                final var preprocessing = CppPreprocessor.process(snapshot, options);
+                final var preprocessing = CppPreprocessor.process(snapshot, options, context.configuration().sourceProvider());
                 final var input = preprocessing.occurrences().isEmpty() && preprocessing.expansions().isEmpty() && !preprocessing.hasInvocations()
                     ? context.tokens(snapshot.source()) : preprocessing.lexRemaining(snapshot.source());
                 yield new SyntaxUnit(CppParser.parseRecovering(input, preprocessing.recoveredArguments()), preprocessing);
