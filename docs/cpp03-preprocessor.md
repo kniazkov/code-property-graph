@@ -120,3 +120,7 @@ The default C++03 preprocessing profile decodes integer operands in collapsed si
 ### Condition arithmetic kernel
 
 The condition evaluator kernel operates on the normalized signed/unsigned 64-bit preprocessing profile. Unsigned calculations wrap; unrepresentable signed results, division by zero and out-of-range shift counts are faults. Negative signed right shift is arithmetic in this target. Logical and conditional operands are evaluated lazily; the conditional common type is determined independently of evaluating the unselected arm. The default evaluator now uses this kernel for eligible #if and #elif. Only a nonzero result selects the branch. An evaluated fault produces one diagnostic on the directive, marks invalidCondition and acts false, so later branches remain eligible. The graph retains condition expansions and their definitions separately from ordinary syntax.
+
+### Shared input within a project run
+
+`parseProjectUnits(List<Parser.ProjectInput>)` accepts ordered in-memory units with individual translation-unit options; `parseProject` and `parseProjectPaths` still use the configured defaults. Within one run, equal language, source name and complete text share an immutable preprocessing token snapshot, including physical ranges and logical line boundaries. Each unit scans that input independently: macro definitions and expansions, active branches, inactive ranges and preprocessing diagnostics are recomputed using its own options. Separate parser calls start a new cache, and nothing is written to disk.

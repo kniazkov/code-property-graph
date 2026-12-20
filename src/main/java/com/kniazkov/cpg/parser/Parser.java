@@ -25,6 +25,7 @@ import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Parses and analyzes source using one immutable configuration and a shared worker budget.
@@ -56,9 +57,14 @@ public final class Parser implements AutoCloseable {
 
     private Parser(final ParserConfiguration configuration, final AnalysisPipeline analysis,
                    final Consumer<String> observer) {
+        this(configuration, analysis, observer, CppPreprocessor::snapshot);
+    }
+
+    Parser(final ParserConfiguration configuration, final AnalysisPipeline analysis, final Consumer<String> observer,
+           final Function<StringSource, CppPreprocessor.Snapshot> preprocessLexer) {
         this.observer = observer;
         this.analysis = Objects.requireNonNull(analysis, "analysis");
-        this.execution = new ParserExecution(configuration);
+        this.execution = new ParserExecution(configuration, preprocessLexer);
     }
 
     /** Parses unnamed in-memory source text. */
@@ -104,7 +110,22 @@ public final class Parser implements AutoCloseable {
      */
     public Graph parseProject(final List<? extends StringSource> sources) {
         final List<StringSource> inputs = List.copyOf(sources);
-        return execution.run(context -> project(context, inputs, (run, source) -> source));
+        return execution.run(context -> project(context, inputs, (run, source) ->
+            new ProjectInput(source, run.configuration().translationUnit())));
+    }
+
+    /** One in-memory project unit and its explicit preprocessing options. */
+    public record ProjectInput(StringSource source, TranslationUnitOptions options) {
+        public ProjectInput {
+            Objects.requireNonNull(source, "source");
+            Objects.requireNonNull(options, "options");
+        }
+    }
+
+    /** Parses ordered in-memory units, each with its own preprocessing options. */
+    public Graph parseProjectUnits(final List<ProjectInput> units) {
+        final var inputs = List.copyOf(units);
+        return execution.run(context -> project(context, inputs, (run, input) -> input));
     }
 
     /**
@@ -116,7 +137,8 @@ public final class Parser implements AutoCloseable {
     public Graph parseProjectPaths(final List<String> paths) throws IOException {
         final List<String> inputs = List.copyOf(paths);
         try {
-            return execution.run(context -> project(context, inputs, Parser::resolve));
+            return execution.run(context -> project(context, inputs, (run, path) ->
+                new ProjectInput(resolve(run, path), run.configuration().translationUnit())));
         } catch (final UncheckedIOException exception) {
             throw exception.getCause();
         }
@@ -139,7 +161,10 @@ public final class Parser implements AutoCloseable {
     private <T> Graph project(final ParseContext context, final List<T> inputs, final SourceLoader<T> loader) {
         final var pending = new ArrayList<Future<SyntaxUnit>>(inputs.size());
         for (final T input : inputs) {
-            pending.add(context.workers().submit(() -> syntax(context, loader.load(context, input), context.configuration().translationUnit())));
+            pending.add(context.workers().submit(() -> {
+                final var unit = loader.load(context, input);
+                return syntax(context, unit.source(), unit.options());
+            }));
         }
         // Submit every unit before waiting. Collect futures in input order, not completion order.
         // The caller coordinates the project, leaving even a single worker free to parse.
@@ -156,9 +181,10 @@ public final class Parser implements AutoCloseable {
     private static SyntaxUnit syntax(final ParseContext context, final StringSource source, final TranslationUnitOptions options) {
         return switch (context.configuration().language()) {
             case CPP03 -> {
-                final var preprocessing = CppPreprocessor.scan(source, options);
+                final var snapshot = context.preprocessingTokens(source);
+                final var preprocessing = CppPreprocessor.process(snapshot, options);
                 final var input = preprocessing.occurrences().isEmpty() && preprocessing.expansions().isEmpty() && !preprocessing.hasInvocations()
-                    ? context.tokens(source) : preprocessing.lexRemaining(source);
+                    ? context.tokens(snapshot.source()) : preprocessing.lexRemaining(snapshot.source());
                 yield new SyntaxUnit(CppParser.parseRecovering(input, preprocessing.recoveredArguments()), preprocessing);
             }
         };
@@ -228,7 +254,7 @@ public final class Parser implements AutoCloseable {
     @FunctionalInterface
     private interface SourceLoader<T> {
 
-        StringSource load(ParseContext context, T input) throws IOException;
+        ProjectInput load(ParseContext context, T input) throws IOException;
     }
 
     /** Stops admitting work, drains accepted parse calls, and releases the worker pool. */
