@@ -12,6 +12,7 @@ import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Position;
 import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence;
+import com.kniazkov.cpg.tree.cpp.ConditionOperand;
 import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.Outcome;
 import com.kniazkov.cpg.tree.cpp.InactiveCode;
 import java.util.ArrayDeque;
@@ -52,6 +53,12 @@ public final class CppPreprocessor {
         default Optional<Boolean> evaluateParsed(final ConditionSyntax.Expression expression, final List<String> tokens) {
             return evaluate(tokens);
         }
+
+        /** Supplies individually decoded values while preserving existing syntactic callbacks. */
+        default Optional<Boolean> evaluateOperands(final ConditionSyntax.Expression expression,
+                                                   final List<String> tokens, final List<ConditionOperand> operands) {
+            return evaluateParsed(expression, tokens);
+        }
     }
 
     /** Processes one source with a caller-supplied condition evaluator. */
@@ -66,6 +73,7 @@ public final class CppPreprocessor {
         final var whitespace = input.forbiddenWhitespace();
         final List<DirectiveOccurrence> occurrences = new ArrayList<>();
         final List<Report> reports = new ArrayList<>();
+        final List<ConditionData> conditionData = new ArrayList<>();
         // Lifetime is the scan, not a C++ block or the Parser instance.
         final Map<String, MacroDefinition> macros = new LinkedHashMap<>();
         final List<Expansion> expansions = new ArrayList<>();
@@ -159,9 +167,13 @@ public final class CppPreprocessor {
                     && (isDefined(macros, operands.getFirst()) == name.equals("ifdef"));
                 final var occurrence = new DirectiveOccurrence(range, name,
                     malformed ? Outcome.INVALID_CONDITION : Outcome.CONDITIONAL);
+                final var decoded = prepared == null ? List.<ConditionOperand>of() : prepared.operands();
+                if (!malformed && !decoded.isEmpty()) {
+                    conditionData.add(new ConditionData(occurrence, decoded));
+                }
                 final String fault = groups.transition(
                     occurrence, message(tokens, index + 2, hash.logicalLine()),
-                    prepared == null ? operands : prepared.tokens(), parsed, selected, malformed);
+                    prepared == null ? operands : prepared.tokens(), parsed, decoded, selected, malformed);
                 // A malformed boundary still updates a recoverable stack, e.g. "endif extra" closes the group.
                 occurrences.add(occurrence);
                 if (malformed) {
@@ -246,7 +258,7 @@ public final class CppPreprocessor {
             reports.add(new Report(opener, report(opener.range(), Diagnostic.Severity.ERROR,
                 "preprocessing.unclosedConditional", List.of(opener.name()))));
         }
-        return new Result(occurrences, reports, groups.inactive(), macros, expansions, definitions, calls);
+        return new Result(occurrences, reports, groups.inactive(), macros, expansions, definitions, calls, conditionData);
     }
 
     private static MacroDefinition parseDefinition(final String name, final Fragment range, final Fragment nameRange,
@@ -533,9 +545,16 @@ public final class CppPreprocessor {
     }
 
     /** Scan product, with an immutable snapshot of definitions just before translation-unit EOF. */
+    /** Decoded operands for one checked directive, in preprocessed token order. */
+    public record ConditionData(DirectiveOccurrence directive, List<ConditionOperand> operands) {
+        public ConditionData {
+            operands = List.copyOf(operands);
+        }
+    }
+
     public record Result(List<DirectiveOccurrence> occurrences, List<Report> reports, List<InactiveCode> inactive,
                          Map<String, MacroDefinition> macros, List<Expansion> expansions,
-                         List<MacroDefinition> definitions, List<MacroArguments.Call> calls) {
+                         List<MacroDefinition> definitions, List<MacroArguments.Call> calls, List<ConditionData> conditions) {
         public Result {
             occurrences = List.copyOf(occurrences);
             reports = List.copyOf(reports);
@@ -544,6 +563,7 @@ public final class CppPreprocessor {
             expansions = List.copyOf(expansions);
             definitions = List.copyOf(definitions);
             calls = List.copyOf(calls);
+            conditions = List.copyOf(conditions);
         }
 
         public boolean hasInvocations() {

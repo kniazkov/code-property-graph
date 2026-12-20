@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
+import com.kniazkov.cpg.tree.cpp.ConditionOperand;
 
 /** Prepares one eligible directive's operand without parsing or evaluating expression structure. */
 final class ConditionalTokens {
@@ -22,9 +22,6 @@ final class ConditionalTokens {
         "not", "compl", "bitand", "bitor", "xor", "and", "or", "not_eq");
     private static final Set<String> RESERVED = Set.of("static_cast", "dynamic_cast", "reinterpret_cast",
         "const_cast", "sizeof", "typeid", "new", "delete", "throw");
-    private static final Pattern INTEGER = Pattern.compile(
-        "(?:0[xX][0-9a-fA-F]+|0[0-7]*|[1-9][0-9]*)(?:[uU][lL]?|[lL][uU]?)?");
-
     private ConditionalTokens() {
     }
 
@@ -64,11 +61,12 @@ final class ConditionalTokens {
         // The sentinel makes the existing suffix rescan stop at this directive, not at the next source line.
         final var bounded = new PreprocessingLexer.Scan(normalized, input.lineEnds(), List.of());
         final List<String> result = new ArrayList<>();
+        final List<ConditionOperand> operands = new ArrayList<>();
         for (int index = 0; index < normalized.size() - 1; index++) {
             final var token = normalized.get(index);
             final var macro = token.kind() == PreprocessingLexer.Kind.IDENTIFIER ? macros.get(token.spelling()) : null;
             if (macro == null || macro.functionLike() && !following(normalized, index).equals("(")) {
-                if (!add(result, token.kind(), token.spelling())) {
+                if (!add(result, operands, token.kind(), token.spelling(), token.fragment())) {
                     return Result.failure(token.fragment());
                 }
                 continue;
@@ -97,7 +95,7 @@ final class ConditionalTokens {
                 }
                 for (final var emission : expansion.emissions()) {
                     final var emitted = PreprocessingLexer.lex(new StringSource(emission.spelling()));
-                    if (emitted.size() != 2 || !add(result, emitted.getFirst().kind(), emitted.getFirst().spelling())) {
+                    if (emitted.size() != 2 || !add(result, operands, emitted.getFirst().kind(), emitted.getFirst().spelling(), expansion.invocation())) {
                         // A defined produced by a macro is rejected by the project profile, not guessed.
                         return Result.failure(expansion.invocation());
                     }
@@ -106,14 +104,31 @@ final class ConditionalTokens {
                 return Result.failure(token.fragment());
             }
         }
-        return result.isEmpty() ? Result.failure(directive) : new Result(List.copyOf(result), null);
+        return result.isEmpty() ? Result.failure(directive) : new Result(List.copyOf(result), List.copyOf(operands), null);
     }
 
     private static String following(final List<PreprocessingLexer.Token> tokens, final int index) {
         return index + 1 < tokens.size() ? tokens.get(index + 1).spelling() : "";
     }
 
-    private static boolean add(final List<String> output, final PreprocessingLexer.Kind kind, final String spelling) {
+    private static boolean add(final List<String> output, final List<ConditionOperand> operands,
+                               final PreprocessingLexer.Kind kind, final String spelling, final Fragment range) {
+        if (!admit(output, kind, spelling)) {
+            return false;
+        }
+        final int index = output.size() - 1;
+        try {
+            final var operand = ConditionLiteralDecoder.decode(range, spelling, output.get(index), index);
+            if (operand != null) {
+                operands.add(operand);
+            }
+            return true;
+        } catch (final IllegalArgumentException invalidLiteral) {
+            return false;
+        }
+    }
+
+    private static boolean admit(final List<String> output, final PreprocessingLexer.Kind kind, final String spelling) {
         if (kind == PreprocessingLexer.Kind.IDENTIFIER) {
             if (spelling.equals("defined") || RESERVED.contains(spelling)) {
                 return false;
@@ -123,7 +138,7 @@ final class ConditionalTokens {
             return true;
         }
         final boolean valid = switch (kind) {
-            case NUMBER -> INTEGER.matcher(spelling).matches();
+            case NUMBER -> ConditionLiteralDecoder.INTEGER.matcher(spelling).matches();
             case PUNCTUATOR -> OPERATORS.contains(spelling);
             case LITERAL -> (spelling.startsWith("'") || spelling.startsWith("L'")) && spelling.endsWith("'");
             default -> false;
@@ -134,9 +149,9 @@ final class ConditionalTokens {
         return valid;
     }
 
-    record Result(List<String> tokens, Fragment invalid) {
+    record Result(List<String> tokens, List<ConditionOperand> operands, Fragment invalid) {
         static Result failure(final Fragment range) {
-            return new Result(List.of(), range);
+            return new Result(List.of(), List.of(), range);
         }
     }
 }

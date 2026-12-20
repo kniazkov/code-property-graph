@@ -178,6 +178,8 @@ public final class Parser implements AutoCloseable {
             preprocessing.occurrences().forEach(item -> builder.addEdge(anchor, item, Relation.HAS_DIRECTIVE));
             preprocessing.inactive().forEach(item -> builder.addEdge(anchor, item, Relation.HAS_INACTIVE_CODE));
             MacroProvenance.attach(builder, anchor, preprocessing);
+            preprocessing.conditions().forEach(condition -> condition.operands().forEach(operand ->
+                builder.addEdge(condition.directive(), operand, Relation.HAS_CONDITION_OPERAND)));
             preprocessing.reports().forEach(item ->
                 builder.addEdge(item.occurrence(), item.diagnostic(), Relation.HAS_DIAGNOSTIC));
         }
