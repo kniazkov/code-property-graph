@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.kniazkov.cpg.algorithms.GraphDeserializer;
 import com.kniazkov.cpg.graph.Relation;
+import com.kniazkov.cpg.tree.Return;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence;
 import java.nio.file.Files;
@@ -19,6 +20,42 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class IncludeResolutionCliIT extends CliTestSupport {
+    @Test
+    void cliPreservesOnceSuppressionAndIgnoredPragmas() throws Exception {
+        Files.writeString(temp.resolve("main.cpp"), """
+            #include "left.h"
+            #include "right.h"
+            int tail() { return tile_size(); }
+            """);
+        Files.writeString(temp.resolve("left.h"), "#include \"common.h\"\n");
+        Files.writeString(temp.resolve("right.h"), "#include <common.h>\n");
+        Files.writeString(temp.resolve("common.h"), """
+            #pragma once
+            #include "common.h"
+            int tile_size();
+            #pragma vendor_hint
+            #if 0
+            #pragma once extra
+            #endif
+            """);
+        final var result = run("--language", "cpp03", "-I.", "main.cpp", "--json", "once.json");
+        assertEquals(0, result.status());
+        assertTrue(!result.error().contains("invalidPragmaOnce"));
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("once.json")));
+        assertEquals(List.of("tile_size", "tail"), ((TranslationUnit) graph.root()).functions().stream()
+            .map(function -> function.name()).toList());
+        final var functions = ((TranslationUnit) graph.root()).functions();
+        final var call = ((Return) functions.getLast().body().statements().getFirst()).expression().orElseThrow();
+        assertEquals(List.of(functions.getFirst()), graph.edges(call).stream()
+            .filter(edge -> edge.relation() == Relation.CALLS).map(edge -> edge.node()).toList());
+        final var directives = graph.nodes().stream().filter(DirectiveOccurrence.class::isInstance)
+            .map(DirectiveOccurrence.class::cast).toList();
+        assertEquals(2, directives.stream().filter(d ->
+            d.outcome() == DirectiveOccurrence.Outcome.INCLUDE_SKIPPED_PRAGMA_ONCE).count());
+        assertEquals(1, directives.stream().filter(d -> d.outcome() == DirectiveOccurrence.Outcome.IGNORED_PRAGMA
+            && "vendor_hint".equals(d.pragmaName()) && d.range().begin().line() == 4).count());
+    }
+
     @Test
     void cliFallsBackOnMissingLocalCandidateAndKeepsDirectiveDiagnostics() throws Exception {
         Files.createDirectory(temp.resolve("src"));
