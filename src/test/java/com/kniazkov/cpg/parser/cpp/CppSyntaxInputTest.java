@@ -66,9 +66,7 @@ class CppSyntaxInputTest {
         final var body = function.body();
         final var returning = (Return) body.statements().getFirst();
         final var value = (IntegerLiteral) returning.expression().orElseThrow();
-        final var anchor = returning.fragment().orElseThrow();
-        assertSame(main, anchor.source());
-        assertEquals("return", anchor.source().text(anchor));
+        assertEquals(java.util.Optional.empty(), returning.fragment());
         final var actual = value.fragment().orElseThrow();
         assertSame(part, actual.source());
         assertEquals("7", actual.source().text(actual));

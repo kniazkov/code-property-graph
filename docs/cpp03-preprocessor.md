@@ -133,10 +133,12 @@ Only the configured `SourceProvider` is queried. An absent candidate allows the 
 
 ### Syntax stream coordinates
 
-Syntax consumes tokens in stream order, not in physical-offset order. The syntax input can distinguish two occurrences of one immutable source while retaining each original name and character range. A syntax node that spans different occurrences uses its starting physical range as an anchor rather than borrowing offsets from another occurrence; its children keep their own ranges. Macro-argument recovery attaches to the particular failed token in that stream. These rules apply to direct header occurrences.
+Syntax consumes tokens in stream order, not in physical-offset order. The syntax input can distinguish two occurrences of one immutable source while retaining each original name and character range. A syntax node that spans different occurrences has no single fragment; its children keep their own ranges. Macro-argument recovery attaches to the particular failed token in that stream. These rules apply to direct header occurrences.
 
 ### Nested and repeated headers
 
 Occurrences in one translation unit share its macro table: definitions and removals made in a header are visible after returning. Each occurrence has its own cursor, coordinates and conditional stack, so header condition mistakes do not close a parent group. Up to 256 nested entries are allowed, with the primary file at depth zero. A declined entry reports a diagnostic without calling the provider; parsing resumes in the including file. Only the primary EOF is emitted.
 
 The CPG links syntax and preprocessing nodes in an included file to the directive that introduced that occurrence (`FROM_INCLUDE`). A parent include links to nested directives via `HAS_NESTED_INCLUDE`. The entered includes carry a one-based `includeOrdinal` in depth-first entry order, including empty and repeated headers.
+
+A mixed-file expression has no `fragment` field in JSON. Its children keep their own positions; an omitted child fragment does not change the inherited source. A zero-length error location is still a real fragment.
