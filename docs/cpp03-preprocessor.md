@@ -142,3 +142,5 @@ Occurrences in one translation unit share its macro table: definitions and remov
 The CPG links syntax and preprocessing nodes in an included file to the directive that introduced that occurrence (`FROM_INCLUDE`). A parent include links to nested directives via `HAS_NESTED_INCLUDE`. The entered includes carry a one-based `includeOrdinal` in depth-first entry order, including empty and repeated headers.
 
 A mixed-file expression has no `fragment` field in JSON. Its children keep their own positions; an omitted child fragment does not change the inherited source. A zero-length error location is still a real fragment.
+
+The CLI treats absent paths, directory candidates and non-directory ancestors as misses and continues the explicit include search. Access denied and other I/O errors stop that lookup only; the diagnostic and graph keep the attempted path. Include errors exit 1 with or without JSON; unreadable primary input and export errors exit 2.

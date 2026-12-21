@@ -239,6 +239,8 @@ public final class CppPreprocessor {
             String replacement = null;
             String resolvedIncludeName = null;
             StringSource openedHeader = null;
+            String failureKind = null;
+            String failedCandidate = null;
             if (structural) {
                 final boolean inspectWhitespace = groups.examines(name);
                 final boolean definedness = name.equals("ifdef") || name.equals("ifndef");
@@ -371,7 +373,10 @@ public final class CppPreprocessor {
                         resolvedIncludeName = lookup.resolvedName();
                         outcome = lookup.issue() == null ? Outcome.INCLUDE_RESOLVED : Outcome.INCLUDE_FAILED;
                         if (lookup.issue() != null) {
-                            diagnostic = report(range, Diagnostic.Severity.ERROR, lookup.issue(), List.of(header));
+                            failureKind = lookup.failureKind();
+                            failedCandidate = lookup.candidate();
+                            diagnostic = report(range, Diagnostic.Severity.ERROR, lookup.issue(),
+                                failedCandidate == null ? List.of(header) : List.of(header, failedCandidate));
                         } else if (enterHeaders) {
                             openedHeader = lookup.source();
                         }
@@ -391,7 +396,7 @@ public final class CppPreprocessor {
                 resolvedIncludeName);
             occurrences.add(occurrence);
             if (diagnostic != null) {
-                reports.add(new Report(occurrence, diagnostic));
+                reports.add(new Report(occurrence, diagnostic, failureKind, failedCandidate));
             }
             if (openedHeader != null) {
                 // The parent keeps its own cursor and conditional state while the child owns the scan.
@@ -654,7 +659,10 @@ public final class CppPreprocessor {
     }
 
     /** A diagnostic anchored to the directive that emitted it. */
-    public record Report(DirectiveOccurrence occurrence, Diagnostic diagnostic) {
+    public record Report(DirectiveOccurrence occurrence, Diagnostic diagnostic, String failureKind, String candidate) {
+        public Report(final DirectiveOccurrence occurrence, final Diagnostic diagnostic) {
+            this(occurrence, diagnostic, null, null);
+        }
     }
 
     static Expansion expand(final PreprocessingLexer.Token root, final Map<String, MacroDefinition> macros) {

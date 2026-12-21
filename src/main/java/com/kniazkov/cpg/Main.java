@@ -19,8 +19,11 @@ import com.kniazkov.cpg.visualization.Graphviz;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Files;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.FileSystemException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Optional;
 
 /** Command-line entry point for parsing a single source file. */
@@ -32,13 +35,37 @@ public final class Main {
     }
 
     static int run(final String[] args, final PrintStream errors) {
-        return run(args, errors, path -> {
-            try {
-                return Optional.of(new StringSource(path, Files.readString(Path.of(path))));
-            } catch (final NoSuchFileException absent) {
+        return run(args, errors, Main::readSource);
+    }
+
+    private static Optional<StringSource> readSource(final String name) throws IOException {
+        final Path path = Path.of(name);
+        try {
+            if (Files.readAttributes(path, BasicFileAttributes.class).isDirectory()) {
                 return Optional.empty();
             }
-        });
+            return Optional.of(new StringSource(name, Files.readString(path)));
+        } catch (final NoSuchFileException absent) {
+            return Optional.empty();
+        } catch (final AccessDeniedException denied) {
+            throw denied;
+        } catch (final FileSystemException failure) {
+            // Not-a-directory may arrive as a generic FileSystemException. Treat it
+            // as a miss only if an actual non-directory ancestor can be verified.
+            for (Path parent = path.getParent(); parent != null; parent = parent.getParent()) {
+                try {
+                    if (!Files.readAttributes(parent, BasicFileAttributes.class).isDirectory()) {
+                        return Optional.empty();
+                    }
+                } catch (final AccessDeniedException denied) {
+                    throw failure;
+                } catch (final FileSystemException unresolved) {
+                    continue;
+                }
+                break;
+            }
+            throw failure;
+        }
     }
 
     static int run(final String[] args, final PrintStream errors, final SourceProvider sources) {

@@ -47,4 +47,16 @@ class IncludeResolutionCliIT extends CliTestSupport {
             edge.relation() == Relation.FROM_INCLUDE && edge.node() == directives.getFirst()));
         assertEquals(1, graph.property(directives.getFirst(), DirectiveOccurrence.INCLUDE_ORDINAL).orElseThrow());
     }
+    @Test
+    void nonFileCandidatesAllowFallbackButTopLevelFailuresExitTwo() throws Exception {
+        Files.createDirectories(temp.resolve("first/tile.h"));
+        Files.createDirectory(temp.resolve("second"));
+        Files.writeString(temp.resolve("second/tile.h"), "int helper();");
+        Files.writeString(temp.resolve("blocked"), "");
+        Files.writeString(temp.resolve("main.cpp"), "#include <tile.h>\nint tail();");
+        assertEquals(0, run("--language", "cpp03", "-Ifirst", "-Iblocked/sub", "-Isecond", "main.cpp").status());
+        assertEquals(1, run("--language", "cpp03", "-Iblocked/sub", "main.cpp").status());
+        assertEquals(2, run("--language", "cpp03", "first/tile.h").status());
+        assertEquals(2, run("--language", "cpp03", "-Isecond", "main.cpp", "--json", "first").status());
+    }
 }

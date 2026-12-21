@@ -31,6 +31,8 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
     public static final Property<String> REPLACEMENT = new Property<>("replacement", String.class);
     public static final Property<String> RESOLVED_INCLUDE_NAME = new Property<>("resolvedIncludeName", String.class);
     public static final Property<Integer> INCLUDE_ORDINAL = new Property<>("includeOrdinal", Integer.class);
+    public static final Property<String> INCLUDE_FAILURE_KIND = new Property<>("includeFailureKind", String.class);
+    public static final Property<String> INCLUDE_FAILED_CANDIDATE = new Property<>("includeFailedCandidate", String.class);
     public static final Type TYPE = new DirectiveType();
 
     /** Stable outcomes for the directive reader. */
