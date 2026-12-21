@@ -39,13 +39,16 @@ class AbsoluteIncludeMappingTest {
                 #include "/virtual/./a.h"
                 #include </virtual/A.h>
                 #include </virtual/missing.h>
+                #define GENERATED "/virtual/a.h"
+                #include GENERATED
                 #include "local.h"
                 int tail();
                 """), options);
             assertEquals(List.of("provided/a.h", "provided/b.h", "provided/missing.h", "src/local.h"), requests);
             assertEquals(List.of("first", "second", "local", "tail"),
                 ((TranslationUnit) graph.root()).functions().stream().map(function -> function.name()).toList());
-            assertEquals(List.of("preprocessing.includeNotFound", "preprocessing.invalidInclude", "preprocessing.invalidInclude"),
+            assertEquals(List.of("preprocessing.includeNotFound", "preprocessing.invalidInclude", "preprocessing.invalidInclude",
+                "preprocessing.invalidInclude"),
                 DiagnosticCollector.collect(graph).stream().map(d -> d.code()).sorted().toList());
             final var entered = graph.nodes().stream().filter(DirectiveOccurrence.class::isInstance)
                 .filter(d -> graph.property(d, DirectiveOccurrence.INCLUDE_ENTRY_PATH).isPresent()).toList();

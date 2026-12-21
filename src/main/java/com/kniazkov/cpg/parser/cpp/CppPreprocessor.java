@@ -250,6 +250,7 @@ public final class CppPreprocessor {
             StringSource openedHeader = null;
             String openedPath = null;
             String openedSpelling = null;
+            ComputedHeader.Result computed = null;
             String failureKind = null;
             String failedCandidate = null;
             if (structural) {
@@ -369,18 +370,26 @@ public final class CppPreprocessor {
                 final boolean headerName = operand.kind() == PreprocessingLexer.Kind.HEADER_NAME;
                 // The lexer reverts incomplete/empty literal header names to ordinary tokens.
                 final boolean literalStart = operand.spelling().startsWith("<") || operand.spelling().startsWith("\"");
+                final String spelling;
                 if (operands.isEmpty() || (headerName ? operands.size() != 1 : literalStart)) {
+                    spelling = null;
+                } else if (headerName) {
+                    spelling = operand.spelling();
+                } else {
+                    computed = ComputedHeader.expand(source, input, index + 2, hash.logicalLine(), range, macros);
+                    spelling = computed.spelling();
+                }
+                if (spelling == null) {
                     outcome = Outcome.INVALID_INCLUDE;
                     diagnostic = report(range, Diagnostic.Severity.ERROR, "preprocessing.invalidInclude", List.of());
-                } else if (headerName) {
-                    final String spelling = operand.spelling();
+                } else {
                     final String header = spelling.substring(1, spelling.length() - 1);
                     if (enterHeaders && depth == MAX_INCLUDE_DEPTH) {
                         outcome = Outcome.INCLUDE_FAILED;
                         diagnostic = report(range, Diagnostic.Severity.ERROR, "preprocessing.includeDepthExceeded",
                             List.of(header, Integer.toString(MAX_INCLUDE_DEPTH)));
                     } else {
-                        final var lookup = IncludeResolver.resolve(provider, frame.entryPath, options, header, spelling.charAt(0) == '"');
+                        final var lookup = IncludeResolver.resolve(provider, frame.entryPath, options, header, spelling.charAt(0) == '"', computed == null);
                         resolvedIncludeName = lookup.resolvedName();
                         outcome = lookup.issue() == null ? Outcome.INCLUDE_RESOLVED : Outcome.INCLUDE_FAILED;
                         if (lookup.issue() != null) {
@@ -391,12 +400,10 @@ public final class CppPreprocessor {
                         } else if (enterHeaders) {
                             openedHeader = lookup.source();
                             openedPath = lookup.candidate();
-                            openedSpelling = spelling;
+                            openedSpelling = computed == null ? spelling : source.text(CppParser.span(
+                                operand.fragment(), tokens.get(index + 1 + operands.size()).fragment()));
                         }
                     }
-                } else {
-                    // Macro-formed header names are not part of direct include resolution.
-                    outcome = Outcome.DEFERRED;
                 }
             } else if (name.equals("line")) {
                 outcome = Outcome.DEFERRED;
@@ -408,6 +415,9 @@ public final class CppPreprocessor {
             final var occurrence = new DirectiveOccurrence(range, name, outcome, pragmaName, macroName, replacement,
                 resolvedIncludeName);
             occurrences.add(occurrence);
+            if (computed != null && !computed.expansions().isEmpty()) {
+                frame.computedIncludes.add(new ComputedIncludeData(occurrence, computed.expansions()));
+            }
             if (diagnostic != null) {
                 reports.add(new Report(occurrence, diagnostic, failureKind, failedCandidate));
             }
@@ -443,6 +453,7 @@ public final class CppPreprocessor {
         private final List<MacroDefinition> definitions = new ArrayList<>();
         private final List<MacroArguments.Call> calls = new ArrayList<>();
         private final List<ConditionData> conditions = new ArrayList<>();
+        private final List<ComputedIncludeData> computedIncludes = new ArrayList<>();
         private final List<Insertion> children = new ArrayList<>();
         private IncludeEntry entry;
         private int index;
@@ -486,7 +497,8 @@ public final class CppPreprocessor {
                 frames.stream().flatMap(frame -> frame.definitions.stream()).toList(),
                 frames.stream().flatMap(frame -> frame.calls.stream()).toList(),
                 frames.stream().flatMap(frame -> frame.conditions.stream()).toList(),
-                frames.stream().skip(1).map(frame -> frame.entry).toList());
+                frames.stream().skip(1).map(frame -> frame.entry).toList(),
+                frames.stream().flatMap(frame -> frame.computedIncludes.stream()).toList());
         }
 
         CppSyntaxInput syntaxInput() {
@@ -821,6 +833,13 @@ public final class CppPreprocessor {
         }
     }
 
+    /** Include-operand expansions belong to the directive, not to the syntax token stream. */
+    public record ComputedIncludeData(DirectiveOccurrence directive, List<Expansion> expansions) {
+        public ComputedIncludeData {
+            expansions = List.copyOf(expansions);
+        }
+    }
+
     /** An entered include, identified by its directive and distinct physical source occurrence. */
     public record IncludeEntry(DirectiveOccurrence directive, StringSource source, int ordinal, String entryPath, String spelling) {
     }
@@ -828,12 +847,12 @@ public final class CppPreprocessor {
     public record Result(List<DirectiveOccurrence> occurrences, List<Report> reports, List<InactiveCode> inactive,
                          Map<String, MacroDefinition> macros, List<Expansion> expansions,
                          List<MacroDefinition> definitions, List<MacroArguments.Call> calls, List<ConditionData> conditions,
-                         List<IncludeEntry> includes) {
+                         List<IncludeEntry> includes, List<ComputedIncludeData> computedIncludes) {
         public Result(final List<DirectiveOccurrence> occurrences, final List<Report> reports,
                       final List<InactiveCode> inactive, final Map<String, MacroDefinition> macros,
                       final List<Expansion> expansions, final List<MacroDefinition> definitions,
                       final List<MacroArguments.Call> calls, final List<ConditionData> conditions) {
-            this(occurrences, reports, inactive, macros, expansions, definitions, calls, conditions, List.of());
+            this(occurrences, reports, inactive, macros, expansions, definitions, calls, conditions, List.of(), List.of());
         }
 
         public Result {
@@ -846,6 +865,7 @@ public final class CppPreprocessor {
             calls = List.copyOf(calls);
             conditions = List.copyOf(conditions);
             includes = List.copyOf(includes);
+            computedIncludes = List.copyOf(computedIncludes);
         }
 
         public boolean hasInvocations() {

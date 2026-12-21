@@ -92,4 +92,25 @@ class IncludeResolutionCliIT extends CliTestSupport {
         assertEquals(List.of("tail"), ((TranslationUnit) graph.root()).functions().stream()
             .map(function -> function.name()).toList());
     }
+    @Test
+    void cliRescansComputedHeaderBeforeLiteralConcatenation() throws Exception {
+        Files.writeString(temp.resolve("tile.h"), "int included();");
+        Files.writeString(temp.resolve("main.cpp"), """
+            #define NAME "tile.h"
+            #define BAD "tile" ".h"
+            #include NAME
+            #include BAD
+            int tail();
+            """);
+        final var result = run("--language", "cpp03", "main.cpp", "--json", "computed.json");
+        assertEquals(1, result.status());
+        assertTrue(result.error().contains(":4:1: ERROR preprocessing.invalidInclude"));
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("computed.json")));
+        assertEquals(List.of("included", "tail"), ((TranslationUnit) graph.root()).functions().stream()
+            .map(function -> function.name()).toList());
+        final var resolved = graph.nodes().stream().filter(n -> n instanceof DirectiveOccurrence d
+            && "tile.h".equals(d.resolvedIncludeName())).findFirst().orElseThrow();
+        assertEquals("NAME", graph.property(resolved, DirectiveOccurrence.INCLUDE_SPELLING).orElseThrow());
+        assertTrue(graph.edges(resolved).stream().anyMatch(edge -> edge.relation() == Relation.HAS_MACRO_EXPANSION));
+    }
 }

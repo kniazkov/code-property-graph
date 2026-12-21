@@ -108,9 +108,10 @@ class IncludeResolutionTest {
             final Graph graph = parser.parse(new StringSource("src/main.cpp", code), options("", "first", "second"));
             assertEquals(List.of("first/fail.h", "first/two words.h"), requested);
             assertEquals(List.of("preprocessing.invalidInclude", "preprocessing.invalidInclude",
-                "preprocessing.invalidInclude", "preprocessing.invalidInclude", "preprocessing.includeReadFailed"),
+                "preprocessing.invalidInclude", "preprocessing.invalidInclude", "preprocessing.invalidInclude",
+                "preprocessing.includeReadFailed"),
                 diagnostics(graph));
-            assertEquals(DirectiveOccurrence.Outcome.DEFERRED, includes(graph).get(4).outcome());
+            assertEquals(DirectiveOccurrence.Outcome.INVALID_INCLUDE, includes(graph).get(4).outcome());
             assertEquals("first/two words.h", includes(graph).getLast().resolvedIncludeName());
             assertEquals("tail", ((TranslationUnit) graph.root()).functions().getFirst().name());
         }

@@ -22,12 +22,12 @@ final class IncludeResolver {
     }
 
     static Lookup resolve(final SourceProvider provider, final String entryPath, final TranslationUnitOptions options,
-                          final String header, final boolean quoted) {
+                          final String header, final boolean quoted, final boolean writtenLiteral) {
         try {
             final Path name = Path.of(header);
             if (name.isAbsolute()) {
                 // Use the written spelling exactly. Never read or search the absolute spelling itself.
-                final String target = options.absoluteIncludes().get(header);
+                final String target = writtenLiteral ? options.absoluteIncludes().get(header) : null;
                 if (target == null) {
                     return new Lookup(null, "preprocessing.invalidInclude");
                 }
