@@ -81,4 +81,15 @@ class IncludeResolutionCliIT extends CliTestSupport {
         assertEquals(List.of("alpha.h", "alias.h", "beta.h"), includes.stream().map(d ->
             graph.property(d, DirectiveOccurrence.INCLUDE_ENTRY_PATH).orElseThrow()).toList());
     }
+    @Test
+    void cliDoesNotImplicitlyOptIntoAbsoluteMappings() throws Exception {
+        Files.writeString(temp.resolve("main.cpp"), "#include <" + temp.resolve("sample.h") + ">\nint tail();");
+        Files.writeString(temp.resolve("sample.h"), "int unwanted();");
+        final var result = run("--language", "cpp03", "main.cpp", "--json", "absolute.json");
+        assertEquals(1, result.status());
+        assertTrue(result.error().contains("preprocessing.invalidInclude"));
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("absolute.json")));
+        assertEquals(List.of("tail"), ((TranslationUnit) graph.root()).functions().stream()
+            .map(function -> function.name()).toList());
+    }
 }

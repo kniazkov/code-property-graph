@@ -25,6 +25,15 @@ final class IncludeResolver {
                           final String header, final boolean quoted) {
         try {
             final Path name = Path.of(header);
+            if (name.isAbsolute()) {
+                // Use the written spelling exactly. Never read or search the absolute spelling itself.
+                final String target = options.absoluteIncludes().get(header);
+                if (target == null) {
+                    return new Lookup(null, "preprocessing.invalidInclude");
+                }
+                final var mapped = read(provider, target);
+                return mapped == null ? new Lookup(null, "preprocessing.includeNotFound") : mapped;
+            }
             final Path relative = name.normalize();
             // A literal cannot replace the search directory or walk outside it lexically.
             // The configured provider still owns real resource and filesystem policy.
@@ -62,7 +71,10 @@ final class IncludeResolver {
     }
 
     private static Lookup read(final SourceProvider provider, final Path candidate) {
-        final String path = candidate.toString();
+        return read(provider, candidate.toString());
+    }
+
+    private static Lookup read(final SourceProvider provider, final String path) {
         try {
             final Optional<StringSource> source = provider.read(path);
             return source.map(item -> new Lookup(item, null, path, null)).orElse(null);

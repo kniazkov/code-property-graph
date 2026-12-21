@@ -145,4 +145,6 @@ A mixed-file expression has no `fragment` field in JSON. Its children keep their
 
 The CLI treats absent paths, directory candidates and non-directory ancestors as misses and continues the explicit include search. Access denied and other I/O errors stop that lookup only; the diagnostic and graph keep the attempted path. Include errors exit 1 with or without JSON; unreadable primary input and export errors exit 2.
 
-The include graph distinguishes the written operand, the path actually passed to the provider, and its opaque resource identity. Quoted includes in a header start from its entry path, even if the provider reports a different source name. Rooted and lexically escaping literals remain rejected before any provider read.
+The include graph distinguishes the written operand, the path actually passed to the provider, and its opaque resource identity. Quoted includes in a header start from its entry path, even if the provider reports a different source name. Unmapped rooted and lexically escaping literals remain rejected before any provider read.
+
+An embedding application may opt into exact absolute-literal aliases with the fourth `TranslationUnitOptions` argument. Map the written header name without its delimiters to an already supplied relative provider key. The parser calls that key once, never the written absolute name. Unmapped absolute names are diagnosed without reads. The standalone CLI supplies no aliases and retains default denial.

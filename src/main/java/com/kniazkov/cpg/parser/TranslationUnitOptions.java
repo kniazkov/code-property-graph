@@ -9,16 +9,32 @@ package com.kniazkov.cpg.parser;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
+import java.util.Map;
 
 /** Immutable preprocessing inputs for one translation unit. */
 public record TranslationUnitOptions(Path workingDirectory, List<Path> includeDirectories,
-                                     List<MacroOperation> macroOperations) {
+                                     List<MacroOperation> macroOperations, Map<String, String> absoluteIncludes) {
     public static final TranslationUnitOptions DEFAULT = new TranslationUnitOptions(Path.of(""), List.of(), List.of());
+
+    public TranslationUnitOptions(final Path workingDirectory, final List<Path> includeDirectories,
+                                  final List<MacroOperation> macroOperations) {
+        this(workingDirectory, includeDirectories, macroOperations, Map.of());
+    }
 
     public TranslationUnitOptions {
         Objects.requireNonNull(workingDirectory, "workingDirectory");
         includeDirectories = List.copyOf(includeDirectories);
         macroOperations = List.copyOf(macroOperations);
+        absoluteIncludes = Map.copyOf(absoluteIncludes);
+        absoluteIncludes.forEach((literal, resource) -> {
+            final Path target = Path.of(resource);
+            final Path relative = target.normalize();
+            // The mapping is an allowlist of provider keys, never of filesystem roots.
+            if (!Path.of(literal).isAbsolute() || target.getRoot() != null
+                || relative.toString().isEmpty() || relative.startsWith("..")) {
+                throw new IllegalArgumentException("Invalid explicit include mapping");
+            }
+        });
     }
 
     /** Resolve a relative path without changing the provider's default path spelling. */
