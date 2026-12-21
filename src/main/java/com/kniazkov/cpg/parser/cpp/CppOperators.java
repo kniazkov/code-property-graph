@@ -47,12 +47,12 @@ final class CppOperators {
     private static final int UNARY = 30;
 
     // A token can have independent prefix and infix meanings; its position chooses the table.
-    static final Map<Kind, Prefix<CppToken, Expression>> PREFIXES = Map.of(
+    final Map<Kind, Prefix<CppToken, Expression>> prefixes = Map.of(
         Kind.MINUS, prefix(Negation::new),
         Kind.STAR, prefix(Dereference::new),
         Kind.INCREMENT, prefix(PreIncrement::new));
 
-    private static final Map<Kind, Infix<CppToken, Expression>> INFIXES = Map.ofEntries(
+    private final Map<Kind, Infix<CppToken, Expression>> infixes = Map.ofEntries(
         Map.entry(Kind.PLUS, infix(ADDITIVE, Associativity.LEFT, Addition::new)),
         Map.entry(Kind.MINUS, infix(ADDITIVE, Associativity.LEFT, Subtraction::new)),
         Map.entry(Kind.STAR, infix(MULTIPLICATIVE, Associativity.LEFT, Multiplication::new)),
@@ -65,34 +65,35 @@ final class CppOperators {
         Map.entry(Kind.ASSIGN, infix(ASSIGNMENT, Associativity.RIGHT, Assignment::new)),
         Map.entry(Kind.PLUS_ASSIGN, infix(ASSIGNMENT, Associativity.RIGHT, AdditionAssignment::new)));
 
-    private CppOperators() {
+    private final CppParser.Coordinates coordinates;
+
+    CppOperators(final CppParser.Coordinates coordinates) {
+        this.coordinates = coordinates;
     }
 
-    static Map<Kind, Trailing<CppToken, Expression>> trailing(final Runnable colon) {
+    Map<Kind, Trailing<CppToken, Expression>> trailing(final Runnable colon) {
         final var operators = new EnumMap<Kind, Trailing<CppToken, Expression>>(Kind.class);
-        operators.putAll(INFIXES);
+        operators.putAll(infixes);
         // C++03 parses a full expression between '?' and ':', but an assignment-expression
         // after ':'. Thus the last arm can itself be an assignment or a conditional.
         operators.put(Kind.QUESTION, new Split<>(CONDITIONAL, 0, ASSIGNMENT, colon,
             (operator, condition, whenTrue, whenFalse) ->
-                new Conditional(span(condition, whenFalse), condition, whenTrue, whenFalse)));
+                coordinates.finish(coordinates.first(condition), coordinates.last(whenFalse),
+                    fragment -> new Conditional(fragment, condition, whenTrue, whenFalse))));
         return operators;
     }
 
-    private static Prefix<CppToken, Expression> prefix(
+    private Prefix<CppToken, Expression> prefix(
         final BiFunction<Fragment, Expression, Expression> factory) {
         return new Prefix<>(UNARY, (operator, operand) ->
-            factory.apply(CppParser.span(operator.fragment(), operand.fragment().orElseThrow()), operand));
+            coordinates.finish(operator.fragment(), coordinates.last(operand), fragment -> factory.apply(fragment, operand)));
     }
 
-    private static Infix<CppToken, Expression> infix(final int precedence, final Associativity associativity,
+    private Infix<CppToken, Expression> infix(final int precedence, final Associativity associativity,
                                                     final BinaryFactory factory) {
         return new Infix<>(precedence, associativity,
-            (operator, left, right) -> factory.create(span(left, right), left, right));
-    }
-
-    private static Fragment span(final Expression first, final Expression last) {
-        return CppParser.span(first.fragment().orElseThrow(), last.fragment().orElseThrow());
+            (operator, left, right) -> coordinates.finish(coordinates.first(left), coordinates.last(right),
+                fragment -> factory.create(fragment, left, right)));
     }
 
     @FunctionalInterface

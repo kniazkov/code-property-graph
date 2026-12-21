@@ -45,6 +45,8 @@ import com.kniazkov.cpg.tree.cpp.AccessLabel;
 import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -60,6 +62,7 @@ public final class CppParser {
     private static final String INVALID_INTEGER = "invalidInteger";
     private static final String LEXICAL_ERROR = "lexicalError";
 
+    private final Coordinates coordinates = new Coordinates();
     private final boolean recovering;
     private final CppSyntaxInput syntaxInput;
     private final TokenCursor<CppToken> tokens;
@@ -87,8 +90,9 @@ public final class CppParser {
         this.syntaxInput = syntaxInput;
         this.tokens = tokens;
         this.recovering = recovering;
+        final var operators = new CppOperators(coordinates);
         this.expressions = new PrecedenceParser<>(this.tokens, CppToken::kind, this::postfix,
-            CppOperators.PREFIXES, CppOperators.trailing(() -> require(Kind.COLON)));
+            operators.prefixes, operators.trailing(() -> require(Kind.COLON)));
     }
 
     /**
@@ -158,7 +162,7 @@ public final class CppParser {
             if (tokens.peek().kind() == Kind.CLASS) {
                 classes.add(classDeclaration());
             } else {
-                functions.add(function(functionHeader(false)));
+                functions.add(function(false));
             }
         }
         // The unit covers all physical input, including leading and trailing trivia.
@@ -205,7 +209,7 @@ public final class CppParser {
         // Field and method prefixes share the type and name. Rewind before parsing the
         // chosen production so it owns the full declaration range and reports its own errors.
         tokens.restore(start);
-        return method ? function(functionHeader(true)) : declaration();
+        return method ? function(true) : declaration();
     }
 
     private Constructor constructor() {
@@ -226,7 +230,7 @@ public final class CppParser {
             } while (tokens.peek().kind() == Kind.COMMA);
         }
         final Block body = block();
-        return new Constructor(span(name.fragment().orElseThrow(), body.fragment().orElseThrow()),
+        return new Constructor(span(name.fragment().orElseThrow(), lastTokenFragment()),
             name, parameters, initializers, body);
     }
 
@@ -235,7 +239,9 @@ public final class CppParser {
         return new Identifier(token.fragment(), token.spelling());
     }
 
-    private Function function(final FunctionHeader header) {
+    private Function function(final boolean member) {
+        final Fragment start = tokens.peek().fragment();
+        final FunctionHeader header = functionHeader(member);
         final Block body;
         final Fragment end;
         if (tokens.peek().kind() == Kind.SEMICOLON) {
@@ -243,21 +249,22 @@ public final class CppParser {
             end = tokens.advance().fragment();
         } else {
             body = block();
-            end = body.fragment().orElseThrow();
+            end = lastTokenFragment();
         }
-        return new Function(span(header.fragment(), end), header.name(), header.returnType(),
+        return new Function(span(start, end), header.name(), header.returnType(),
             header.parameters(), header.methodConst(), body);
     }
 
     /** Shared by top-level functions and member declarations. Does not consume the body or semicolon. */
     FunctionHeader functionHeader(final boolean member) {
+        final Fragment start = tokens.peek().fragment();
         final WrittenType result = writtenType();
         final CppToken name = require(Kind.IDENTIFIER);
         final List<Parameter> parameters = parameters();
         final CppToken close = require(Kind.RIGHT_PAREN);
         final boolean methodConst = member && tokens.peek().kind() == Kind.CONST;
         final Fragment end = methodConst ? tokens.advance().fragment() : close.fragment();
-        return new FunctionHeader(span(result.fragment(), end), name.spelling(), result.spelling(),
+        return new FunctionHeader(span(start, end), name.spelling(), result.spelling(),
             parameters, methodConst);
     }
 
@@ -286,6 +293,7 @@ public final class CppParser {
     }
 
     private WrittenType writtenType() {
+        final int firstIndex = tokens.position();
         final CppToken first = tokens.peek();
         final boolean leadingConst = first.kind() == Kind.CONST;
         if (leadingConst) {
@@ -308,7 +316,7 @@ public final class CppParser {
         }
         final Fragment range = span(first.fragment(), last.fragment());
         // Keep the original type spelling, but never include the function's trailing const.
-        return new WrittenType(base.spelling(), range.source().text(range), range);
+        return new WrittenType(base.spelling(), spell(range, firstIndex), range);
     }
 
     /** The immutable written header, before binding names or interpreting types. */
@@ -316,7 +324,6 @@ public final class CppParser {
                                  boolean methodConst) {
 
         public FunctionHeader {
-            Objects.requireNonNull(fragment, "fragment");
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(returnType, "returnType");
             parameters = List.copyOf(parameters);
@@ -439,8 +446,7 @@ public final class CppParser {
         } else {
             elseBranch = null;
         }
-        final Statement lastBranch = elseBranch == null ? thenBranch : elseBranch;
-        return new If(span(start.fragment(), lastBranch.fragment().orElseThrow()), condition, thenBranch, elseBranch);
+        return new If(span(start.fragment(), lastTokenFragment()), condition, thenBranch, elseBranch);
     }
 
     private For forStatement(final boolean preserveElse) {
@@ -459,7 +465,7 @@ public final class CppParser {
         final Expression step = tokens.peek().kind() == Kind.RIGHT_PAREN ? null : expression();
         require(Kind.RIGHT_PAREN);
         final Statement body = statement(preserveElse);
-        return new For(span(start.fragment(), body.fragment().orElseThrow()), initializer, condition, step, body);
+        return new For(span(start.fragment(), lastTokenFragment()), initializer, condition, step, body);
     }
 
     private Continue continueStatement() {
@@ -481,7 +487,7 @@ public final class CppParser {
                     throw new IllegalStateException("Tentative statements cover different token ranges");
                 }
                 tokens.restore(declared.end());
-                return new AmbiguousStatement(declared.node().fragment().orElseThrow(),
+                return new AmbiguousStatement(declared.node().fragment().orElse(null),
                     declared.node(), evaluated.node());
             }
             if (declared != null) {
@@ -529,6 +535,7 @@ public final class CppParser {
         if (typedef) {
             tokens.advance();
         }
+        final int firstSpecifierIndex = tokens.position();
         final CppToken firstSpecifier = tokens.peek();
         final boolean leadingConst = firstSpecifier.kind() == Kind.CONST;
         if (leadingConst) {
@@ -542,7 +549,7 @@ public final class CppParser {
         final boolean trailingConst = !leadingConst && tokens.peek().kind() == Kind.CONST;
         final CppToken last = trailingConst ? tokens.advance() : name;
         final Fragment specifiers = span(firstSpecifier.fragment(), last.fragment());
-        final String spelling = specifiers.source().text(specifiers);
+        final String spelling = spell(specifiers, firstSpecifierIndex);
 
         final var declarators = new ArrayList<Declarator>();
         declarators.add(declarator());
@@ -574,7 +581,7 @@ public final class CppParser {
         } else {
             initializer = null;
         }
-        final Fragment end = initializer == null ? name.fragment() : initializer.fragment().orElseThrow();
+        final Fragment end = initializer == null ? name.fragment() : coordinates.last(initializer);
         return new Declarator(span(start.fragment(), end), name.spelling(), pointers, initializer);
     }
 
@@ -598,6 +605,7 @@ public final class CppParser {
     }
 
     private Expression postfix() {
+        final Fragment start = tokens.peek().fragment();
         Expression operand = primary();
         while (true) {
             // Finish the entire postfix chain before applying a prefix or infix operator.
@@ -607,9 +615,10 @@ public final class CppParser {
                 case DOT, ARROW -> {
                     tokens.advance();
                     final CppToken member = require(Kind.IDENTIFIER);
-                    final Fragment fragment = span(operand.fragment().orElseThrow(), member.fragment());
                     final var access = kind == Kind.DOT ? MemberAccessKind.DOT : MemberAccessKind.ARROW;
-                    operand = new MemberAccess(fragment, operand, member.spelling(), access);
+                    final var receiver = operand;
+                    operand = coordinates.finish(start, member.fragment(),
+                        fragment -> new MemberAccess(fragment, receiver, member.spelling(), access));
                 }
                 case INCREMENT -> {
                     if (!recoveringArgument) {
@@ -617,8 +626,9 @@ public final class CppParser {
                     }
                     final var operator = tokens.advance();
                     // This branch is only for discarded macro operands; ordinary syntax stays unchanged.
-                    operand = new com.kniazkov.cpg.tree.RecoveredPostIncrement(
-                        span(operand.fragment().orElseThrow(), operator.fragment()), operand);
+                    final var written = operand;
+                    operand = coordinates.finish(start, operator.fragment(),
+                        fragment -> new com.kniazkov.cpg.tree.RecoveredPostIncrement(fragment, written));
                 }
                 default -> {
                     return operand;
@@ -631,15 +641,14 @@ public final class CppParser {
         require(Kind.LEFT_PAREN);
         final List<Expression> arguments = arguments();
         final CppToken close = require(Kind.RIGHT_PAREN);
-        final Fragment fragment = span(callee.fragment().orElseThrow(), close.fragment());
         // Preserve the written call shape even if no target can be resolved.
         // A Grouping stays a callee expression; never unwrap it into a named or member call.
-        return switch (callee) {
+        return coordinates.finish(coordinates.first(callee), close.fragment(), fragment -> switch (callee) {
             case Variable variable -> new NamedCall(fragment, variable.name(), arguments);
             case MemberAccess member -> new MemberCall(fragment, member.receiver(), member.name(),
                 member.access(), arguments);
             default -> new ExpressionCall(fragment, callee, arguments);
-        };
+        });
     }
 
     private List<Expression> arguments() {
@@ -681,7 +690,7 @@ public final class CppParser {
                 // A parenthesized expression starts a fresh precedence scope.
                 final Expression inner = expression();
                 final CppToken close = require(Kind.RIGHT_PAREN);
-                yield new Grouping(span(open.fragment(), close.fragment()), inner);
+                yield coordinates.finish(open.fragment(), close.fragment(), fragment -> new Grouping(fragment, inner));
             }
             default -> missingExpression();
         };
@@ -749,16 +758,18 @@ public final class CppParser {
             final String code = invalid ? "syntax.invalidStringLiteral" : "syntax.mixedStringLiteralKinds";
             if (recovering) {
                 // Original C++03 leaves mixed width undefined. Keep the source pieces, not a guessed value.
-                return new ErrorExpression(range, code, List.of(), recovered);
+                return coordinates.finish(first.fragment(), last.fragment(),
+                    fragment -> new ErrorExpression(fragment, code, List.of(), recovered));
             }
-            throw new SyntaxException("Invalid string literal sequence", range, code, List.of());
+            throw new SyntaxException("Invalid string literal sequence", range == null ? first.fragment() : range, code, List.of());
         }
         if (parts.size() == 1) {
             return recovered.getFirst();
         }
         final var joined = new StringBuilder();
         parts.forEach(part -> joined.append(part.value()));
-        return new StringLiteral(range, joined.toString(), parts.getFirst().wide(), parts);
+        return coordinates.finish(first.fragment(), last.fragment(),
+            fragment -> new StringLiteral(fragment, joined.toString(), parts.getFirst().wide(), parts));
     }
 
     private Expression integer() {
@@ -806,10 +817,53 @@ public final class CppParser {
     }
 
     static Fragment span(final Fragment begin, final Fragment end) {
-        // An aggregate crossing an occurrence cannot claim the other occurrence's offsets.
-        // Anchor it to the first physical part; individual children retain their own ranges.
-        return begin.source() != end.source() || begin.begin().offset() > end.end().offset()
-            ? begin : new Fragment(begin.source(), begin.begin(), end.end());
+        return begin == null || end == null || begin.source() != end.source()
+            || begin.begin().offset() > end.end().offset()
+            ? null : new Fragment(begin.source(), begin.begin(), end.end());
+    }
+
+    private String spell(final Fragment physical, final int firstIndex) {
+        if (physical != null) {
+            return physical.source().text(physical);
+        }
+        // A written type can cross a file boundary too. Reconstruct from ordered token spelling.
+        final var text = new java.util.StringJoiner(" ");
+        for (int index = firstIndex; index < tokens.position(); index++) {
+            text.add(tokens.tokenAt(index).spelling());
+        }
+        return text.toString();
+    }
+
+    private Fragment lastTokenFragment() {
+        return tokens.tokenAt(tokens.position() - 1).fragment();
+    }
+
+    /** Retain real endpoints internally when an expression cannot expose one physical span. */
+    static final class Coordinates {
+        private record Bounds(Fragment first, Fragment last) {
+        }
+
+        private final Map<Expression, Bounds> crossing = new IdentityHashMap<>();
+
+        Fragment first(final Expression expression) {
+            final var bounds = crossing.get(expression);
+            return bounds == null ? expression.fragment().orElse(null) : bounds.first();
+        }
+
+        Fragment last(final Expression expression) {
+            final var bounds = crossing.get(expression);
+            return bounds == null ? expression.fragment().orElse(null) : bounds.last();
+        }
+
+        Expression finish(final Fragment first, final Fragment last,
+                          final java.util.function.Function<Fragment, Expression> factory) {
+            final var fragment = span(first, last);
+            final var result = factory.apply(fragment);
+            if (fragment == null) {
+                crossing.put(result, new Bounds(first, last));
+            }
+            return result;
+        }
     }
 
     /** The first error, with its range in the original physical input. */
