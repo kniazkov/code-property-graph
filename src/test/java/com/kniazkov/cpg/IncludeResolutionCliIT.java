@@ -42,5 +42,9 @@ class IncludeResolutionCliIT extends CliTestSupport {
             .map(function -> function.name()).toList());
         assertEquals("sdk/tile.h", ((TranslationUnit) graph.root()).functions().getFirst()
             .fragment().orElseThrow().source().name());
+        final var inserted = ((TranslationUnit) graph.root()).functions().getFirst();
+        assertTrue(graph.edges(inserted).stream().anyMatch(edge ->
+            edge.relation() == Relation.FROM_INCLUDE && edge.node() == directives.getFirst()));
+        assertEquals(1, graph.property(directives.getFirst(), DirectiveOccurrence.INCLUDE_ORDINAL).orElseThrow());
     }
 }
