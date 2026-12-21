@@ -74,7 +74,7 @@ public final class CppPreprocessor {
     /** Processes input and resolves direct includes through the supplied source provider. */
     public static Result process(final Snapshot snapshot, final TranslationUnitOptions options,
                                  final SourceProvider provider) {
-        return run(snapshot, options, provider, defaultEvaluator(), null).aggregate();
+        return run(snapshot, options, provider, defaultEvaluator(), null, snapshot.source().name()).aggregate();
     }
 
     private static ConditionEvaluator defaultEvaluator() {
@@ -110,18 +110,27 @@ public final class CppPreprocessor {
 
     /** Processes one source with a caller-supplied condition evaluator. */
     public static Result scan(final StringSource source, final ConditionEvaluator evaluator) {
-        return run(snapshot(source), TranslationUnitOptions.DEFAULT, path -> Optional.empty(), evaluator, null).aggregate();
+        return run(snapshot(source), TranslationUnitOptions.DEFAULT, path -> Optional.empty(), evaluator, null,
+            source.name()).aggregate();
     }
 
     /** Complete syntax and preprocessing products for an ordered translation-unit scan. */
     public record Translation(TranslationUnit tree, Result preprocessing) {
     }
 
-    /** Parses direct includes with snapshots scoped to the caller's project run. */
+    /** Parses direct includes from an in-memory source's declared entry name. */
     public static Translation parseTranslation(final Snapshot snapshot, final TranslationUnitOptions options,
                                                final SourceProvider provider, final Function<StringSource, Snapshot> snapshots,
                                                final Function<StringSource, CppLexer.Result> ordinaryTokens) {
-        final var unit = run(snapshot, options, provider, defaultEvaluator(), snapshots);
+        return parseTranslation(snapshot, options, provider, snapshots, ordinaryTokens, snapshot.source().name());
+    }
+
+    /** Parses direct includes with snapshots scoped to the caller's project run. */
+    public static Translation parseTranslation(final Snapshot snapshot, final TranslationUnitOptions options,
+                                               final SourceProvider provider, final Function<StringSource, Snapshot> snapshots,
+                                               final Function<StringSource, CppLexer.Result> ordinaryTokens,
+                                               final String entryPath) {
+        final var unit = run(snapshot, options, provider, defaultEvaluator(), snapshots, entryPath);
         final var result = unit.aggregate();
         final TranslationUnit tree;
         if (unit.frames().size() == 1) {
@@ -136,9 +145,9 @@ public final class CppPreprocessor {
 
     private static ScannedUnit run(final Snapshot snapshot, final TranslationUnitOptions options,
                                    final SourceProvider provider, final ConditionEvaluator evaluator,
-                                   final Function<StringSource, Snapshot> snapshots) {
+                                   final Function<StringSource, Snapshot> snapshots, final String entryPath) {
         final Map<String, MacroDefinition> macros = new LinkedHashMap<>();
-        final var root = new Frame(snapshot, false);
+        final var root = new Frame(snapshot, false, entryPath);
         final var frames = new ArrayList<Frame>();
         final var stack = new ArrayDeque<Frame>();
         seed(options, macros, root.definitions);
@@ -150,9 +159,9 @@ public final class CppPreprocessor {
             if (request == null) {
                 stack.pop();
             } else {
-                final var child = new Frame(snapshots.apply(request.source()), true);
+                final var child = new Frame(snapshots.apply(request.source()), true, request.entryPath());
                 frame.children.add(new Insertion(request.offset(), child));
-                child.entry = new IncludeEntry(request.directive(), child.source, frames.size());
+                child.entry = new IncludeEntry(request.directive(), child.source, frames.size(), request.entryPath(), request.spelling());
                 stack.push(child);
                 frames.add(child);
             }
@@ -239,6 +248,8 @@ public final class CppPreprocessor {
             String replacement = null;
             String resolvedIncludeName = null;
             StringSource openedHeader = null;
+            String openedPath = null;
+            String openedSpelling = null;
             String failureKind = null;
             String failedCandidate = null;
             if (structural) {
@@ -369,7 +380,7 @@ public final class CppPreprocessor {
                         diagnostic = report(range, Diagnostic.Severity.ERROR, "preprocessing.includeDepthExceeded",
                             List.of(header, Integer.toString(MAX_INCLUDE_DEPTH)));
                     } else {
-                        final var lookup = IncludeResolver.resolve(provider, source, options, header, spelling.charAt(0) == '"');
+                        final var lookup = IncludeResolver.resolve(provider, frame.entryPath, options, header, spelling.charAt(0) == '"');
                         resolvedIncludeName = lookup.resolvedName();
                         outcome = lookup.issue() == null ? Outcome.INCLUDE_RESOLVED : Outcome.INCLUDE_FAILED;
                         if (lookup.issue() != null) {
@@ -379,6 +390,8 @@ public final class CppPreprocessor {
                                 failedCandidate == null ? List.of(header) : List.of(header, failedCandidate));
                         } else if (enterHeaders) {
                             openedHeader = lookup.source();
+                            openedPath = lookup.candidate();
+                            openedSpelling = spelling;
                         }
                     }
                 } else {
@@ -403,7 +416,7 @@ public final class CppPreprocessor {
                 frame.index = index + 1;
                 frame.gap = gap;
                 frame.directiveLine = directiveLine;
-                return new Request(range.begin().offset(), openedHeader, occurrence);
+                return new Request(range.begin().offset(), openedHeader, occurrence, openedPath, openedSpelling);
             }
         }
         for (final var opener : groups.finish()) {
@@ -413,7 +426,7 @@ public final class CppPreprocessor {
         return null;
     }
 
-    private record Request(int offset, StringSource source, DirectiveOccurrence directive) {
+    private record Request(int offset, StringSource source, DirectiveOccurrence directive, String entryPath, String spelling) {
     }
 
     private record Insertion(int offset, Frame frame) {
@@ -421,6 +434,7 @@ public final class CppPreprocessor {
 
     private static final class Frame {
         private final StringSource source;
+        private final String entryPath;
         private final PreprocessingLexer.Scan input;
         private final ConditionalGroups groups;
         private final List<DirectiveOccurrence> occurrences = new ArrayList<>();
@@ -435,12 +449,13 @@ public final class CppPreprocessor {
         private int gap;
         private int directiveLine = -1;
 
-        Frame(final Snapshot snapshot, final boolean included) {
+        Frame(final Snapshot snapshot, final boolean included, final String entryPath) {
+            this.entryPath = entryPath;
             final var original = snapshot.source();
             if (included) {
                 // Each include has its own physical coordinate identity, even when the
                 // cached source snapshot is the same. Remap ranges, never re-lex phase 3.
-                source = new StringSource(original.name(), original.text());
+                source = new StringSource(original.name(), original.text(), original.identity());
                 final var cached = snapshot.input;
                 input = new PreprocessingLexer.Scan(cached.tokens().stream().map(token ->
                     new PreprocessingLexer.Token(token.kind(), token.spelling(), token.separated(), token.lineStart(),
@@ -807,7 +822,7 @@ public final class CppPreprocessor {
     }
 
     /** An entered include, identified by its directive and distinct physical source occurrence. */
-    public record IncludeEntry(DirectiveOccurrence directive, StringSource source, int ordinal) {
+    public record IncludeEntry(DirectiveOccurrence directive, StringSource source, int ordinal, String entryPath, String spelling) {
     }
 
     public record Result(List<DirectiveOccurrence> occurrences, List<Report> reports, List<InactiveCode> inactive,

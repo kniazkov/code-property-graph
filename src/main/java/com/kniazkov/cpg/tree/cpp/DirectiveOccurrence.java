@@ -33,6 +33,9 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
     public static final Property<Integer> INCLUDE_ORDINAL = new Property<>("includeOrdinal", Integer.class);
     public static final Property<String> INCLUDE_FAILURE_KIND = new Property<>("includeFailureKind", String.class);
     public static final Property<String> INCLUDE_FAILED_CANDIDATE = new Property<>("includeFailedCandidate", String.class);
+    public static final Property<String> INCLUDE_SPELLING = new Property<>("includeSpelling", String.class);
+    public static final Property<String> INCLUDE_ENTRY_PATH = new Property<>("includeEntryPath", String.class);
+    public static final Property<String> INCLUDE_SOURCE_IDENTITY = new Property<>("includeSourceIdentity", String.class);
     public static final Type TYPE = new DirectiveType();
 
     /** Stable outcomes for the directive reader. */

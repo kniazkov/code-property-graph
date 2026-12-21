@@ -144,3 +144,5 @@ The CPG links syntax and preprocessing nodes in an included file to the directiv
 A mixed-file expression has no `fragment` field in JSON. Its children keep their own positions; an omitted child fragment does not change the inherited source. A zero-length error location is still a real fragment.
 
 The CLI treats absent paths, directory candidates and non-directory ancestors as misses and continues the explicit include search. Access denied and other I/O errors stop that lookup only; the diagnostic and graph keep the attempted path. Include errors exit 1 with or without JSON; unreadable primary input and export errors exit 2.
+
+The include graph distinguishes the written operand, the path actually passed to the provider, and its opaque resource identity. Quoted includes in a header start from its entry path, even if the provider reports a different source name. Rooted and lexically escaping literals remain rejected before any provider read.

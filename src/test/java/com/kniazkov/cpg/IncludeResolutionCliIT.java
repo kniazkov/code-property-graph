@@ -59,4 +59,26 @@ class IncludeResolutionCliIT extends CliTestSupport {
         assertEquals(2, run("--language", "cpp03", "first/tile.h").status());
         assertEquals(2, run("--language", "cpp03", "-Isecond", "main.cpp", "--json", "first").status());
     }
+    @Test
+    void cliSharesIdentityThroughLinkButNotThroughEqualContents() throws Exception {
+        final var main = temp.resolve("main.cpp");
+        final var real = temp.resolve("alpha.h");
+        final var linked = temp.resolve("alias.h");
+        Files.writeString(real, "");
+        Files.createSymbolicLink(linked, real.getFileName());
+        Files.writeString(temp.resolve("beta.h"), "");
+        Files.writeString(main, "#include \"alpha.h\"\n#include \"alias.h\"\n#include \"beta.h\"\nint tail();");
+        assertEquals(Main.sourceIdentity(real, null), Main.sourceIdentity(linked, null));
+        assertEquals(0, run("--language", "cpp03", "main.cpp", "--json", "identity.json").status());
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("identity.json")));
+        final var includes = graph.nodes().stream().filter(DirectiveOccurrence.class::isInstance)
+            .map(DirectiveOccurrence.class::cast)
+            .sorted(Comparator.comparingInt(d -> d.range().begin().line())).toList();
+        final var identities = includes.stream().map(d ->
+            graph.property(d, DirectiveOccurrence.INCLUDE_SOURCE_IDENTITY).orElseThrow()).toList();
+        assertEquals(identities.get(0), identities.get(1));
+        assertTrue(!identities.get(0).equals(identities.get(2)));
+        assertEquals(List.of("alpha.h", "alias.h", "beta.h"), includes.stream().map(d ->
+            graph.property(d, DirectiveOccurrence.INCLUDE_ENTRY_PATH).orElseThrow()).toList());
+    }
 }

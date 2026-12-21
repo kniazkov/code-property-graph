@@ -21,7 +21,7 @@ final class IncludeResolver {
     private IncludeResolver() {
     }
 
-    static Lookup resolve(final SourceProvider provider, final StringSource source, final TranslationUnitOptions options,
+    static Lookup resolve(final SourceProvider provider, final String entryPath, final TranslationUnitOptions options,
                           final String header, final boolean quoted) {
         try {
             final Path name = Path.of(header);
@@ -32,16 +32,16 @@ final class IncludeResolver {
                 return new Lookup(null, "preprocessing.invalidInclude");
             }
             if (quoted) {
-                final Path directory = localDirectory(source, options);
+                final Path directory = localDirectory(entryPath, options);
                 if (directory != null) {
-                    final var local = read(provider, directory.resolve(name));
+                    final var local = read(provider, directory.resolve(relative));
                     if (local != null) {
                         return local;
                     }
                 }
             }
             for (final Path directory : options.includeDirectories()) {
-                final var resolved = read(provider, options.workingDirectory().resolve(directory).resolve(name));
+                final var resolved = read(provider, options.workingDirectory().resolve(directory).resolve(relative));
                 if (resolved != null) {
                     return resolved;
                 }
@@ -52,12 +52,12 @@ final class IncludeResolver {
         }
     }
 
-    private static Path localDirectory(final StringSource source, final TranslationUnitOptions options) {
-        if (source.name().isEmpty()) {
+    private static Path localDirectory(final String entryPath, final TranslationUnitOptions options) {
+        if (entryPath.isEmpty()) {
             // Anonymous text has no implicit current directory: only an explicit working base counts.
             return options.workingDirectory().toString().isEmpty() ? null : options.workingDirectory();
         }
-        final Path parent = Path.of(source.name()).getParent();
+        final Path parent = Path.of(entryPath).getParent();
         return parent == null ? Path.of("") : parent;
     }
 
@@ -65,7 +65,7 @@ final class IncludeResolver {
         final String path = candidate.toString();
         try {
             final Optional<StringSource> source = provider.read(path);
-            return source.map(item -> new Lookup(item, null)).orElse(null);
+            return source.map(item -> new Lookup(item, null, path, null)).orElse(null);
         } catch (final AccessDeniedException denied) {
             return new Lookup(null, "preprocessing.includeAccessDenied", path, "accessDenied");
         } catch (final IOException unreadable) {

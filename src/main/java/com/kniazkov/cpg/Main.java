@@ -41,10 +41,13 @@ public final class Main {
     private static Optional<StringSource> readSource(final String name) throws IOException {
         final Path path = Path.of(name);
         try {
-            if (Files.readAttributes(path, BasicFileAttributes.class).isDirectory()) {
+            final var attributes = Files.readAttributes(path, BasicFileAttributes.class);
+            if (attributes.isDirectory()) {
                 return Optional.empty();
             }
-            return Optional.of(new StringSource(name, Files.readString(path)));
+            final String content = Files.readString(path);
+            // The provider decides identity only for a successfully read resource.
+            return Optional.of(new StringSource(name, content, sourceIdentity(path, attributes.fileKey())));
         } catch (final NoSuchFileException absent) {
             return Optional.empty();
         } catch (final AccessDeniedException denied) {
@@ -66,6 +69,10 @@ public final class Main {
             }
             throw failure;
         }
+    }
+
+    static String sourceIdentity(final Path path, final Object fileKey) throws IOException {
+        return fileKey == null ? "path:" + path.toRealPath() : "file:" + fileKey;
     }
 
     static int run(final String[] args, final PrintStream errors, final SourceProvider sources) {

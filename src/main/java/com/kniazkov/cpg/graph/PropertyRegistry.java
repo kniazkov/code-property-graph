@@ -27,6 +27,9 @@ public final class PropertyRegistry {
         register(Properties.DECLARATION_OFFSET);
         register(Properties.CONSTANT_VALUE);
         register(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.INCLUDE_ORDINAL);
+        register(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.INCLUDE_SPELLING);
+        register(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.INCLUDE_ENTRY_PATH);
+        register(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.INCLUDE_SOURCE_IDENTITY);
         register(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.INCLUDE_FAILURE_KIND);
         register(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.INCLUDE_FAILED_CANDIDATE);
     }
