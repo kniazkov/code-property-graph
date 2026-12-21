@@ -207,8 +207,13 @@ public final class Parser implements AutoCloseable {
             MacroProvenance.attach(builder, anchor, preprocessing);
             preprocessing.conditions().forEach(condition -> condition.operands().forEach(operand ->
                 builder.addEdge(condition.directive(), operand, Relation.HAS_CONDITION_OPERAND)));
-            preprocessing.reports().forEach(item ->
-                builder.addEdge(item.occurrence(), item.diagnostic(), Relation.HAS_DIAGNOSTIC));
+            preprocessing.reports().forEach(item -> {
+                builder.addEdge(item.occurrence(), item.diagnostic(), Relation.HAS_DIAGNOSTIC);
+                if (item.failureKind() != null) {
+                    builder.addProperty(item.occurrence(), DirectiveOccurrence.INCLUDE_FAILURE_KIND, item.failureKind());
+                    builder.addProperty(item.occurrence(), DirectiveOccurrence.INCLUDE_FAILED_CANDIDATE, item.candidate());
+                }
+            });
         }
         final var preprocessingGraph = builder.create();
         final var entries = new IdentityHashMap<Source, DirectiveOccurrence>();

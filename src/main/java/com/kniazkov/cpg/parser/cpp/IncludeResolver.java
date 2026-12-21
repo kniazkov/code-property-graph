@@ -11,6 +11,7 @@ import com.kniazkov.cpg.parser.TranslationUnitOptions;
 import com.kniazkov.cpg.tree.StringSource;
 import java.io.IOException;
 import java.nio.file.InvalidPathException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Path;
 import java.util.Optional;
 
@@ -34,23 +35,20 @@ final class IncludeResolver {
                 final Path directory = localDirectory(source, options);
                 if (directory != null) {
                     final var local = read(provider, directory.resolve(name));
-                    if (local.isPresent()) {
-                        return new Lookup(local.orElseThrow(), null);
+                    if (local != null) {
+                        return local;
                     }
                 }
             }
             for (final Path directory : options.includeDirectories()) {
                 final var resolved = read(provider, options.workingDirectory().resolve(directory).resolve(name));
-                if (resolved.isPresent()) {
-                    return new Lookup(resolved.orElseThrow(), null);
+                if (resolved != null) {
+                    return resolved;
                 }
             }
             return new Lookup(null, "preprocessing.includeNotFound");
         } catch (final InvalidPathException invalid) {
             return new Lookup(null, "preprocessing.invalidInclude");
-        } catch (final IOException unreadable) {
-            // An unreadable candidate is not a miss. Do not silently select a later resource.
-            return new Lookup(null, "preprocessing.includeReadFailed");
         }
     }
 
@@ -63,11 +61,24 @@ final class IncludeResolver {
         return parent == null ? Path.of("") : parent;
     }
 
-    private static Optional<StringSource> read(final SourceProvider provider, final Path candidate) throws IOException {
-        return provider.read(candidate.toString());
+    private static Lookup read(final SourceProvider provider, final Path candidate) {
+        final String path = candidate.toString();
+        try {
+            final Optional<StringSource> source = provider.read(path);
+            return source.map(item -> new Lookup(item, null)).orElse(null);
+        } catch (final AccessDeniedException denied) {
+            return new Lookup(null, "preprocessing.includeAccessDenied", path, "accessDenied");
+        } catch (final IOException unreadable) {
+            // An unreadable candidate is not a miss. Do not silently select a later resource.
+            return new Lookup(null, "preprocessing.includeReadFailed", path, "readError");
+        }
     }
 
-    record Lookup(StringSource source, String issue) {
+    record Lookup(StringSource source, String issue, String candidate, String failureKind) {
+        Lookup(final StringSource source, final String issue) {
+            this(source, issue, null, null);
+        }
+
         String resolvedName() {
             return source == null ? null : source.name();
         }
