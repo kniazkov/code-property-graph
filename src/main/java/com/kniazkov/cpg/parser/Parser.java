@@ -96,14 +96,14 @@ public final class Parser implements AutoCloseable {
     public Graph parsePath(final String path) throws IOException {
         return execution.run(context -> {
             final var options = context.configuration().translationUnit();
-            return parse(context, resolve(context, path, options), options);
+            return parse(context, resolve(context, path, options));
         });
     }
 
     /** Resolves and parses one path with options local to this call. */
     public Graph parsePath(final String path, final TranslationUnitOptions options) throws IOException {
         Objects.requireNonNull(options, "options");
-        return execution.run(context -> parse(context, resolve(context, path, options), options));
+        return execution.run(context -> parse(context, resolve(context, path, options)));
     }
 
     /**
@@ -113,7 +113,7 @@ public final class Parser implements AutoCloseable {
     public Graph parseProject(final List<? extends StringSource> sources) {
         final List<StringSource> inputs = List.copyOf(sources);
         return execution.run(context -> project(context, inputs, (run, source) ->
-            new ProjectInput(source, run.configuration().translationUnit())));
+            new LoadedInput(source, run.configuration().translationUnit(), source.name())));
     }
 
     /** One in-memory project unit and its explicit preprocessing options. */
@@ -127,7 +127,7 @@ public final class Parser implements AutoCloseable {
     /** Parses ordered in-memory units, each with its own preprocessing options. */
     public Graph parseProjectUnits(final List<ProjectInput> units) {
         final var inputs = List.copyOf(units);
-        return execution.run(context -> project(context, inputs, (run, input) -> input));
+        return execution.run(context -> project(context, inputs, (run, input) -> new LoadedInput(input.source(), input.options(), input.source().name())));
     }
 
     /**
@@ -140,23 +140,28 @@ public final class Parser implements AutoCloseable {
         final List<String> inputs = List.copyOf(paths);
         try {
             return execution.run(context -> project(context, inputs, (run, path) ->
-                new ProjectInput(resolve(run, path), run.configuration().translationUnit())));
+                resolve(run, path, run.configuration().translationUnit())));
         } catch (final UncheckedIOException exception) {
             throw exception.getCause();
         }
     }
 
-    private static StringSource resolve(final ParseContext context, final String path) throws IOException {
-        return resolve(context, path, context.configuration().translationUnit());
+    private record LoadedInput(StringSource source, TranslationUnitOptions options, String entryPath) {
     }
 
-    private static StringSource resolve(final ParseContext context, final String path, final TranslationUnitOptions options) throws IOException {
-        return SourceInputs.fromPath(options.resolve(path), context.configuration().sourceProvider())
+    private static LoadedInput resolve(final ParseContext context, final String path, final TranslationUnitOptions options) throws IOException {
+        final String entryPath = options.resolve(path);
+        final var source = SourceInputs.fromPath(entryPath, context.configuration().sourceProvider())
             .orElseThrow(() -> new IOException("Source not found: " + path));
+        return new LoadedInput(source, options, entryPath);
     }
 
     private Graph parse(final ParseContext context, final StringSource source, final TranslationUnitOptions options) {
-        final SyntaxUnit unit = awaitSyntax(context.workers().submit(() -> syntax(context, source, options)));
+        return parse(context, new LoadedInput(source, options, source.name()));
+    }
+
+    private Graph parse(final ParseContext context, final LoadedInput input) {
+        final SyntaxUnit unit = awaitSyntax(context.workers().submit(() -> syntax(context, input)));
         return attachPreprocessing(analyze(context, unit.tree()), List.of(unit));
     }
 
@@ -165,7 +170,7 @@ public final class Parser implements AutoCloseable {
         for (final T input : inputs) {
             pending.add(context.workers().submit(() -> {
                 final var unit = loader.load(context, input);
-                return syntax(context, unit.source(), unit.options());
+                return syntax(context, unit);
             }));
         }
         // Submit every unit before waiting. Collect futures in input order, not completion order.
@@ -180,12 +185,12 @@ public final class Parser implements AutoCloseable {
     private record SyntaxUnit(TranslationUnit tree, CppPreprocessor.Result preprocessing) {
     }
 
-    private static SyntaxUnit syntax(final ParseContext context, final StringSource source, final TranslationUnitOptions options) {
+    private static SyntaxUnit syntax(final ParseContext context, final LoadedInput input) {
         return switch (context.configuration().language()) {
             case CPP03 -> {
-                final var snapshot = context.preprocessingTokens(source);
-                final var translation = CppPreprocessor.parseTranslation(snapshot, options,
-                    context.configuration().sourceProvider(), context::preprocessingTokens, context::tokens);
+                final var snapshot = context.preprocessingTokens(input.source());
+                final var translation = CppPreprocessor.parseTranslation(snapshot, input.options(),
+                    context.configuration().sourceProvider(), context::preprocessingTokens, context::tokens, input.entryPath());
                 yield new SyntaxUnit(translation.tree(), translation.preprocessing());
             }
         };
@@ -222,6 +227,9 @@ public final class Parser implements AutoCloseable {
             for (final var entry : unit.preprocessing().includes()) {
                 entries.put(entry.source(), entry.directive());
                 origins.addProperty(entry.directive(), DirectiveOccurrence.INCLUDE_ORDINAL, entry.ordinal());
+                origins.addProperty(entry.directive(), DirectiveOccurrence.INCLUDE_SPELLING, entry.spelling());
+                origins.addProperty(entry.directive(), DirectiveOccurrence.INCLUDE_ENTRY_PATH, entry.entryPath());
+                origins.addProperty(entry.directive(), DirectiveOccurrence.INCLUDE_SOURCE_IDENTITY, entry.source().identity());
             }
         }
         if (entries.isEmpty()) {
@@ -284,7 +292,7 @@ public final class Parser implements AutoCloseable {
     @FunctionalInterface
     private interface SourceLoader<T> {
 
-        ProjectInput load(ParseContext context, T input) throws IOException;
+        LoadedInput load(ParseContext context, T input) throws IOException;
     }
 
     /** Stops admitting work, drains accepted parse calls, and releases the worker pool. */

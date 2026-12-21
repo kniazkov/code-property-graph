@@ -17,6 +17,7 @@ public final class StringSource implements Source {
 
     private final String name;
     private final String contents;
+    private final String identity;
     private final int[] lineStarts;
 
     /**
@@ -35,9 +36,20 @@ public final class StringSource implements Source {
      * @param contents the original source text
      */
     public StringSource(final String name, final String contents) {
+        this(name, contents, name);
+    }
+
+    /** Creates a snapshot with an opaque provider-defined resource identity. */
+    public StringSource(final String name, final String contents, final String identity) {
+        this.identity = Objects.requireNonNull(identity, "identity");
         this.name = Objects.requireNonNull(name, "name");
         this.contents = Objects.requireNonNull(contents, "contents");
         this.lineStarts = indexLines(contents);
+    }
+
+    /** Returns the resource identity, which can be shared by differently named snapshots. */
+    public String identity() {
+        return identity;
     }
 
     @Override

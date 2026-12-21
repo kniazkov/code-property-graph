@@ -38,7 +38,7 @@ final class TokenCache<R> {
             }
             // Providers can return a new object on every read; the full text distinguishes
             // revisions without relying on object identity or a potentially colliding hash.
-            final var key = new Key(Objects.requireNonNull(language, "language"), source.name(), source.text());
+            final var key = new Key(Objects.requireNonNull(language, "language"), source.name(), source.identity(), source.text());
             return results.computeIfAbsent(key, version ->
                 Objects.requireNonNull(lex.apply(version.language(), source), "lexer result"));
         } finally {
@@ -58,6 +58,6 @@ final class TokenCache<R> {
         }
     }
 
-    private record Key(Language language, String name, String text) {
+    private record Key(Language language, String name, String identity, String text) {
     }
 }
