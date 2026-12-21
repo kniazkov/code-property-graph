@@ -60,7 +60,7 @@ The written replacement lists are compared before any expansion. Token count, or
 
 ## Translation-unit settings
 
-Set defaults with `ParserConfiguration.builder(Language.CPP03).translationUnit(options)`. A `TranslationUnitOptions` holds the working directory, ordered include directories and ordered `MacroOperation` values. `parse(StringSource, options)` and `parsePath(path, options)` override the defaults for one call. Lists are immutable snapshots. Relative file paths resolve against the unit directory; include paths are available to a resolver in the supplied order. Only header lookup is implemented; header contents are not inserted.
+Set defaults with `ParserConfiguration.builder(Language.CPP03).translationUnit(options)`. A `TranslationUnitOptions` holds the working directory, ordered include directories and ordered `MacroOperation` values. `parse(StringSource, options)` and `parsePath(path, options)` override the defaults for one call. Lists are immutable snapshots. Relative file paths resolve against the unit directory; include paths are available to a resolver in the supplied order. Direct headers are looked up and inserted as described below.
 
 With `--language cpp03` and the conditional example in `mode.cpp`:
 
@@ -129,8 +129,12 @@ The condition evaluator kernel operates on the normalized signed/unsigned 64-bit
 
 Active literal `#include "tile.h"` tries the directory of the current source, then the configured `-I` directories in order. For an unnamed string, the first step is used only with an explicit working directory. `#include <tile.h>` searches only the `-I` list; relative entries resolve against the translation unit's working directory. There are no implicit system directories. Names inside the delimiters are taken literally. A name must be relative and stay inside its candidate directory after lexical path normalization; nested names such as `nested/tile.h` are allowed. This check does not inspect the filesystem or resolve symbolic links: the configured provider controls what can actually be read.
 
-Only the configured `SourceProvider` is queried. An absent candidate allows the next lookup; any returned source, including an empty file, ends the search. A read error stops this include and reports a diagnostic without blocking later directives or declarations. Malformed literal includes are diagnosed without lookup. Inactive includes are not read. A successful directive records the provider's resolved source name as `resolvedIncludeName`; this step does not insert the header's content or expand macro-formed header names.
+Only the configured `SourceProvider` is queried. An absent candidate allows the next lookup; any returned source, including an empty file, ends the search. A read error stops this include and reports a diagnostic without blocking later directives or declarations. Malformed literal includes are diagnosed without lookup. Inactive includes are not read. A successful directive records the provider's resolved source name as `resolvedIncludeName`; its tokens are inserted at that position. Macro-formed header names are not expanded.
 
 ### Syntax stream coordinates
 
-Syntax consumes tokens in stream order, not in physical-offset order. The syntax input can distinguish two occurrences of one immutable source while retaining each original name and character range. A syntax node that spans different occurrences uses its starting physical range as an anchor rather than borrowing offsets from another occurrence; its children keep their own ranges. Macro-argument recovery attaches to the particular failed token in that stream. These are parser-internal preparations: direct header lookup still does not insert the header body.
+Syntax consumes tokens in stream order, not in physical-offset order. The syntax input can distinguish two occurrences of one immutable source while retaining each original name and character range. A syntax node that spans different occurrences uses its starting physical range as an anchor rather than borrowing offsets from another occurrence; its children keep their own ranges. Macro-argument recovery attaches to the particular failed token in that stream. These rules apply to direct header occurrences.
+
+### Nested and repeated headers
+
+Occurrences in one translation unit share its macro table: definitions and removals made in a header are visible after returning. Each occurrence has its own cursor, coordinates and conditional stack, so header condition mistakes do not close a parent group. Up to 256 nested entries are allowed, with the primary file at depth zero. A declined entry reports a diagnostic without calling the provider; parsing resumes in the including file. Only the primary EOF is emitted.

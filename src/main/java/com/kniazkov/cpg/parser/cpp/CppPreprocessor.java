@@ -12,6 +12,7 @@ import com.kniazkov.cpg.tree.Diagnostic;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Position;
 import com.kniazkov.cpg.tree.StringSource;
+import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence;
 import com.kniazkov.cpg.tree.cpp.ConditionOperand;
 import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.Outcome;
@@ -26,9 +27,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 /** Processes supported directives and macro expansions for one translation unit. */
 public final class CppPreprocessor {
+    private static final int MAX_INCLUDE_DEPTH = 256;
+
     private CppPreprocessor() {
     }
 
@@ -70,7 +74,11 @@ public final class CppPreprocessor {
     /** Processes input and resolves direct includes through the supplied source provider. */
     public static Result process(final Snapshot snapshot, final TranslationUnitOptions options,
                                  final SourceProvider provider) {
-        return process(snapshot, options, provider, new ConditionEvaluator() {
+        return run(snapshot, options, provider, defaultEvaluator(), null).aggregate();
+    }
+
+    private static ConditionEvaluator defaultEvaluator() {
+        return new ConditionEvaluator() {
             @Override public Optional<Boolean> evaluate(final List<String> tokens) {
                 return Optional.empty();
             }
@@ -80,7 +88,7 @@ public final class CppPreprocessor {
                                                                final List<ConditionOperand> operands) {
                 return Optional.of(ConditionArithmetic.evaluate(expression, tokens, operands).nonzero());
             }
-        });
+        };
     }
 
     /** Classifies an eligible condition, or returns empty if this evaluator does not recognize it. */
@@ -102,29 +110,72 @@ public final class CppPreprocessor {
 
     /** Processes one source with a caller-supplied condition evaluator. */
     public static Result scan(final StringSource source, final ConditionEvaluator evaluator) {
-        return process(snapshot(source), TranslationUnitOptions.DEFAULT, path -> Optional.empty(), evaluator);
+        return run(snapshot(source), TranslationUnitOptions.DEFAULT, path -> Optional.empty(), evaluator, null).aggregate();
     }
 
-    private static Result process(final Snapshot snapshot, final TranslationUnitOptions options,
-                                  final SourceProvider provider, final ConditionEvaluator evaluator) {
-        // All ranges use the cache entry's source, even when a caller supplied an equal copy.
-        final var source = snapshot.source();
-        final var groups = new ConditionalGroups(source);
-        final var input = snapshot.input;
+    /** Complete syntax and preprocessing products for an ordered translation-unit scan. */
+    public record Translation(TranslationUnit tree, Result preprocessing) {
+    }
+
+    /** Parses direct includes with snapshots scoped to the caller's project run. */
+    public static Translation parseTranslation(final Snapshot snapshot, final TranslationUnitOptions options,
+                                               final SourceProvider provider, final Function<StringSource, Snapshot> snapshots,
+                                               final Function<StringSource, CppLexer.Result> ordinaryTokens) {
+        final var unit = run(snapshot, options, provider, defaultEvaluator(), snapshots);
+        final var result = unit.aggregate();
+        final TranslationUnit tree;
+        if (unit.frames().size() == 1) {
+            final var input = result.occurrences().isEmpty() && result.expansions().isEmpty() && !result.hasInvocations()
+                ? ordinaryTokens.apply(snapshot.source()) : result.lexRemaining(snapshot.source());
+            tree = CppParser.parseRecovering(input, result.recoveredArguments());
+        } else {
+            tree = CppParser.parseSyntaxInput(unit.syntaxInput());
+        }
+        return new Translation(tree, result);
+    }
+
+    private static ScannedUnit run(final Snapshot snapshot, final TranslationUnitOptions options,
+                                   final SourceProvider provider, final ConditionEvaluator evaluator,
+                                   final Function<StringSource, Snapshot> snapshots) {
+        final Map<String, MacroDefinition> macros = new LinkedHashMap<>();
+        final var root = new Frame(snapshot, false);
+        final var frames = new ArrayList<Frame>();
+        final var stack = new ArrayDeque<Frame>();
+        seed(options, macros, root.definitions);
+        stack.push(root);
+        frames.add(root);
+        while (!stack.isEmpty()) {
+            final var frame = stack.peek();
+            final var request = scanFrame(frame, options, provider, evaluator, macros, snapshots != null, stack.size() - 1);
+            if (request == null) {
+                stack.pop();
+            } else {
+                final var child = new Frame(snapshots.apply(request.source()), true);
+                frame.children.add(new Insertion(request.offset(), child));
+                stack.push(child);
+                frames.add(child);
+            }
+        }
+        return new ScannedUnit(root, frames, macros);
+    }
+
+    private static Request scanFrame(final Frame frame, final TranslationUnitOptions options, final SourceProvider provider,
+                                     final ConditionEvaluator evaluator, final Map<String, MacroDefinition> macros,
+                                     final boolean enterHeaders, final int depth) {
+        final var source = frame.source;
+        final var groups = frame.groups;
+        final var input = frame.input;
         final var tokens = input.tokens();
         final var whitespace = input.forbiddenWhitespace();
-        final List<DirectiveOccurrence> occurrences = new ArrayList<>();
-        final List<Report> reports = new ArrayList<>();
-        final List<ConditionData> conditionData = new ArrayList<>();
-        // Lifetime is the scan, not a C++ block or the Parser instance.
-        final Map<String, MacroDefinition> macros = new LinkedHashMap<>();
-        final List<Expansion> expansions = new ArrayList<>();
-        final List<MacroArguments.Call> calls = new ArrayList<>();
-        final List<MacroDefinition> definitions = new ArrayList<>();
-        seed(options, macros, definitions);
-        int gap = 0;
-        int directiveLine = -1;
-        for (int index = 0; index < tokens.size() - 1; index++) {
+        final var occurrences = frame.occurrences;
+        final var reports = frame.reports;
+        final var conditionData = frame.conditions;
+        final var expansions = frame.expansions;
+        final var calls = frame.calls;
+        final var definitions = frame.definitions;
+        int gap = frame.gap;
+        int directiveLine = frame.directiveLine;
+        for (int index = frame.index; index < tokens.size() - 1; index++) {
             final var hash = tokens.get(index);
             if (hash.logicalLine() == directiveLine) {
                 continue;
@@ -186,6 +237,7 @@ public final class CppPreprocessor {
             String macroName = null;
             String replacement = null;
             String resolvedIncludeName = null;
+            StringSource openedHeader = null;
             if (structural) {
                 final boolean inspectWhitespace = groups.examines(name);
                 final boolean definedness = name.equals("ifdef") || name.equals("ifndef");
@@ -309,11 +361,19 @@ public final class CppPreprocessor {
                 } else if (headerName) {
                     final String spelling = operand.spelling();
                     final String header = spelling.substring(1, spelling.length() - 1);
-                    final var lookup = IncludeResolver.resolve(provider, source, options, header, spelling.charAt(0) == '"');
-                    resolvedIncludeName = lookup.resolvedName();
-                    outcome = lookup.issue() == null ? Outcome.INCLUDE_RESOLVED : Outcome.INCLUDE_FAILED;
-                    if (lookup.issue() != null) {
-                        diagnostic = report(range, Diagnostic.Severity.ERROR, lookup.issue(), List.of(header));
+                    if (enterHeaders && depth == MAX_INCLUDE_DEPTH) {
+                        outcome = Outcome.INCLUDE_FAILED;
+                        diagnostic = report(range, Diagnostic.Severity.ERROR, "preprocessing.includeDepthExceeded",
+                            List.of(header, Integer.toString(MAX_INCLUDE_DEPTH)));
+                    } else {
+                        final var lookup = IncludeResolver.resolve(provider, source, options, header, spelling.charAt(0) == '"');
+                        resolvedIncludeName = lookup.resolvedName();
+                        outcome = lookup.issue() == null ? Outcome.INCLUDE_RESOLVED : Outcome.INCLUDE_FAILED;
+                        if (lookup.issue() != null) {
+                            diagnostic = report(range, Diagnostic.Severity.ERROR, lookup.issue(), List.of(header));
+                        } else if (enterHeaders) {
+                            openedHeader = lookup.source();
+                        }
                     }
                 } else {
                     // Macro-formed header names are not part of direct include resolution.
@@ -332,12 +392,115 @@ public final class CppPreprocessor {
             if (diagnostic != null) {
                 reports.add(new Report(occurrence, diagnostic));
             }
+            if (openedHeader != null) {
+                // The parent keeps its own cursor and conditional state while the child owns the scan.
+                frame.index = index + 1;
+                frame.gap = gap;
+                frame.directiveLine = directiveLine;
+                return new Request(range.begin().offset(), openedHeader);
+            }
         }
         for (final var opener : groups.finish()) {
             reports.add(new Report(opener, report(opener.range(), Diagnostic.Severity.ERROR,
                 "preprocessing.unclosedConditional", List.of(opener.name()))));
         }
-        return new Result(occurrences, reports, groups.inactive(), macros, expansions, definitions, calls, conditionData);
+        return null;
+    }
+
+    private record Request(int offset, StringSource source) {
+    }
+
+    private record Insertion(int offset, Frame frame) {
+    }
+
+    private static final class Frame {
+        private final StringSource source;
+        private final PreprocessingLexer.Scan input;
+        private final ConditionalGroups groups;
+        private final List<DirectiveOccurrence> occurrences = new ArrayList<>();
+        private final List<Report> reports = new ArrayList<>();
+        private final List<Expansion> expansions = new ArrayList<>();
+        private final List<MacroDefinition> definitions = new ArrayList<>();
+        private final List<MacroArguments.Call> calls = new ArrayList<>();
+        private final List<ConditionData> conditions = new ArrayList<>();
+        private final List<Insertion> children = new ArrayList<>();
+        private int index;
+        private int gap;
+        private int directiveLine = -1;
+
+        Frame(final Snapshot snapshot, final boolean included) {
+            final var original = snapshot.source();
+            if (included) {
+                // Each include has its own physical coordinate identity, even when the
+                // cached source snapshot is the same. Remap ranges, never re-lex phase 3.
+                source = new StringSource(original.name(), original.text());
+                final var cached = snapshot.input;
+                input = new PreprocessingLexer.Scan(cached.tokens().stream().map(token ->
+                    new PreprocessingLexer.Token(token.kind(), token.spelling(), token.separated(), token.lineStart(),
+                        token.logicalLine(), locate(token.fragment()))).toList(), cached.lineEnds(),
+                    cached.forbiddenWhitespace().stream().map(this::locate).toList());
+            } else {
+                source = original;
+                input = snapshot.input;
+            }
+            groups = new ConditionalGroups(source);
+        }
+
+        private Fragment locate(final Fragment range) {
+            return new Fragment(source, range.begin(), range.end());
+        }
+
+        Result result() {
+            return new Result(occurrences, reports, groups.inactive(), Map.of(), expansions, definitions, calls, conditions);
+        }
+    }
+
+    private record ScannedUnit(Frame root, List<Frame> frames, Map<String, MacroDefinition> macros) {
+        Result aggregate() {
+            return new Result(frames.stream().flatMap(frame -> frame.occurrences.stream()).toList(),
+                frames.stream().flatMap(frame -> frame.reports.stream()).toList(),
+                frames.stream().flatMap(frame -> frame.groups.inactive().stream()).toList(), macros,
+                frames.stream().flatMap(frame -> frame.expansions.stream()).toList(),
+                frames.stream().flatMap(frame -> frame.definitions.stream()).toList(),
+                frames.stream().flatMap(frame -> frame.calls.stream()).toList(),
+                frames.stream().flatMap(frame -> frame.conditions.stream()).toList());
+        }
+
+        CppSyntaxInput syntaxInput() {
+            final var stack = new ArrayDeque<StreamFrame>();
+            final var builder = new CppSyntaxInput.Builder();
+            stack.push(new StreamFrame(root));
+            while (!stack.isEmpty()) {
+                final var frame = stack.peek();
+                final var token = frame.input.tokens().get(frame.token);
+                if (frame.child < frame.frame.children.size()
+                    && frame.frame.children.get(frame.child).offset() <= token.fragment().begin().offset()) {
+                    stack.push(new StreamFrame(frame.frame.children.get(frame.child++).frame()));
+                } else if (token.kind() == CppToken.Kind.EOF) {
+                    stack.pop();
+                    if (stack.isEmpty()) {
+                        builder.append(token, List.of());
+                    }
+                } else {
+                    builder.append(token, frame.input.recoveredFor(token));
+                    frame.token++;
+                }
+            }
+            return builder.build();
+        }
+    }
+
+    private static final class StreamFrame {
+        private final Frame frame;
+        private final CppSyntaxInput input;
+        private int token;
+        private int child;
+
+        StreamFrame(final Frame frame) {
+            this.frame = frame;
+            final var result = frame.result();
+            this.input = CppSyntaxInput.fromLexer(result.lexRemaining(frame.source), result.recoveredArguments());
+        }
     }
 
     private static MacroDefinition parseDefinition(final String name, final Fragment range, final Fragment nameRange,

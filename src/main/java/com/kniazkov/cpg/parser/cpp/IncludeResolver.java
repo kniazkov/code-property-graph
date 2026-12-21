@@ -35,14 +35,14 @@ final class IncludeResolver {
                 if (directory != null) {
                     final var local = read(provider, directory.resolve(name));
                     if (local.isPresent()) {
-                        return new Lookup(local.orElseThrow().name(), null);
+                        return new Lookup(local.orElseThrow(), null);
                     }
                 }
             }
             for (final Path directory : options.includeDirectories()) {
                 final var resolved = read(provider, options.workingDirectory().resolve(directory).resolve(name));
                 if (resolved.isPresent()) {
-                    return new Lookup(resolved.orElseThrow().name(), null);
+                    return new Lookup(resolved.orElseThrow(), null);
                 }
             }
             return new Lookup(null, "preprocessing.includeNotFound");
@@ -67,6 +67,9 @@ final class IncludeResolver {
         return provider.read(candidate.toString());
     }
 
-    record Lookup(String resolvedName, String issue) {
+    record Lookup(StringSource source, String issue) {
+        String resolvedName() {
+            return source == null ? null : source.name();
+        }
     }
 }

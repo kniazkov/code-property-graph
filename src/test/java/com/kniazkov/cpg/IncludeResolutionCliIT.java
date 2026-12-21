@@ -23,7 +23,7 @@ class IncludeResolutionCliIT extends CliTestSupport {
     void cliFallsBackOnMissingLocalCandidateAndKeepsDirectiveDiagnostics() throws Exception {
         Files.createDirectory(temp.resolve("src"));
         Files.createDirectory(temp.resolve("sdk"));
-        Files.writeString(temp.resolve("sdk/tile.h"), "");
+        Files.writeString(temp.resolve("sdk/tile.h"), "int fromHeader();");
         Files.writeString(temp.resolve("src/good.cpp"), "#include \"tile.h\"\nint tail();");
         assertEquals(0, run("--language", "cpp03", "-Isdk", "src/good.cpp", "--json", "good.json").status());
         Files.writeString(temp.resolve("src/mixed.cpp"), "#include <tile.h>\n#include <missing.h>\nint tail();");
@@ -38,6 +38,9 @@ class IncludeResolutionCliIT extends CliTestSupport {
         assertEquals(List.of(DirectiveOccurrence.Outcome.INCLUDE_RESOLVED, DirectiveOccurrence.Outcome.INCLUDE_FAILED),
             directives.stream().map(DirectiveOccurrence::outcome).toList());
         assertEquals("sdk/tile.h", directives.getFirst().resolvedIncludeName());
-        assertEquals("tail", ((TranslationUnit) graph.root()).functions().getFirst().name());
+        assertEquals(List.of("fromHeader", "tail"), ((TranslationUnit) graph.root()).functions().stream()
+            .map(function -> function.name()).toList());
+        assertEquals("sdk/tile.h", ((TranslationUnit) graph.root()).functions().getFirst()
+            .fragment().orElseThrow().source().name());
     }
 }
