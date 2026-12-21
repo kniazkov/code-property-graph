@@ -69,6 +69,10 @@ public final class MacroProvenance {
             allExpansions.add(expansion);
             conditionOwners.put(expansion, condition.directive());
         }));
+        input.computedIncludes().forEach(include -> include.expansions().forEach(expansion -> {
+            allExpansions.add(expansion);
+            conditionOwners.put(expansion, include.directive());
+        }));
         allExpansions.forEach(expansion -> expansion.traces().forEach(trace -> {
             if (trace.call() != null && recorded.add(trace.call())) {
                 collected.add(trace.call());
