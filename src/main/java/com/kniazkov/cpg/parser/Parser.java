@@ -16,9 +16,12 @@ import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Project;
 import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.tree.TranslationUnit;
+import com.kniazkov.cpg.tree.Source;
+import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
@@ -207,7 +210,31 @@ public final class Parser implements AutoCloseable {
             preprocessing.reports().forEach(item ->
                 builder.addEdge(item.occurrence(), item.diagnostic(), Relation.HAS_DIAGNOSTIC));
         }
-        return builder.create();
+        final var preprocessingGraph = builder.create();
+        final var entries = new IdentityHashMap<Source, DirectiveOccurrence>();
+        final var origins = preprocessingGraph.edit();
+        for (final var unit : units) {
+            for (final var entry : unit.preprocessing().includes()) {
+                entries.put(entry.source(), entry.directive());
+                origins.addProperty(entry.directive(), DirectiveOccurrence.INCLUDE_ORDINAL, entry.ordinal());
+            }
+        }
+        if (entries.isEmpty()) {
+            return preprocessingGraph;
+        }
+        // Physical source objects are per occurrence; an equal path or offset is not an identity.
+        for (final var node : preprocessingGraph.nodes()) {
+            node.fragment().ifPresent(range -> {
+                final var owner = entries.get(range.source());
+                if (owner != null) {
+                    origins.addEdge(node, owner, Relation.FROM_INCLUDE);
+                    if (node instanceof DirectiveOccurrence directive && directive.name().equals("include")) {
+                        origins.addEdge(owner, directive, Relation.HAS_NESTED_INCLUDE);
+                    }
+                }
+            });
+        }
+        return origins.create();
     }
 
     private Graph analyze(final ParseContext context, final Node root) {

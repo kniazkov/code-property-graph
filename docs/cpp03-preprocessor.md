@@ -138,3 +138,5 @@ Syntax consumes tokens in stream order, not in physical-offset order. The syntax
 ### Nested and repeated headers
 
 Occurrences in one translation unit share its macro table: definitions and removals made in a header are visible after returning. Each occurrence has its own cursor, coordinates and conditional stack, so header condition mistakes do not close a parent group. Up to 256 nested entries are allowed, with the primary file at depth zero. A declined entry reports a diagnostic without calling the provider; parsing resumes in the including file. Only the primary EOF is emitted.
+
+The CPG links syntax and preprocessing nodes in an included file to the directive that introduced that occurrence (`FROM_INCLUDE`). A parent include links to nested directives via `HAS_NESTED_INCLUDE`. The entered includes carry a one-based `includeOrdinal` in depth-first entry order, including empty and repeated headers.

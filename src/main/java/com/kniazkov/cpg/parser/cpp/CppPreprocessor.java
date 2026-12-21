@@ -152,6 +152,7 @@ public final class CppPreprocessor {
             } else {
                 final var child = new Frame(snapshots.apply(request.source()), true);
                 frame.children.add(new Insertion(request.offset(), child));
+                child.entry = new IncludeEntry(request.directive(), child.source, frames.size());
                 stack.push(child);
                 frames.add(child);
             }
@@ -397,7 +398,7 @@ public final class CppPreprocessor {
                 frame.index = index + 1;
                 frame.gap = gap;
                 frame.directiveLine = directiveLine;
-                return new Request(range.begin().offset(), openedHeader);
+                return new Request(range.begin().offset(), openedHeader, occurrence);
             }
         }
         for (final var opener : groups.finish()) {
@@ -407,7 +408,7 @@ public final class CppPreprocessor {
         return null;
     }
 
-    private record Request(int offset, StringSource source) {
+    private record Request(int offset, StringSource source, DirectiveOccurrence directive) {
     }
 
     private record Insertion(int offset, Frame frame) {
@@ -424,6 +425,7 @@ public final class CppPreprocessor {
         private final List<MacroArguments.Call> calls = new ArrayList<>();
         private final List<ConditionData> conditions = new ArrayList<>();
         private final List<Insertion> children = new ArrayList<>();
+        private IncludeEntry entry;
         private int index;
         private int gap;
         private int directiveLine = -1;
@@ -463,7 +465,8 @@ public final class CppPreprocessor {
                 frames.stream().flatMap(frame -> frame.expansions.stream()).toList(),
                 frames.stream().flatMap(frame -> frame.definitions.stream()).toList(),
                 frames.stream().flatMap(frame -> frame.calls.stream()).toList(),
-                frames.stream().flatMap(frame -> frame.conditions.stream()).toList());
+                frames.stream().flatMap(frame -> frame.conditions.stream()).toList(),
+                frames.stream().skip(1).map(frame -> frame.entry).toList());
         }
 
         CppSyntaxInput syntaxInput() {
@@ -795,9 +798,21 @@ public final class CppPreprocessor {
         }
     }
 
+    /** An entered include, identified by its directive and distinct physical source occurrence. */
+    public record IncludeEntry(DirectiveOccurrence directive, StringSource source, int ordinal) {
+    }
+
     public record Result(List<DirectiveOccurrence> occurrences, List<Report> reports, List<InactiveCode> inactive,
                          Map<String, MacroDefinition> macros, List<Expansion> expansions,
-                         List<MacroDefinition> definitions, List<MacroArguments.Call> calls, List<ConditionData> conditions) {
+                         List<MacroDefinition> definitions, List<MacroArguments.Call> calls, List<ConditionData> conditions,
+                         List<IncludeEntry> includes) {
+        public Result(final List<DirectiveOccurrence> occurrences, final List<Report> reports,
+                      final List<InactiveCode> inactive, final Map<String, MacroDefinition> macros,
+                      final List<Expansion> expansions, final List<MacroDefinition> definitions,
+                      final List<MacroArguments.Call> calls, final List<ConditionData> conditions) {
+            this(occurrences, reports, inactive, macros, expansions, definitions, calls, conditions, List.of());
+        }
+
         public Result {
             occurrences = List.copyOf(occurrences);
             reports = List.copyOf(reports);
@@ -807,6 +822,7 @@ public final class CppPreprocessor {
             definitions = List.copyOf(definitions);
             calls = List.copyOf(calls);
             conditions = List.copyOf(conditions);
+            includes = List.copyOf(includes);
         }
 
         public boolean hasInvocations() {
