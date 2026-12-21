@@ -28,7 +28,7 @@ import java.util.Set;
 record CommandLine(Language language, Path input, Path json, Path svg, ViewOptions view,
                    TranslationUnitOptions translationUnit) {
     private static final Set<String> OPTIONS = Set.of("--language", "--json", "--svg", "--svg-relations",
-        "--working-directory", "--svg-template", "--svg-root-type", "--svg-root-property", "--svg-max-depth");
+        "--working-directory", "--max-include-depth", "--svg-template", "--svg-root-type", "--svg-root-property", "--svg-max-depth");
 
     static CommandLine parse(final String[] args) throws IOException {
         final Map<String, String> values = new LinkedHashMap<>();
@@ -96,12 +96,27 @@ record CommandLine(Language language, Path input, Path json, Path svg, ViewOptio
             throw new IllegalArgumentException("SVG options require --svg");
         }
         final var options = new TranslationUnitOptions(Path.of(values.getOrDefault("--working-directory", "")),
-            includeDirectories, macros);
+            includeDirectories, macros, Map.of(), positiveIncludeDepth(values.get("--max-include-depth")));
         final Path resolvedInput = Path.of(options.resolve(input.toString()));
         distinct(resolvedInput, json);
         distinct(resolvedInput, svg);
         distinct(json, svg);
         return new CommandLine(Language.CPP03, input, json, svg, view(values, filters), options);
+    }
+
+    private static int positiveIncludeDepth(final String value) {
+        if (value == null) {
+            return TranslationUnitOptions.DEFAULT_MAX_INCLUDE_DEPTH;
+        }
+        try {
+            final int depth = Integer.parseInt(value);
+            if (depth > 0) {
+                return depth;
+            }
+        } catch (final NumberFormatException invalid) {
+            // Use one CLI error for malformed and out-of-range values.
+        }
+        throw new IllegalArgumentException("--max-include-depth requires a positive integer");
     }
 
     private static ViewOptions view(Map<String, String> values, List<ViewOptions.Filter> filters) {

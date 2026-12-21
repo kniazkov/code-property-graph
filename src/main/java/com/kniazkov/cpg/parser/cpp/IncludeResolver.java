@@ -61,6 +61,20 @@ final class IncludeResolver {
         }
     }
 
+    static boolean isQuotedSelfCandidate(final String entryPath, final TranslationUnitOptions options,
+                                         final String header) {
+        try {
+            final Path name = Path.of(header);
+            final Path relative = name.normalize();
+            final Path directory = localDirectory(entryPath, options);
+            // Prove self only for the first quoted candidate, without looking past an unknown resource.
+            return directory != null && name.getRoot() == null && !relative.toString().isEmpty()
+                && !relative.startsWith("..") && directory.resolve(relative).toString().equals(entryPath);
+        } catch (final InvalidPathException invalid) {
+            return false;
+        }
+    }
+
     private static Path localDirectory(final String entryPath, final TranslationUnitOptions options) {
         if (entryPath.isEmpty()) {
             // Anonymous text has no implicit current directory: only an explicit working base counts.
