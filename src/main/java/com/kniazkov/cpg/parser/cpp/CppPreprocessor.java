@@ -147,6 +147,7 @@ public final class CppPreprocessor {
                                    final SourceProvider provider, final ConditionEvaluator evaluator,
                                    final Function<StringSource, Snapshot> snapshots, final String entryPath) {
         final Map<String, MacroDefinition> macros = new LinkedHashMap<>();
+        final var once = new OnceState();
         final var root = new Frame(snapshot, false, entryPath);
         final var frames = new ArrayList<Frame>();
         final var stack = new ArrayDeque<Frame>();
@@ -155,7 +156,7 @@ public final class CppPreprocessor {
         frames.add(root);
         while (!stack.isEmpty()) {
             final var frame = stack.peek();
-            final var request = scanFrame(frame, options, provider, evaluator, macros, snapshots != null, stack.size() - 1);
+            final var request = scanFrame(frame, options, provider, evaluator, macros, snapshots != null, stack.size() - 1, once);
             if (request == null) {
                 stack.pop();
             } else {
@@ -171,7 +172,7 @@ public final class CppPreprocessor {
 
     private static Request scanFrame(final Frame frame, final TranslationUnitOptions options, final SourceProvider provider,
                                      final ConditionEvaluator evaluator, final Map<String, MacroDefinition> macros,
-                                     final boolean enterHeaders, final int depth) {
+                                     final boolean enterHeaders, final int depth, final OnceState once) {
         final var source = frame.source;
         final var groups = frame.groups;
         final var input = frame.input;
@@ -360,10 +361,18 @@ public final class CppPreprocessor {
                 diagnostic = report(range, error ? Diagnostic.Severity.ERROR : Diagnostic.Severity.WARNING,
                     error ? "preprocessing.errorDirective" : "preprocessing.warningDirective", List.of(message));
             } else if (name.equals("pragma")) {
-                outcome = Outcome.IGNORED_PRAGMA;
-                final var operand = tokens.get(index + 2);
-                pragmaName = operand.kind() != PreprocessingLexer.Kind.EOF && operand.logicalLine() == hash.logicalLine()
-                    ? operand.spelling() : "";
+                final var operands = operandTokens(tokens, index + 2, hash.logicalLine());
+                pragmaName = operands.isEmpty() ? "" : operands.getFirst();
+                if (pragmaName.equals("once") && operands.size() == 1) {
+                    // Record at execution, so self-includes after this line are already protected.
+                    once.identities.add(source.identity());
+                    outcome = Outcome.APPLIED_PRAGMA_ONCE;
+                } else {
+                    outcome = Outcome.IGNORED_PRAGMA;
+                    if (pragmaName.equals("once")) {
+                        diagnostic = report(range, Diagnostic.Severity.WARNING, "preprocessing.invalidPragmaOnce", List.of());
+                    }
+                }
             } else if (name.equals("include")) {
                 final var operand = tokens.get(index + 2);
                 final var operands = operandTokens(tokens, index + 2, hash.logicalLine());
@@ -384,12 +393,20 @@ public final class CppPreprocessor {
                     diagnostic = report(range, Diagnostic.Severity.ERROR, "preprocessing.invalidInclude", List.of());
                 } else {
                     final String header = spelling.substring(1, spelling.length() - 1);
-                    if (enterHeaders && depth == MAX_INCLUDE_DEPTH) {
+                    final boolean quoted = spelling.charAt(0) == '"';
+                    final var query = new IncludeQuery(quoted ? frame.entryPath : "", header, quoted, computed == null);
+                    final boolean atLimit = enterHeaders && depth == MAX_INCLUDE_DEPTH;
+                    // At the entry limit, reuse only a known identity; never make a new provider read there.
+                    final var lookup = atLimit ? once.resolved.get(query)
+                        : IncludeResolver.resolve(provider, frame.entryPath, options, header, query.quoted(), query.written());
+                    if (lookup != null && lookup.source() != null && once.identities.contains(lookup.source().identity())) {
+                        outcome = Outcome.INCLUDE_SKIPPED_PRAGMA_ONCE;
+                        resolvedIncludeName = lookup.resolvedName();
+                    } else if (atLimit) {
                         outcome = Outcome.INCLUDE_FAILED;
                         diagnostic = report(range, Diagnostic.Severity.ERROR, "preprocessing.includeDepthExceeded",
                             List.of(header, Integer.toString(MAX_INCLUDE_DEPTH)));
                     } else {
-                        final var lookup = IncludeResolver.resolve(provider, frame.entryPath, options, header, spelling.charAt(0) == '"', computed == null);
                         resolvedIncludeName = lookup.resolvedName();
                         outcome = lookup.issue() == null ? Outcome.INCLUDE_RESOLVED : Outcome.INCLUDE_FAILED;
                         if (lookup.issue() != null) {
@@ -398,6 +415,7 @@ public final class CppPreprocessor {
                             diagnostic = report(range, Diagnostic.Severity.ERROR, lookup.issue(),
                                 failedCandidate == null ? List.of(header) : List.of(header, failedCandidate));
                         } else if (enterHeaders) {
+                            once.resolved.put(query, lookup);
                             openedHeader = lookup.source();
                             openedPath = lookup.candidate();
                             openedSpelling = computed == null ? spelling : source.text(CppParser.span(
@@ -434,6 +452,14 @@ public final class CppPreprocessor {
                 "preprocessing.unclosedConditional", List.of(opener.name()))));
         }
         return null;
+    }
+
+    private record IncludeQuery(String entryPath, String header, boolean quoted, boolean written) {
+    }
+
+    private static final class OnceState {
+        private final Set<String> identities = new HashSet<>();
+        private final Map<IncludeQuery, IncludeResolver.Lookup> resolved = new LinkedHashMap<>();
     }
 
     private record Request(int offset, StringSource source, DirectiveOccurrence directive, String entryPath, String spelling) {

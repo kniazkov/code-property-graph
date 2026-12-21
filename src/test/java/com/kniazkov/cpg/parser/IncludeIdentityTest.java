@@ -11,9 +11,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.kniazkov.cpg.algorithms.GraphDeserializer;
 import com.kniazkov.cpg.algorithms.GraphSerializer;
+import com.kniazkov.cpg.analysis.DiagnosticCollector;
 import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.coverage.Statement;
 import com.kniazkov.cpg.tree.StringSource;
+import com.kniazkov.cpg.tree.Project;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence;
 import java.util.ArrayList;
@@ -86,6 +89,32 @@ class IncludeIdentityTest {
         missing = "Tests use the controlled provider mapping; the general guarantee on other provider and filesystem profiles is not verified.")
     class HeaderMapping {
         @Test
+        void onceSkipsAliasesButNotEqualDifferentResources() throws Exception {
+            final String content = "#pragma once\nint tile_size();";
+            final var provider = (SourceProvider) path -> switch (path) {
+                case "common.h", "alias.h" -> Optional.of(new StringSource("common.h", content, "same"));
+                case "other.h" -> Optional.of(new StringSource(path, content, "other"));
+                default -> Optional.empty();
+            };
+            try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03).sourceProvider(provider).build())) {
+                final var graph = parser.parse(new StringSource("main.cpp", """
+                    #include "common.h"
+                    #include "alias.h"
+                    #include "other.h"
+                    #include "missing.h"
+                    """));
+                final var copy = GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(graph));
+                assertEquals(2, ((TranslationUnit) copy.root()).functions().size());
+                final var directives = copy.nodes().stream().filter(DirectiveOccurrence.class::isInstance)
+                    .map(DirectiveOccurrence.class::cast).toList();
+                assertEquals(1, directives.stream().filter(d ->
+                    d.outcome() == DirectiveOccurrence.Outcome.INCLUDE_SKIPPED_PRAGMA_ONCE).count());
+                assertEquals(1, directives.stream().filter(d ->
+                    d.outcome() == DirectiveOccurrence.Outcome.INCLUDE_FAILED).count());
+            }
+        }
+
+        @Test
         void supportedSingleLetterExtensionsMapDistinctHeaderNames() {
             final var provider = SourceProvider.inMemory(Map.of(
                 "src/alpha.h", "int alpha();", "src/beta.h", "int beta();", "src/Alpha.h", "int upper();"));
@@ -97,6 +126,69 @@ class IncludeIdentityTest {
                     """));
                 assertEquals(List.of("alpha", "beta", "upper"), ((TranslationUnit) graph.root()).functions().stream()
                     .map(function -> function.name()).toList());
+            }
+        }
+    }
+
+    @Test
+    void onceIsPerUnitAndInactivePragmasDoNotChangeExpansion() throws Exception {
+        final var backing = SourceProvider.inMemory(Map.of(
+            "active.h", "#pragma once\nint active();",
+            "inactive.h", "#if 0\n#pragma once\n#pragma once extra\n#endif\nint ITEM();",
+            "plain.h", "int ITEM();"));
+        try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03).sourceProvider(backing).build())) {
+            final String input = """
+                #include "active.h"
+                #include "active.h"
+                #define ITEM inactiveFirst
+                #include "inactive.h"
+                #undef ITEM
+                #define ITEM inactiveSecond
+                #include "inactive.h"
+                #undef ITEM
+                #define ITEM plainFirst
+                #include "plain.h"
+                #undef ITEM
+                #define ITEM plainSecond
+                #include "plain.h"
+                """;
+            final var graph = parser.parseProjectUnits(List.of(
+                new Parser.ProjectInput(new StringSource("one.cpp", input), TranslationUnitOptions.DEFAULT),
+                new Parser.ProjectInput(new StringSource("two.cpp", input), TranslationUnitOptions.DEFAULT)));
+            for (final var unit : ((Project) graph.root()).translationUnits()) {
+                assertEquals(List.of("active", "inactiveFirst", "inactiveSecond", "plainFirst", "plainSecond"),
+                    unit.functions().stream().map(function -> function.name()).toList());
+            }
+            assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+        }
+    }
+
+    @org.junit.jupiter.api.Nested
+    @Statement(corpus = "cpp/03", id = "16.6/1", title = "The #pragma Directive")
+    class PragmaDirective {
+        @Test
+        void unknownPragmaIsIgnoredAndMalformedOnceDoesNotSuppress() throws Exception {
+            final var backing = SourceProvider.inMemory(Map.of(
+                "test.h", "#pragma once extra\n#pragma vendor_hint\nint ITEM();"));
+            try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03).sourceProvider(backing).build())) {
+                final var graph = parser.parse(new StringSource("main.cpp", """
+                    #define ITEM first
+                    #include "test.h"
+                    #undef ITEM
+                    #define ITEM second
+                    #include "test.h"
+                    """));
+                assertEquals(List.of("first", "second"), ((TranslationUnit) graph.root()).functions().stream()
+                    .map(function -> function.name()).toList());
+                // Presentation deduplicates the physical warning; both occurrences retain their links.
+                assertEquals(List.of("preprocessing.invalidPragmaOnce"),
+                    DiagnosticCollector.collect(graph).stream().map(d -> d.code()).toList());
+                assertEquals(2, graph.nodes().stream().filter(DirectiveOccurrence.class::isInstance)
+                    .map(DirectiveOccurrence.class::cast).filter(d -> "once".equals(d.pragmaName())
+                        && graph.edges(d).stream().anyMatch(edge -> edge.relation() == Relation.HAS_DIAGNOSTIC)).count());
+                assertEquals(2, graph.nodes().stream().filter(DirectiveOccurrence.class::isInstance)
+                    .map(DirectiveOccurrence.class::cast).filter(d -> d.outcome() == DirectiveOccurrence.Outcome.IGNORED_PRAGMA
+                        && "vendor_hint".equals(d.pragmaName()) && d.range().begin().line() == 2).count());
             }
         }
     }
