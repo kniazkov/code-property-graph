@@ -7,6 +7,7 @@
 package com.kniazkov.cpg.parser;
 
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Map;
@@ -15,7 +16,7 @@ import java.util.Set;
 /** Immutable preprocessing inputs for one translation unit. */
 public record TranslationUnitOptions(Path workingDirectory, List<Path> includeDirectories,
                                      List<MacroOperation> macroOperations, Map<String, String> absoluteIncludes, int maxIncludeDepth,
-                                     Set<String> allowedMissingHeaders) {
+                                     Set<String> allowedMissingHeaders, Instant translationInstant) {
     public static final int DEFAULT_MAX_INCLUDE_DEPTH = 256;
     public static final TranslationUnitOptions DEFAULT = new TranslationUnitOptions(Path.of(""), List.of(), List.of());
 
@@ -35,7 +36,24 @@ public record TranslationUnitOptions(Path workingDirectory, List<Path> includeDi
         this(workingDirectory, includeDirectories, macroOperations, absoluteIncludes, maxIncludeDepth, Set.of());
     }
 
+    public TranslationUnitOptions(final Path workingDirectory, final List<Path> includeDirectories,
+                                  final List<MacroOperation> macroOperations, final Map<String, String> absoluteIncludes,
+                                  final int maxIncludeDepth, final Set<String> allowedMissingHeaders) {
+        this(workingDirectory, includeDirectories, macroOperations, absoluteIncludes, maxIncludeDepth,
+            allowedMissingHeaders, null);
+    }
+
+    /** Copies these options with a fixed UTC instant instead of sampling the parser's clock. */
+    public TranslationUnitOptions withTranslationInstant(final Instant instant) {
+        return new TranslationUnitOptions(workingDirectory, includeDirectories, macroOperations, absoluteIncludes,
+            maxIncludeDepth, allowedMissingHeaders, Objects.requireNonNull(instant, "instant"));
+    }
+
     public TranslationUnitOptions {
+        if (translationInstant != null && (translationInstant.isBefore(Instant.parse("0001-01-01T00:00:00Z"))
+            || !translationInstant.isBefore(Instant.parse("+10000-01-01T00:00:00Z")))) {
+            throw new IllegalArgumentException("Translation instant requires a four-digit UTC year from 0001 to 9999");
+        }
         if (maxIncludeDepth < 0) {
             throw new IllegalArgumentException("Include depth must be a non-negative integer");
         }

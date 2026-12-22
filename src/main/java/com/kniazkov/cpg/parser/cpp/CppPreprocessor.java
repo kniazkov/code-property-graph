@@ -17,6 +17,11 @@ import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence;
 import com.kniazkov.cpg.tree.cpp.ConditionOperand;
 import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.Outcome;
 import com.kniazkov.cpg.tree.cpp.InactiveCode;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.TextStyle;
+import java.util.Locale;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -72,7 +77,7 @@ public final class CppPreprocessor {
     /** Processes input and resolves direct includes through the supplied source provider. */
     public static Result process(final Snapshot snapshot, final TranslationUnitOptions options,
                                  final SourceProvider provider) {
-        return run(snapshot, options, provider, defaultEvaluator(), null, snapshot.source().name()).aggregate();
+        return run(snapshot, options, provider, defaultEvaluator(), null, snapshot.source().name(), Clock.systemUTC()).aggregate();
     }
 
     private static ConditionEvaluator defaultEvaluator() {
@@ -109,7 +114,7 @@ public final class CppPreprocessor {
     /** Processes one source with a caller-supplied condition evaluator. */
     public static Result scan(final StringSource source, final ConditionEvaluator evaluator) {
         return run(snapshot(source), TranslationUnitOptions.DEFAULT, path -> Optional.empty(), evaluator, null,
-            source.name()).aggregate();
+            source.name(), Clock.systemUTC()).aggregate();
     }
 
     /** Complete syntax and preprocessing products for an ordered translation-unit scan. */
@@ -128,7 +133,15 @@ public final class CppPreprocessor {
                                                final SourceProvider provider, final Function<StringSource, Snapshot> snapshots,
                                                final Function<StringSource, CppLexer.Result> ordinaryTokens,
                                                final String entryPath) {
-        final var unit = run(snapshot, options, provider, defaultEvaluator(), snapshots, entryPath);
+        return parseTranslation(snapshot, options, provider, snapshots, ordinaryTokens, entryPath, Clock.systemUTC());
+    }
+
+    /** Parses an independent translation unit with the configured clock as its default time source. */
+    public static Translation parseTranslation(final Snapshot snapshot, final TranslationUnitOptions options,
+                                               final SourceProvider provider, final Function<StringSource, Snapshot> snapshots,
+                                               final Function<StringSource, CppLexer.Result> ordinaryTokens,
+                                               final String entryPath, final Clock clock) {
+        final var unit = run(snapshot, options, provider, defaultEvaluator(), snapshots, entryPath, clock);
         final var result = unit.aggregate();
         final TranslationUnit tree;
         if (unit.frames().size() == 1) {
@@ -143,8 +156,10 @@ public final class CppPreprocessor {
 
     private static ScannedUnit run(final Snapshot snapshot, final TranslationUnitOptions options,
                                    final SourceProvider provider, final ConditionEvaluator evaluator,
-                                   final Function<StringSource, Snapshot> snapshots, final String entryPath) {
-        final var macros = new MacroTable();
+                                   final Function<StringSource, Snapshot> snapshots, final String entryPath, final Clock clock) {
+        // Never sample on macro expansion or header entry: all frames share this translation instance.
+        final Instant instant = options.translationInstant() == null ? clock.instant() : options.translationInstant();
+        final var macros = new MacroTable(instant);
         final var once = new OnceState();
         final var headerEffects = new HeaderEffects();
         final var root = new Frame(snapshot, false, entryPath);
@@ -894,8 +909,15 @@ public final class CppPreprocessor {
     private static final class MacroTable extends LinkedHashMap<String, MacroDefinition> {
         private Frame frame;
 
-        MacroTable() {
-            for (final var name : List.of("__LINE__", "__FILE__", "__cplusplus", "__STDC__")) {
+        private final String date;
+        private final String time;
+
+        MacroTable(final Instant instant) {
+            final var utc = instant.atOffset(ZoneOffset.UTC);
+            date = String.format(Locale.ROOT, "\"%s %2d %04d\"", utc.getMonth().getDisplayName(TextStyle.SHORT,
+                Locale.ENGLISH), utc.getDayOfMonth(), utc.getYear());
+            time = String.format(Locale.ROOT, "\"%02d:%02d:%02d\"", utc.getHour(), utc.getMinute(), utc.getSecond());
+            for (final var name : List.of("__LINE__", "__FILE__", "__cplusplus", "__STDC__", "__DATE__", "__TIME__")) {
                 put(name, new MacroDefinition(name, null, null, false, List.of(), List.of()));
             }
         }
@@ -907,6 +929,12 @@ public final class CppPreprocessor {
             }
             if (name.equals("__STDC__")) {
                 return "1";
+            }
+            if (name.equals("__DATE__")) {
+                return date;
+            }
+            if (name.equals("__TIME__")) {
+                return time;
             }
             final int physical = use.begin().line();
             int line = physical;

@@ -192,7 +192,8 @@ public final class Parser implements AutoCloseable {
             case CPP03 -> {
                 final var snapshot = context.preprocessingTokens(input.source());
                 final var translation = CppPreprocessor.parseTranslation(snapshot, input.options(),
-                    context.configuration().sourceProvider(), context::preprocessingTokens, context::tokens, input.entryPath());
+                    context.configuration().sourceProvider(), context::preprocessingTokens, context::tokens,
+                    input.entryPath(), context.configuration().translationClock());
                 yield new SyntaxUnit(translation.tree(), translation.preprocessing());
             }
         };

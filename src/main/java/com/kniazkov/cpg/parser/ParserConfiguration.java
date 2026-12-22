@@ -7,6 +7,7 @@
 package com.kniazkov.cpg.parser;
 
 import com.kniazkov.cpg.analysis.AnalysisResult;
+import java.time.Clock;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -25,6 +26,7 @@ public final class ParserConfiguration {
     private final Language language;
     private final TranslationUnitOptions translationUnit;
     private final SourceProvider sourceProvider;
+    private final Clock translationClock;
     private final int maxWorkers;
     private final DiagnosticLevel diagnosticLevel;
     private final AnalysisMode analysisMode;
@@ -34,6 +36,7 @@ public final class ParserConfiguration {
         this.language = builder.language;
         this.translationUnit = builder.translationUnit;
         this.sourceProvider = builder.sourceProvider;
+        this.translationClock = builder.translationClock;
         this.maxWorkers = builder.maxWorkers;
         this.diagnosticLevel = builder.diagnosticLevel;
         this.analysisMode = builder.analysisMode;
@@ -58,6 +61,11 @@ public final class ParserConfiguration {
     /** Returns the provider for resolving source paths. */
     public SourceProvider sourceProvider() {
         return sourceProvider;
+    }
+
+    /** Returns the clock used once per unit when no fixed translation instant is supplied. */
+    public Clock translationClock() {
+        return translationClock;
     }
 
     /** Returns the worker limit shared by calls on the same parser instance. */
@@ -121,6 +129,7 @@ public final class ParserConfiguration {
         private final Language language;
         private TranslationUnitOptions translationUnit = TranslationUnitOptions.DEFAULT;
         private SourceProvider sourceProvider = NO_EXTERNAL_SOURCES;
+        private Clock translationClock = Clock.systemUTC();
         private int maxWorkers = Runtime.getRuntime().availableProcessors();
         private DiagnosticLevel diagnosticLevel = DiagnosticLevel.INFO;
         private AnalysisMode analysisMode = AnalysisMode.FULL;
@@ -139,6 +148,12 @@ public final class ParserConfiguration {
         /** Sets the shared provider. By default no external source paths are available. */
         public Builder sourceProvider(final SourceProvider provider) {
             this.sourceProvider = Objects.requireNonNull(provider, "sourceProvider");
+            return this;
+        }
+
+        /** Overrides the default UTC clock; a clock shared across calls must be thread-safe. */
+        public Builder translationClock(final Clock clock) {
+            this.translationClock = Objects.requireNonNull(clock, "clock");
             return this;
         }
 

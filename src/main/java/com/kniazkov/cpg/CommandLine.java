@@ -17,6 +17,8 @@ import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -29,7 +31,7 @@ import java.util.Set;
 record CommandLine(Language language, Path input, Path json, Path svg, ViewOptions view,
                    TranslationUnitOptions translationUnit) {
     private static final Set<String> OPTIONS = Set.of("--language", "--json", "--svg", "--svg-relations",
-        "--working-directory", "--max-include-depth", "--allow-missing-header", "--svg-template", "--svg-root-type", "--svg-root-property", "--svg-max-depth");
+        "--working-directory", "--translation-instant", "--max-include-depth", "--allow-missing-header", "--svg-template", "--svg-root-type", "--svg-root-property", "--svg-max-depth");
 
     static CommandLine parse(final String[] args) throws IOException {
         final Map<String, String> values = new LinkedHashMap<>();
@@ -101,8 +103,16 @@ record CommandLine(Language language, Path input, Path json, Path svg, ViewOptio
         if (svg == null && (!filters.isEmpty() || values.keySet().stream().anyMatch(k -> k.startsWith("--svg-")))) {
             throw new IllegalArgumentException("SVG options require --svg");
         }
-        final var options = new TranslationUnitOptions(Path.of(values.getOrDefault("--working-directory", "")),
+        var options = new TranslationUnitOptions(Path.of(values.getOrDefault("--working-directory", "")),
             includeDirectories, macros, Map.of(), includeDepth(values.get("--max-include-depth")), allowedMissingHeaders);
+        final String instant = values.get("--translation-instant");
+        if (instant != null) {
+            try {
+                options = options.withTranslationInstant(Instant.parse(instant));
+            } catch (final DateTimeParseException | IllegalArgumentException invalid) {
+                throw new IllegalArgumentException("--translation-instant requires an ISO-8601 instant with a four-digit UTC year", invalid);
+            }
+        }
         final Path resolvedInput = Path.of(options.resolve(input.toString()));
         distinct(resolvedInput, json);
         distinct(resolvedInput, svg);
