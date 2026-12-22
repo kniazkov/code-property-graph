@@ -90,7 +90,8 @@ class PreprocessingLexerTest {
             assertEquals("f", root.functions().getFirst().name());
             assertEquals(source.fragment(0, source.text().length()), root.fragment().orElseThrow());
         }
-        assertEquals(List.of("16", "UL", "%", ":", "%", ":", ""),
+        // A suffix now stays on its candidate through parser validation; digraph framing remains unchanged.
+        assertEquals(List.of("16UL", "%", ":", "%", ":", ""),
             CppLexer.lex(new StringSource("16UL %:%:")).tokens().stream().map(CppToken::spelling).toList());
     }
 }

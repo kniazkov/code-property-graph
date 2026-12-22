@@ -190,3 +190,15 @@ from it restores the including file's mapping. Both values respect `#line`, and
 quotes and backslashes in the resulting filename are escaped in the token
 spelling. The graph retains physical use positions, nested expansion edges,
 and definitions marked `builtIn` with no source range.
+
+### Numeric macros in the cpp03 profile
+
+`__cplusplus` expands to `199711L`. The C++03 standard leaves the presence and
+value of `__STDC__` implementation-defined; this profile defines it as `1`.
+Both are available in conditional directives and ordinary code and do not
+change with a header or a presumed source location. The parser keeps the exact
+spelling of decimal literals with one `L` or `l` suffix alongside their integer
+value, whether written or expanded. This does not extend the tree's numeric
+range or implement additional literal bases. Valid C++03 suffixes such as
+`U` and `UL` remain unsupported in ordinary AST expressions; the separate
+`#if`/`#elif` integer decoder is unchanged.

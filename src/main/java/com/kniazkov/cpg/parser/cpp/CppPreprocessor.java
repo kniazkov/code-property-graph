@@ -895,12 +895,19 @@ public final class CppPreprocessor {
         private Frame frame;
 
         MacroTable() {
-            for (final var name : List.of("__LINE__", "__FILE__")) {
+            for (final var name : List.of("__LINE__", "__FILE__", "__cplusplus", "__STDC__")) {
                 put(name, new MacroDefinition(name, null, null, false, List.of(), List.of()));
             }
         }
 
         String predefined(final String name, final Fragment use) {
+            // Unlike the location macros, the cpp03 profile values do not depend on a source occurrence.
+            if (name.equals("__cplusplus")) {
+                return "199711L";
+            }
+            if (name.equals("__STDC__")) {
+                return "1";
+            }
             final int physical = use.begin().line();
             int line = physical;
             String sourceName = frame.source.name();

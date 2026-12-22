@@ -50,7 +50,8 @@ class TypedPropertyTest {
     void zeroAndEmptyStringArePresentWhileAnIncompatibleKeyIsAbsent() {
         final var literal = new IntegerLiteral(null, 0);
         final var wrongType = new Property<>("value", String.class);
-        assertEquals(Set.of(Properties.VALUE), literal.type().properties());
+        assertEquals(Set.of(Properties.VALUE, IntegerLiteral.SPELLING), literal.type().properties());
+        assertTrue(literal.property(IntegerLiteral.SPELLING).isEmpty());
         assertEquals(Optional.of(literal.value()), literal.property(Properties.VALUE));
         assertEquals(Optional.of(0), literal.property(new Property<>("value", Integer.class)));
         assertEquals(Map.of(Properties.VALUE, 0), literal.properties());
