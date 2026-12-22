@@ -14,10 +14,37 @@ import com.kniazkov.cpg.tree.StringSource;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "16.3/1", title = "Identical Replacement Lists", missing = {
-    "Check token separation across a function-like invocation and its expanded replacement."
-})
+@Statement(corpus = "cpp/03", id = "16.3/1", title = "Identical Replacement Lists")
 class CppMacroReplacementIdentityStatementTest {
+    @Test
+    void identicalDefinitionsAndTheirExpandedTokenSeparationAreObservable() throws Exception {
+        final var source = new StringSource("identity.cpp", """
+            #define X 1
+            #define X 1
+            #define F(x) x + 2
+            #define F(x) x   +   2
+            #define STR(x) #x
+            #define SPELL(x) STR(x)
+            int x() { return X; }
+            void same() { log(SPELL(F(1))); }
+            #define F(x) x+ 2
+            void changed() { log(SPELL(F(1))); }
+            """);
+        try (var parser = CppDeclarationTest.syntaxParser()) {
+            final var graph = DirectiveLifecycleChecks.roundTrip(parser.parse(source));
+            assertEquals(1, DirectiveLifecycleChecks.value(graph, "x").value());
+            final var diagnostics = com.kniazkov.cpg.analysis.DiagnosticCollector.collect(graph);
+            assertEquals(1, diagnostics.size());
+            assertEquals(Diagnostic.Severity.WARNING, diagnostics.getFirst().severity());
+            assertEquals(9, diagnostics.getFirst().fragment().orElseThrow().begin().line());
+            final var strings = graph.nodes().stream().filter(com.kniazkov.cpg.tree.StringLiteral.class::isInstance)
+                .map(com.kniazkov.cpg.tree.StringLiteral.class::cast)
+                .sorted(java.util.Comparator.comparingInt(n -> n.fragment().orElseThrow().begin().line()))
+                .map(com.kniazkov.cpg.tree.StringLiteral::value).toList();
+            assertEquals(List.of("1 + 2", "1+ 2"), strings);
+        }
+    }
+
     @Test
     void comparesPreExpansionSpellingOrderCountAndGapPositions() {
         final var text = "#define VALUE 1 + 2\n#define VALUE   1/*gap*/+    2\n"

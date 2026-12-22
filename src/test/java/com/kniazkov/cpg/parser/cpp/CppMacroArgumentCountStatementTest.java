@@ -29,10 +29,26 @@ import java.util.Comparator;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "16.3/4", title = "Invocation Argument Count", missing = {
-    "Check a valid invocation through substitution when function-like expansion is implemented."
-})
+@Statement(corpus = "cpp/03", id = "16.3/4", title = "Invocation Argument Count")
 class CppMacroArgumentCountStatementTest {
+    @Test
+    void twoWrittenArgumentsAndClosingParenthesisProduceTheValidOrdinaryExpression() throws Exception {
+        try (var parser = CppDeclarationTest.syntaxParser()) {
+            final var graph = DirectiveLifecycleChecks.roundTrip(parser.parse("""
+                #define ADD(a, b) ((a) + (b))
+                int value() { return ADD(1, 2); }
+                """));
+            assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+            assertEquals(List.of(1, 2), DirectiveLifecycleChecks.binaryValues(
+                DirectiveLifecycleChecks.expression(graph, "value"), com.kniazkov.cpg.tree.Addition.class));
+            final var call = calls(graph).getFirst();
+            assertEquals(2, call.expected());
+            assertEquals(2, call.actual());
+            assertEquals("collected", call.status());
+            assertEquals(1, DirectiveLifecycleChecks.targets(graph, call, Relation.HAS_MACRO_CLOSING).size());
+        }
+    }
+
     @Test
     void recoversWrittenArgumentsWithNameLinksAndOnePreprocessingError() throws Exception {
         final String source = "#define LOAD(x) 1\nint f(int a, int b) { return LOAD(a, b); }\nint tail() { return 9; }\n";

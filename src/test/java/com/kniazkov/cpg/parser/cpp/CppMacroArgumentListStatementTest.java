@@ -16,10 +16,32 @@ import java.util.Comparator;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "16.3/10", title = "Building the Argument List", missing = {
-    "Check substitution of a nonempty argument whose expansion is empty."
-})
+@Statement(corpus = "cpp/03", id = "16.3/10", title = "Building the Argument List")
 class CppMacroArgumentListStatementTest {
+    @Test
+    void selectsFirstArgumentAndAllowsANonemptyArgumentToExpandToNothing() throws Exception {
+        try (var parser = CppDeclarationTest.syntaxParser()) {
+            final var graph = DirectiveLifecycleChecks.roundTrip(parser.parse("""
+                #define FIRST(a, b) (a)
+                #define KEEP(a, b) a b
+                #define EMPTY
+                int selected() { return FIRST(1, 2); }
+                int erased() { return KEEP(8, EMPTY); }
+                """));
+            assertEquals(List.of(), com.kniazkov.cpg.analysis.DiagnosticCollector.collect(graph));
+            assertEquals(1, DirectiveLifecycleChecks.value(graph, "selected").value());
+            assertEquals(8, DirectiveLifecycleChecks.value(graph, "erased").value());
+            final var call = CppMacroArgumentCountStatementTest.calls(graph).stream()
+                .filter(n -> n.name().equals("KEEP")).findFirst().orElseThrow();
+            assertEquals(2, call.actual());
+            assertEquals("collected", call.status());
+            final var raw = DirectiveLifecycleChecks.targets(graph, call, Relation.HAS_MACRO_ARGUMENT);
+            assertEquals(List.of("8", "EMPTY"), raw.stream()
+                .sorted(Comparator.comparingInt(n -> graph.property(n, MacroOrigin.TOKEN_INDEX).orElseThrow()))
+                .map(n -> DirectiveLifecycleChecks.name(graph, n)).toList());
+        }
+    }
+
     @Test
     void collectsRawTokensAcrossLinesWithoutTreatingLiteralOrNestedCommasAsSeparators() {
         final String text = "#define ONE(x,y) 1\n#define NIL() 3\n#define EMPTY\n"
