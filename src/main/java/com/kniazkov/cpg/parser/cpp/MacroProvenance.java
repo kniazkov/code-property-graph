@@ -64,14 +64,18 @@ public final class MacroProvenance {
         final var collected = new ArrayList<>(input.calls());
         recorded.addAll(collected);
         final var allExpansions = new ArrayList<>(input.expansions());
-        final var conditionOwners = new IdentityHashMap<CppPreprocessor.Expansion, Node>();
+        final var directiveOwners = new IdentityHashMap<CppPreprocessor.Expansion, Node>();
         input.conditions().forEach(condition -> condition.expansions().forEach(expansion -> {
             allExpansions.add(expansion);
-            conditionOwners.put(expansion, condition.directive());
+            directiveOwners.put(expansion, condition.directive());
         }));
         input.computedIncludes().forEach(include -> include.expansions().forEach(expansion -> {
             allExpansions.add(expansion);
-            conditionOwners.put(expansion, include.directive());
+            directiveOwners.put(expansion, include.directive());
+        }));
+        input.computedLines().forEach(line -> line.expansions().forEach(expansion -> {
+            allExpansions.add(expansion);
+            directiveOwners.put(expansion, line.directive());
         }));
         allExpansions.forEach(expansion -> expansion.traces().forEach(trace -> {
             if (trace.call() != null && recorded.add(trace.call())) {
@@ -127,8 +131,8 @@ public final class MacroProvenance {
                 // Resolve against the exact definition captured during scanning, not the table at EOF.
                 builder.addEdge(node, definitions.get(trace.definition()), Relation.HAS_MACRO_DEFINITION);
                 if (trace.parent() < 0) {
-                    final var owner = conditionOwners.get(expansion);
-                    // Conditional expansions are provenance only; they never enter ordinary C++ syntax edits.
+                    final var owner = directiveOwners.get(expansion);
+                    // Directive operand expansions are provenance only; they never enter ordinary C++ syntax edits.
                     if (owner == null) {
                         roots.add(node);
                     }
