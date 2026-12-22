@@ -21,6 +21,28 @@ import org.junit.jupiter.api.Test;
 
 class IncludeResolutionCliIT extends CliTestSupport {
     @Test
+    void cliPreservesConditionUncertaintyInPartialJson() throws Exception {
+        Files.writeString(temp.resolve("main.cpp"), """
+            #include "config.h"
+            #ifdef USE_DMA
+            int dma();
+            #else
+            int cpu();
+            #endif
+            """);
+        assertEquals(1, run("--language", "cpp03", "main.cpp", "--json", "partial.json").status());
+        final var partial = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("partial.json")));
+        assertEquals(List.of("cpu"), ((TranslationUnit) partial.root()).functions().stream().map(f -> f.name()).toList());
+        assertEquals(1, partial.nodes().stream()
+            .filter(n -> partial.property(n, DirectiveOccurrence.BRANCH_MAY_CHANGE).orElse(false)).count());
+        Files.writeString(temp.resolve("config.h"), "#define USE_DMA 1");
+        assertEquals(0, run("--language", "cpp03", "main.cpp", "--json", "complete.json").status());
+        final var complete = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("complete.json")));
+        assertEquals(List.of("dma"), ((TranslationUnit) complete.root()).functions().stream().map(f -> f.name()).toList());
+        assertTrue(complete.nodes().stream().noneMatch(n -> complete.property(n, DirectiveOccurrence.BRANCH_MAY_CHANGE).isPresent()));
+    }
+
+    @Test
     void missingAngleHeadersUseExactNamesAndDoNotBlockSuccessfulExport() throws Exception {
         Files.createDirectory(temp.resolve("sdk"));
         Files.writeString(temp.resolve("main.cpp"), """

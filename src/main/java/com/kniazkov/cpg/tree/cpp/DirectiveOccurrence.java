@@ -25,6 +25,7 @@ import java.util.Set;
 public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, String pragmaName,
                                   String macroName, String replacement, String resolvedIncludeName,
                                   String includeHeaderSpelling, String includeWrittenSpelling) implements Node {
+    public static final Property<Boolean> BRANCH_MAY_CHANGE = new Property<>("branchMayChange", Boolean.class);
     public static final Property<Boolean> INVALID_CONDITION = new Property<>("invalidCondition", Boolean.class);
     public static final Property<String> OUTCOME = new Property<>("directiveOutcome", String.class);
     public static final Property<String> PRAGMA_NAME = new Property<>("pragmaName", String.class);

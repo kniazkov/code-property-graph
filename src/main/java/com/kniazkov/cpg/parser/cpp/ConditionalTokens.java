@@ -11,6 +11,7 @@ import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.StringSource;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import com.kniazkov.cpg.tree.cpp.ConditionOperand;
@@ -35,6 +36,7 @@ final class ConditionalTokens {
             }
             raw.add(token);
         }
+        final Set<String> dependencies = new HashSet<>();
         final List<PreprocessingLexer.Token> normalized = new ArrayList<>();
         for (int index = 0; index < raw.size(); index++) {
             final var token = raw.get(index);
@@ -48,6 +50,7 @@ final class ConditionalTokens {
                 || grouped && !following(raw, operand).equals(")")) {
                 return Result.failure(token.fragment());
             }
+            dependencies.add(raw.get(operand).spelling());
             index = operand + (grouped ? 1 : 0);
             // Consume the written operand first, so a macro spelling in that position is never expanded.
             final var range = CppParser.span(token.fragment(), raw.get(index).fragment());
@@ -65,6 +68,9 @@ final class ConditionalTokens {
         final List<CppPreprocessor.Expansion> expansions = new ArrayList<>();
         for (int index = 0; index < normalized.size() - 1; index++) {
             final var token = normalized.get(index);
+            if (token.kind() == PreprocessingLexer.Kind.IDENTIFIER && macroName(token.spelling())) {
+                dependencies.add(token.spelling());
+            }
             final var macro = token.kind() == PreprocessingLexer.Kind.IDENTIFIER ? macros.get(token.spelling()) : null;
             if (macro == null || macro.functionLike() && !following(normalized, index).equals("(")) {
                 if (!add(result, operands, token.kind(), token.spelling(), token.fragment())) {
@@ -92,10 +98,14 @@ final class ConditionalTokens {
                 index = rescanned.next() - 1;
                 final var expansion = rescanned.expansion();
                 expansions.add(expansion);
+                expansion.traces().forEach(trace -> dependencies.add(trace.definition().name()));
                 if (expansion.emissions().size() != expansion.tokens().size()) {
                     return Result.failure(expansion.invocation());
                 }
                 for (final var emission : expansion.emissions()) {
+                    if (emission.identifier() && !emission.unavailable() && macroName(emission.spelling())) {
+                        dependencies.add(emission.spelling());
+                    }
                     final var emitted = PreprocessingLexer.lex(new StringSource(emission.spelling()));
                     if (emitted.size() != 2 || !add(result, operands, emitted.getFirst().kind(), emitted.getFirst().spelling(), expansion.invocation())) {
                         // A defined produced by a macro is rejected by the project profile, not guessed.
@@ -106,7 +116,11 @@ final class ConditionalTokens {
                 return Result.failure(token.fragment());
             }
         }
-        return result.isEmpty() ? Result.failure(directive) : new Result(List.copyOf(result), List.copyOf(operands), null, List.copyOf(expansions));
+        return result.isEmpty() ? Result.failure(directive) : new Result(List.copyOf(result), List.copyOf(operands), null, List.copyOf(expansions), Set.copyOf(dependencies));
+    }
+
+    private static boolean macroName(final String spelling) {
+        return !OPERATORS.contains(spelling) && !spelling.equals("true") && !spelling.equals("false");
     }
 
     private static String following(final List<PreprocessingLexer.Token> tokens, final int index) {
@@ -152,9 +166,9 @@ final class ConditionalTokens {
     }
 
     record Result(List<String> tokens, List<ConditionOperand> operands, Fragment invalid,
-                  List<CppPreprocessor.Expansion> expansions) {
+                  List<CppPreprocessor.Expansion> expansions, Set<String> dependencies) {
         static Result failure(final Fragment range) {
-            return new Result(List.of(), List.of(), range, List.of());
+            return new Result(List.of(), List.of(), range, List.of(), Set.of());
         }
     }
 }
