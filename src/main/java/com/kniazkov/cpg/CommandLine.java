@@ -96,7 +96,7 @@ record CommandLine(Language language, Path input, Path json, Path svg, ViewOptio
             throw new IllegalArgumentException("SVG options require --svg");
         }
         final var options = new TranslationUnitOptions(Path.of(values.getOrDefault("--working-directory", "")),
-            includeDirectories, macros, Map.of(), positiveIncludeDepth(values.get("--max-include-depth")));
+            includeDirectories, macros, Map.of(), includeDepth(values.get("--max-include-depth")));
         final Path resolvedInput = Path.of(options.resolve(input.toString()));
         distinct(resolvedInput, json);
         distinct(resolvedInput, svg);
@@ -104,19 +104,19 @@ record CommandLine(Language language, Path input, Path json, Path svg, ViewOptio
         return new CommandLine(Language.CPP03, input, json, svg, view(values, filters), options);
     }
 
-    private static int positiveIncludeDepth(final String value) {
+    private static int includeDepth(final String value) {
         if (value == null) {
             return TranslationUnitOptions.DEFAULT_MAX_INCLUDE_DEPTH;
         }
         try {
             final int depth = Integer.parseInt(value);
-            if (depth > 0) {
+            if (depth >= 0) {
                 return depth;
             }
         } catch (final NumberFormatException invalid) {
             // Use one CLI error for malformed and out-of-range values.
         }
-        throw new IllegalArgumentException("--max-include-depth requires a positive integer");
+        throw new IllegalArgumentException("--max-include-depth requires a non-negative integer");
     }
 
     private static ViewOptions view(Map<String, String> values, List<ViewOptions.Filter> filters) {

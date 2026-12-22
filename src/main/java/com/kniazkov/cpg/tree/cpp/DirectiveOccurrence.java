@@ -23,7 +23,8 @@ import java.util.Set;
 
 /** An occurrence of a C++ preprocessing directive, independent of syntax. */
 public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, String pragmaName,
-                                  String macroName, String replacement, String resolvedIncludeName) implements Node {
+                                  String macroName, String replacement, String resolvedIncludeName,
+                                  String includeHeaderSpelling, String includeWrittenSpelling) implements Node {
     public static final Property<Boolean> INVALID_CONDITION = new Property<>("invalidCondition", Boolean.class);
     public static final Property<String> OUTCOME = new Property<>("directiveOutcome", String.class);
     public static final Property<String> PRAGMA_NAME = new Property<>("pragmaName", String.class);
@@ -33,6 +34,8 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
     public static final Property<Integer> INCLUDE_ORDINAL = new Property<>("includeOrdinal", Integer.class);
     public static final Property<String> INCLUDE_FAILURE_KIND = new Property<>("includeFailureKind", String.class);
     public static final Property<String> INCLUDE_FAILED_CANDIDATE = new Property<>("includeFailedCandidate", String.class);
+    public static final Property<String> INCLUDE_HEADER_SPELLING = new Property<>("includeHeaderSpelling", String.class);
+    public static final Property<String> INCLUDE_OPERAND_SPELLING = new Property<>("includeOperandSpelling", String.class);
     public static final Property<String> INCLUDE_SPELLING = new Property<>("includeSpelling", String.class);
     public static final Property<String> INCLUDE_ENTRY_PATH = new Property<>("includeEntryPath", String.class);
     public static final Property<String> INCLUDE_SOURCE_IDENTITY = new Property<>("includeSourceIdentity", String.class);
@@ -55,6 +58,7 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
         INCLUDE_SKIPPED_PRAGMA_ONCE("includeSkippedPragmaOnce"),
         INCLUDE_RESOLVED("includeResolved"),
         INCLUDE_FAILED("includeFailed"),
+        INCLUDE_SKIPPED_BY_CONFIGURATION("skippedByConfiguration"),
         INVALID_INCLUDE("invalidInclude"),
         INVALID_WHITESPACE("invalidWhitespace");
 
@@ -85,6 +89,12 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
         this(range, name, outcome, pragmaName, macroName, replacement, null);
     }
 
+    /** Preserves construction of directives without a captured header spelling. */
+    public DirectiveOccurrence(final Fragment range, final String name, final Outcome outcome, final String pragmaName,
+                               final String macroName, final String replacement, final String resolvedIncludeName) {
+        this(range, name, outcome, pragmaName, macroName, replacement, resolvedIncludeName, null, null);
+    }
+
     @Override
     public Type type() {
         return TYPE;
@@ -99,6 +109,12 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
     public Map<Property<?>, Object> properties() {
         if (outcome == Outcome.INVALID_CONDITION) {
             return Map.of(Properties.NAME, name, OUTCOME, outcome.wire, INVALID_CONDITION, true);
+        }
+        if (includeWrittenSpelling != null) {
+            return includeHeaderSpelling == null
+                ? Map.of(Properties.NAME, name, OUTCOME, outcome.wire, INCLUDE_OPERAND_SPELLING, includeWrittenSpelling)
+                : Map.of(Properties.NAME, name, OUTCOME, outcome.wire, INCLUDE_OPERAND_SPELLING, includeWrittenSpelling,
+                    INCLUDE_HEADER_SPELLING, includeHeaderSpelling);
         }
         if (resolvedIncludeName != null) {
             return Map.of(Properties.NAME, name, OUTCOME, outcome.wire, RESOLVED_INCLUDE_NAME, resolvedIncludeName);
@@ -130,7 +146,7 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
 
         @Override
         public Set<Property<?>> properties() {
-            return Set.of(Properties.NAME, OUTCOME, PRAGMA_NAME, MACRO_NAME, REPLACEMENT, INVALID_CONDITION, RESOLVED_INCLUDE_NAME);
+            return Set.of(Properties.NAME, OUTCOME, PRAGMA_NAME, MACRO_NAME, REPLACEMENT, INVALID_CONDITION, RESOLVED_INCLUDE_NAME, INCLUDE_HEADER_SPELLING, INCLUDE_OPERAND_SPELLING);
         }
 
         @Override
@@ -148,6 +164,8 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
                 private String macroName;
                 private String replacement;
                 private String resolvedIncludeName;
+                private String includeHeaderSpelling;
+                private String includeWrittenSpelling;
 
                 @Override
                 public void setFragment(final Fragment fragment) {
@@ -170,6 +188,14 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
                     }
                     if (REPLACEMENT.equals(property) && value instanceof String text) {
                         replacement = text;
+                        return true;
+                    }
+                    if (INCLUDE_OPERAND_SPELLING.equals(property) && value instanceof String text) {
+                        includeWrittenSpelling = text;
+                        return true;
+                    }
+                    if (INCLUDE_HEADER_SPELLING.equals(property) && value instanceof String text) {
+                        includeHeaderSpelling = text;
                         return true;
                     }
                     if (RESOLVED_INCLUDE_NAME.equals(property) && value instanceof String text) {
@@ -203,7 +229,7 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
 
                 @Override
                 public Node create() {
-                    return new DirectiveOccurrence(range, name, outcome, pragmaName, macroName, replacement, resolvedIncludeName);
+                    return new DirectiveOccurrence(range, name, outcome, pragmaName, macroName, replacement, resolvedIncludeName, includeHeaderSpelling, includeWrittenSpelling);
                 }
             };
         }

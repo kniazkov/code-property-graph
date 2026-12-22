@@ -50,6 +50,20 @@ class IncludeSplicingTest {
     }
 
     @Test
+    void zeroDepthMakesNoProviderCallsEvenForConfiguredSearchPaths() {
+        try (var parser = parser(path -> {
+            throw new AssertionError("Zero depth must not read: " + path);
+        })) {
+            final var options = new TranslationUnitOptions(Path.of(""), List.of(Path.of("not-accessible")),
+                List.of(TranslationUnitOptions.MacroOperation.define("VALUE=6")), Map.of(), 0);
+            final var root = new StringSource("main.cpp", "#include <tile.h>\n#include H\nint f() { return VALUE; }");
+            final var graph = parser.parse(root, options);
+            assertEquals(List.of("f"), functions(graph));
+            assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+        }
+    }
+
+    @Test
     void mutualCycleReportsRepeatedNamesInEachIndependentUnit() throws Exception {
         final var seen = java.util.Collections.synchronizedList(new ArrayList<String>());
         final var stored = SourceProvider.inMemory(Map.of(

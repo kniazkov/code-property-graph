@@ -21,6 +21,54 @@ import org.junit.jupiter.api.Test;
 
 class IncludeResolutionCliIT extends CliTestSupport {
     @Test
+    void zeroDepthKeepsComputedSpellingWithoutResolvingHeaders() throws Exception {
+        Files.writeString(temp.resolve("tile.h"), "#define H \"other.h\"\nint from_header();");
+        Files.writeString(temp.resolve("main.cpp"), """
+            #define NAME "tile.h"
+            #include NAME
+            #include <vector>
+            #include H
+            #if 0
+            #include "unused.h"
+            #endif
+            #if defined(ENABLE) && !defined(UNUSED)
+            int twice(int x) { return x + x; }
+            #endif
+            """);
+        final var result = run("--language", "cpp03", "--max-include-depth", "0", "-DENABLE=1", "-DUNUSED=1", "-UUNUSED",
+            "-Imissing", "main.cpp", "--json", "zero.json");
+        assertEquals(0, result.status(), result.error());
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("zero.json")));
+        assertEquals(List.of("twice"), ((TranslationUnit) graph.root()).functions().stream().map(f -> f.name()).toList());
+        final var skipped = graph.nodes().stream().filter(DirectiveOccurrence.class::isInstance)
+            .map(DirectiveOccurrence.class::cast)
+            .filter(d -> d.outcome() == DirectiveOccurrence.Outcome.INCLUDE_SKIPPED_BY_CONFIGURATION)
+            .sorted(Comparator.comparingInt(d -> d.range().begin().line())).toList();
+        assertEquals(3, skipped.size());
+        assertEquals("\"tile.h\"", skipped.get(0).includeHeaderSpelling());
+        assertEquals("<vector>", skipped.get(1).includeHeaderSpelling());
+        assertEquals(null, skipped.get(2).includeHeaderSpelling());
+        assertEquals(List.of("NAME", "<vector>", "H"), skipped.stream().map(DirectiveOccurrence::includeWrittenSpelling).toList());
+        assertTrue(graph.edges(skipped.getFirst()).stream().anyMatch(edge -> edge.relation() == Relation.HAS_MACRO_EXPANSION));
+        assertTrue(graph.edges(graph.root()).stream().anyMatch(edge -> edge.relation() == Relation.HAS_INACTIVE_CODE));
+        final var function = ((TranslationUnit) graph.root()).functions().getFirst();
+        assertEquals(2, graph.incoming(function.parameters().getFirst(), Relation.REFERS_TO).size());
+
+        Files.writeString(temp.resolve("positive.cpp"), "#include \"tile.h\"\nint tail();");
+        assertEquals(0, run("--language", "cpp03", "--max-include-depth", "1", "positive.cpp", "--json", "one.json").status());
+        final var one = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("one.json")));
+        assertEquals(List.of("from_header", "tail"), ((TranslationUnit) one.root()).functions().stream().map(f -> f.name()).toList());
+
+        Files.writeString(temp.resolve("broken.cpp"), "#include\nint broken(int x) { return x + ; }\nint tail();");
+        final var broken = run("--language", "cpp03", "--max-include-depth", "0", "broken.cpp", "--json", "broken.json");
+        assertEquals(1, broken.status());
+        assertTrue(broken.error().contains("preprocessing.invalidInclude"));
+        assertTrue(broken.error().contains(":2:"));
+        final var partial = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("broken.json")));
+        assertEquals("tail", ((TranslationUnit) partial.root()).functions().getLast().name());
+    }
+
+    @Test
     void configuredDepthPreservesPartialGraphAndReportsFullChain() throws Exception {
         Files.writeString(temp.resolve("main.cpp"), "#include \"a.h\"\n#include \"other.h\"\nint tail();");
         Files.writeString(temp.resolve("a.h"), "#include \"b.h\"\nint a();");
@@ -37,10 +85,10 @@ class IncludeResolutionCliIT extends CliTestSupport {
             .map(DirectiveOccurrence.class::cast)
             .filter(d -> d.outcome() == DirectiveOccurrence.Outcome.INCLUDE_SKIPPED_PRAGMA_ONCE).count());
         assertEquals(0, run("--language", "cpp03", "--max-include-depth", "3", "main.cpp").status());
-        for (final String bad : List.of("-1", "0", "not-a-number")) {
+        for (final String bad : List.of("-1", "not-a-number")) {
             final var rejected = run("--language", "cpp03", "--max-include-depth", bad, "main.cpp");
             assertEquals(2, rejected.status());
-            assertTrue(rejected.error().contains("--max-include-depth requires a positive integer"));
+            assertTrue(rejected.error().contains("--max-include-depth requires a non-negative integer"));
         }
     }
 

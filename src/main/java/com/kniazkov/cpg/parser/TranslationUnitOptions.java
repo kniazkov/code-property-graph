@@ -28,8 +28,8 @@ public record TranslationUnitOptions(Path workingDirectory, List<Path> includeDi
     }
 
     public TranslationUnitOptions {
-        if (maxIncludeDepth <= 0) {
-            throw new IllegalArgumentException("Include depth must be a positive integer");
+        if (maxIncludeDepth < 0) {
+            throw new IllegalArgumentException("Include depth must be a non-negative integer");
         }
         Objects.requireNonNull(workingDirectory, "workingDirectory");
         includeDirectories = List.copyOf(includeDirectories);
