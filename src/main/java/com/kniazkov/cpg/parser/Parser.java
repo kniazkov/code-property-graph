@@ -201,7 +201,9 @@ public final class Parser implements AutoCloseable {
 
     private static Graph attachPreprocessing(final Graph graph, final List<SyntaxUnit> units,
                                              final DiagnosticLevel diagnosticLevel) {
-        if (units.stream().allMatch(unit -> unit.preprocessing().occurrences().isEmpty() && unit.preprocessing().definitions().isEmpty())) {
+        if (units.stream().allMatch(unit -> unit.preprocessing().occurrences().isEmpty()
+            && unit.preprocessing().definitions().isEmpty() && unit.preprocessing().reports().isEmpty()
+            && unit.preprocessing().expansions().isEmpty())) {
             return graph;
         }
         // Analysis may replace syntax nodes; attach to the final translation unit, not a speculative root.
@@ -240,7 +242,7 @@ public final class Parser implements AutoCloseable {
             preprocessing.reports().forEach(item -> {
                 if (item.diagnostic().severity() != com.kniazkov.cpg.tree.Diagnostic.Severity.INFO
                     || diagnosticLevel == DiagnosticLevel.INFO) {
-                    builder.addEdge(item.occurrence(), item.diagnostic(), Relation.HAS_DIAGNOSTIC);
+                    builder.addEdge(item.occurrence() == null ? anchor : item.occurrence(), item.diagnostic(), Relation.HAS_DIAGNOSTIC);
                 }
                 if (item.failureKind() != null) {
                     builder.addProperty(item.occurrence(), DirectiveOccurrence.INCLUDE_FAILURE_KIND, item.failureKind());

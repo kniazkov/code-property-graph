@@ -213,3 +213,16 @@ Pass `--translation-instant 2003-01-02T03:04:05Z` to the CLI or
 to the Parser for reproducible output. Fixed instants use UTC years 0001–9999.
 Otherwise the parser takes one reading from its configured clock when
 preprocessing begins. Other translation units take their own reading.
+
+### Protected predefined names
+
+The cpp03 profile protects `__LINE__`, `__FILE__`, `__DATE__`, `__TIME__`,
+`__cplusplus`, `__STDC__`, and the operator name `defined`. The C++03 standard
+leaves behavior undefined when a source attempts to define or undefine one of
+these names. This profile instead diagnoses an active attempt and keeps the
+original meaning. An inactive directive has no effect. For ordinary macro
+names, conflicting definitions still produce a warning.
+A syntactically valid `-D` or `-U` for a protected name yields a diagnostic
+attached to the translation unit with the option kind and its 1-based position
+among macro settings, but no file location. Parsing and export still run (CLI
+status 1). A malformed flag is a command error (status 2), before parsing.

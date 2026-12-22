@@ -165,7 +165,7 @@ public final class CppPreprocessor {
         final var root = new Frame(snapshot, false, entryPath);
         final var frames = new ArrayList<Frame>();
         final var stack = new ArrayDeque<Frame>();
-        seed(options, macros, root.definitions);
+        seed(options, macros, root);
         stack.push(root);
         frames.add(root);
         while (!stack.isEmpty()) {
@@ -265,7 +265,9 @@ public final class CppPreprocessor {
                     && stack.stream().allMatch(item -> item.groups.possiblyActive())) {
                     final var operand = tokens.get(index + 2);
                     if (operand.logicalLine() == hash.logicalLine() && operand.kind() == PreprocessingLexer.Kind.IDENTIFIER) {
-                        headerEffects.invalidate(operand.spelling());
+                        if (!MacroTable.protectedName(operand.spelling())) {
+                            headerEffects.invalidate(operand.spelling());
+                        }
                     }
                 }
                 continue;
@@ -371,7 +373,11 @@ public final class CppPreprocessor {
                     diagnostic = report(range, Diagnostic.Severity.ERROR, "preprocessing.invalidMacroDirective", List.of(name));
                 } else {
                     macroName = operand.spelling();
-                    if (name.equals("undef")) {
+                    final var rejected = MacroTable.rejectMutation(macroName, "#" + name, range, 0);
+                    if (rejected != null) {
+                        outcome = Outcome.INVALID_MACRO_DIRECTIVE;
+                        diagnostic = rejected;
+                    } else if (name.equals("undef")) {
                         outcome = macros.remove(macroName) == null ? Outcome.NO_EFFECT : Outcome.MACRO_UNDEFINED;
                         headerEffects.write(macroName, stack);
                     } else {
@@ -804,10 +810,17 @@ public final class CppPreprocessor {
     }
 
     private static void seed(final TranslationUnitOptions options, final Map<String, MacroDefinition> macros,
-                             final List<MacroDefinition> definitions) {
+                             final Frame root) {
         int index = 0;
         for (final var operation : options.macroOperations()) {
             index++;
+            final String flag = operation.replacement() == null ? "-U" : "-D";
+            final var rejected = MacroTable.rejectMutation(operation.name(), flag, null, index);
+            if (rejected != null) {
+                // Associate the setting with the owning translation unit, not a made-up source.
+                root.reports.add(new Report(null, rejected));
+                continue;
+            }
             if (operation.replacement() == null) {
                 macros.remove(operation.name());
                 continue;
@@ -818,7 +831,7 @@ public final class CppPreprocessor {
             final var tokens = PreprocessingLexer.lex(setting);
             final var definition = new MacroDefinition(operation.name(), setting.fragment(0, setting.text().length()),
                 tokens.getFirst().fragment(), false, List.of(), replacementTokens(tokens, 1, 0));
-            definitions.add(definition);
+            root.definitions.add(definition);
             macros.put(operation.name(), definition);
         }
     }
@@ -890,7 +903,7 @@ public final class CppPreprocessor {
         return new Diagnostic(range, Diagnostic.Phase.PREPROCESSING, severity, code, args);
     }
 
-    /** A diagnostic anchored to the directive that emitted it. */
+    /** A directive diagnostic, or a rangeless setting report for the unit if the occurrence is null. */
     public record Report(DirectiveOccurrence occurrence, Diagnostic diagnostic, String failureKind, String candidate) {
         public Report(final DirectiveOccurrence occurrence, final Diagnostic diagnostic) {
             this(occurrence, diagnostic, null, null);
@@ -907,7 +920,25 @@ public final class CppPreprocessor {
     }
 
     private static final class MacroTable extends LinkedHashMap<String, MacroDefinition> {
+        private static final List<String> PREDEFINED =
+            List.of("__LINE__", "__FILE__", "__cplusplus", "__STDC__", "__DATE__", "__TIME__");
+
         private Frame frame;
+
+        static boolean protectedName(final String name) {
+            return name.equals("defined") || PREDEFINED.contains(name);
+        }
+
+        static Diagnostic rejectMutation(final String name, final String operation, final Fragment range,
+                                         final int setting) {
+            if (!protectedName(name)) {
+                return null;
+            }
+            // One policy at both write entry points; the condition operator is not installed as a macro.
+            final var parameters = setting == 0 ? List.of(operation, name)
+                : List.of(operation, name, Integer.toString(setting));
+            return report(range, Diagnostic.Severity.ERROR, "preprocessing.protectedMacro", parameters);
+        }
 
         private final String date;
         private final String time;
@@ -917,7 +948,7 @@ public final class CppPreprocessor {
             date = String.format(Locale.ROOT, "\"%s %2d %04d\"", utc.getMonth().getDisplayName(TextStyle.SHORT,
                 Locale.ENGLISH), utc.getDayOfMonth(), utc.getYear());
             time = String.format(Locale.ROOT, "\"%02d:%02d:%02d\"", utc.getHour(), utc.getMinute(), utc.getSecond());
-            for (final var name : List.of("__LINE__", "__FILE__", "__cplusplus", "__STDC__", "__DATE__", "__TIME__")) {
+            for (final var name : PREDEFINED) {
                 put(name, new MacroDefinition(name, null, null, false, List.of(), List.of()));
             }
         }
