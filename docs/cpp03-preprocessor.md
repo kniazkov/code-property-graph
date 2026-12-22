@@ -257,3 +257,34 @@ instants. Each header appears once per unit; its physical name is still
 Use individual `-D` options and `--translation-instant` for the equivalent
 single-file CLI reproductions. Unit results in the project remain in input
 order even with multiple workers.
+
+### Recovering a partial graph after directive errors
+
+Save the following as `src/kernel.cpp`:
+
+```cpp
+#define MSG 7
+#line 40 "device.dsl"
+#if 0
+#error hidden
+#endif
+#error MSG
+int twice(int x) { return x + x; }
+int run() { return twice(__LINE__); }
+```
+
+Run `java -jar target/cpg-0.0.1.jar --language cpp03 src/kernel.cpp --json graph.json --svg graph.svg`
+with Graphviz `dot` available. The one preprocessing error is
+`device.dsl:43:1 (physical src/kernel.cpp:6:1)` and its argument is the
+written token `MSG`. Both exports are written and the exit status is 1,
+whether or not an export was requested. The partial graph still has
+`run` → `twice` (`CALLS`), both references to the parameter `x`, and
+the argument 45 with its builtin origin. The inactive `#error` is not
+reported. Replacing only the active error with `#warning` changes the level
+and returns 0. An unreadable input or unwritable output returns 2.
+
+An unterminated macro use does not consume the following directive on
+recovery; a valid multiline call is still accepted. Wrong-arity macro
+arguments can retain name links, but are not an ordinary function call.
+Unmatched conditional directives in included files are reported against
+the header without changing the including file's active branch.
