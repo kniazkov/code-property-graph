@@ -246,6 +246,8 @@ public final class CppPreprocessor {
             String macroName = null;
             String replacement = null;
             String resolvedIncludeName = null;
+            String includeHeaderSpelling = null;
+            String includeWrittenSpelling = null;
             StringSource openedHeader = null;
             String openedPath = null;
             String openedSpelling = null;
@@ -386,7 +388,14 @@ public final class CppPreprocessor {
                     computed = ComputedHeader.expand(source, input, index + 2, hash.logicalLine(), range, macros);
                     spelling = computed.spelling();
                 }
-                if (spelling == null) {
+                final boolean malformedWritten = operands.isEmpty() || (headerName ? operands.size() != 1 : literalStart);
+                if (options.maxIncludeDepth() == 0 && !malformedWritten) {
+                    // Still expand local macros, but do not construct paths or ask for header content.
+                    outcome = Outcome.INCLUDE_SKIPPED_BY_CONFIGURATION;
+                    includeHeaderSpelling = spelling;
+                    includeWrittenSpelling = source.text(CppParser.span(
+                        operand.fragment(), tokens.get(index + 1 + operands.size()).fragment()));
+                } else if (spelling == null) {
                     outcome = Outcome.INVALID_INCLUDE;
                     diagnostic = report(range, Diagnostic.Severity.ERROR, "preprocessing.invalidInclude", List.of());
                 } else {
@@ -431,7 +440,7 @@ public final class CppPreprocessor {
                     "preprocessing.unsupportedDirective", List.of(name));
             }
             final var occurrence = new DirectiveOccurrence(range, name, outcome, pragmaName, macroName, replacement,
-                resolvedIncludeName);
+                resolvedIncludeName, includeHeaderSpelling, includeWrittenSpelling);
             occurrences.add(occurrence);
             if (computed != null && !computed.expansions().isEmpty()) {
                 frame.computedIncludes.add(new ComputedIncludeData(occurrence, computed.expansions()));
