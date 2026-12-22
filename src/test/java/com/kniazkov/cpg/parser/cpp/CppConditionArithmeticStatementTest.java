@@ -8,7 +8,6 @@ package com.kniazkov.cpg.parser.cpp;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.kniazkov.cpg.coverage.Statement;
 import com.kniazkov.cpg.tree.StringSource;
@@ -18,9 +17,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "16.1/4", title = "Evaluating the Controlling Expression", missing = {
-    "Check target-specific implementation-defined behavior beyond the default 64-bit profile."
-})
+@Statement(corpus = "cpp/03", id = "16.1/4", title = "Evaluating the Controlling Expression")
 class CppConditionArithmeticStatementTest {
     @Test
     void evaluatesNormalized64BitOperandsWithSignedAndUnsignedConversions() {
@@ -30,6 +27,8 @@ class CppConditionArithmeticStatementTest {
         assertValue("0xffffffffffffffffUL + 1", "0", true);
         assertValue("(3U << 62) >> 62", "3", true);
         assertValue("-8 >> 2", "-2", false);
+        assertValue("-9223372036854775807L - 1", "-9223372036854775808", false);
+        assertValue("0U - 1", "18446744073709551615", true);
         assertValue("((7 & 3) ^ 1) | 8", "10", false);
         assertValue("~0U", "18446744073709551615", true);
         assertValue("1 + 2 * 3", "7", false);
@@ -59,6 +58,12 @@ class CppConditionArithmeticStatementTest {
     @Test
     void faultyConditionsFallThroughWhileSkippedElifIsNeverEvaluated() {
         final var source = """
+            #define WIDTH 0x10UL
+            #define ZERO sizeof
+            #define NAME WIDTH
+            #if defined WIDTH && !defined(UNKNOWN) && NAME == 020 && !ZERO && !UNKNOWN && !false && true + true == 2
+            int integral();
+            #endif
             #define FLAG
             #define CAT(x,y) x ## y
             #ifdef FLAG
@@ -83,9 +88,9 @@ class CppConditionArithmeticStatementTest {
             """;
         try (var parser = new com.kniazkov.cpg.parser.Parser(com.kniazkov.cpg.parser.Language.CPP03)) {
             final var graph = parser.parse(source);
-            assertEquals(List.of("flagged", "chosen"), ((com.kniazkov.cpg.tree.TranslationUnit) graph.root()).functions()
+            assertEquals(List.of("integral", "flagged", "chosen"), ((com.kniazkov.cpg.tree.TranslationUnit) graph.root()).functions()
                 .stream().map(com.kniazkov.cpg.tree.Function::name).toList());
-            assertEquals(List.of(6, 8, 10, 12), com.kniazkov.cpg.analysis.DiagnosticCollector.collect(graph).stream()
+            assertEquals(List.of(12, 14, 16, 18), com.kniazkov.cpg.analysis.DiagnosticCollector.collect(graph).stream()
                 .map(report -> report.fragment().orElseThrow().begin().line()).toList());
             assertEquals(4, graph.nodes().stream().filter(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.class::isInstance)
                 .filter(node -> graph.property(node, com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.INVALID_CONDITION)

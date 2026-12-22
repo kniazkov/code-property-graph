@@ -25,10 +25,26 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "16.1/1", title = "Controlling Conditional Inclusion", missing = {
-    "Check implementation-defined multi-character literal values in integral constant expressions (issue #290)."
-})
+@Statement(corpus = "cpp/03", id = "16.1/1", title = "Controlling Conditional Inclusion")
 class CppConditionGrammarStatementTest {
+    @Test
+    void selectsIntegralConstantExpressionsWithProfileCharacterValues() {
+        final var source = """
+            #if 'ab' == 0x6162 && L'ab' == 98 && '\\x41' == 65 && L'\\u0416' == 0x416
+            int characters();
+            #endif
+            #if 'abcde' == 0x62636465 && '\\377ABC' == -12500413 && L'a\\U0001F600' == 128512
+            int boundaries();
+            #endif
+            """;
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse(source);
+            assertEquals(List.of("characters", "boundaries"),
+                ((TranslationUnit) graph.root()).functions().stream().map(Function::name).toList());
+            assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+        }
+    }
+
     @Test
     void checksBothWrittenDefinedFormsAndNormalizesKeywordsOnlyAsOperands() throws Exception {
         try (var parser = new Parser(Language.CPP03)) {

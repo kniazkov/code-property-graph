@@ -57,6 +57,20 @@ class CppConditionLiteralTest {
     }
 
     @Test
+    void preservesSingleUnitsAndPacksOnlyRepresentableProfileCharacters() {
+        assertValue("'\\377'", "255", false);
+        assertValue("'\\u00E9'", "233", false);
+        assertValue("L'\\U0001F600'", "128512", false);
+        assertValue("'ab'", "24930", false);
+        assertValue("'abcde'", "1650680933", false);
+        assertValue("'x\\377ABC'", "-12500413", false);
+        assertValue("L'a\\U0001F600'", "128512", false);
+        for (final var invalid : List.of("''", "'\\u0416abcd'", "L'\\uD800a'", "'\\qbc'")) {
+            assertThrows(IllegalArgumentException.class, () -> decode(invalid), invalid);
+        }
+    }
+
+    @Test
     void handsDecodedValuesToEvaluatorWithoutApplyingOperators() {
         final var passed = new java.util.ArrayList<List<String>>();
         CppPreprocessor.scan(new StringSource("#if 0x100000000 + 'A'\n#endif\n"), new CppPreprocessor.ConditionEvaluator() {
