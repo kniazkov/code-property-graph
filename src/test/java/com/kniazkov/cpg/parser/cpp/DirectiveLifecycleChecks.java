@@ -10,7 +10,9 @@ import com.kniazkov.cpg.algorithms.GraphDeserializer;
 import com.kniazkov.cpg.algorithms.GraphSerializer;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
+import com.kniazkov.cpg.tree.Grouping;
 import com.kniazkov.cpg.tree.IntegerLiteral;
+import com.kniazkov.cpg.tree.BinaryOperator;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Return;
@@ -28,10 +30,27 @@ final class DirectiveLifecycleChecks {
     }
 
     static IntegerLiteral value(final Graph graph, final String function) {
+        return assertInstanceOf(IntegerLiteral.class, ungroup(expression(graph, function)));
+    }
+
+    static Node expression(final Graph graph, final String function) {
         final var fn = ((TranslationUnit) graph.root()).functions().stream()
             .filter(f -> f.name().equals(function)).findFirst().orElseThrow();
-        return assertInstanceOf(IntegerLiteral.class,
-            assertInstanceOf(Return.class, fn.body().statements().getFirst()).expression().orElseThrow());
+        return assertInstanceOf(Return.class, fn.body().statements().getFirst()).expression().orElseThrow();
+    }
+
+    static List<Integer> binaryValues(final Node expression, final Class<? extends BinaryOperator> operator) {
+        final var binary = assertInstanceOf(operator, ungroup(expression));
+        return List.of(assertInstanceOf(IntegerLiteral.class, ungroup(binary.left())).value(),
+            assertInstanceOf(IntegerLiteral.class, ungroup(binary.right())).value());
+    }
+
+    static Node ungroup(final Node expression) {
+        Node operand = expression;
+        while (operand instanceof Grouping grouping) {
+            operand = grouping.expression();
+        }
+        return operand;
     }
 
     static Node assertBinding(final Graph graph, final String function, final String macro,

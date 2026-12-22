@@ -301,3 +301,18 @@ For `#define BRIDGE PASS` and `#define PASS(x) x`, `BRIDGE` followed
 by a written `(RESULT)` can invoke `PASS` even across a newline. The JSON
 graph retains the outer expansion, the nested invocation and the exact
 written argument instead of treating the alias as a new directive.
+
+### Replacement identity and arguments that disappear after expansion
+
+Macro replacement identity compares token count, order, spelling, and
+whether there is whitespace between consecutive tokens. The amount of
+whitespace in a gap is immaterial; removing the gap is not. An identical
+function-like definition also keeps the parameter names and their order.
+A conflicting definition is not a conforming C++03 redefinition; this
+analyzer reports a warning and uses the later valid definition as recovery.
+
+An argument written as `EMPTY` is still one collected argument, even when
+`EMPTY` expands to no tokens. For example, with `#define KEEP(x,y) x y` and
+`#define EMPTY`, `KEEP(8, EMPTY)` yields 8. This is not the same as leaving
+the second argument unwritten. Actual argument boundaries are set by the
+outer parentheses and top-level commas, before substitution.

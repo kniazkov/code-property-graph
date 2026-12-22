@@ -26,10 +26,27 @@ import java.util.Comparator;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "16.3/5", title = "Unique Parameter Names", missing = {
-    "Check expansion of the corpus example with two uniquely named parameters."
-})
+@Statement(corpus = "cpp/03", id = "16.3/5", title = "Unique Parameter Names")
 class CppFunctionMacroParametersStatementTest {
+    @Test
+    void distinctParametersSubstituteIndependentlyThroughTheirReversedUses() throws Exception {
+        try (var parser = CppDeclarationTest.syntaxParser()) {
+            final var graph = DirectiveLifecycleChecks.roundTrip(parser.parse("""
+                #define MUL(a, b) ((b) * (a))
+                int value() { return MUL(2, 3); }
+                """));
+            assertTrue(com.kniazkov.cpg.analysis.DiagnosticCollector.collect(graph).isEmpty());
+            final var expression = DirectiveLifecycleChecks.expression(graph, "value");
+            assertEquals(List.of(3, 2), DirectiveLifecycleChecks.binaryValues(expression, com.kniazkov.cpg.tree.Multiplication.class));
+            final var binary = (com.kniazkov.cpg.tree.Multiplication) DirectiveLifecycleChecks.ungroup(expression);
+            for (final var entry : java.util.Map.of(binary.left(), 1, binary.right(), 0).entrySet()) {
+                final var origin = DirectiveLifecycleChecks.targets(graph, DirectiveLifecycleChecks.ungroup(entry.getKey()),
+                    com.kniazkov.cpg.graph.Relation.MACRO_ARGUMENT_ORIGIN).getFirst();
+                assertEquals(entry.getValue(), graph.property(origin, com.kniazkov.cpg.tree.cpp.MacroOrigin.TOKEN_INDEX).orElseThrow());
+            }
+        }
+    }
+
     @Test
     void keepsTheFirstSignatureAndRoundTripsMacroParameterCoordinates() throws Exception {
         final String text = "#define LOAD(x) ((x) + 1)\n#define LOAD(x, x) 0\n#define ZERO() 7\n"

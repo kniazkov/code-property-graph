@@ -26,10 +26,36 @@ import com.kniazkov.cpg.tree.TranslationUnit;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "16.3/2", title = "Redefining Object-Like Macros", missing = {
-    "Evaluate the changed definition at a function-like invocation; conflicting definitions recover with a warning."
-})
+@Statement(corpus = "cpp/03", id = "16.3/2", title = "Redefining Object-Like Macros")
 class CppMacroRedefinitionStatementTest {
+    @Test
+    void identicalObjectDefinitionFeedsFunctionLikeInvocationAndConflictRecoveryIsSeparate() throws Exception {
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = DirectiveLifecycleChecks.roundTrip(parser.parse("""
+                #define Y 2
+                #define Y 2
+                #define PASS(x) x
+                int before() { return PASS(Y); }
+                #define Y 9
+                int after() { return PASS(Y); }
+                """));
+            assertEquals(2, DirectiveLifecycleChecks.value(graph, "before").value());
+            assertEquals(9, DirectiveLifecycleChecks.value(graph, "after").value());
+            final var before = DirectiveLifecycleChecks.assertBinding(graph, "before", "PASS", 4, 3);
+            final var after = DirectiveLifecycleChecks.assertBinding(graph, "after", "PASS", 6, 3);
+            for (final var entry : java.util.Map.of(before, 1, after, 5).entrySet()) {
+                final var alias = DirectiveLifecycleChecks.targets(graph, entry.getKey(), Relation.NESTED_MACRO_EXPANSION).getFirst();
+                final var def = DirectiveLifecycleChecks.targets(graph, alias, Relation.HAS_MACRO_DEFINITION).getFirst();
+                assertEquals("Y", DirectiveLifecycleChecks.name(graph, def));
+                assertEquals(entry.getValue().intValue(), def.fragment().orElseThrow().begin().line());
+            }
+            final var reports = DiagnosticCollector.collect(graph);
+            assertEquals(1, reports.size());
+            assertEquals(Diagnostic.Severity.WARNING, reports.getFirst().severity());
+            assertEquals(5, reports.getFirst().fragment().orElseThrow().begin().line());
+        }
+    }
+
     @Test
     void warningRecoveryActivatesTheNewDefinitionWithoutChangingEarlierLinks() throws Exception {
         final String code = "#define TILE 16\nint before() { return TILE; }\n#define TILE 32\n"
