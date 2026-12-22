@@ -240,3 +240,20 @@ Eligible `#if` and `#elif` expressions expand other macro operands. A skipped
 `#line` takes precedence; otherwise their computed operand uses the macro
 rescan and is validated once. Inactive non-structural directives are not
 executed. A hash produced by a macro cannot introduce a new directive.
+
+### Isolated configurations for one shared header
+
+Use `Parser.parseProjectUnits` with one `Parser.ProjectInput` per input and
+its own `TranslationUnitOptions`. A project shares only immutable input
+token snapshots, not macro bindings, line mappings, time, diagnostics, or
+`#pragma once` decisions. For example, two roots can both include `shared.h`
+twice and use `ENTRY` and `VALUE` in their own function. The header uses
+`#pragma once`, `#line LOC` and a function named by `FN` that reads
+`__FILE__`, `__LINE__`, `__DATE__` and `__TIME__`.
+Pass separate `ENTRY=a,FN=left,VALUE=16,LOC=40 "a.dsl"` and
+`ENTRY=b,FN=right,VALUE=8,LOC=70 "b.dsl"` bindings and different fixed UTC
+instants. Each header appears once per unit; its physical name is still
+`shared.h`, but the assumed name and line follow that unit's mapping.
+Use individual `-D` options and `--translation-instant` for the equivalent
+single-file CLI reproductions. Unit results in the project remain in input
+order even with multiple workers.
