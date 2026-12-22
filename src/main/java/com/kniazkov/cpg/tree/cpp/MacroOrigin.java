@@ -31,14 +31,14 @@ public abstract sealed class MacroOrigin implements Node
     private final Integer index;
 
     private MacroOrigin(final Fragment range, final String spelling, final Integer index) {
-        this.range = Objects.requireNonNull(range);
+        this.range = range;
         this.spelling = Objects.requireNonNull(spelling);
         this.index = index;
     }
 
     @Override
     public final Optional<Fragment> fragment() {
-        return Optional.of(range);
+        return Optional.ofNullable(range);
     }
 
     @Override
@@ -141,7 +141,7 @@ public abstract sealed class MacroOrigin implements Node
                         return true;
                     }
                     if (shape == Shape.DEFINITION && MACRO_KIND.equals(property) && value instanceof String text
-                        && (text.equals("objectLike") || text.equals("functionLike"))) {
+                        && (text.equals("objectLike") || text.equals("functionLike") || text.equals("builtIn"))) {
                         kind = text;
                         return true;
                     }
@@ -160,7 +160,9 @@ public abstract sealed class MacroOrigin implements Node
 
                 @Override
                 public boolean valid() {
-                    return fragment != null && spelling != null && (shape != Shape.TOKEN || index != null);
+                    final boolean builtIn = shape == Shape.DEFINITION && kind.equals("builtIn");
+                    return (builtIn ? fragment == null : fragment != null) && spelling != null
+                        && (shape != Shape.TOKEN || index != null);
                 }
 
                 @Override

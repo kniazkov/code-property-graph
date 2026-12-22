@@ -16,6 +16,28 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LineMappingIT extends CliTestSupport {
     @Test
+    void packagedCliExportsBuiltInUseAndDefinitionWithoutAFragment() throws Exception {
+        Files.writeString(temp.resolve("main.cpp"), """
+            #define WHERE __LINE__
+            int first() { log(__FILE__); return WHERE; }
+            #line 52 "kernel.dsl"
+            int second() { log(__FILE__); return WHERE; }
+            """);
+        final var result = run("--language", "cpp03", "main.cpp", "--json", "builtins.json");
+        assertEquals(0, result.status(), result.error());
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("builtins.json")));
+        assertEquals(List.of(2, 52), graph.nodes().stream().filter(com.kniazkov.cpg.tree.IntegerLiteral.class::isInstance)
+            .map(com.kniazkov.cpg.tree.IntegerLiteral.class::cast).map(n -> n.value()).sorted().toList());
+        assertEquals(List.of("kernel.dsl", "main.cpp"), graph.nodes().stream()
+            .filter(com.kniazkov.cpg.tree.StringLiteral.class::isInstance)
+            .map(com.kniazkov.cpg.tree.StringLiteral.class::cast).map(n -> n.value()).sorted().toList());
+        final var definitions = graph.nodes().stream().filter(n -> graph.property(n,
+            com.kniazkov.cpg.tree.cpp.MacroOrigin.MACRO_KIND).orElse("").equals("builtIn")).toList();
+        assertEquals(2, definitions.size());
+        assertTrue(definitions.stream().allMatch(n -> n.fragment().isEmpty()));
+    }
+
+    @Test
     void packagedCliRetainsComputedLineProvenanceAndThePreviousMapAfterOneError() throws Exception {
         Files.writeString(temp.resolve("main.cpp"), """
             #define LOC 77 "generated.cpp"

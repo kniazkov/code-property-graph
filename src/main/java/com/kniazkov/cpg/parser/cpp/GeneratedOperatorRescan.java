@@ -84,8 +84,7 @@ final class GeneratedOperatorRescan {
                 final var object = piece.identifier() ? macros.get(piece.spelling()) : null;
                 if (!piece.unavailable() && object != null && !object.functionLike() && !disabled.contains(object.name())) {
                     final List<Emission> nested = new ArrayList<>();
-                    CppPreprocessor.rescan(object, piece.written().range(), macros, disabled, traces, nested, trace,
-                        piece.argument(), piece.call());
+                    CppPreprocessor.rescan(object, piece, range, macros, disabled, traces, nested, trace);
                     MacroSubstitution.inheritGap(nested, 0, piece.separated());
                     nested.forEach(emission -> expanded.add(emission.carryInputs(piece.inputs())));
                 } else {
