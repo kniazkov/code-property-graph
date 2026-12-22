@@ -58,6 +58,7 @@ public record DirectiveOccurrence(Fragment range, String name, Outcome outcome, 
         INCLUDE_SKIPPED_PRAGMA_ONCE("includeSkippedPragmaOnce"),
         INCLUDE_RESOLVED("includeResolved"),
         INCLUDE_FAILED("includeFailed"),
+        INCLUDE_MISSING_ALLOWED("includeMissingAllowed"),
         INCLUDE_SKIPPED_BY_CONFIGURATION("skippedByConfiguration"),
         INVALID_INCLUDE("invalidInclude"),
         INVALID_WHITESPACE("invalidWhitespace");

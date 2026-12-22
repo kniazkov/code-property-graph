@@ -417,8 +417,17 @@ public final class CppPreprocessor {
                             List.of(header, Integer.toString(options.maxIncludeDepth()), includeChain(stack, header)));
                     } else {
                         resolvedIncludeName = lookup.resolvedName();
-                        outcome = lookup.issue() == null ? Outcome.INCLUDE_RESOLVED : Outcome.INCLUDE_FAILED;
-                        if (lookup.issue() != null) {
+                        final boolean allowedMissing = !quoted && "preprocessing.includeNotFound".equals(lookup.issue())
+                            && StandardHeaders.allowsMissing(header, options.allowedMissingHeaders());
+                        outcome = lookup.issue() == null ? Outcome.INCLUDE_RESOLVED
+                            : allowedMissing ? Outcome.INCLUDE_MISSING_ALLOWED : Outcome.INCLUDE_FAILED;
+                        if (allowedMissing) {
+                            // This is a search outcome, not an inserted or resolved source.
+                            includeHeaderSpelling = spelling;
+                            includeWrittenSpelling = source.text(CppParser.span(
+                                operand.fragment(), tokens.get(index + 1 + operands.size()).fragment()));
+                            diagnostic = report(range, Diagnostic.Severity.INFO, "preprocessing.includeMissingAllowed", List.of(header));
+                        } else if (lookup.issue() != null) {
                             failureKind = lookup.failureKind();
                             failedCandidate = lookup.candidate();
                             diagnostic = report(range, Diagnostic.Severity.ERROR, lookup.issue(),

@@ -30,6 +30,52 @@ import org.junit.jupiter.api.Test;
 
 class IncludeResolutionTest {
     @Test
+    void exactMissingPolicySurvivesInfoFilteringAndStaysPerUnit() throws Exception {
+        try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03)
+            .diagnosticLevel(DiagnosticLevel.WARNING).sourceProvider(path -> {
+                if (path.endsWith("/denied.h")) {
+                    throw new java.nio.file.AccessDeniedException(path);
+                }
+                if (path.endsWith("/broken.h")) {
+                    throw new java.io.IOException("Synthetic read failure");
+                }
+                return java.util.Optional.empty();
+            }).build())) {
+            final var options = new TranslationUnitOptions(Path.of(""), List.of(Path.of(".")), List.of(), Map.of(),
+                256, java.util.Set.of("sdk/one.h", "sdk/two.h", "sdk/denied.h", "sdk/broken.h"));
+            final String text = """
+                #include <vector>
+                #include "vector"
+                #include <sdk/vector>
+                #include <strstream>
+                #include <sdk/one.h>
+                #include <sdk/two.h>
+                #include <other/one.h>
+                #include <sdk/denied.h>
+                #include <sdk/broken.h>
+                """;
+            final var graph = parser.parse(new StringSource("main.cpp", text), options);
+            final var kept = graph.nodes().stream().filter(DirectiveOccurrence.class::isInstance)
+                .map(DirectiveOccurrence.class::cast)
+                .filter(d -> d.outcome() == DirectiveOccurrence.Outcome.INCLUDE_MISSING_ALLOWED).toList();
+            assertEquals(4, kept.size());
+            for (final var directive : kept) {
+                assertEquals("includeMissingAllowed", graph.property(directive, DirectiveOccurrence.OUTCOME).orElseThrow());
+                assertTrue(graph.edges(directive).stream().noneMatch(e -> e.relation() == com.kniazkov.cpg.graph.Relation.HAS_DIAGNOSTIC));
+            }
+            assertEquals(5, diagnostics(graph).size());
+            assertTrue(diagnostics(graph).contains("preprocessing.includeAccessDenied"));
+            assertTrue(diagnostics(graph).contains("preprocessing.includeReadFailed"));
+            final var defaultOptions = new TranslationUnitOptions(Path.of(""), List.of(Path.of(".")), List.of());
+            final var project = parser.parseProjectUnits(List.of(
+                new Parser.ProjectInput(new StringSource("allowed.cpp", "#include <sdk/one.h>"), options),
+                new Parser.ProjectInput(new StringSource("required.cpp", "#include <sdk/one.h>"), defaultOptions)));
+            assertEquals(List.of("preprocessing.includeNotFound"),
+                com.kniazkov.cpg.analysis.DiagnosticCollector.collect(project).stream().map(Diagnostic::code).toList());
+        }
+    }
+
+    @Test
     void directFormsUseOwnSearchOrderAndDoNotReadInactive() throws Exception {
         final var requested = new ArrayList<String>();
         final var stored = SourceProvider.inMemory(Map.of(

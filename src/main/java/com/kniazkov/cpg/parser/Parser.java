@@ -162,7 +162,7 @@ public final class Parser implements AutoCloseable {
 
     private Graph parse(final ParseContext context, final LoadedInput input) {
         final SyntaxUnit unit = awaitSyntax(context.workers().submit(() -> syntax(context, input)));
-        return attachPreprocessing(analyze(context, unit.tree()), List.of(unit));
+        return attachPreprocessing(analyze(context, unit.tree()), List.of(unit), context.configuration().diagnosticLevel());
     }
 
     private <T> Graph project(final ParseContext context, final List<T> inputs, final SourceLoader<T> loader) {
@@ -179,7 +179,8 @@ public final class Parser implements AutoCloseable {
         for (final Future<SyntaxUnit> future : pending) {
             units.add(awaitSyntax(future));
         }
-        return attachPreprocessing(analyze(context, new Project(null, units.stream().map(SyntaxUnit::tree).toList())), units);
+        return attachPreprocessing(analyze(context, new Project(null, units.stream().map(SyntaxUnit::tree).toList())), units,
+            context.configuration().diagnosticLevel());
     }
 
     private record SyntaxUnit(TranslationUnit tree, CppPreprocessor.Result preprocessing) {
@@ -196,7 +197,8 @@ public final class Parser implements AutoCloseable {
         };
     }
 
-    private static Graph attachPreprocessing(final Graph graph, final List<SyntaxUnit> units) {
+    private static Graph attachPreprocessing(final Graph graph, final List<SyntaxUnit> units,
+                                             final DiagnosticLevel diagnosticLevel) {
         if (units.stream().allMatch(unit -> unit.preprocessing().occurrences().isEmpty() && unit.preprocessing().definitions().isEmpty())) {
             return graph;
         }
@@ -213,7 +215,10 @@ public final class Parser implements AutoCloseable {
             preprocessing.conditions().forEach(condition -> condition.operands().forEach(operand ->
                 builder.addEdge(condition.directive(), operand, Relation.HAS_CONDITION_OPERAND)));
             preprocessing.reports().forEach(item -> {
-                builder.addEdge(item.occurrence(), item.diagnostic(), Relation.HAS_DIAGNOSTIC);
+                if (item.diagnostic().severity() != com.kniazkov.cpg.tree.Diagnostic.Severity.INFO
+                    || diagnosticLevel == DiagnosticLevel.INFO) {
+                    builder.addEdge(item.occurrence(), item.diagnostic(), Relation.HAS_DIAGNOSTIC);
+                }
                 if (item.failureKind() != null) {
                     builder.addProperty(item.occurrence(), DirectiveOccurrence.INCLUDE_FAILURE_KIND, item.failureKind());
                     builder.addProperty(item.occurrence(), DirectiveOccurrence.INCLUDE_FAILED_CANDIDATE, item.candidate());
