@@ -10,6 +10,9 @@ package com.kniazkov.cpg.tree;
 public final class Properties {
 
     /** The name written for a declaration, function, or reference. */
+    /** A selected syntax occurrence may disappear if a skipped header becomes available. */
+    public static final Property<Boolean> MAY_BE_ABSENT = new Property<>("mayBeAbsent", Boolean.class);
+
     public static final Property<String> NAME = new Property<>(Identifiers.NAME, String.class);
     /** The type name written in a declaration. */
     public static final Property<String> TYPE_NAME = new Property<>(Identifiers.TYPE, String.class);

@@ -19,6 +19,7 @@ final class ConditionalGroups {
     private final StringSource source;
     private final ArrayDeque<Frame> stack = new ArrayDeque<>();
     private final List<InactiveCode> inactive = new ArrayList<>();
+    private final List<Fragment> conditionalPresence = new ArrayList<>();
 
     ConditionalGroups(final StringSource source) {
         this.source = source;
@@ -108,9 +109,16 @@ final class ConditionalGroups {
         return List.copyOf(inactive);
     }
 
+    List<Fragment> conditionalPresence() {
+        return conditionalPresence;
+    }
+
     private void closeBranch(final Frame frame, final int end) {
         if (!frame.active && frame.bodyStart <= end) {
             inactive.add(new InactiveCode(source.fragment(frame.bodyStart, end), frame.guard));
+        } else if (frame.active && frame.uncertain && frame.bodyStart < end) {
+            // Earlier alternatives in the same group still control the selected branch.
+            conditionalPresence.add(source.fragment(frame.bodyStart, end));
         }
     }
 

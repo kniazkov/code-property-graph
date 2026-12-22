@@ -209,6 +209,7 @@ public final class Parser implements AutoCloseable {
         for (int index = 0; index < units.size(); index++) {
             final Node anchor = roots.get(index);
             final var preprocessing = units.get(index).preprocessing();
+            ConditionalPresence.attach(builder, anchor, preprocessing.conditionalPresence());
             preprocessing.occurrences().forEach(item -> builder.addEdge(anchor, item, Relation.HAS_DIRECTIVE));
             preprocessing.inactive().forEach(item -> builder.addEdge(anchor, item, Relation.HAS_INACTIVE_CODE));
             MacroProvenance.attach(builder, anchor, preprocessing);

@@ -166,3 +166,5 @@ After all configured locations miss an angle include, an exact C++03 standard he
 ## Condition uncertainty
 
 A checked, valid condition can carry the boolean `DirectiveOccurrence.BRANCH_MAY_CHANGE` property if a preceding skipped header could change one of its macro dependencies. This includes allowed missing headers and depth zero. A later definite definition or undefinition fixes that name until another skipped include. Expansions and `defined` operands are tracked. Read the flag through `graph.property`; it survives JSON and does not change the actual selected branch. Invalid and unevaluated conditions do not carry this flag.
+
+`branchMayChange` describes the tested condition. The boolean `Properties.MAY_BE_ABSENT` (`mayBeAbsent`) instead marks a particular AST occurrence controlled by that condition, including nested branches and headers entered there. Read it via `graph.property`; JSON keeps it and the semantic edges for the observed configuration. A conditional literal does not mark the common surrounding call or function.
