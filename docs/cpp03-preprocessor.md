@@ -172,3 +172,7 @@ A checked, valid condition can carry the boolean `DirectiveOccurrence.BRANCH_MAY
 ## Inspecting a partial graph without an SDK
 
 Export with `--json partial.json` (and `--svg partial.svg` if Graphviz is available). Exit 1 can still mean the exports succeeded and contain usable partial results. An omitted header's directive carries its requested spelling, location and outcome; the diagnostic distinguishes an allowed miss from a required one. A call with no proved target retains its name, arguments and local references without a fabricated `CALLS` edge. A second parse with an available SDK can add the target without altering the original graph. Under `--allow-missing-header sdk/tile.h`, an allowed miss alone does not make the CLI fail.
+
+## Comparing configurations of one source
+
+For a source whose `#if TILE_SIZE == 16` selects `fast()` rather than `slow()`, run the same file with `-I sdk/include` and compare JSON with and without `-DTILE_SIZE=8`. A guarded header can supply the default, but the configured value wins when the header keeps existing definitions. Follow `HAS_MACRO_EXPANSION` from the condition and `HAS_MACRO_DEFINITION` to the definition actually used, then `CALLS` from the selected call to its declaration. A missing header can make the observed branch uncertain without removing its known target. Search paths and `-D`/`-U` operations are processed in the specified order; `-DDEBUG=0` still satisfies `#ifdef DEBUG`.
