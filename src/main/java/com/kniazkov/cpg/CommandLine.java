@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -28,7 +29,7 @@ import java.util.Set;
 record CommandLine(Language language, Path input, Path json, Path svg, ViewOptions view,
                    TranslationUnitOptions translationUnit) {
     private static final Set<String> OPTIONS = Set.of("--language", "--json", "--svg", "--svg-relations",
-        "--working-directory", "--max-include-depth", "--svg-template", "--svg-root-type", "--svg-root-property", "--svg-max-depth");
+        "--working-directory", "--max-include-depth", "--allow-missing-header", "--svg-template", "--svg-root-type", "--svg-root-property", "--svg-max-depth");
 
     static CommandLine parse(final String[] args) throws IOException {
         final Map<String, String> values = new LinkedHashMap<>();
@@ -36,6 +37,7 @@ record CommandLine(Language language, Path input, Path json, Path svg, ViewOptio
         final List<String> inputs = new ArrayList<>();
         final List<Path> includeDirectories = new ArrayList<>();
         final List<MacroOperation> macros = new ArrayList<>();
+        final Set<String> allowedMissingHeaders = new HashSet<>();
         for (int i = 0; i < args.length; i++) {
             final String arg = args[i];
             if (!arg.startsWith("-")) {
@@ -68,6 +70,10 @@ record CommandLine(Language language, Path input, Path json, Path svg, ViewOptio
             if (++i == args.length || args[i].startsWith("--") || args[i].isEmpty()) {
                 throw new IllegalArgumentException("Missing value for " + arg);
             }
+            if (arg.equals("--allow-missing-header")) {
+                allowedMissingHeaders.add(args[i]);
+                continue;
+            }
             if (arg.equals("--svg-root-property")) {
                 int equals = args[i].indexOf('=');
                 if (equals < 1) {
@@ -96,7 +102,7 @@ record CommandLine(Language language, Path input, Path json, Path svg, ViewOptio
             throw new IllegalArgumentException("SVG options require --svg");
         }
         final var options = new TranslationUnitOptions(Path.of(values.getOrDefault("--working-directory", "")),
-            includeDirectories, macros, Map.of(), includeDepth(values.get("--max-include-depth")));
+            includeDirectories, macros, Map.of(), includeDepth(values.get("--max-include-depth")), allowedMissingHeaders);
         final Path resolvedInput = Path.of(options.resolve(input.toString()));
         distinct(resolvedInput, json);
         distinct(resolvedInput, svg);

@@ -10,10 +10,12 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 import java.util.Map;
+import java.util.Set;
 
 /** Immutable preprocessing inputs for one translation unit. */
 public record TranslationUnitOptions(Path workingDirectory, List<Path> includeDirectories,
-                                     List<MacroOperation> macroOperations, Map<String, String> absoluteIncludes, int maxIncludeDepth) {
+                                     List<MacroOperation> macroOperations, Map<String, String> absoluteIncludes, int maxIncludeDepth,
+                                     Set<String> allowedMissingHeaders) {
     public static final int DEFAULT_MAX_INCLUDE_DEPTH = 256;
     public static final TranslationUnitOptions DEFAULT = new TranslationUnitOptions(Path.of(""), List.of(), List.of());
 
@@ -27,6 +29,12 @@ public record TranslationUnitOptions(Path workingDirectory, List<Path> includeDi
         this(workingDirectory, includeDirectories, macroOperations, absoluteIncludes, DEFAULT_MAX_INCLUDE_DEPTH);
     }
 
+    public TranslationUnitOptions(final Path workingDirectory, final List<Path> includeDirectories,
+                                  final List<MacroOperation> macroOperations, final Map<String, String> absoluteIncludes,
+                                  final int maxIncludeDepth) {
+        this(workingDirectory, includeDirectories, macroOperations, absoluteIncludes, maxIncludeDepth, Set.of());
+    }
+
     public TranslationUnitOptions {
         if (maxIncludeDepth < 0) {
             throw new IllegalArgumentException("Include depth must be a non-negative integer");
@@ -34,6 +42,10 @@ public record TranslationUnitOptions(Path workingDirectory, List<Path> includeDi
         Objects.requireNonNull(workingDirectory, "workingDirectory");
         includeDirectories = List.copyOf(includeDirectories);
         macroOperations = List.copyOf(macroOperations);
+        allowedMissingHeaders = Set.copyOf(allowedMissingHeaders);
+        if (allowedMissingHeaders.stream().anyMatch(String::isBlank)) {
+            throw new IllegalArgumentException("Allowed missing header names must not be blank");
+        }
         absoluteIncludes = Map.copyOf(absoluteIncludes);
         absoluteIncludes.forEach((literal, resource) -> {
             final Path target = Path.of(resource);

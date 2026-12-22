@@ -21,6 +21,44 @@ import org.junit.jupiter.api.Test;
 
 class IncludeResolutionCliIT extends CliTestSupport {
     @Test
+    void missingAngleHeadersUseExactNamesAndDoNotBlockSuccessfulExport() throws Exception {
+        Files.createDirectory(temp.resolve("sdk"));
+        Files.writeString(temp.resolve("main.cpp"), """
+            #include <vector>
+            #include <stdlib.h>
+            #define H <sdk/tile.h>
+            #include H
+            #include <sdk/empty.h>
+            int twice(int x) { return x + x; }
+            """);
+        final var required = run("--language", "cpp03", "-I.", "main.cpp", "--json", "required.json", "--svg", "required.svg");
+        assertEquals(1, required.status());
+        assertTrue(required.error().contains("INFO preprocessing.includeMissingAllowed vector"));
+        assertTrue(required.error().contains("ERROR preprocessing.includeNotFound sdk/tile.h"));
+        assertTrue(Files.size(temp.resolve("required.svg")) > 0);
+
+        final var allowed = run("--language", "cpp03", "-I.", "--allow-missing-header", "sdk/tile.h",
+            "--allow-missing-header", "sdk/empty.h", "main.cpp", "--json", "allowed.json", "--svg", "allowed.svg");
+        assertEquals(0, allowed.status(), allowed.error());
+        assertTrue(Files.size(temp.resolve("allowed.svg")) > 0);
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("allowed.json")));
+        assertEquals(List.of("<vector>", "<stdlib.h>", "<sdk/tile.h>", "<sdk/empty.h>"), graph.nodes().stream()
+            .filter(DirectiveOccurrence.class::isInstance).map(DirectiveOccurrence.class::cast)
+            .filter(d -> d.outcome() == DirectiveOccurrence.Outcome.INCLUDE_MISSING_ALLOWED)
+            .sorted(Comparator.comparingInt(d -> d.range().begin().line()))
+            .map(DirectiveOccurrence::includeHeaderSpelling).toList());
+
+        Files.writeString(temp.resolve("sdk/tile.h"), "int sdk_read(int x);");
+        Files.writeString(temp.resolve("sdk/empty.h"), "");
+        assertEquals(0, run("--language", "cpp03", "-I.", "--allow-missing-header", "sdk/tile.h",
+            "main.cpp", "--json", "present.json").status());
+        final var present = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("present.json")));
+        assertEquals(List.of("sdk_read", "twice"), ((TranslationUnit) present.root()).functions().stream().map(f -> f.name()).toList());
+        assertEquals(2, present.nodes().stream().filter(DirectiveOccurrence.class::isInstance)
+            .map(DirectiveOccurrence.class::cast).filter(d -> d.outcome() == DirectiveOccurrence.Outcome.INCLUDE_RESOLVED).count());
+    }
+
+    @Test
     void zeroDepthKeepsComputedSpellingWithoutResolvingHeaders() throws Exception {
         Files.writeString(temp.resolve("tile.h"), "#define H \"other.h\"\nint from_header();");
         Files.writeString(temp.resolve("main.cpp"), """

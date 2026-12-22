@@ -158,3 +158,7 @@ The active, exact `#pragma once` extension marks the current provider source ide
 The non-negative `TranslationUnitOptions.maxIncludeDepth` (CLI: `--max-include-depth N`) defaults to 256. The primary source is at depth zero. Exceeding the limit skips only the attempted entry, reports the limit and include chain, and retains the remaining partial graph. A proven once-suppressed self-include does not need an entry.
 
 Depth zero keeps active includes as `skippedByConfiguration` without searching headers. `includeHeaderSpelling` is present only when a header spelling is known after expansion; an unresolved operand has no guessed name. An empty include still reports a malformed directive. Local macros, inactive groups and ordinary parsing are unchanged. `includeOperandSpelling` retains the original operand verbatim.
+
+## Missing angle headers
+
+After all configured locations miss an angle include, an exact C++03 standard header name (including the C-compatible names) is allowed to be absent. Add an SDK name per translation unit with `allowedMissingHeaders` or repeat `--allow-missing-header NAME`. Names match in full after macro expansion, not by basename. Allowed absence records `includeMissingAllowed` and an INFO diagnostic; filtering INFO does not remove the outcome. Quoted misses, denied access and read errors still report errors. A readable header, even an empty one, still enters normally.
