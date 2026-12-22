@@ -35,6 +35,8 @@ class IncludeResolutionCliIT extends CliTestSupport {
         assertEquals(List.of("cpu"), ((TranslationUnit) partial.root()).functions().stream().map(f -> f.name()).toList());
         assertEquals(1, partial.nodes().stream()
             .filter(n -> partial.property(n, DirectiveOccurrence.BRANCH_MAY_CHANGE).orElse(false)).count());
+        assertEquals(true, partial.property(((TranslationUnit) partial.root()).functions().getFirst(),
+            com.kniazkov.cpg.tree.Properties.MAY_BE_ABSENT).orElseThrow());
         Files.writeString(temp.resolve("config.h"), "#define USE_DMA 1");
         assertEquals(0, run("--language", "cpp03", "main.cpp", "--json", "complete.json").status());
         final var complete = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("complete.json")));

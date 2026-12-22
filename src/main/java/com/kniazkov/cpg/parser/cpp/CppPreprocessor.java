@@ -161,6 +161,8 @@ public final class CppPreprocessor {
             } else {
                 final var child = new Frame(snapshots.apply(request.source()), true, request.entryPath());
                 frame.children.add(new Insertion(request.offset(), child));
+                // A header entered from a contingent branch inherits that occurrence's presence.
+                child.conditionalEntry = frame.conditionalEntry || !frame.groups.stableSelection();
                 child.entry = new IncludeEntry(request.directive(), child.source, frames.size(), request.entryPath(), request.spelling());
                 stack.push(child);
                 frames.add(child);
@@ -559,6 +561,7 @@ public final class CppPreprocessor {
         private final List<ComputedIncludeData> computedIncludes = new ArrayList<>();
         private final List<Insertion> children = new ArrayList<>();
         private IncludeEntry entry;
+        private boolean conditionalEntry;
         private int index;
         private int gap;
         private int directiveLine = -1;
@@ -601,7 +604,10 @@ public final class CppPreprocessor {
                 frames.stream().flatMap(frame -> frame.calls.stream()).toList(),
                 frames.stream().flatMap(frame -> frame.conditions.stream()).toList(),
                 frames.stream().skip(1).map(frame -> frame.entry).toList(),
-                frames.stream().flatMap(frame -> frame.computedIncludes.stream()).toList());
+                frames.stream().flatMap(frame -> frame.computedIncludes.stream()).toList(),
+                frames.stream().flatMap(frame -> frame.conditionalEntry
+                    ? java.util.stream.Stream.of(frame.source.fragment(0, frame.source.text().length()))
+                    : frame.groups.conditionalPresence().stream()).toList());
         }
 
         CppSyntaxInput syntaxInput() {
@@ -956,7 +962,16 @@ public final class CppPreprocessor {
     public record Result(List<DirectiveOccurrence> occurrences, List<Report> reports, List<InactiveCode> inactive,
                          Map<String, MacroDefinition> macros, List<Expansion> expansions,
                          List<MacroDefinition> definitions, List<MacroArguments.Call> calls, List<ConditionData> conditions,
-                         List<IncludeEntry> includes, List<ComputedIncludeData> computedIncludes) {
+                         List<IncludeEntry> includes, List<ComputedIncludeData> computedIncludes, List<Fragment> conditionalPresence) {
+        public Result(final List<DirectiveOccurrence> occurrences, final List<Report> reports,
+                      final List<InactiveCode> inactive, final Map<String, MacroDefinition> macros,
+                      final List<Expansion> expansions, final List<MacroDefinition> definitions,
+                      final List<MacroArguments.Call> calls, final List<ConditionData> conditions,
+                      final List<IncludeEntry> includes, final List<ComputedIncludeData> computedIncludes) {
+            this(occurrences, reports, inactive, macros, expansions, definitions, calls, conditions,
+                includes, computedIncludes, List.of());
+        }
+
         public Result(final List<DirectiveOccurrence> occurrences, final List<Report> reports,
                       final List<InactiveCode> inactive, final Map<String, MacroDefinition> macros,
                       final List<Expansion> expansions, final List<MacroDefinition> definitions,
@@ -975,6 +990,7 @@ public final class CppPreprocessor {
             conditions = List.copyOf(conditions);
             includes = List.copyOf(includes);
             computedIncludes = List.copyOf(computedIncludes);
+            conditionalPresence = List.copyOf(conditionalPresence);
         }
 
         public boolean hasInvocations() {
