@@ -21,8 +21,12 @@ final class ConditionalTokens {
     private static final Set<String> OPERATORS = Set.of("(", ")", "+", "-", "*", "/", "%", "~", "!",
         "<<", ">>", "<", "<=", ">", ">=", "==", "!=", "&", "^", "|", "&&", "||", "?", ":", ",",
         "not", "compl", "bitand", "bitor", "xor", "and", "or", "not_eq");
-    private static final Set<String> RESERVED = Set.of("static_cast", "dynamic_cast", "reinterpret_cast",
-        "const_cast", "sizeof", "typeid", "new", "delete", "throw");
+    private static final Set<String> NAMED_CASTS = Set.of("static_cast", "dynamic_cast", "reinterpret_cast", "const_cast");
+    private static final Set<String> TYPE_PUNCTUATION = Set.of("::", "*", "&", ",");
+    private static final Set<String> NON_TYPE_KEYWORDS = Set.of("asm", "auto", "break", "case", "catch", "continue",
+        "default", "delete", "do", "else", "explicit", "export", "extern", "false", "for", "friend", "goto", "if",
+        "inline", "mutable", "namespace", "new", "operator", "private", "protected", "public", "register", "return",
+        "sizeof", "static", "switch", "this", "throw", "true", "try", "typedef", "typeid", "using", "virtual", "while");
     private ConditionalTokens() {
     }
 
@@ -63,6 +67,7 @@ final class ConditionalTokens {
             source.fragment(end, end)));
         // The sentinel makes the existing suffix rescan stop at this directive, not at the next source line.
         final var bounded = new PreprocessingLexer.Scan(normalized, input.lineEnds(), List.of());
+        final List<OperandToken> remaining = new ArrayList<>();
         final List<String> result = new ArrayList<>();
         final List<ConditionOperand> operands = new ArrayList<>();
         final List<CppPreprocessor.Expansion> expansions = new ArrayList<>();
@@ -73,9 +78,7 @@ final class ConditionalTokens {
             }
             final var macro = token.kind() == PreprocessingLexer.Kind.IDENTIFIER ? macros.get(token.spelling()) : null;
             if (macro == null || macro.functionLike() && !following(normalized, index).equals("(")) {
-                if (!add(result, operands, token.kind(), token.spelling(), token.fragment())) {
-                    return Result.failure(token.fragment());
-                }
+                remaining.add(new OperandToken(token.kind(), token.spelling(), token.fragment()));
                 continue;
             }
             try {
@@ -107,16 +110,61 @@ final class ConditionalTokens {
                         dependencies.add(emission.spelling());
                     }
                     final var emitted = PreprocessingLexer.lex(new StringSource(emission.spelling()));
-                    if (emitted.size() != 2 || !add(result, operands, emitted.getFirst().kind(), emitted.getFirst().spelling(), expansion.invocation())) {
-                        // A defined produced by a macro is rejected by the project profile, not guessed.
+                    if (emitted.size() != 2) {
                         return Result.failure(expansion.invocation());
                     }
+                    remaining.add(new OperandToken(emitted.getFirst().kind(), emitted.getFirst().spelling(), expansion.invocation()));
                 }
             } catch (final TokenPaste.InvalidPaste invalid) {
                 return Result.failure(token.fragment());
             }
         }
+        for (int index = 0; index < remaining.size(); index++) {
+            final var token = remaining.get(index);
+            // Inspect the actual expanded cast shape before ordinary names become zero.
+            if (namedCast(remaining, index) || !add(result, operands, token.kind(), token.spelling(), token.range())) {
+                return Result.failure(token.range());
+            }
+        }
         return result.isEmpty() ? Result.failure(directive) : new Result(List.copyOf(result), List.copyOf(operands), null, List.copyOf(expansions), Set.copyOf(dependencies));
+    }
+
+    private record OperandToken(PreprocessingLexer.Kind kind, String spelling, Fragment range) { }
+
+    private static boolean namedCast(final List<OperandToken> tokens, final int start) {
+        if (!NAMED_CASTS.contains(tokens.get(start).spelling()) || start + 2 >= tokens.size()
+            || !tokens.get(start + 1).spelling().equals("<")) {
+            return false;
+        }
+        int cursor = start + 2;
+        if (tokens.get(cursor).spelling().equals("::") && ++cursor == tokens.size()) {
+            return false;
+        }
+        // A comparison against a numeral is not a named cast, even if followed by > (expression).
+        if (!typeIdentifier(tokens.get(cursor))) {
+            return false;
+        }
+        int depth = 1;
+        for (; cursor < tokens.size(); cursor++) {
+            final var token = tokens.get(cursor);
+            if (token.spelling().equals("<")) {
+                depth++;
+            } else if (token.spelling().equals(">")) {
+                if (--depth == 0) {
+                    return cursor + 1 < tokens.size() && tokens.get(cursor + 1).spelling().equals("(");
+                }
+            } else if (!typeIdentifier(token) && (depth == 1 || token.kind() != PreprocessingLexer.Kind.NUMBER)
+                && !TYPE_PUNCTUATION.contains(token.spelling())) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    private static boolean typeIdentifier(final OperandToken token) {
+        return token.kind() == PreprocessingLexer.Kind.IDENTIFIER && !NON_TYPE_KEYWORDS.contains(token.spelling())
+            && !NAMED_CASTS.contains(token.spelling()) && !OPERATORS.contains(token.spelling())
+            && !token.spelling().equals("defined");
     }
 
     private static boolean macroName(final String spelling) {
@@ -134,7 +182,8 @@ final class ConditionalTokens {
         }
         final int index = output.size() - 1;
         try {
-            final var operand = ConditionLiteralDecoder.decode(range, spelling, output.get(index), index);
+            final var operand = ConditionLiteralDecoder.decode(range, spelling,
+                kind == PreprocessingLexer.Kind.IDENTIFIER && ConditionSyntax.typeWord(spelling) ? "0" : output.get(index), index);
             if (operand != null) {
                 operands.add(operand);
             }
@@ -146,7 +195,7 @@ final class ConditionalTokens {
 
     private static boolean admit(final List<String> output, final PreprocessingLexer.Kind kind, final String spelling) {
         if (kind == PreprocessingLexer.Kind.IDENTIFIER) {
-            if (spelling.equals("defined") || RESERVED.contains(spelling)) {
+            if (spelling.equals("defined")) {
                 return false;
             }
             output.add(spelling.equals("true") ? "1" : spelling.equals("false") ? "0"
