@@ -23,10 +23,48 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "16.1/2", title = "Tokens After Macro Replacement", missing = {
-    "Check the complete preprocessing-token and expression profile when the remaining operand grammar is enabled."
-})
+@Statement(corpus = "cpp/03", id = "16.1/2", title = "Tokens After Macro Replacement")
 class CppConditionalTokenStatementTest {
+    @Test
+    void acceptsConvertedNumberAndRejectsBadTokenAndAValidNonIntegerToken() throws Exception {
+        try (var parser = new Parser(Language.CPP03)) {
+            final var original = parser.parse(new StringSource("tokens.cpp", """
+                #define NUM 42
+                #if NUM == 42
+                int chosen();
+                #endif
+                #define BAD 0x
+                #if BAD
+                #error bad token
+                #endif
+                #if "lexically valid text"
+                #error string is not an integral expression
+                #endif
+                int tail();
+                """));
+            for (final var graph : List.of(original, DirectiveLifecycleChecks.roundTrip(original))) {
+                assertEquals(List.of("chosen", "tail"), ((TranslationUnit) graph.root()).functions().stream()
+                    .map(f -> f.name()).toList());
+                final var chosen = CppDirectiveStatementTest.occurrences(graph).get(1);
+                final var expansion = DirectiveLifecycleChecks.targets(graph, chosen,
+                    com.kniazkov.cpg.graph.Relation.HAS_MACRO_EXPANSION).getFirst();
+                final var definition = DirectiveLifecycleChecks.targets(graph, expansion,
+                    com.kniazkov.cpg.graph.Relation.HAS_MACRO_DEFINITION).getFirst();
+                assertEquals(2, expansion.fragment().orElseThrow().begin().line());
+                assertEquals(1, definition.fragment().orElseThrow().begin().line());
+                final var operand = DirectiveLifecycleChecks.targets(graph, chosen,
+                    com.kniazkov.cpg.graph.Relation.HAS_CONDITION_OPERAND).stream()
+                    .map(com.kniazkov.cpg.tree.cpp.ConditionOperand.class::cast)
+                    .filter(t -> t.index() == 0).findFirst().orElseThrow();
+                assertEquals("42", operand.spelling());
+                assertEquals("integer", operand.kind());
+                final var reports = DiagnosticCollector.collect(graph);
+                assertEquals(List.of(6, 9), reports.stream().map(d -> d.fragment().orElseThrow().begin().line()).toList());
+                assertTrue(reports.stream().allMatch(d -> d.code().equals("preprocessing.invalidCondition")));
+            }
+        }
+    }
+
     @Test
     void bothDefinedFormsProtectOperandAndAllowedMacrosNormalizeAtTheEvaluatorBoundary() {
         final String source = """

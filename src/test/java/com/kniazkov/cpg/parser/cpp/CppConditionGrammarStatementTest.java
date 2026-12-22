@@ -26,9 +26,71 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "16.1/1", title = "Controlling Conditional Inclusion", missing = {
-    "Check the complete integer evaluator and target-specific constant semantics."
+    "Check implementation-defined multi-character literal values in integral constant expressions (issue #290)."
 })
 class CppConditionGrammarStatementTest {
+    @Test
+    void checksBothWrittenDefinedFormsAndNormalizesKeywordsOnlyAsOperands() throws Exception {
+        try (var parser = new Parser(Language.CPP03)) {
+            final var original = parser.parse(new StringSource("keywords.cpp", """
+                #define FLAG 9
+                #define WORD sizeof
+                #if defined FLAG and defined(FLAG) and !defined MISSING and !defined(MISSING)
+                int definedForms();
+                #endif
+                #if !WORD && !new && !delete && (int) == 0 && true && !false
+                int names();
+                #endif
+                #if static_cast < 1 > (0)
+                int comparison();
+                #endif
+                """));
+            for (final var graph : List.of(original, DirectiveLifecycleChecks.roundTrip(original))) {
+                assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+                assertEquals(List.of("definedForms", "names", "comparison"),
+                    ((TranslationUnit) graph.root()).functions().stream().map(f -> f.name()).toList());
+                final var conditions = CppDirectiveStatementTest.occurrences(graph).stream()
+                    .filter(d -> d.name().equals("if")).toList();
+                assertEquals(List.of(), DirectiveLifecycleChecks.expansionNames(graph, conditions.getFirst()));
+                assertEquals(List.of("WORD"), DirectiveLifecycleChecks.expansionNames(graph, conditions.get(1)));
+                final var terms = DirectiveLifecycleChecks.targets(graph, conditions.get(1),
+                    com.kniazkov.cpg.graph.Relation.HAS_CONDITION_OPERAND).stream()
+                    .map(com.kniazkov.cpg.tree.cpp.ConditionOperand.class::cast).toList();
+                assertEquals(List.of("delete", "int", "new", "sizeof"), terms.stream()
+                    .filter(t -> t.kind().equals("identifierZero")).map(t -> t.spelling()).sorted().toList());
+            }
+        }
+    }
+
+    @Test
+    void onlyCheckedActualCastsAreRejectedAndTailStillParses() throws Exception {
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = DirectiveLifecycleChecks.roundTrip(parser.parse(new StringSource("casts.cpp", """
+                #define NAMED static_cast<int>(1)
+                #if NAMED
+                #error named cast selected
+                #endif
+                #if (unsigned long)1
+                #error c cast selected
+                #endif
+                #if 1
+                int kept();
+                #elif const_cast<int>(1)
+                #error skipped cast selected
+                #endif
+                int tail();
+                """)));
+            final var reports = DiagnosticCollector.findings(graph);
+            assertEquals(List.of(2, 5), reports.stream()
+                .map(f -> f.diagnostic().fragment().orElseThrow().begin().line()).toList());
+            assertTrue(reports.stream().allMatch(f -> f.anchors().size() == 1
+                && f.diagnostic().code().equals("preprocessing.invalidCondition")
+                && f.diagnostic().phase() == com.kniazkov.cpg.tree.Diagnostic.Phase.PREPROCESSING));
+            assertEquals(List.of("kept", "tail"), ((TranslationUnit) graph.root()).functions().stream()
+                .map(f -> f.name()).toList());
+        }
+    }
+
     @Test
     void handsTypedPrecedenceAndRightAssociativeChoiceToTheEvaluator() {
         final var calls = new java.util.ArrayList<ConditionSyntax.Expression>();

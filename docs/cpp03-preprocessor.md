@@ -316,3 +316,16 @@ An argument written as `EMPTY` is still one collected argument, even when
 `#define EMPTY`, `KEEP(8, EMPTY)` yields 8. This is not the same as leaving
 the second argument unwritten. Actual argument boundaries are set by the
 outer parentheses and top-level commas, before substitution.
+
+### Names and tokens in checked preprocessing conditions
+
+The written operands of both forms of `defined` are tested for membership
+before macro expansion. After other macro replacements, remaining names,
+including keyword spellings used as operands, become zero. For example,
+`#define WORD sizeof` followed by `#if !WORD && !new` selects the branch.
+`true`, `false`, and alternative operator spellings such as `and` keep their
+roles. A single name such as `static_cast` is not itself a cast.
+An actual cast, a malformed token (such as `0x`), and a lexically valid
+string used as an integer operand are separate reasons for the same
+recoverable condition diagnostic. The condition is false and processing
+continues; a skipped `#elif` is not scanned for these errors.
