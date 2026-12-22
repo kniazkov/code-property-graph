@@ -226,3 +226,17 @@ A syntactically valid `-D` or `-U` for a protected name yields a diagnostic
 attached to the translation unit with the option kind and its 1-based position
 among macro settings, but no file location. Parsing and export still run (CLI
 status 1). A malformed flag is a command error (status 2), before parsing.
+
+### Macro expansion inside directives
+
+The directive name, a written replacement list, operands of `#ifdef`, `#ifndef`,
+`#undef` and `defined`, and form of an `#error`, `#warning` or unsupported
+`#pragma` stay as written. Diagnostic messages normalize token gaps but keep
+characters inside literals. A name written within a replacement list is
+looked up when that macro is used, not when it is defined.
+
+Eligible `#if` and `#elif` expressions expand other macro operands. A skipped
+`#elif` does not expand them. A direct `#include` header or valid written
+`#line` takes precedence; otherwise their computed operand uses the macro
+rescan and is validated once. Inactive non-structural directives are not
+executed. A hash produced by a macro cannot introduce a new directive.

@@ -18,10 +18,19 @@ import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.Outcome;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "16.5/1", title = "The #error Directive", missing = {
-    "Verify message spelling after ordinary-token macro expansion is implemented."
-})
+@Statement(corpus = "cpp/03", id = "16.5/1", title = "The #error Directive")
 class CppErrorDirectiveStatementTest {
+    @Test
+    void sameTokenStaysWrittenInTheErrorButExpandsInOrdinaryCode() {
+        try (var parser = CppDeclarationTest.syntaxParser()) {
+            final var graph = parser.parse("#define MSG 7\n#error MSG\nint f() { return MSG; }");
+            assertEquals(List.of("MSG"), DiagnosticCollector.collect(graph).getFirst().parameters());
+            final var integer = graph.nodes().stream().filter(com.kniazkov.cpg.tree.IntegerLiteral.class::isInstance)
+                .map(com.kniazkov.cpg.tree.IntegerLiteral.class::cast).findFirst().orElseThrow();
+            assertEquals(7, integer.value());
+        }
+    }
+
     @Test
     void errorsRetainTheirOwnPositionsAndTokenSpellings() {
         final var source = new StringSource("messages.cpp",

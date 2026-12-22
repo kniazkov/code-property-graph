@@ -21,10 +21,21 @@ import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.Outcome;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "16.1/5", title = "#ifdef and #ifndef", missing = {
-    "Compare with the equivalent defined expressions when that operator is implemented."
-})
+@Statement(corpus = "cpp/03", id = "16.1/5", title = "#ifdef and #ifndef")
 class CppMacroDefinednessStatementTest {
+    @Test
+    void comparesBothDefinednessDirectivesAgainstTheirEquivalentExpressions() {
+        try (var parser = CppDeclarationTest.syntaxParser()) {
+            final String branch = "\nint mode() { return 1; }\n#else\nint mode() { return 2; }\n#endif";
+            for (final String setup : List.of("", "#define NAME 0\n", "#define NAME\n")) {
+                assertEquals(answer(parser.parse(setup + "#ifdef NAME" + branch)),
+                    answer(parser.parse(setup + "#if defined(NAME)" + branch)));
+                assertEquals(answer(parser.parse(setup + "#ifndef NAME" + branch)),
+                    answer(parser.parse(setup + "#if !defined(NAME)" + branch)));
+            }
+        }
+    }
+
     @Test
     void usesMembershipInsteadOfReplacementValueAndKeepsUnitsIndependent() {
         final String branches = "#ifdef DEBUG\nint mode() { return 1; }\n#else\nint mode() { return 2; }\n#endif\n";
