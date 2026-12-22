@@ -37,6 +37,7 @@ public enum Relation {
     HAS_DIAGNOSTIC,
     /** Translation unit to an occurrence of a preprocessing directive. */
     HAS_DIRECTIVE,
+    HAS_LINE_MAPPING,
     /** Included syntax or preprocessing node to the directive that introduced its physical occurrence. */
     FROM_INCLUDE,
     /** A successful include directive to another include directive written in that occurrence. */

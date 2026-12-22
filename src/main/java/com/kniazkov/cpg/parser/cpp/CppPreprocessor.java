@@ -266,6 +266,8 @@ public final class CppPreprocessor {
             ComputedHeader.Result computed = null;
             String failureKind = null;
             String failedCandidate = null;
+            int lineStart = 0;
+            int presumedStart = 0;
             if (structural) {
                 final boolean inspectWhitespace = groups.examines(name);
                 final boolean definedness = name.equals("ifdef") || name.equals("ifndef");
@@ -467,7 +469,26 @@ public final class CppPreprocessor {
                     }
                 }
             } else if (name.equals("line")) {
-                outcome = Outcome.DEFERRED;
+                final var operands = operandTokens(tokens, index + 2, hash.logicalLine());
+                final var first = tokens.get(index + 2);
+                final boolean macroForm = !operands.isEmpty() && first.kind() == PreprocessingLexer.Kind.IDENTIFIER;
+                final int number = operands.isEmpty() ? 0 : decimalLineNumber(operands.getFirst());
+                final boolean namedForm = operands.size() == 2 && number != 0 && operands.getLast().startsWith("\"");
+                if (macroForm || namedForm) {
+                    // Filename and macro operands are deferred to their own stages.
+                    outcome = Outcome.DEFERRED;
+                } else if (operands.size() != 1 || number == 0) {
+                    outcome = Outcome.INVALID_LINE;
+                    diagnostic = report(range, Diagnostic.Severity.ERROR, "preprocessing.invalidLineNumber", operands);
+                } else {
+                    outcome = Outcome.LINE_MAPPED;
+                    final int end = range.end().offset();
+                    // The retained newline ends the logical directive, including any physical splices.
+                    if (end < source.text().length()) {
+                        lineStart = range.end().line() + 1;
+                        presumedStart = number;
+                    }
+                }
             } else {
                 outcome = Outcome.UNSUPPORTED_DIRECTIVE;
                 diagnostic = report(following.fragment(), Diagnostic.Severity.ERROR,
@@ -476,6 +497,9 @@ public final class CppPreprocessor {
             final var occurrence = new DirectiveOccurrence(range, name, outcome, pragmaName, macroName, replacement,
                 resolvedIncludeName, includeHeaderSpelling, includeWrittenSpelling);
             occurrences.add(occurrence);
+            if (lineStart != 0) {
+                frame.lineMappings.add(new LineMapping(occurrence, lineStart, presumedStart));
+            }
             if (computed != null && !computed.expansions().isEmpty()) {
                 frame.computedIncludes.add(new ComputedIncludeData(occurrence, computed.expansions()));
             }
@@ -508,6 +532,22 @@ public final class CppPreprocessor {
             names.add(frame.entryPath.isEmpty() ? frame.source.name() : frame.entryPath));
         names.add(next);
         return String.join(" → ", names);
+    }
+
+    private static int decimalLineNumber(final String spelling) {
+        int value = 0;
+        for (int i = 0; i < spelling.length(); i++) {
+            final char digit = spelling.charAt(i);
+            if (digit < '0' || digit > '9') {
+                return 0;
+            }
+            value = value * 10 + digit - '0';
+            // Bound every intermediate, so arbitrarily large operands cannot overflow.
+            if (value > 32767) {
+                return 0;
+            }
+        }
+        return value;
     }
 
     private static final class HeaderEffects {
@@ -561,6 +601,7 @@ public final class CppPreprocessor {
         private final List<MacroDefinition> definitions = new ArrayList<>();
         private final List<MacroArguments.Call> calls = new ArrayList<>();
         private final List<ConditionData> conditions = new ArrayList<>();
+        private final List<LineMapping> lineMappings = new ArrayList<>();
         private final List<ComputedIncludeData> computedIncludes = new ArrayList<>();
         private final List<Insertion> children = new ArrayList<>();
         private IncludeEntry entry;
@@ -610,7 +651,8 @@ public final class CppPreprocessor {
                 frames.stream().flatMap(frame -> frame.computedIncludes.stream()).toList(),
                 frames.stream().flatMap(frame -> frame.conditionalEntry
                     ? java.util.stream.Stream.of(frame.source.fragment(0, frame.source.text().length()))
-                    : frame.groups.conditionalPresence().stream()).toList());
+                    : frame.groups.conditionalPresence().stream()).toList(),
+                frames.stream().flatMap(frame -> frame.lineMappings.stream()).toList());
         }
 
         CppSyntaxInput syntaxInput() {
@@ -962,10 +1004,25 @@ public final class CppPreprocessor {
     public record IncludeEntry(DirectiveOccurrence directive, StringSource source, int ordinal, String entryPath, String spelling) {
     }
 
+    /** A numeric directive changes the mapping starting at the next physical line. */
+    public record LineMapping(DirectiveOccurrence directive, int physicalLine, int presumedLine) {
+    }
+
     public record Result(List<DirectiveOccurrence> occurrences, List<Report> reports, List<InactiveCode> inactive,
                          Map<String, MacroDefinition> macros, List<Expansion> expansions,
                          List<MacroDefinition> definitions, List<MacroArguments.Call> calls, List<ConditionData> conditions,
-                         List<IncludeEntry> includes, List<ComputedIncludeData> computedIncludes, List<Fragment> conditionalPresence) {
+                         List<IncludeEntry> includes, List<ComputedIncludeData> computedIncludes, List<Fragment> conditionalPresence,
+                         List<LineMapping> lineMappings) {
+        public Result(final List<DirectiveOccurrence> occurrences, final List<Report> reports,
+                      final List<InactiveCode> inactive, final Map<String, MacroDefinition> macros,
+                      final List<Expansion> expansions, final List<MacroDefinition> definitions,
+                      final List<MacroArguments.Call> calls, final List<ConditionData> conditions,
+                      final List<IncludeEntry> includes, final List<ComputedIncludeData> computedIncludes,
+                      final List<Fragment> conditionalPresence) {
+            this(occurrences, reports, inactive, macros, expansions, definitions, calls, conditions,
+                includes, computedIncludes, conditionalPresence, List.of());
+        }
+
         public Result(final List<DirectiveOccurrence> occurrences, final List<Report> reports,
                       final List<InactiveCode> inactive, final Map<String, MacroDefinition> macros,
                       final List<Expansion> expansions, final List<MacroDefinition> definitions,
@@ -994,6 +1051,7 @@ public final class CppPreprocessor {
             includes = List.copyOf(includes);
             computedIncludes = List.copyOf(computedIncludes);
             conditionalPresence = List.copyOf(conditionalPresence);
+            lineMappings = List.copyOf(lineMappings);
         }
 
         public boolean hasInvocations() {
