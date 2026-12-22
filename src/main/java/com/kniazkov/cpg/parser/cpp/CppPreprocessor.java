@@ -144,7 +144,7 @@ public final class CppPreprocessor {
     private static ScannedUnit run(final Snapshot snapshot, final TranslationUnitOptions options,
                                    final SourceProvider provider, final ConditionEvaluator evaluator,
                                    final Function<StringSource, Snapshot> snapshots, final String entryPath) {
-        final Map<String, MacroDefinition> macros = new LinkedHashMap<>();
+        final var macros = new MacroTable();
         final var once = new OnceState();
         final var headerEffects = new HeaderEffects();
         final var root = new Frame(snapshot, false, entryPath);
@@ -155,6 +155,7 @@ public final class CppPreprocessor {
         frames.add(root);
         while (!stack.isEmpty()) {
             final var frame = stack.peek();
+            macros.frame = frame;
             final var request = scanFrame(frame, options, provider, evaluator, macros, snapshots != null, stack, once, headerEffects);
             if (request == null) {
                 stack.pop();
@@ -168,7 +169,10 @@ public final class CppPreprocessor {
                 frames.add(child);
             }
         }
-        return new ScannedUnit(root, frames, macros);
+        // Result.macros() exposes written/configured bindings, not internal predefined providers.
+        final Map<String, MacroDefinition> explicit = new LinkedHashMap<>(macros);
+        explicit.values().removeIf(MacroDefinition::builtIn);
+        return new ScannedUnit(root, frames, explicit);
     }
 
     private static Request scanFrame(final Frame frame, final TranslationUnitOptions options, final SourceProvider provider,
@@ -778,7 +782,7 @@ public final class CppPreprocessor {
     }
 
     private static boolean sameDefinition(final MacroDefinition a, final MacroDefinition b) {
-        return a.functionLike() == b.functionLike()
+        return a.builtIn() == b.builtIn() && a.functionLike() == b.functionLike()
             && a.parameters().stream().map(MacroToken::spelling).toList()
                 .equals(b.parameters().stream().map(MacroToken::spelling).toList())
             && sameReplacement(a.tokens(), b.tokens());
@@ -882,18 +886,72 @@ public final class CppPreprocessor {
         final var definition = macros.get(root.spelling());
         final List<Trace> traces = new ArrayList<>();
         final List<Emission> emissions = new ArrayList<>();
-        rescan(definition, root.fragment(), macros, Set.of(), traces, emissions, -1, -1, null);
+        rescan(definition, new Emission(-1, new MacroToken(root.spelling(), root.separated(), root.fragment(), true),
+            -1, false, null), root.fragment(), macros, Set.of(), traces, emissions, -1);
         return materialize(root.fragment(), traces, emissions);
     }
 
-    static void rescan(final MacroDefinition definition, final Fragment invocation, final Map<String, MacroDefinition> macros,
-                       final Set<String> disabled, final List<Trace> traces, final List<Emission> emissions,
-                       final int parent, final int argument, final MacroArguments.Call call) {
+    private static final class MacroTable extends LinkedHashMap<String, MacroDefinition> {
+        private Frame frame;
+
+        MacroTable() {
+            for (final var name : List.of("__LINE__", "__FILE__")) {
+                put(name, new MacroDefinition(name, null, null, false, List.of(), List.of()));
+            }
+        }
+
+        String predefined(final String name, final Fragment use) {
+            final int physical = use.begin().line();
+            int line = physical;
+            String sourceName = frame.source.name();
+            // A numeric checkpoint does not reset the filename. Only mappings before the use apply.
+            boolean foundLine = false;
+            for (int i = frame.lineMappings.size() - 1; i >= 0; i--) {
+                final var mapping = frame.lineMappings.get(i);
+                if (mapping.physicalLine() > physical) {
+                    continue;
+                }
+                if (!foundLine) {
+                    line = mapping.presumedLine() + physical - mapping.physicalLine();
+                    foundLine = true;
+                }
+                if (mapping.presumedName() != null) {
+                    sourceName = mapping.presumedName();
+                    break;
+                }
+            }
+            if (name.equals("__LINE__")) {
+                return Integer.toString(line);
+            }
+            final var quoted = new StringBuilder("\"");
+            for (int i = 0; i < sourceName.length(); i++) {
+                final char ch = sourceName.charAt(i);
+                if (ch == '\\' || ch == '"') {
+                    quoted.append('\\').append(ch);
+                } else if (ch < 32 || ch == 127) {
+                    // Fixed-width octal also keeps a following digit separate.
+                    quoted.append('\\').append((char) ('0' + (ch >> 6)))
+                        .append((char) ('0' + ((ch >> 3) & 7))).append((char) ('0' + (ch & 7)));
+                } else {
+                    quoted.append(ch);
+                }
+            }
+            return quoted.append('"').toString();
+        }
+    }
+
+    static void rescan(final MacroDefinition definition, final Emission trigger, final Fragment use,
+                       final Map<String, MacroDefinition> macros, final Set<String> disabled,
+                       final List<Trace> traces, final List<Emission> emissions, final int parent) {
         final var stack = new ArrayDeque<Rescan>();
         final Set<String> active = new HashSet<>(disabled);
         active.add(definition.name());
         final int trace = traces.size();
-        traces.add(new Trace(invocation, definition, parent));
+        traces.add(new Trace(definition.builtIn() ? use : trigger.written().range(), definition, parent));
+        if (definition.builtIn()) {
+            emissions.add(predefined(definition, trigger, use, macros, trace));
+            return;
+        }
         stack.push(new Rescan(definition.name(), TokenPaste.object(definition, trace).iterator(), trace, List.of()));
         while (!stack.isEmpty()) {
             final Rescan current = stack.peek();
@@ -905,15 +963,31 @@ public final class CppPreprocessor {
             final MacroToken token = piece.written();
             final var nested = piece.identifier() ? macros.get(piece.spelling()) : null;
             // The disable set is scoped to the current rescan chain, not later invocations.
-            if (nested != null && !nested.functionLike() && active.add(piece.spelling())) {
+            if (nested != null && !nested.functionLike() && !active.contains(piece.spelling())) {
                 final int child = traces.size();
-                traces.add(new Trace(token.range(), nested, current.trace()));
-                stack.push(new Rescan(piece.spelling(), TokenPaste.object(nested, child).iterator(), child, piece.inputs().isEmpty() ? current.inputs() : piece.inputs()));
+                traces.add(new Trace(nested.builtIn() ? use : token.range(), nested, current.trace()));
+                if (nested.builtIn()) {
+                    final var origin = new Emission(current.trace(), token, trigger.argument(), true, trigger.call(),
+                        false, piece.generated(), piece.separated(), piece.inputs(), piece.generatedIdentifier());
+                    emissions.add(predefined(nested, origin.carryInputs(current.inputs()), use, macros, child));
+                } else {
+                    active.add(piece.spelling());
+                    stack.push(new Rescan(piece.spelling(), TokenPaste.object(nested, child).iterator(), child,
+                        piece.inputs().isEmpty() ? current.inputs() : piece.inputs()));
+                }
             } else {
-                emissions.add(new Emission(current.trace(), token, argument, true, call, nested != null && active.contains(piece.spelling()), piece.generated(), piece.separated(), piece.inputs(), piece.generatedIdentifier())
-                    .carryInputs(current.inputs()));
+                emissions.add(new Emission(current.trace(), token, trigger.argument(), true, trigger.call(),
+                    nested != null && active.contains(piece.spelling()), piece.generated(), piece.separated(),
+                    piece.inputs(), piece.generatedIdentifier()).carryInputs(current.inputs()));
             }
         }
+    }
+
+    private static Emission predefined(final MacroDefinition definition, final Emission trigger, final Fragment use,
+                                       final Map<String, MacroDefinition> macros, final int trace) {
+        // The spelling is new, but its origin remains the actual written or generated identifier.
+        return new Emission(trace, trigger.written(), trigger.argument(), trigger.definitionToken(), trigger.call(),
+            false, ((MacroTable) macros).predefined(definition.name(), use), trigger.separated(), List.of(trigger), false);
     }
 
     static Expansion materialize(final Fragment invocation, final List<Trace> traces, final List<Emission> emissions) {
@@ -1004,6 +1078,10 @@ public final class CppPreprocessor {
     /** A macro's defining range, ordered parameters and replacement tokens. */
     public record MacroDefinition(String name, Fragment range, Fragment nameRange, boolean functionLike,
                                   List<MacroToken> parameters, List<MacroToken> tokens) {
+        boolean builtIn() {
+            return range == null;
+        }
+
         public MacroDefinition {
             parameters = List.copyOf(parameters);
             tokens = List.copyOf(tokens);

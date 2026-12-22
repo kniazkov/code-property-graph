@@ -27,9 +27,17 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ComputedLineTest {
     @Nested
-    @Statement(corpus = "cpp/03", id = "16.4/5", title = "#line With Macro Tokens",
-        missing = "T1: Verify actual __LINE__ expansion after a macro-produced line number once predefined macros are implemented.")
+    @Statement(corpus = "cpp/03", id = "16.4/5", title = "#line With Macro Tokens")
     class MacroOperands {
+        @Test
+        void expandsActualLineAfterComputedOperand() {
+            try (var parser = new Parser(Language.CPP03)) {
+                final var graph = parser.parse(new StringSource(
+                    "#define LINE 200\nint main() {\n#line LINE\nreturn __LINE__;\n}"));
+                assertEquals(List.of(200), LineMappingTest.integers(graph));
+            }
+        }
+
         @Test
         void numericAndNamedFormsUseOneExpansionAndKeepTheirDefinitionLinks() throws Exception {
             try (var parser = new Parser(Language.CPP03)) {

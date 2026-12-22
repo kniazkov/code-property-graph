@@ -128,6 +128,11 @@ public final class MacroProvenance {
             for (final var trace : expansion.traces()) {
                 final var node = new MacroExpansion(trace.invocation(), trace.definition().name());
                 rescan.add(node);
+                if (trace.definition().builtIn() && !definitions.containsKey(trace.definition())) {
+                    final var builtIn = new MacroDefinition(null, trace.definition().name(), "builtIn");
+                    definitions.put(trace.definition(), builtIn);
+                    builder.addEdge(unit, builtIn, Relation.HAS_MACRO_DEFINITION);
+                }
                 // Resolve against the exact definition captured during scanning, not the table at EOF.
                 builder.addEdge(node, definitions.get(trace.definition()), Relation.HAS_MACRO_DEFINITION);
                 if (trace.parent() < 0) {

@@ -180,3 +180,13 @@ For a source whose `#if TILE_SIZE == 16` selects `fast()` rather than `slow()`, 
 ## Physical and presumed line numbers
 
 `Fragment` always retains original positions and UTF-16 offsets. A written numeric `#line N` starts presumed numbering at the next physical line after the logical directive, including any splices. The operand is decimal from 1 through 32767; the counter can subsequently exceed 32767. Invalid numeric forms produce a diagnostic and leave the previous mapping in effect. Inactive directives have no effect. `PresumedLocations.fragment(graph, node)` reads the presumed range; checkpoint relationships are retained in JSON without embedding source text. Each include occurrence starts its own count, and returning to its parent resumes the parent's mapping. A single narrow string in `#line N "name"` sets the presumed filename and is decoded using normal escapes. Numeric-only checkpoints retain that name. The CLI displays both locations when they differ; the graph preserves the original physical range separately. Include lookup and `#pragma once` always use the physical source, never the presumed filename. When the written operands do not form a number with an optional single narrow name, the preprocessor rescans them as macro tokens within the same logical line and tries the same grammar. It reports only the final error, leaves the old map, and records available expansion and definition links. Adjacent string tokens never combine for this directive. A valid written form is not expanded. `__LINE__` and `__FILE__` are not implemented here.
+
+### Predefined source location macros
+
+`__LINE__` emits a decimal integer and `__FILE__` emits a narrow string (empty for
+an unnamed input). They use the presumed location at the use, not where a
+replacement list was defined. An included file has its own mapping; returning
+from it restores the including file's mapping. Both values respect `#line`, and
+quotes and backslashes in the resulting filename are escaped in the token
+spelling. The graph retains physical use positions, nested expansion edges,
+and definitions marked `builtIn` with no source range.

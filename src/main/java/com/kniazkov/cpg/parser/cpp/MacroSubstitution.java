@@ -75,8 +75,9 @@ final class MacroSubstitution {
             } else if (nested != null && !nested.functionLike()) {
                 final var argument = frame.argument();
                 final int start = argument.size();
-                CppPreprocessor.rescan(nested, token.fragment(), macros, Set.of(), traces, argument,
-                    frame.trace, frame.parameter, frame.call);
+                CppPreprocessor.rescan(nested, new Emission(frame.trace,
+                    new MacroToken(token.spelling(), token.separated(), token.fragment(), true),
+                    frame.parameter, false, frame.call), token.fragment(), macros, Set.of(), traces, argument, frame.trace);
                 inheritGap(argument, start, token.separated());
             } else {
                 frame.argument().add(new Emission(frame.trace,
@@ -108,8 +109,8 @@ final class MacroSubstitution {
                 final var nested = replacement.identifier() ? macros.get(replacement.spelling()) : null;
                 if (nested != null && !nested.functionLike()) {
                     final int start = emissions.size();
-                    CppPreprocessor.rescan(nested, replacement.range(), macros, Set.of(definition.name()), traces,
-                        emissions, frame.trace, -1, null);
+                    CppPreprocessor.rescan(nested, new Emission(frame.trace, replacement, -1, true, null),
+                        frame.call.range(), macros, Set.of(definition.name()), traces, emissions, frame.trace);
                     inheritGap(emissions, start, replacement.separated());
                 } else {
                     emissions.add(new Emission(frame.trace, replacement, -1, true, null));
@@ -171,8 +172,8 @@ final class MacroSubstitution {
             final var nested = token.identifier() ? macros.get(token.spelling()) : null;
             if (!token.unavailable() && nested != null && !nested.functionLike() && nested != definition) {
                 final List<Emission> replacement = new ArrayList<>();
-                CppPreprocessor.rescan(nested, token.written().range(), macros, Set.of(definition.name()), traces,
-                    replacement, token.trace(), token.argument(), token.call());
+                CppPreprocessor.rescan(nested, token, frame.call.range(), macros, Set.of(definition.name()), traces,
+                    replacement, token.trace());
                 inheritGap(replacement, 0, token.separated());
                 replacement.forEach(piece -> output.add(piece.carryInputs(token.inputs())));
             } else {

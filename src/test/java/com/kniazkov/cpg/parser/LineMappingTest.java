@@ -23,9 +23,21 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LineMappingTest {
     @Nested
-    @Statement(corpus = "cpp/03", id = "16.4/2", title = "Counting Source Lines",
-        missing = "T1: Verify the actual __LINE__ predefined macro value once the macro is implemented.")
+    @Statement(corpus = "cpp/03", id = "16.4/2", title = "Counting Source Lines")
     class CountingSourceLines {
+        @Test
+        void actualBuiltinCountsFourthPhysicalLineIncludingSplices() {
+            for (final String newline : List.of("\n", "\r\n", "\r")) {
+                try (var parser = new Parser(Language.CPP03)) {
+                    for (final String input : List.of(
+                        "// first" + newline + newline + "int f() {" + newline + "return __LINE__; }",
+                        "// first" + newline + "int f() {" + newline + "return \\" + newline + "__LINE__; }")) {
+                        assertEquals(List.of(4), integers(parser.parse(new StringSource(input))));
+                    }
+                }
+            }
+        }
+
         @Test
         void countsPhysicalNewlinesAcrossSplicesWithOriginalUtf16TextAndEof() {
             for (final String newline : List.of("\n", "\r\n", "\r")) {
@@ -53,9 +65,16 @@ class LineMappingTest {
     }
 
     @Nested
-    @Statement(corpus = "cpp/03", id = "16.4/3", title = "#line With a Digit Sequence",
-        missing = "T1: Verify the actual __LINE__ expansion after numeric remapping once predefined macros are implemented.")
+    @Statement(corpus = "cpp/03", id = "16.4/3", title = "#line With a Digit Sequence")
     class NumericDirective {
+        @Test
+        void expandsAfterNumericRemapping() {
+            try (var parser = new Parser(Language.CPP03)) {
+                assertEquals(List.of(100), integers(parser.parse(new StringSource(
+                    "int f() {\n#line 100\nreturn __LINE__;\n}"))));
+            }
+        }
+
         @Test
         void mapsDecimalBoundsAndRejectsInvalidOperandsWithoutReplacingTheMap() throws Exception {
             try (var parser = new Parser(Language.CPP03)) {
@@ -109,9 +128,28 @@ class LineMappingTest {
     }
 
     @Nested
-    @Statement(corpus = "cpp/03", id = "16.4/1", title = "The #line String Literal",
-        missing = "Validate literal width and arity after macro-expanded #line operands are implemented.")
+    @Statement(corpus = "cpp/03", id = "16.4/1", title = "The #line String Literal")
     class FilenameLiteral {
+        @Test
+        void validatesComputedLiteralWidthAndArity() {
+            try (var parser = new Parser(Language.CPP03)) {
+                final var graph = parser.parse(new StringSource("physical.cpp", """
+                    #define NAME "computed.cpp"
+                    #define WIDE L"bad"
+                    #define MANY "a" "b"
+                    #line 20 NAME
+                    int first();
+                    #line 21 WIDE
+                    #line 22 MANY
+                    int next() { log(__FILE__); return __LINE__; }
+                    """));
+                assertEquals(List.of(20, 23), presumed(graph));
+                assertEquals(List.of("computed.cpp"), PredefinedLocationTest.strings(graph));
+                assertEquals(List.of(6, 7), DiagnosticCollector.collect(graph).stream()
+                    .map(d -> d.fragment().orElseThrow().begin().line()).toList());
+            }
+        }
+
         @Test
         void anonymousSourceDecodesOneNarrowNameAndBadOperandsDoNotChangeIt() {
             final String name = "source" + (char) 92 + "path" + (char) 34 + "quote";
@@ -141,9 +179,18 @@ class LineMappingTest {
     }
 
     @Nested
-    @Statement(corpus = "cpp/03", id = "16.4/4", title = "#line With a File Name",
-        missing = "T1: Verify actual __LINE__ and __FILE__ expansion once the predefined macros are implemented.")
+    @Statement(corpus = "cpp/03", id = "16.4/4", title = "#line With a File Name")
     class MappingWithFilename {
+        @Test
+        void expandsBothBuiltinsAfterNamedRemapping() {
+            try (var parser = new Parser(Language.CPP03)) {
+                final var graph = parser.parse(new StringSource("physical.cpp",
+                    "#line 50 \"renamed.cpp\"\nint f() { log(__FILE__); return __LINE__; }"));
+                assertEquals(List.of(50), integers(graph));
+                assertEquals(List.of("renamed.cpp"), PredefinedLocationTest.strings(graph));
+            }
+        }
+
         @Test
         void numericCheckpointRetainsTheLatestFilenameAndJsonNeedsNoSourceText() throws Exception {
             try (var parser = new Parser(Language.CPP03)) {
@@ -242,6 +289,11 @@ class LineMappingTest {
                         .map(f -> PresumedLocations.fragment(view, f).orElseThrow().source().name()).toList());
             }
         }
+    }
+
+    static List<Integer> integers(final Graph graph) {
+        return graph.nodes().stream().filter(com.kniazkov.cpg.tree.IntegerLiteral.class::isInstance)
+            .map(com.kniazkov.cpg.tree.IntegerLiteral.class::cast).map(n -> n.value()).sorted().toList();
     }
 
     private static Graph roundTrip(final Graph graph) throws Exception {
