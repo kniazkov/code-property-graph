@@ -202,3 +202,14 @@ value, whether written or expanded. This does not extend the tree's numeric
 range or implement additional literal bases. Valid C++03 suffixes such as
 `U` and `UL` remain unsupported in ordinary AST expressions; the separate
 `#if`/`#elif` integer decoder is unchanged.
+
+### Reproducible translation date and time
+
+`__DATE__` and `__TIME__` use one instant per translation unit, shared by all
+its headers. Values are UTC, with an English month name and a blank-padded day
+(e.g. `Jan  2 2003` and `03:04:05`), regardless of host locale or time zone.
+Pass `--translation-instant 2003-01-02T03:04:05Z` to the CLI or
+`TranslationUnitOptions.DEFAULT.withTranslationInstant(Instant.parse("2003-01-02T03:04:05Z"))`
+to the Parser for reproducible output. Fixed instants use UTC years 0001–9999.
+Otherwise the parser takes one reading from its configured clock when
+preprocessing begins. Other translation units take their own reading.

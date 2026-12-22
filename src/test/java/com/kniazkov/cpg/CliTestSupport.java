@@ -27,8 +27,13 @@ abstract class CliTestSupport {
     }
 
     Result launch(String path, String... args) throws Exception {
-        var cmd = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-            "-jar", JAR.toString()));
+        return launchJvm(path, List.of(), args);
+    }
+
+    Result launchJvm(String path, List<String> jvmOptions, String... args) throws Exception {
+        var cmd = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString()));
+        cmd.addAll(jvmOptions);
+        cmd.addAll(List.of("-jar", JAR.toString()));
         cmd.addAll(List.of(args));
         var builder = new ProcessBuilder(cmd).directory(temp.toFile());
         if (path != null) {
