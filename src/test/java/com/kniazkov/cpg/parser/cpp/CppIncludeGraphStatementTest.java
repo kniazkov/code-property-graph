@@ -19,7 +19,9 @@ import com.kniazkov.cpg.parser.Parser;
 import com.kniazkov.cpg.parser.ParserConfiguration;
 import com.kniazkov.cpg.parser.SourceProvider;
 import com.kniazkov.cpg.parser.TranslationUnitOptions;
+import com.kniazkov.cpg.tree.BinaryOperator;
 import com.kniazkov.cpg.tree.IntegerLiteral;
+import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Return;
 import com.kniazkov.cpg.tree.TranslationUnit;
@@ -32,13 +34,44 @@ import org.junit.jupiter.api.Test;
 
 class CppIncludeGraphStatementTest {
     @Nested
-    @Statement(corpus = "cpp/03", id = "16.2/1", title = "Source File Inclusion",
-        missing = "A compiler-provided cassert header and its full contents are not tested; the test uses a controlled provider.")
+    @Statement(corpus = "cpp/03", id = "16.2/1", title = "Source File Inclusion")
     class SourceFileInclusion {
         @Test
         void processesConfiguredHeaderAndKeepsSyntax() throws Exception {
-            final var graph = parse("#include <cassert>\nint tail();", Map.of("vendor/cassert", "int assertion();"));
-            assertEquals(List.of("assertion", "tail"), names(graph));
+            final String input = """
+                #include <cassert>
+                #include "alpha.h"
+                #include "beta.h"
+                int value() { return ALPHA + BETA; }
+                """;
+            final var sources = Map.of("vendor/cassert", "int assertion();",
+                "src/alpha.h", "#define ALPHA 2", "src/beta.h", "#define BETA 5");
+            final var scan = CppPreprocessor.process(CppPreprocessor.snapshot(new StringSource("src/kernel.cpp", input)),
+                new TranslationUnitOptions(Path.of(""), List.of(Path.of("vendor")), List.of()),
+                SourceProvider.inMemory(sources));
+            assertEquals(List.of("vendor/cassert", "src/alpha.h", "src/beta.h"), scan.occurrences().stream()
+                .filter(directive -> directive.outcome() == DirectiveOccurrence.Outcome.INCLUDE_RESOLVED)
+                .map(DirectiveOccurrence::resolvedIncludeName).toList());
+            assertEquals(List.of(), scan.reports());
+
+            final var graph = parse(input, sources);
+            for (final var copy : List.of(graph, GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(graph)))) {
+                assertEquals(List.of("assertion", "value"), names(copy));
+                final var functions = ((TranslationUnit) copy.root()).functions();
+                final var standard = target(copy, functions.getFirst(), Relation.FROM_INCLUDE);
+                assertEquals("vendor/cassert", ((DirectiveOccurrence) standard).resolvedIncludeName());
+                final var sum = (BinaryOperator) value(functions.getLast());
+                final var operands = List.of((IntegerLiteral) sum.left(), (IntegerLiteral) sum.right());
+                assertEquals(List.of(2, 5), operands.stream().map(IntegerLiteral::value).toList());
+                for (int index = 0; index < operands.size(); index++) {
+                    final String expected = List.of("src/alpha.h", "src/beta.h").get(index);
+                    final var expansion = target(copy, operands.get(index), Relation.HAS_MACRO_EXPANSION);
+                    final var definition = target(copy, expansion, Relation.HAS_MACRO_DEFINITION);
+                    assertEquals(expected, definition.fragment().orElseThrow().source().name());
+                    final var include = (DirectiveOccurrence) target(copy, definition, Relation.FROM_INCLUDE);
+                    assertEquals(expected, include.resolvedIncludeName());
+                }
+            }
         }
     }
 

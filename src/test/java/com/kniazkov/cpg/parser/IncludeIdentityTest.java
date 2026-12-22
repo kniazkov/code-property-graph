@@ -85,8 +85,7 @@ class IncludeIdentityTest {
     }
 
     @org.junit.jupiter.api.Nested
-    @Statement(corpus = "cpp/03", id = "16.2/5", title = "Mapping Header Names to Files",
-        missing = "Tests use the controlled provider mapping; the general guarantee on other provider and filesystem profiles is not verified.")
+    @Statement(corpus = "cpp/03", id = "16.2/5", title = "Mapping Header Names to Files")
     class HeaderMapping {
         @Test
         void onceSkipsAliasesButNotEqualDifferentResources() throws Exception {
@@ -115,17 +114,30 @@ class IncludeIdentityTest {
         }
 
         @Test
-        void supportedSingleLetterExtensionsMapDistinctHeaderNames() {
-            final var provider = SourceProvider.inMemory(Map.of(
-                "src/alpha.h", "int alpha();", "src/beta.h", "int beta();", "src/Alpha.h", "int upper();"));
-            try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03).sourceProvider(provider).build())) {
-                final var graph = parser.parse(new StringSource("src/main.cpp", """
-                    #include "alpha.h"
-                    #include "beta.h"
-                    #include "Alpha.h"
-                    """));
-                assertEquals(List.of("alpha", "beta", "upper"), ((TranslationUnit) graph.root()).functions().stream()
-                    .map(function -> function.name()).toList());
+        void supportedSingleLetterExtensionsMapDistinctExactHeaderKeys() throws Exception {
+            final var names = List.of("alpha.h", "beta.h", "Alpha.h", "é.h", "é.h");
+            final var keys = names.stream().map(name -> "src/" + name).toList();
+            // Identical contents must not make distinct keys aliases, including case and Unicode spelling.
+            final var files = new java.util.HashMap<String, String>();
+            keys.forEach(key -> files.put(key, " "));
+            final var backing = SourceProvider.inMemory(files);
+            final var requests = new ArrayList<String>();
+            try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03).sourceProvider(path -> {
+                requests.add(path);
+                return backing.read(path);
+            }).build())) {
+                final String input = String.join("", names.stream().map(name -> "#include \"" + name + "\"\n").toList());
+                final var graph = parser.parse(new StringSource("src/main.cpp", input));
+                final var copy = GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(graph));
+                assertEquals(keys, requests);
+                assertTrue(DiagnosticCollector.collect(copy).isEmpty());
+                final var includes = includes(copy);
+                assertEquals(names.stream().map(name -> "\"" + name + "\"").toList(), includes.stream()
+                    .map(node -> copy.property(node, DirectiveOccurrence.INCLUDE_SPELLING).orElseThrow()).toList());
+                assertEquals(keys, includes.stream().map(node -> copy.property(node,
+                    DirectiveOccurrence.INCLUDE_ENTRY_PATH).orElseThrow()).toList());
+                assertEquals(keys, includes.stream().map(node -> copy.property(node,
+                    DirectiveOccurrence.INCLUDE_SOURCE_IDENTITY).orElseThrow()).toList());
             }
         }
     }

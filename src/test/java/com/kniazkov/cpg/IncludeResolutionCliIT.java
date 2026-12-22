@@ -21,6 +21,35 @@ import org.junit.jupiter.api.Test;
 
 class IncludeResolutionCliIT extends CliTestSupport {
     @Test
+    void cliReadsOnlyExplicitlySuppliedStandardAndDistinctAlphabeticHeaders() throws Exception {
+        final var sdk = Files.createDirectory(temp.resolve("sdk"));
+        Files.writeString(sdk.resolve("cassert"), "int assertion();");
+        Files.writeString(sdk.resolve("alpha.h"), "#define ALPHA 2\n");
+        Files.writeString(sdk.resolve("beta.h"), "#define BETA 5\n");
+        Files.writeString(temp.resolve("main.cpp"), """
+            #include <cassert>
+            #include "alpha.h"
+            #include "beta.h"
+            int value() { return ALPHA + BETA; }
+            """);
+        final var result = run("--language", "cpp03", "-Isdk", "main.cpp", "--json", "provided.json");
+        assertEquals(0, result.status(), result.error());
+        assertTrue(result.error().isEmpty(), result.error());
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("provided.json")));
+        final var includes = graph.nodes().stream().filter(DirectiveOccurrence.class::isInstance)
+            .map(DirectiveOccurrence.class::cast).filter(d -> d.outcome() == DirectiveOccurrence.Outcome.INCLUDE_RESOLVED)
+            .sorted(Comparator.comparingInt(d -> d.range().begin().line())).toList();
+        assertEquals(List.of("<cassert>", "\"alpha.h\"", "\"beta.h\""),
+            includes.stream().map(d -> graph.property(d, DirectiveOccurrence.INCLUDE_SPELLING).orElseThrow()).toList());
+        assertEquals(3, includes.stream().map(d -> graph.property(d, DirectiveOccurrence.INCLUDE_SOURCE_IDENTITY)
+            .orElseThrow()).distinct().count());
+        final var functions = ((TranslationUnit) graph.root()).functions();
+        assertEquals(List.of("assertion", "value"), functions.stream().map(f -> f.name()).toList());
+        assertTrue(graph.edges(functions.getFirst()).stream().anyMatch(edge ->
+            edge.relation() == Relation.FROM_INCLUDE && edge.node() == includes.getFirst()));
+    }
+
+    @Test
     void cliPreservesConditionUncertaintyInPartialJson() throws Exception {
         Files.writeString(temp.resolve("main.cpp"), """
             #include "config.h"
