@@ -27,6 +27,72 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class IncludeSplicingTest {
+    @org.junit.jupiter.api.Nested
+    @com.kniazkov.cpg.coverage.Statement(corpus = "cpp/03", id = "16.2/6", title = "Nested Inclusion")
+    class NestedInclusion {
+        @Test
+        void nestedHeaderSuppliesMacroAtTheInclusiveLimit() throws Exception {
+            final var sources = SourceProvider.inMemory(Map.of(
+                "a.h", "#include \"b.h\"", "b.h", "#define NESTED 6"));
+            try (var parser = parser(sources)) {
+                final var input = new StringSource("main.cpp", "#include \"a.h\"\nint value() { return NESTED; }");
+                final var limit = new TranslationUnitOptions(Path.of(""), List.of(), List.of(), Map.of(), 2);
+                final var graph = parser.parse(input, limit);
+                final var function = ((TranslationUnit) graph.root()).functions().getFirst();
+                final var value = ((Return) function.body().statements().getFirst()).expression().orElseThrow();
+                assertEquals(6, ((IntegerLiteral) value).value());
+                assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+                assertEquals(256, TranslationUnitOptions.DEFAULT.maxIncludeDepth());
+                org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                    () -> new TranslationUnitOptions(Path.of(""), List.of(), List.of(), Map.of(), -1));
+            }
+        }
+    }
+
+    @Test
+    void mutualCycleReportsRepeatedNamesInEachIndependentUnit() throws Exception {
+        final var seen = java.util.Collections.synchronizedList(new ArrayList<String>());
+        final var stored = SourceProvider.inMemory(Map.of(
+            "a.h", "#include \"b.h\"\nint a();",
+            "b.h", "#include \"a.h\"\nint b();"));
+        try (var parser = parser(path -> {
+            seen.add(path);
+            return stored.read(path);
+        })) {
+            final String input = "#if 0\n#include \"unused.h\"\n#endif\n#include \"a.h\"\nint tail();";
+            final var limit = new TranslationUnitOptions(Path.of(""), List.of(), List.of(), Map.of(), 2);
+            final var original = parser.parseProjectUnits(List.of(
+                new Parser.ProjectInput(new StringSource("one.cpp", input), limit),
+                new Parser.ProjectInput(new StringSource("two.cpp", input), limit)));
+            final var copy = com.kniazkov.cpg.algorithms.GraphDeserializer.deserializeOrThrow(
+                com.kniazkov.cpg.algorithms.GraphSerializer.serialize(original));
+            final var project = (com.kniazkov.cpg.tree.Project) copy.root();
+            for (final var unit : project.translationUnits()) {
+                assertEquals(List.of("b", "a", "tail"), unit.functions().stream().map(f -> f.name()).toList());
+            }
+            assertEquals(List.of("a.h", "a.h", "b.h", "b.h"), seen.stream().sorted().toList());
+            final var errors = DiagnosticCollector.collect(copy);
+            assertEquals(2, errors.size());
+            assertTrue(errors.stream().allMatch(d -> d.fragment().orElseThrow().source().name().equals("b.h")
+                && d.fragment().orElseThrow().begin().line() == 1));
+            assertEquals(List.of("one.cpp → a.h → b.h → a.h", "two.cpp → a.h → b.h → a.h"),
+                errors.stream().map(d -> d.parameters().getLast()).sorted().toList());
+        }
+    }
+
+    @Test
+    void ordinaryIncludeGuardTerminatesWithoutExceedingConfiguredDepth() {
+        final var stored = SourceProvider.inMemory(Map.of(
+            "a.h", "#ifndef A_H\n#define A_H\n#include \"b.h\"\nint a();\n#endif",
+            "b.h", "#include \"a.h\"\nint b();"));
+        try (var parser = parser(stored)) {
+            final var limit = new TranslationUnitOptions(Path.of(""), List.of(), List.of(), Map.of(), 3);
+            final var graph = parser.parse(new StringSource("main.cpp", "#include \"a.h\"\nint tail();"), limit);
+            assertEquals(List.of("b", "a", "tail"), functions(graph));
+            assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+        }
+    }
+
     @Test
     void nestedAndRepeatedHeadersShareMacrosButKeepDistinctPhysicalOccurrences() throws Exception {
         final var stored = SourceProvider.inMemory(Map.of(

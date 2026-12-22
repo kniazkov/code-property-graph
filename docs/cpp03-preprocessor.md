@@ -137,7 +137,7 @@ Syntax consumes tokens in stream order, not in physical-offset order. The syntax
 
 ### Nested and repeated headers
 
-Occurrences in one translation unit share its macro table: definitions and removals made in a header are visible after returning. Each occurrence has its own cursor, coordinates and conditional stack, so header condition mistakes do not close a parent group. Up to 256 nested entries are allowed, with the primary file at depth zero. A declined entry reports a diagnostic without calling the provider; parsing resumes in the including file. Only the primary EOF is emitted.
+Occurrences in one translation unit share its macro table: definitions and removals made in a header are visible after returning. Each occurrence has its own cursor, coordinates and conditional stack, so header condition mistakes do not close a parent group. By default, up to 256 nested entries are allowed, with the primary file at depth zero. A declined entry reports a diagnostic without calling the provider; parsing resumes in the including file. Only the primary EOF is emitted.
 
 The CPG links syntax and preprocessing nodes in an included file to the directive that introduced that occurrence (`FROM_INCLUDE`). A parent include links to nested directives via `HAS_NESTED_INCLUDE`. The entered includes carry a one-based `includeOrdinal` in depth-first entry order, including empty and repeated headers.
 
@@ -154,3 +154,5 @@ A nonliteral include operand is macro-rescanned on its logical line before adjac
 ### Once and unrecognized pragmas
 
 The active, exact `#pragma once` extension marks the current provider source identity for this translation unit. Later includes that resolve to that identity remain in the graph as `includeSkippedPragmaOnce`, but do not enter a new header or insert its tokens. Separate sources with equal contents are not aliases, and another translation unit starts with no marks. Inactive pragmas have no effect. Unknown pragmas keep their name and range as `ignoredPragma`; `#pragma once extra` is ignored with a warning and does not mark its source. The existing nesting limit still prevents additional provider reads when the current request has not already resolved to a known once-protected source.
+
+The positive `TranslationUnitOptions.maxIncludeDepth` (CLI: `--max-include-depth N`) defaults to 256. The primary source is at depth zero. Exceeding the limit skips only the attempted entry, reports the limit and include chain, and retains the remaining partial graph. A proven once-suppressed self-include does not need an entry.

@@ -21,6 +21,30 @@ import org.junit.jupiter.api.Test;
 
 class IncludeResolutionCliIT extends CliTestSupport {
     @Test
+    void configuredDepthPreservesPartialGraphAndReportsFullChain() throws Exception {
+        Files.writeString(temp.resolve("main.cpp"), "#include \"a.h\"\n#include \"other.h\"\nint tail();");
+        Files.writeString(temp.resolve("a.h"), "#include \"b.h\"\nint a();");
+        Files.writeString(temp.resolve("b.h"), "#pragma once\n#include \"b.h\"\n#include \"c.h\"\nint b();");
+        Files.writeString(temp.resolve("c.h"), "int c();");
+        Files.writeString(temp.resolve("other.h"), "int other();");
+        final var limited = run("--language", "cpp03", "--max-include-depth", "2", "main.cpp", "--json", "limited.json");
+        assertEquals(1, limited.status());
+        assertTrue(limited.error().contains("includeDepthExceeded c.h, 2, main.cpp → a.h → b.h → c.h"));
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("limited.json")));
+        assertEquals(List.of("b", "a", "other", "tail"), ((TranslationUnit) graph.root()).functions().stream()
+            .map(function -> function.name()).toList());
+        assertEquals(1, graph.nodes().stream().filter(DirectiveOccurrence.class::isInstance)
+            .map(DirectiveOccurrence.class::cast)
+            .filter(d -> d.outcome() == DirectiveOccurrence.Outcome.INCLUDE_SKIPPED_PRAGMA_ONCE).count());
+        assertEquals(0, run("--language", "cpp03", "--max-include-depth", "3", "main.cpp").status());
+        for (final String bad : List.of("-1", "0", "not-a-number")) {
+            final var rejected = run("--language", "cpp03", "--max-include-depth", bad, "main.cpp");
+            assertEquals(2, rejected.status());
+            assertTrue(rejected.error().contains("--max-include-depth requires a positive integer"));
+        }
+    }
+
+    @Test
     void cliPreservesOnceSuppressionAndIgnoredPragmas() throws Exception {
         Files.writeString(temp.resolve("main.cpp"), """
             #include "left.h"

@@ -31,8 +31,6 @@ import java.util.function.Function;
 
 /** Processes supported directives and macro expansions for one translation unit. */
 public final class CppPreprocessor {
-    private static final int MAX_INCLUDE_DEPTH = 256;
-
     private CppPreprocessor() {
     }
 
@@ -156,7 +154,7 @@ public final class CppPreprocessor {
         frames.add(root);
         while (!stack.isEmpty()) {
             final var frame = stack.peek();
-            final var request = scanFrame(frame, options, provider, evaluator, macros, snapshots != null, stack.size() - 1, once);
+            final var request = scanFrame(frame, options, provider, evaluator, macros, snapshots != null, stack, once);
             if (request == null) {
                 stack.pop();
             } else {
@@ -172,7 +170,7 @@ public final class CppPreprocessor {
 
     private static Request scanFrame(final Frame frame, final TranslationUnitOptions options, final SourceProvider provider,
                                      final ConditionEvaluator evaluator, final Map<String, MacroDefinition> macros,
-                                     final boolean enterHeaders, final int depth, final OnceState once) {
+                                     final boolean enterHeaders, final ArrayDeque<Frame> stack, final OnceState once) {
         final var source = frame.source;
         final var groups = frame.groups;
         final var input = frame.input;
@@ -395,17 +393,19 @@ public final class CppPreprocessor {
                     final String header = spelling.substring(1, spelling.length() - 1);
                     final boolean quoted = spelling.charAt(0) == '"';
                     final var query = new IncludeQuery(quoted ? frame.entryPath : "", header, quoted, computed == null);
-                    final boolean atLimit = enterHeaders && depth == MAX_INCLUDE_DEPTH;
+                    final boolean atLimit = enterHeaders && stack.size() - 1 == options.maxIncludeDepth();
                     // At the entry limit, reuse only a known identity; never make a new provider read there.
                     final var lookup = atLimit ? once.resolved.get(query)
                         : IncludeResolver.resolve(provider, frame.entryPath, options, header, query.quoted(), query.written());
-                    if (lookup != null && lookup.source() != null && once.identities.contains(lookup.source().identity())) {
+                    final boolean knownSelf = atLimit && quoted && once.identities.contains(source.identity())
+                        && IncludeResolver.isQuotedSelfCandidate(frame.entryPath, options, header);
+                    if (knownSelf || lookup != null && lookup.source() != null && once.identities.contains(lookup.source().identity())) {
                         outcome = Outcome.INCLUDE_SKIPPED_PRAGMA_ONCE;
-                        resolvedIncludeName = lookup.resolvedName();
+                        resolvedIncludeName = knownSelf ? source.name() : lookup.resolvedName();
                     } else if (atLimit) {
                         outcome = Outcome.INCLUDE_FAILED;
                         diagnostic = report(range, Diagnostic.Severity.ERROR, "preprocessing.includeDepthExceeded",
-                            List.of(header, Integer.toString(MAX_INCLUDE_DEPTH)));
+                            List.of(header, Integer.toString(options.maxIncludeDepth()), includeChain(stack, header)));
                     } else {
                         resolvedIncludeName = lookup.resolvedName();
                         outcome = lookup.issue() == null ? Outcome.INCLUDE_RESOLVED : Outcome.INCLUDE_FAILED;
@@ -452,6 +452,14 @@ public final class CppPreprocessor {
                 "preprocessing.unclosedConditional", List.of(opener.name()))));
         }
         return null;
+    }
+
+    private static String includeChain(final ArrayDeque<Frame> stack, final String next) {
+        final var names = new ArrayList<String>();
+        stack.descendingIterator().forEachRemaining(frame ->
+            names.add(frame.entryPath.isEmpty() ? frame.source.name() : frame.entryPath));
+        names.add(next);
+        return String.join(" → ", names);
     }
 
     private record IncludeQuery(String entryPath, String header, boolean quoted, boolean written) {
