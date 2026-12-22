@@ -28,6 +28,7 @@ public final class PropertyRegistry {
         register(Properties.CONSTANT_VALUE);
         register(PresumedLocations.PHYSICAL_LINE_START);
         register(PresumedLocations.PRESUMED_LINE_START);
+        register(PresumedLocations.PRESUMED_SOURCE_NAME);
         register(com.kniazkov.cpg.tree.Properties.MAY_BE_ABSENT);
         register(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.BRANCH_MAY_CHANGE);
         register(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.INCLUDE_ORDINAL);

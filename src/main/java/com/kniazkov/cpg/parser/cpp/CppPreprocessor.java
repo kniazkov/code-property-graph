@@ -268,6 +268,7 @@ public final class CppPreprocessor {
             String failedCandidate = null;
             int lineStart = 0;
             int presumedStart = 0;
+            String presumedName = null;
             if (structural) {
                 final boolean inspectWhitespace = groups.examines(name);
                 final boolean definedness = name.equals("ifdef") || name.equals("ifndef");
@@ -473,11 +474,20 @@ public final class CppPreprocessor {
                 final var first = tokens.get(index + 2);
                 final boolean macroForm = !operands.isEmpty() && first.kind() == PreprocessingLexer.Kind.IDENTIFIER;
                 final int number = operands.isEmpty() ? 0 : decimalLineNumber(operands.getFirst());
-                final boolean namedForm = operands.size() == 2 && number != 0 && operands.getLast().startsWith("\"");
-                if (macroForm || namedForm) {
-                    // Filename and macro operands are deferred to their own stages.
+                boolean valid = number != 0 && operands.size() == 1;
+                if (number != 0 && operands.size() == 2 && operands.getLast().startsWith("\"")) {
+                    try {
+                        // Decode exactly one narrow token, never a concatenation or a provider path.
+                        presumedName = CppStringDecoder.decodeText(operands.getLast(), false, '"');
+                        valid = true;
+                    } catch (final IllegalArgumentException malformed) {
+                        valid = false;
+                    }
+                }
+                if (macroForm) {
+                    // Macro-produced operands are handled in the next stage.
                     outcome = Outcome.DEFERRED;
-                } else if (operands.size() != 1 || number == 0) {
+                } else if (!valid) {
                     outcome = Outcome.INVALID_LINE;
                     diagnostic = report(range, Diagnostic.Severity.ERROR, "preprocessing.invalidLineNumber", operands);
                 } else {
@@ -498,7 +508,7 @@ public final class CppPreprocessor {
                 resolvedIncludeName, includeHeaderSpelling, includeWrittenSpelling);
             occurrences.add(occurrence);
             if (lineStart != 0) {
-                frame.lineMappings.add(new LineMapping(occurrence, lineStart, presumedStart));
+                frame.lineMappings.add(new LineMapping(occurrence, lineStart, presumedStart, presumedName));
             }
             if (computed != null && !computed.expansions().isEmpty()) {
                 frame.computedIncludes.add(new ComputedIncludeData(occurrence, computed.expansions()));
@@ -1005,7 +1015,10 @@ public final class CppPreprocessor {
     }
 
     /** A numeric directive changes the mapping starting at the next physical line. */
-    public record LineMapping(DirectiveOccurrence directive, int physicalLine, int presumedLine) {
+    public record LineMapping(DirectiveOccurrence directive, int physicalLine, int presumedLine, String presumedName) {
+        public LineMapping(final DirectiveOccurrence directive, final int physicalLine, final int presumedLine) {
+            this(directive, physicalLine, presumedLine, null);
+        }
     }
 
     public record Result(List<DirectiveOccurrence> occurrences, List<Report> reports, List<InactiveCode> inactive,
