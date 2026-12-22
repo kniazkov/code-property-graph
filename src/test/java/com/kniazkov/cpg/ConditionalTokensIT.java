@@ -8,12 +8,38 @@ package com.kniazkov.cpg;
 
 import com.kniazkov.cpg.algorithms.GraphDeserializer;
 import com.kniazkov.cpg.tree.TranslationUnit;
+import com.kniazkov.cpg.tree.cpp.ConditionOperand;
 import java.nio.file.Files;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ConditionalTokensIT extends CliTestSupport {
+    @Test
+    void packagedCliPreservesCharacterValueSpellingAndPhysicalPosition() throws Exception {
+        final String source = """
+            #if '\\377ABC' == -12500413 && L'a\\U0001F600' == 128512
+            int selected();
+            #endif
+            """;
+        Files.writeString(temp.resolve("characters.cpp"), source);
+        final var result = run("--language", "cpp03", "characters.cpp", "--json", "characters.json");
+        assertEquals(0, result.status(), result.error());
+        assertTrue(result.error().isEmpty(), result.error());
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("characters.json")));
+        assertEquals("selected", ((TranslationUnit) graph.root()).functions().getFirst().name());
+        final var operands = graph.nodes().stream().filter(ConditionOperand.class::isInstance)
+            .map(ConditionOperand.class::cast).filter(node -> node.kind().endsWith("Character")
+                || node.kind().equals("character"))
+            .sorted(java.util.Comparator.comparingInt(node -> node.range().begin().column())).toList();
+        assertEquals(List.of("'\\377ABC'", "L'a\\U0001F600'"),
+            operands.stream().map(ConditionOperand::spelling).toList());
+        assertEquals(List.of("character", "wideCharacter"), operands.stream().map(ConditionOperand::kind).toList());
+        assertEquals(List.of("-12500413", "128512"), operands.stream().map(node -> node.value().toString()).toList());
+        assertEquals(List.of(5, 31), operands.stream().map(node -> node.range().begin().column()).toList());
+        assertTrue(operands.stream().allMatch(node -> node.range().begin().line() == 1 && !node.unsigned()));
+    }
+
     @Test
     void packagedCliDistinguishesKeywordOperandsFromForbiddenConstructs() throws Exception {
         final String valid = """

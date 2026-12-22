@@ -26,15 +26,7 @@ final class ConditionLiteralDecoder {
         if (spelling.startsWith("'") || spelling.startsWith("L'")) {
             final boolean wide = spelling.startsWith("L");
             final String decoded = CppStringDecoder.decodeText(spelling, wide, '\'');
-            if (decoded.codePointCount(0, decoded.length()) != 1) {
-                throw new IllegalArgumentException("The default profile requires one character");
-            }
-            final int code = decoded.codePointAt(0);
-            // Use the project's Unicode mapping and an 8-bit narrow execution code unit, not host char behavior.
-            if ((!wide && code > 0xff) || code >= 0xd800 && code <= 0xdfff) {
-                throw new IllegalArgumentException("Character not representable in the default profile");
-            }
-            return new ConditionOperand(range, spelling, BigInteger.valueOf(code), false,
+            return new ConditionOperand(range, spelling, BigInteger.valueOf(characterValue(decoded, wide)), false,
                 wide ? "wideCharacter" : "character", index);
         }
         if (spelling.equals("true") || spelling.equals("false")) {
@@ -64,4 +56,22 @@ final class ConditionLiteralDecoder {
         }
         return new ConditionOperand(range, spelling, value, unsigned, "integer", index);
     }
+    private static int characterValue(final String decoded, final boolean wide) {
+        if (decoded.isEmpty()) {
+            throw new IllegalArgumentException("Empty character literal");
+        }
+        int value = 0;
+        for (int offset = 0; offset < decoded.length();) {
+            final int code = decoded.codePointAt(offset);
+            // Validate every unit, even those that will fall out of the narrow packing window.
+            if ((!wide && code > 0xff) || code >= 0xd800 && code <= 0xdfff) {
+                throw new IllegalArgumentException("Character not representable in the default profile");
+            }
+            // Java int retains the last four bytes; widening the result sign-extends the packed value.
+            value = wide ? code : (value << 8) | code;
+            offset += Character.charCount(code);
+        }
+        return value;
+    }
+
 }
