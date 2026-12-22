@@ -25,10 +25,31 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 @Timeout(5)
-@Statement(corpus = "cpp/03", id = "16.3/8", title = "Object-Like Macro Expansion", missing = {
-    "Check object-like replacement in later supported directive operands and interactions with function-like macros."
-})
+@Statement(corpus = "cpp/03", id = "16.3/8", title = "Object-Like Macro Expansion")
 class CppObjectMacroExpansionStatementTest {
+    @Test
+    void aliasesRescanInConditionAndInOrdinaryUseAndCanReachAFunctionMacro() throws Exception {
+        try (var parser = CppDeclarationTest.syntaxParser()) {
+            final var graph = DirectiveLifecycleChecks.roundTrip(parser.parse(new StringSource("aliases.cpp", """
+                #define A 1
+                #define B A
+                #define PASS(x) x
+                #define BRIDGE PASS
+                #if B
+                int ordinary() { return B; }
+                int throughFunction() { return BRIDGE(B); }
+                #endif
+                """)));
+            assertEquals(1, DirectiveLifecycleChecks.value(graph, "ordinary").value());
+            assertEquals(1, DirectiveLifecycleChecks.value(graph, "throughFunction").value());
+            DirectiveLifecycleChecks.assertBinding(graph, "ordinary", "B", 6, 2);
+            DirectiveLifecycleChecks.assertBinding(graph, "throughFunction", "BRIDGE", 7, 4);
+            final var condition = CppDirectiveStatementTest.occurrences(graph).stream()
+                .filter(d -> d.name().equals("if")).findFirst().orElseThrow();
+            assertEquals(List.of("B"), DirectiveLifecycleChecks.expansionNames(graph, condition));
+        }
+    }
+
     @Test
     void parsesIssueExampleAndUsesThePhysicalInvocationForGeneratedTokens() {
         final var source = new StringSource("#define WIDTH 16\n#define PLUS +\n#define EMPTY\n"

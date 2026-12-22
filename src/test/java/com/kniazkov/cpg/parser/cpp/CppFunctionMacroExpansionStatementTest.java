@@ -26,10 +26,33 @@ import com.kniazkov.cpg.tree.TranslationUnit;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "16.3/9", title = "Function-Like Macro Expansion", missing = {
-    "Check function-like invocations formed by rescanning an expansion with following tokens."
-})
+@Statement(corpus = "cpp/03", id = "16.3/9", title = "Function-Like Macro Expansion")
 class CppFunctionMacroExpansionStatementTest {
+    @Test
+    void ordinaryAliasFindsTheWrittenMultilineOpenerAndRetainsItsArgumentOrigin() throws Exception {
+        try (var parser = new Parser(Language.CPP03)) {
+            final var source = new com.kniazkov.cpg.tree.StringSource("bridge.cpp", """
+                #define PASS(x)  x
+                #define BRIDGE PASS
+                int value() { return BRIDGE
+                    (16); }
+                """);
+            final var graph = DirectiveLifecycleChecks.roundTrip(parser.parse(source));
+            final var literal = DirectiveLifecycleChecks.value(graph, "value");
+            assertEquals(16, literal.value());
+            final var bridge = DirectiveLifecycleChecks.assertBinding(graph, "value", "BRIDGE", 3, 2);
+            final var pass = DirectiveLifecycleChecks.targets(graph, bridge, Relation.NESTED_MACRO_EXPANSION).getFirst();
+            assertEquals("PASS", DirectiveLifecycleChecks.name(graph, pass));
+            final var invocation = DirectiveLifecycleChecks.targets(graph, pass, Relation.HAS_MACRO_INVOCATION).getFirst();
+            assertEquals(3, invocation.fragment().orElseThrow().begin().line());
+            assertEquals(4, invocation.fragment().orElseThrow().end().line());
+            final var emitted = DirectiveLifecycleChecks.targets(graph, pass, Relation.HAS_MACRO_TOKEN).getFirst();
+            final var argument = DirectiveLifecycleChecks.targets(graph, emitted, Relation.MACRO_ARGUMENT_ORIGIN).getFirst();
+            assertEquals("16", DirectiveLifecycleChecks.name(graph, argument));
+            assertEquals(4, argument.fragment().orElseThrow().begin().line());
+        }
+    }
+
     @Test
     void repeatedArgumentCreatesDistinctCallsWithOneWrittenOriginAfterJson() throws Exception {
         final String source = "#define SQUARE(x) ((x) * (x))\n"

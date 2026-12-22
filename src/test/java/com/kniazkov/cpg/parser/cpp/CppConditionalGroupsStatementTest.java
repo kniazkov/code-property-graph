@@ -26,10 +26,29 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "16.1/6", title = "Order of Conditional Groups", missing = {
-    "Check that a macro defined only in the selected group is expanded afterward, as in the corpus example."
-})
+@Statement(corpus = "cpp/03", id = "16.1/6", title = "Order of Conditional Groups")
 class CppConditionalGroupsStatementTest {
+
+    @Test
+    void firstTrueElifAloneDefinesTheMacroUsedAfterTheGroup() throws Exception {
+        try (var parser = CppDeclarationTest.syntaxParser()) {
+            final var graph = DirectiveLifecycleChecks.roundTrip(parser.parse(new StringSource("groups.cpp", """
+                #if 0
+                #define RESULT 0
+                #elif 1
+                #define RESULT 16
+                #elif 1
+                #define RESULT 1
+                #else
+                #define RESULT 2
+                #endif
+                int value() { return RESULT; }
+                """)));
+            assertEquals(16, DirectiveLifecycleChecks.value(graph, "value").value());
+            DirectiveLifecycleChecks.assertBinding(graph, "value", "RESULT", 10, 4);
+            assertEquals(List.of(4), DirectiveLifecycleChecks.definitionLines(graph, "RESULT"));
+        }
+    }
 
     @Test
     void selectsFirstTrueBranchAndRoundTripsInactivePhysicalRanges() throws Exception {

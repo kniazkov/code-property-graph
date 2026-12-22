@@ -17,10 +17,21 @@ import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "16.3/6", title = "Macro Names and White Space", missing = {
-    "Check that recorded function-like replacement lists expand at invocation."
-})
+@Statement(corpus = "cpp/03", id = "16.3/6", title = "Macro Names and White Space")
 class CppMacroNamesStatementTest {
+    @Test
+    void paddedFunctionReplacementRetainsTokensAndExpandsAtInvocation() throws Exception {
+        try (var parser = CppDeclarationTest.syntaxParser()) {
+            final var graph = DirectiveLifecycleChecks.roundTrip(parser.parse(new StringSource("macro.cpp",
+                "#define PASS(x)  x  \nint value() { return PASS(16); }")));
+            final var directive = CppDirectiveStatementTest.occurrences(graph).getFirst();
+            assertEquals("x", directive.replacement());
+            assertEquals(16, DirectiveLifecycleChecks.value(graph, "value").value());
+            DirectiveLifecycleChecks.assertBinding(graph, "value", "PASS", 2, 1);
+            assertEquals(List.of("x"), DirectiveLifecycleChecks.writtenTokens(graph, "PASS"));
+        }
+    }
+
     @Test
     void recordsLogicalReplacementAndPhysicalTokenRanges() throws Exception {
         final var source = new StringSource("#define F   (x) /* gap */ y\t z   \n#define FN(x) x\n");

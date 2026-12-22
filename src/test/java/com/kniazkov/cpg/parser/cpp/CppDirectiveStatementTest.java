@@ -28,10 +28,22 @@ import java.util.Comparator;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "16/1", title = "Preprocessing Directives", missing = {
-    "T1: Execute define and expand VALUE in the ordinary token stream."
-})
+@Statement(corpus = "cpp/03", id = "16/1", title = "Preprocessing Directives")
 class CppDirectiveStatementTest {
+    @Test
+    void fileScopeDefineExpandsValueInOrdinaryCode() throws Exception {
+        for (final String newline : List.of("\n", "\r\n")) {
+            try (var parser = new Parser(Language.CPP03)) {
+                final var graph = DirectiveLifecycleChecks.roundTrip(parser.parse(new StringSource("value.cpp",
+                    "#define VALUE 16" + newline + "int value() { return VALUE; }")));
+                assertEquals(16, DirectiveLifecycleChecks.value(graph, "value").value());
+                assertEquals(1, occurrences(graph).getFirst().range().begin().line());
+                assertEquals(1, occurrences(graph).getFirst().range().end().line());
+                DirectiveLifecycleChecks.assertBinding(graph, "value", "VALUE", 2, 1);
+            }
+        }
+    }
+
     @Test
     void keepsTheOriginalExampleAndPhysicalCoordinatesAcrossJsonRoundTrip() throws Exception {
         final String text = "# /* empty */\n#vendor_hint fast\nint tail() { return 7; }\n";
