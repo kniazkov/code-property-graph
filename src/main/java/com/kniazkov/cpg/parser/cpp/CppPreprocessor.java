@@ -146,6 +146,7 @@ public final class CppPreprocessor {
                                    final Function<StringSource, Snapshot> snapshots, final String entryPath) {
         final Map<String, MacroDefinition> macros = new LinkedHashMap<>();
         final var once = new OnceState();
+        final var headerEffects = new HeaderEffects();
         final var root = new Frame(snapshot, false, entryPath);
         final var frames = new ArrayList<Frame>();
         final var stack = new ArrayDeque<Frame>();
@@ -154,7 +155,7 @@ public final class CppPreprocessor {
         frames.add(root);
         while (!stack.isEmpty()) {
             final var frame = stack.peek();
-            final var request = scanFrame(frame, options, provider, evaluator, macros, snapshots != null, stack, once);
+            final var request = scanFrame(frame, options, provider, evaluator, macros, snapshots != null, stack, once, headerEffects);
             if (request == null) {
                 stack.pop();
             } else {
@@ -170,7 +171,8 @@ public final class CppPreprocessor {
 
     private static Request scanFrame(final Frame frame, final TranslationUnitOptions options, final SourceProvider provider,
                                      final ConditionEvaluator evaluator, final Map<String, MacroDefinition> macros,
-                                     final boolean enterHeaders, final ArrayDeque<Frame> stack, final OnceState once) {
+                                     final boolean enterHeaders, final ArrayDeque<Frame> stack, final OnceState once,
+                                     final HeaderEffects headerEffects) {
         final var source = frame.source;
         final var groups = frame.groups;
         final var input = frame.input;
@@ -237,6 +239,14 @@ public final class CppPreprocessor {
             }
             final boolean structural = ConditionalGroups.structural(name);
             if (!structural && !groups.active()) {
+                // A different choice can make this write execute. Do not expand or evaluate the inactive branch.
+                if ((name.equals("define") || name.equals("undef"))
+                    && stack.stream().allMatch(item -> item.groups.possiblyActive())) {
+                    final var operand = tokens.get(index + 2);
+                    if (operand.logicalLine() == hash.logicalLine() && operand.kind() == PreprocessingLexer.Kind.IDENTIFIER) {
+                        headerEffects.invalidate(operand.spelling());
+                    }
+                }
                 continue;
             }
             final boolean invalid = gap < whitespace.size() && whitespace.get(gap).begin().offset() < range.end().offset();
@@ -290,13 +300,21 @@ public final class CppPreprocessor {
                     && (isDefined(macros, operands.getFirst()) == name.equals("ifdef"));
                 final var occurrence = new DirectiveOccurrence(range, name,
                     malformed ? Outcome.INVALID_CONDITION : Outcome.CONDITIONAL);
-                if (prepared != null && (!decoded.isEmpty() || !prepared.expansions().isEmpty())) {
-                    conditionData.add(new ConditionData(occurrence, decoded, prepared.expansions()));
-                }
                 final String fault = groups.transition(
                     occurrence, message(tokens, index + 2, hash.logicalLine()),
                     prepared == null ? operands : prepared.tokens(),
                     definedness ? Boolean.valueOf(selected) : malformed || invalid ? Boolean.FALSE : evaluated);
+                // Track dependency separately from the observed selection and never inspect a skipped condition.
+                final boolean mayChange = inspectWhitespace && !malformed && !invalid && fault == null
+                    && (definedness ? headerEffects.affects(operands.getFirst())
+                        : evaluated != null && prepared.dependencies().stream().anyMatch(headerEffects::affects));
+                if (mayChange) {
+                    groups.markUncertain();
+                }
+                if (mayChange || prepared != null && (!decoded.isEmpty() || !prepared.expansions().isEmpty())) {
+                    conditionData.add(new ConditionData(occurrence, decoded,
+                        prepared == null ? List.of() : prepared.expansions(), mayChange));
+                }
                 // A malformed boundary still updates a recoverable stack, e.g. "endif extra" closes the group.
                 occurrences.add(occurrence);
                 if (malformed) {
@@ -330,6 +348,7 @@ public final class CppPreprocessor {
                     macroName = operand.spelling();
                     if (name.equals("undef")) {
                         outcome = macros.remove(macroName) == null ? Outcome.NO_EFFECT : Outcome.MACRO_UNDEFINED;
+                        headerEffects.write(macroName, stack);
                     } else {
                         final boolean adjacent = !rest.isEmpty() && !tokens.get(index + 3).separated();
                         final var definition = adjacent && !rest.getFirst().spelling().equals("(") ? null
@@ -343,6 +362,7 @@ public final class CppPreprocessor {
                             outcome = Outcome.MACRO_DEFINED;
                             replacement = replacementSpelling(definition.tokens());
                             definitions.add(definition);
+                            headerEffects.write(macroName, stack);
                             if (previous == null || !sameDefinition(previous, definition)) {
                                 if (previous != null) {
                                     // A valid conflict replaces the binding; malformed input never reaches here.
@@ -454,6 +474,11 @@ public final class CppPreprocessor {
             if (computed != null && !computed.expansions().isEmpty()) {
                 frame.computedIncludes.add(new ComputedIncludeData(occurrence, computed.expansions()));
             }
+            if (outcome == Outcome.INCLUDE_SKIPPED_BY_CONFIGURATION || outcome == Outcome.INCLUDE_MISSING_ALLOWED
+                || outcome == Outcome.INCLUDE_FAILED && diagnostic != null
+                    && !diagnostic.code().equals("preprocessing.invalidInclude")) {
+                headerEffects.skipped();
+            }
             if (diagnostic != null) {
                 reports.add(new Report(occurrence, diagnostic, failureKind, failedCandidate));
             }
@@ -478,6 +503,32 @@ public final class CppPreprocessor {
             names.add(frame.entryPath.isEmpty() ? frame.source.name() : frame.entryPath));
         names.add(next);
         return String.join(" → ", names);
+    }
+
+    private static final class HeaderEffects {
+        private boolean missing;
+        private final Set<String> fixed = new HashSet<>();
+
+        void skipped() {
+            missing = true;
+            fixed.clear();
+        }
+
+        boolean affects(final String name) {
+            return missing && !fixed.contains(name);
+        }
+
+        void invalidate(final String name) {
+            fixed.remove(name);
+        }
+
+        void write(final String name, final ArrayDeque<Frame> stack) {
+            if (missing && stack.stream().allMatch(frame -> frame.groups.stableSelection())) {
+                fixed.add(name);
+            } else {
+                fixed.remove(name);
+            }
+        }
     }
 
     private record IncludeQuery(String entryPath, String header, boolean quoted, boolean written) {
@@ -878,7 +929,13 @@ public final class CppPreprocessor {
 
     /** Scan product, with an immutable snapshot of definitions just before translation-unit EOF. */
     /** Decoded operands for one checked directive, in preprocessed token order. */
-    public record ConditionData(DirectiveOccurrence directive, List<ConditionOperand> operands, List<Expansion> expansions) {
+    public record ConditionData(DirectiveOccurrence directive, List<ConditionOperand> operands, List<Expansion> expansions,
+                                boolean branchMayChange) {
+        public ConditionData(final DirectiveOccurrence directive, final List<ConditionOperand> operands,
+                             final List<Expansion> expansions) {
+            this(directive, operands, expansions, false);
+        }
+
         public ConditionData {
             operands = List.copyOf(operands);
             expansions = List.copyOf(expansions);

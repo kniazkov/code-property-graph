@@ -50,6 +50,121 @@ class IncludeSplicingTest {
     }
 
     @Test
+    void marksOnlyExaminedValidConditionsThatDependOnSkippedHeaders() throws Exception {
+        final var text = """
+            #ifdef BEFORE
+            #endif
+            #undef EARLY
+            #include "missing.h"
+            #ifdef EARLY
+            #endif
+            #ifndef UNKNOWN
+            #endif
+            #undef STABLE
+            #ifdef STABLE
+            #endif
+            #define LOCAL 1
+            #if LOCAL
+            #elif NEVER
+            #endif
+            #define ALIAS UNKNOWN
+            #if ALIAS + defined(ANOTHER)
+            #elif defined(MORE)
+            #endif
+            #if 1
+            #endif
+            #if 1 +
+            #endif
+            """;
+        try (var parser = parser(SourceProvider.inMemory(Map.of()))) {
+            final var graph = parser.parse(new StringSource("main.cpp", text));
+            final var copy = com.kniazkov.cpg.algorithms.GraphDeserializer.deserializeOrThrow(
+                com.kniazkov.cpg.algorithms.GraphSerializer.serialize(graph));
+            assertEquals(List.of(5, 7, 17, 18), uncertainLines(graph));
+            assertEquals(uncertainLines(graph), uncertainLines(copy));
+            assertEquals(List.of(22), copy.nodes().stream()
+                .filter(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.class::isInstance)
+                .filter(node -> copy.property(node, com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.INVALID_CONDITION).orElse(false))
+                .map(node -> node.fragment().orElseThrow().begin().line()).toList());
+            final var project = parser.parseProjectUnits(List.of(
+                new Parser.ProjectInput(new StringSource("first.cpp", "#include \"missing.h\"\n#ifdef FLAG\n#endif"),
+                    TranslationUnitOptions.DEFAULT),
+                new Parser.ProjectInput(new StringSource("other.cpp", "#ifdef FLAG\n#endif"), TranslationUnitOptions.DEFAULT)));
+            assertEquals(List.of(2), uncertainLines(project));
+        }
+    }
+
+    @Test
+    void zeroDepthAndAllowedMissingAffectConditionsButPragmaOnceDoesNot() {
+        final var stored = SourceProvider.inMemory(Map.of("config.h", "#pragma once\n#define USE_DMA 1"));
+        try (var parser = parser(stored)) {
+            final var text = new StringSource("main.cpp", """
+                #if 0
+                #include "unused.h"
+                #ifdef HIDDEN
+                #endif
+                #endif
+                #include "config.h"
+                #include "config.h"
+                #ifdef USE_DMA
+                int dma();
+                #else
+                int cpu();
+                #endif
+                """);
+            final var normal = parser.parse(text);
+            assertEquals(List.of("dma"), functions(normal));
+            assertTrue(uncertainLines(normal).isEmpty());
+            final var zero = new TranslationUnitOptions(Path.of(""), List.of(), List.of(), Map.of(), 0);
+            final var partial = parser.parse(text, zero);
+            assertEquals(List.of("cpu"), functions(partial));
+            assertEquals(List.of(8), uncertainLines(partial));
+            assertEquals(List.of(2), uncertainLines(parser.parse("#include <vector>\n#if MISSING\n#endif")));
+        }
+    }
+
+    @Test
+    void providerErrorAndPositiveDepthCutoffCanChangeLaterSelection() {
+        final var stored = SourceProvider.inMemory(Map.of("a.h", "#include \"b.h\""));
+        try (var parser = parser(path -> {
+            if (path.equals("blocked.h")) {
+                throw new java.io.IOException("Synthetic read failure");
+            }
+            return stored.read(path);
+        })) {
+            final var limited = new TranslationUnitOptions(Path.of(""), List.of(), List.of(), Map.of(), 1);
+            final var depth = parser.parse(new StringSource("main.cpp", "#include \"a.h\"\n#if FROM_HEADER\n#endif"), limited);
+            assertEquals(List.of(2), uncertainLines(depth));
+            assertEquals("preprocessing.includeDepthExceeded", DiagnosticCollector.collect(depth).getFirst().code());
+            final var read = parser.parse(new StringSource("main.cpp", "#include \"blocked.h\"\n#if FROM_HEADER\n#endif"));
+            assertEquals(List.of(2), uncertainLines(read));
+            assertEquals("preprocessing.includeReadFailed", DiagnosticCollector.collect(read).getFirst().code());
+        }
+    }
+
+    @Test
+    void aDifferentBranchCouldExecuteAnOtherwiseInactiveMacroWrite() {
+        try (var parser = parser(SourceProvider.inMemory(Map.of()))) {
+            final var graph = parser.parse(new StringSource("main.cpp", """
+                #include "missing.h"
+                #undef TARGET
+                #if FLAG
+                #define TARGET 1
+                #endif
+                #ifdef TARGET
+                #endif
+                """));
+            assertEquals(List.of(3, 6), uncertainLines(graph));
+        }
+    }
+
+    private static List<Integer> uncertainLines(final Graph graph) {
+        return graph.nodes().stream()
+            .filter(node -> graph.property(node, com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.BRANCH_MAY_CHANGE).orElse(false))
+            .map(node -> node.fragment().orElseThrow().begin().line()).sorted().toList();
+    }
+
+    @Test
     void zeroDepthMakesNoProviderCallsEvenForConfiguredSearchPaths() {
         try (var parser = parser(path -> {
             throw new AssertionError("Zero depth must not read: " + path);

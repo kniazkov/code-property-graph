@@ -36,6 +36,18 @@ final class ConditionalGroups {
         return active();
     }
 
+    void markUncertain() {
+        stack.peek().uncertain = true;
+    }
+
+    boolean stableSelection() {
+        return stack.stream().noneMatch(frame -> frame.uncertain);
+    }
+
+    boolean possiblyActive() {
+        return stack.stream().allMatch(frame -> frame.active || frame.uncertain || !frame.parentActive);
+    }
+
     static boolean structural(final String name) {
         return switch (name) {
             case "if", "ifdef", "ifndef", "elif", "else", "endif" -> true;
@@ -120,6 +132,7 @@ final class ConditionalGroups {
         private boolean selected;
         private boolean hasElse;
         private boolean active;
+        private boolean uncertain;
         private int bodyStart;
         private String guard;
 

@@ -162,3 +162,7 @@ Depth zero keeps active includes as `skippedByConfiguration` without searching h
 ## Missing angle headers
 
 After all configured locations miss an angle include, an exact C++03 standard header name (including the C-compatible names) is allowed to be absent. Add an SDK name per translation unit with `allowedMissingHeaders` or repeat `--allow-missing-header NAME`. Names match in full after macro expansion, not by basename. Allowed absence records `includeMissingAllowed` and an INFO diagnostic; filtering INFO does not remove the outcome. Quoted misses, denied access and read errors still report errors. A readable header, even an empty one, still enters normally.
+
+## Condition uncertainty
+
+A checked, valid condition can carry the boolean `DirectiveOccurrence.BRANCH_MAY_CHANGE` property if a preceding skipped header could change one of its macro dependencies. This includes allowed missing headers and depth zero. A later definite definition or undefinition fixes that name until another skipped include. Expansions and `defined` operands are tracked. Read the flag through `graph.property`; it survives JSON and does not change the actual selected branch. Invalid and unevaluated conditions do not carry this flag.
