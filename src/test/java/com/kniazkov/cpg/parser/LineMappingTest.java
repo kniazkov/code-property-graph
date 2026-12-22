@@ -108,6 +108,111 @@ class LineMappingTest {
         }
     }
 
+    @Nested
+    @Statement(corpus = "cpp/03", id = "16.4/1", title = "The #line String Literal",
+        missing = "Validate literal width and arity after macro-expanded #line operands are implemented.")
+    class FilenameLiteral {
+        @Test
+        void anonymousSourceDecodesOneNarrowNameAndBadOperandsDoNotChangeIt() {
+            final String name = "source" + (char) 92 + "path" + (char) 34 + "quote";
+            final String literal = name.replace(String.valueOf((char) 92), String.valueOf((char) 92).repeat(2))
+                .replace(String.valueOf((char) 34), "" + (char) 92 + (char) 34);
+            final String text = "#line 100 \"" + literal + "\"\nint first();\n" + """
+                #line 3 L"bad"
+                #line 8 "one" "two"
+                #line 9 "bad" 1
+                int later();
+                """;
+            try (var parser = new Parser(Language.CPP03)) {
+                final var source = new StringSource(text);
+                final var graph = parser.parse(source);
+                final var functions = ((TranslationUnit) graph.root()).functions();
+                assertEquals(List.of(100, 104), presumed(graph));
+                for (final var function : functions) {
+                    assertEquals("", function.fragment().orElseThrow().source().name());
+                    final var shown = PresumedLocations.fragment(graph, function).orElseThrow();
+                    assertEquals(name, shown.source().name());
+                    assertEquals(source.text(function.fragment().orElseThrow()), shown.source().text(shown));
+                }
+                assertEquals(List.of(3, 4, 5), DiagnosticCollector.collect(graph).stream()
+                    .map(d -> d.fragment().orElseThrow().begin().line()).toList());
+            }
+        }
+    }
+
+    @Nested
+    @Statement(corpus = "cpp/03", id = "16.4/4", title = "#line With a File Name",
+        missing = "T1: Verify actual __LINE__ and __FILE__ expansion once the predefined macros are implemented.")
+    class MappingWithFilename {
+        @Test
+        void numericCheckpointRetainsTheLatestFilenameAndJsonNeedsNoSourceText() throws Exception {
+            try (var parser = new Parser(Language.CPP03)) {
+                final var graph = parser.parse(new StringSource("physical.cpp", """
+                    #line 50 "renamed.cpp"
+                    int first();
+                    #line 70
+                    int next();
+                    #line 80 ""
+                    int empty();
+                    """));
+                for (final var view : List.of(graph, roundTrip(graph))) {
+                    assertEquals(List.of(50, 70, 80), presumed(view));
+                    assertEquals(List.of("renamed.cpp", "renamed.cpp", ""),
+                        ((TranslationUnit) view.root()).functions().stream()
+                        .map(f -> PresumedLocations.fragment(view, f).orElseThrow().source().name()).toList());
+                }
+            }
+        }
+    }
+
+    @Test
+    void presumedPathsNeverEnterProviderOrChangeOnceAndRepeatedEntryIdentity() throws Exception {
+        final var requests = new java.util.ArrayList<String>();
+        final var backing = SourceProvider.inMemory(Map.of(
+            "src/detail.h", """
+                #ifdef MODE
+                #line 8 "first.dsl"
+                #else
+                #line 20 "second.dsl"
+                #endif
+                int detail();
+                #error repeated
+                """,
+            "src/once.h", "#pragma once\n#line 40 \"generated/once.dsl\"\nint single();"));
+        final var provider = (SourceProvider) path -> {
+            requests.add(path);
+            return backing.read(path);
+        };
+        try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03).sourceProvider(provider).build())) {
+            final var graph = parser.parse(new StringSource("src/main.cpp", """
+                #line 52 "imaginary/kernel.dsl"
+                #define MODE 1
+                #include "detail.h"
+                #undef MODE
+                #include "detail.h"
+                #include "once.h"
+                #include "once.h"
+                #line 70
+                int tail();
+                """));
+            assertEquals(List.of("src/detail.h", "src/detail.h", "src/once.h", "src/once.h"), requests);
+            for (final var view : List.of(graph, roundTrip(graph))) {
+                assertEquals(List.of(11, 21, 40, 70), presumed(view));
+                assertEquals(List.of("first.dsl", "second.dsl", "generated/once.dsl", "imaginary/kernel.dsl"),
+                    ((TranslationUnit) view.root()).functions().stream()
+                        .map(f -> PresumedLocations.fragment(view, f).orElseThrow().source().name()).toList());
+                assertEquals(List.of("first.dsl", "second.dsl"), DiagnosticCollector.collect(view).stream()
+                    .map(d -> PresumedLocations.fragment(view, d).orElseThrow().source().name()).sorted().toList());
+                final var include = view.nodes().stream().filter(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.class::isInstance)
+                    .map(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.class::cast).filter(n -> n.name().equals("include")
+                        && n.range().begin().line() == 3).findFirst().orElseThrow();
+                final var displayed = PresumedLocations.fragment(view, include).orElseThrow();
+                assertEquals("imaginary/kernel.dsl", displayed.source().name());
+                assertEquals(53, displayed.begin().line());
+            }
+        }
+    }
+
     @Test
     void repeatedIncludesHaveIndependentCheckpointsAndResumeTheParentThroughJson() throws Exception {
         final var source = new StringSource("main.cpp", """

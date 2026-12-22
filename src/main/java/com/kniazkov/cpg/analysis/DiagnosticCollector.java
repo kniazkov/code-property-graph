@@ -8,6 +8,7 @@ package com.kniazkov.cpg.analysis;
 
 import com.kniazkov.cpg.graph.Edge;
 import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.PresumedLocations;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.ChildDescriptor;
@@ -91,7 +92,7 @@ public final class DiagnosticCollector {
                 reports.add(syntaxDiagnostic(error));
             }
             for (final Diagnostic report : reports) {
-                final ReportKey key = ReportKey.of(report, location);
+                final ReportKey key = ReportKey.of(graph, report, location);
                 // A positioned report identifies a physical occurrence. Without a range,
                 // equal codes at different anchors can represent independent problems.
                 final var index = key.fragment().isPresent() ? positioned : rangelessAtNode;
@@ -131,9 +132,9 @@ public final class DiagnosticCollector {
             final Node node = location.node();
             if (node instanceof SyntaxError error && !isPreprocessingInvocation(error.code())) {
                 final Diagnostic diagnostic = syntaxDiagnostic(error);
-                final ReportKey expected = ReportKey.of(diagnostic, location);
+                final ReportKey expected = ReportKey.of(graph, diagnostic, location);
                 if (graph.edges(node).stream().noneMatch(edge -> edge.relation() == Relation.HAS_DIAGNOSTIC
-                    && expected.equals(ReportKey.of((Diagnostic) edge.node(), location)))) {
+                    && expected.equals(ReportKey.of(graph, (Diagnostic) edge.node(), location)))) {
                     writer.addDiagnostic(node, diagnostic);
                 }
             }
@@ -233,11 +234,17 @@ public final class DiagnosticCollector {
         }
     }
 
-    private record ReportKey(Optional<SourceRange> fragment, Phase phase, Severity severity,
-                             String code, List<String> parameters) {
+    private record ReportKey(Optional<SourceRange> fragment, Optional<PresumedLocations.Location> presumed,
+                             Phase phase, Severity severity, String code, List<String> parameters) {
 
-        private static ReportKey of(final Diagnostic diagnostic, final Location location) {
-            return new ReportKey(diagnostic.fragment().map(range -> SourceRange.of(range, location)),
+        private static ReportKey of(final Graph graph, final Diagnostic diagnostic, final Location location) {
+            final var presumed = diagnostic.fragment().map(range -> {
+                final var display = PresumedLocations.location(graph, location.node(), range.begin());
+                // Keep existing physical deduplication unless two occurrences display different locations.
+                return display.sourceName().equals(range.source().name()) && display.position().equals(range.begin())
+                    ? null : display;
+            });
+            return new ReportKey(diagnostic.fragment().map(range -> SourceRange.of(range, location)), presumed,
                 diagnostic.phase(), diagnostic.severity(), diagnostic.code(), diagnostic.parameters());
         }
     }

@@ -9,6 +9,7 @@ package com.kniazkov.cpg;
 import com.kniazkov.cpg.algorithms.GraphSerializer;
 import com.kniazkov.cpg.analysis.DiagnosticCollector;
 import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.PresumedLocations;
 import com.kniazkov.cpg.parser.Parser;
 import com.kniazkov.cpg.parser.ParserConfiguration;
 import com.kniazkov.cpg.parser.SourceProvider;
@@ -91,11 +92,30 @@ public final class Main {
         }
     }
 
+    private static String coordinate(final String name, final com.kniazkov.cpg.tree.Position position) {
+        final var printable = new StringBuilder();
+        // A presumed name may contain decoded controls, but still occupies one diagnostic line.
+        name.codePoints().forEach(code -> {
+            if (Character.isISOControl(code)) {
+                printable.append(String.format("\\u%04x", code));
+            } else {
+                printable.appendCodePoint(code);
+            }
+        });
+        return printable + ":" + position.line() + ":" + position.column();
+    }
+
     static int export(final CommandLine command, final Graph graph, final PrintStream errors) {
         boolean failed = false;
         for (final Diagnostic report : DiagnosticCollector.collect(graph)) {
-            final String location = report.fragment().map(range -> range.source().name() + ":"
-                + range.begin().line() + ":" + range.begin().column() + ": ").orElse("");
+            final String location = report.fragment().map(range -> {
+                final var presumed = PresumedLocations.location(graph, report, range.begin());
+                final String physicalText = coordinate(range.source().name(), range.begin());
+                if (presumed.sourceName().equals(range.source().name()) && presumed.position().equals(range.begin())) {
+                    return physicalText + ": ";
+                }
+                return coordinate(presumed.sourceName(), presumed.position()) + " (physical " + physicalText + "): ";
+            }).orElse("");
             errors.println(location + report.severity() + " " + report.code()
                 + (report.parameters().isEmpty() ? "" : " " + String.join(", ", report.parameters())));
             failed |= report.severity() == Diagnostic.Severity.ERROR;

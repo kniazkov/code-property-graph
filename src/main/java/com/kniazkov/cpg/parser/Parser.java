@@ -221,6 +221,9 @@ public final class Parser implements AutoCloseable {
                     builder.addEdge(owner, directive, Relation.HAS_LINE_MAPPING);
                     builder.addProperty(directive, PresumedLocations.PHYSICAL_LINE_START, mapping.physicalLine());
                     builder.addProperty(directive, PresumedLocations.PRESUMED_LINE_START, mapping.presumedLine());
+                    if (mapping.presumedName() != null) {
+                        builder.addProperty(directive, PresumedLocations.PRESUMED_SOURCE_NAME, mapping.presumedName());
+                    }
                 });
             }
             preprocessing.occurrences().forEach(item -> builder.addEdge(anchor, item, Relation.HAS_DIRECTIVE));
