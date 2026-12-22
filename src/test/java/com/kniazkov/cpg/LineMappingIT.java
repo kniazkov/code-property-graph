@@ -16,6 +16,28 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LineMappingIT extends CliTestSupport {
     @Test
+    void packagedCliPreservesGeneratedAndWrittenLongSpelling() throws Exception {
+        Files.writeString(temp.resolve("main.cpp"), """
+            #if defined(__cplusplus) && __cplusplus == 199711L && __STDC__ == 1
+            int version() { return __cplusplus; }
+            int same() { return 199711L; }
+            #else
+            #error wrong profile
+            #endif
+            """);
+        final var result = run("--language", "cpp03", "main.cpp", "--json", "profile.json");
+        assertEquals(0, result.status(), result.error());
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("profile.json")));
+        final var integers = graph.nodes().stream().filter(com.kniazkov.cpg.tree.IntegerLiteral.class::isInstance)
+            .map(com.kniazkov.cpg.tree.IntegerLiteral.class::cast).toList();
+        assertEquals(2, integers.size());
+        assertTrue(integers.stream().allMatch(n -> n.value() == 199711 && graph.property(n,
+            com.kniazkov.cpg.tree.IntegerLiteral.SPELLING).orElseThrow().equals("199711L")));
+        assertTrue(integers.stream().anyMatch(n -> graph.edges(n).stream()
+            .anyMatch(e -> e.relation() == com.kniazkov.cpg.graph.Relation.HAS_MACRO_EXPANSION)));
+    }
+
+    @Test
     void packagedCliExportsBuiltInUseAndDefinitionWithoutAFragment() throws Exception {
         Files.writeString(temp.resolve("main.cpp"), """
             #define WHERE __LINE__

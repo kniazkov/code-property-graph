@@ -59,7 +59,8 @@ public final class CppLexer extends BaseLexer<CppToken> {
         } else if (!spelling.isEmpty() && spelling.charAt(0) == '"'
             || spelling.length() > 1 && spelling.charAt(0) == 'L' && spelling.charAt(1) == '"') {
             kind = spelling.charAt(0) == 'L' ? Kind.WIDE_STRING_LITERAL : Kind.STRING_LITERAL;
-        } else if (!spelling.isEmpty() && spelling.chars().allMatch(CppLexer::isDigit)) {
+        } else if (!spelling.isEmpty() && isDigit(spelling.charAt(0))
+            && spelling.chars().allMatch(CppLexer::isIntegerCandidateCharacter)) {
             kind = Kind.DECIMAL_INTEGER;
         } else {
             // No re-lexing or token pasting: a replacement token keeps its original token boundary.
@@ -142,8 +143,9 @@ public final class CppLexer extends BaseLexer<CppToken> {
             return new CppToken(KEYWORDS.getOrDefault(spelling, Kind.IDENTIFIER), spelling, fragmentFrom(start));
         }
         if (isDigit(unit)) {
-            final String spelling = readWhile(CppLexer::isDigit);
-            return new CppToken(Kind.DECIMAL_INTEGER, spelling, fragmentFrom(start));
+            // Keep a bad suffix attached so the same parser validates written and expanded tokens.
+            final String spelling = readWhile(CppLexer::isIntegerCandidateCharacter);
+            return replacementToken(spelling, false, fragmentFrom(start));
         }
 
         final String punctuator = readLongest(PUNCTUATORS.keySet(), MAX_PUNCTUATOR_LENGTH);
@@ -185,6 +187,10 @@ public final class CppLexer extends BaseLexer<CppToken> {
 
     static boolean isIdentifierStart(final int unit) {
         return unit == '_' || (unit >= 'a' && unit <= 'z') || (unit >= 'A' && unit <= 'Z');
+    }
+
+    private static boolean isIntegerCandidateCharacter(final int unit) {
+        return isDigit(unit) || isIdentifierStart(unit);
     }
 
     static boolean isDigit(final int unit) {

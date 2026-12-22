@@ -17,6 +17,9 @@ import java.util.Set;
  */
 public final class IntegerLiteral extends Literal {
 
+    /** Written token spelling when it carries a suffix that the numeric value does not encode. */
+    public static final Property<String> SPELLING = new Property<>("integerSpelling", String.class);
+
     /**
      * The type of an integer literal.
      */
@@ -31,7 +34,13 @@ public final class IntegerLiteral extends Literal {
      * @param value    the integer value
      */
     public IntegerLiteral(final Fragment fragment, final int value) {
-        super(fragment, Map.of(Properties.VALUE, value));
+        this(fragment, value, null);
+    }
+
+    /** Creates an integer literal with its exact token spelling, if available. */
+    public IntegerLiteral(final Fragment fragment, final int value, final String spelling) {
+        super(fragment, spelling == null ? Map.of(Properties.VALUE, value)
+            : Map.of(Properties.VALUE, value, SPELLING, spelling));
         this.value = value;
     }
 
@@ -55,7 +64,7 @@ public final class IntegerLiteral extends Literal {
     private static final class IntegerLiteralType implements Type {
 
         private static final Set<AbstractType> PARENTS = Set.of(ExpressionType.INSTANCE);
-        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.VALUE);
+        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.VALUE, SPELLING);
 
         @Override
         public String name() {
@@ -90,6 +99,7 @@ public final class IntegerLiteral extends Literal {
 
         private Fragment fragment;
         private Integer value;
+        private String spelling;
 
         /**
          * Sets the integer value.
@@ -109,6 +119,10 @@ public final class IntegerLiteral extends Literal {
 
         @Override
         public <T> boolean setProperty(final Property<T> key, final T value) {
+            if (SPELLING.equals(key) && value instanceof String text) {
+                spelling = text;
+                return true;
+            }
             if (!Properties.VALUE.equals(key) || !Properties.VALUE.valueType().isInstance(value)) {
                 return false;
             }
@@ -131,7 +145,7 @@ public final class IntegerLiteral extends Literal {
             if (!valid()) {
                 throw new IllegalStateException("IntegerLiteral requires a value");
             }
-            return new IntegerLiteral(fragment, value);
+            return new IntegerLiteral(fragment, value, spelling);
         }
     }
 }
