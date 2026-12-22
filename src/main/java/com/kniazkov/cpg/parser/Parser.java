@@ -9,6 +9,7 @@ package com.kniazkov.cpg.parser;
 import com.kniazkov.cpg.analysis.AnalysisPipeline;
 import com.kniazkov.cpg.analysis.CppAlternativeResolver;
 import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.PresumedLocations;
 import com.kniazkov.cpg.parser.cpp.CppPreprocessor;
 import com.kniazkov.cpg.parser.cpp.MacroProvenance;
 import com.kniazkov.cpg.graph.Relation;
@@ -210,6 +211,18 @@ public final class Parser implements AutoCloseable {
             final Node anchor = roots.get(index);
             final var preprocessing = units.get(index).preprocessing();
             ConditionalPresence.attach(builder, anchor, preprocessing.conditionalPresence());
+            if (!preprocessing.lineMappings().isEmpty()) {
+                // Key by physical occurrence now; the persisted owner edge survives name-only source JSON.
+                final var owners = new IdentityHashMap<Source, Node>();
+                preprocessing.includes().forEach(entry -> owners.put(entry.source(), entry.directive()));
+                preprocessing.lineMappings().forEach(mapping -> {
+                    final var directive = mapping.directive();
+                    final Node owner = owners.getOrDefault(directive.range().source(), anchor);
+                    builder.addEdge(owner, directive, Relation.HAS_LINE_MAPPING);
+                    builder.addProperty(directive, PresumedLocations.PHYSICAL_LINE_START, mapping.physicalLine());
+                    builder.addProperty(directive, PresumedLocations.PRESUMED_LINE_START, mapping.presumedLine());
+                });
+            }
             preprocessing.occurrences().forEach(item -> builder.addEdge(anchor, item, Relation.HAS_DIRECTIVE));
             preprocessing.inactive().forEach(item -> builder.addEdge(anchor, item, Relation.HAS_INACTIVE_CODE));
             MacroProvenance.attach(builder, anchor, preprocessing);

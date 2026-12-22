@@ -176,3 +176,7 @@ Export with `--json partial.json` (and `--svg partial.svg` if Graphviz is availa
 ## Comparing configurations of one source
 
 For a source whose `#if TILE_SIZE == 16` selects `fast()` rather than `slow()`, run the same file with `-I sdk/include` and compare JSON with and without `-DTILE_SIZE=8`. A guarded header can supply the default, but the configured value wins when the header keeps existing definitions. Follow `HAS_MACRO_EXPANSION` from the condition and `HAS_MACRO_DEFINITION` to the definition actually used, then `CALLS` from the selected call to its declaration. A missing header can make the observed branch uncertain without removing its known target. Search paths and `-D`/`-U` operations are processed in the specified order; `-DDEBUG=0` still satisfies `#ifdef DEBUG`.
+
+## Physical and presumed line numbers
+
+`Fragment` always retains original positions and UTF-16 offsets. A written numeric `#line N` starts presumed numbering at the next physical line after the logical directive, including any splices. The operand is decimal from 1 through 32767; the counter can subsequently exceed 32767. Invalid numeric forms produce a diagnostic and leave the previous mapping in effect. Inactive directives have no effect. `PresumedLocations.fragment(graph, node)` reads the presumed range; checkpoint relationships are retained in JSON without embedding source text. Each include occurrence starts its own count, and returning to its parent resumes the parent's mapping. Filename and macro operands are handled separately; this does not implement `__LINE__`.
