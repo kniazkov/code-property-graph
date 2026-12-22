@@ -16,6 +16,33 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LineMappingIT extends CliTestSupport {
     @Test
+    void packagedCliRetainsComputedLineProvenanceAndThePreviousMapAfterOneError() throws Exception {
+        Files.writeString(temp.resolve("main.cpp"), """
+            #define LOC 77 "generated.cpp"
+            #define BAD 12 "a" "b"
+            #line LOC
+            int ok();
+            #line BAD
+            int after();
+            """);
+        final var result = run("--language", "cpp03", "main.cpp", "--json", "computed.json");
+        assertEquals(1, result.status());
+        assertEquals("generated.cpp:78:1 (physical main.cpp:5:1): ERROR preprocessing.invalidLineNumber BAD", result.error().strip());
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("computed.json")));
+        final var fs = ((TranslationUnit) graph.root()).functions();
+        assertEquals(List.of(4, 6), fs.stream().map(f -> f.fragment().orElseThrow().begin().line()).toList());
+        final var shown = fs.stream().map(f -> PresumedLocations.fragment(graph, f).orElseThrow()).toList();
+        assertEquals(List.of(77, 79), shown.stream().map(f -> f.begin().line()).toList());
+        assertEquals(List.of("generated.cpp", "generated.cpp"), shown.stream().map(f -> f.source().name()).toList());
+        final var expanded = graph.nodes().stream().filter(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.class::isInstance)
+            .map(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.class::cast)
+            .filter(d -> d.name().equals("line") && d.range().begin().line() == 3).findFirst().orElseThrow();
+        final var expansion = graph.edges(expanded).stream()
+            .filter(e -> e.relation() == com.kniazkov.cpg.graph.Relation.HAS_MACRO_EXPANSION).findFirst().orElseThrow().node();
+        assertTrue(graph.edges(expansion).stream().anyMatch(e -> e.relation() == com.kniazkov.cpg.graph.Relation.HAS_MACRO_DEFINITION));
+    }
+
+    @Test
     void packagedCliPrintsPresumedAndPhysicalNamesOnceAndPersistsBoth() throws Exception {
         Files.createDirectory(temp.resolve("src"));
         Files.writeString(temp.resolve("src/main.cpp"), """

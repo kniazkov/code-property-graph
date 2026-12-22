@@ -264,6 +264,7 @@ public final class CppPreprocessor {
             String openedPath = null;
             String openedSpelling = null;
             ComputedHeader.Result computed = null;
+            DirectiveOperandExpansion.Result computedLine = null;
             String failureKind = null;
             String failedCandidate = null;
             int lineStart = 0;
@@ -471,23 +472,16 @@ public final class CppPreprocessor {
                 }
             } else if (name.equals("line")) {
                 final var operands = operandTokens(tokens, index + 2, hash.logicalLine());
-                final var first = tokens.get(index + 2);
-                final boolean macroForm = !operands.isEmpty() && first.kind() == PreprocessingLexer.Kind.IDENTIFIER;
-                final int number = operands.isEmpty() ? 0 : decimalLineNumber(operands.getFirst());
-                boolean valid = number != 0 && operands.size() == 1;
-                if (number != 0 && operands.size() == 2 && operands.getLast().startsWith("\"")) {
-                    try {
-                        // Decode exactly one narrow token, never a concatenation or a provider path.
-                        presumedName = CppStringDecoder.decodeText(operands.getLast(), false, '"');
-                        valid = true;
-                    } catch (final IllegalArgumentException malformed) {
-                        valid = false;
+                var lineForm = parseLineForm(operands);
+                // Valid written syntax wins; only the fallback expands macros and can publish provenance.
+                if (lineForm == null) {
+                    computedLine = DirectiveOperandExpansion.expand(source, input, index + 2, hash.logicalLine(), range, macros);
+                    if (computedLine.pieces() != null) {
+                        lineForm = parseLineForm(computedLine.pieces().stream()
+                            .map(DirectiveOperandExpansion.Piece::spelling).toList());
                     }
                 }
-                if (macroForm) {
-                    // Macro-produced operands are handled in the next stage.
-                    outcome = Outcome.DEFERRED;
-                } else if (!valid) {
+                if (lineForm == null) {
                     outcome = Outcome.INVALID_LINE;
                     diagnostic = report(range, Diagnostic.Severity.ERROR, "preprocessing.invalidLineNumber", operands);
                 } else {
@@ -496,7 +490,8 @@ public final class CppPreprocessor {
                     // The retained newline ends the logical directive, including any physical splices.
                     if (end < source.text().length()) {
                         lineStart = range.end().line() + 1;
-                        presumedStart = number;
+                        presumedStart = lineForm.number();
+                        presumedName = lineForm.filename();
                     }
                 }
             } else {
@@ -512,6 +507,9 @@ public final class CppPreprocessor {
             }
             if (computed != null && !computed.expansions().isEmpty()) {
                 frame.computedIncludes.add(new ComputedIncludeData(occurrence, computed.expansions()));
+            }
+            if (computedLine != null && !computedLine.expansions().isEmpty()) {
+                frame.computedLines.add(new ComputedLineData(occurrence, computedLine.expansions()));
             }
             if (outcome == Outcome.INCLUDE_SKIPPED_BY_CONFIGURATION || outcome == Outcome.INCLUDE_MISSING_ALLOWED
                 || outcome == Outcome.INCLUDE_FAILED && diagnostic != null
@@ -542,6 +540,28 @@ public final class CppPreprocessor {
             names.add(frame.entryPath.isEmpty() ? frame.source.name() : frame.entryPath));
         names.add(next);
         return String.join(" → ", names);
+    }
+
+    private record LineForm(int number, String filename) {
+    }
+
+    private static LineForm parseLineForm(final List<String> tokens) {
+        final int number = tokens.isEmpty() ? 0 : decimalLineNumber(tokens.getFirst());
+        if (number == 0) {
+            return null;
+        }
+        if (tokens.size() == 1) {
+            return new LineForm(number, null);
+        }
+        if (tokens.size() != 2 || !tokens.getLast().startsWith("\"")) {
+            return null;
+        }
+        try {
+            // Validate exactly one narrow token; this directive never reaches phase-six concatenation.
+            return new LineForm(number, CppStringDecoder.decodeText(tokens.getLast(), false, '"'));
+        } catch (final IllegalArgumentException malformed) {
+            return null;
+        }
     }
 
     private static int decimalLineNumber(final String spelling) {
@@ -612,6 +632,7 @@ public final class CppPreprocessor {
         private final List<MacroArguments.Call> calls = new ArrayList<>();
         private final List<ConditionData> conditions = new ArrayList<>();
         private final List<LineMapping> lineMappings = new ArrayList<>();
+        private final List<ComputedLineData> computedLines = new ArrayList<>();
         private final List<ComputedIncludeData> computedIncludes = new ArrayList<>();
         private final List<Insertion> children = new ArrayList<>();
         private IncludeEntry entry;
@@ -662,7 +683,8 @@ public final class CppPreprocessor {
                 frames.stream().flatMap(frame -> frame.conditionalEntry
                     ? java.util.stream.Stream.of(frame.source.fragment(0, frame.source.text().length()))
                     : frame.groups.conditionalPresence().stream()).toList(),
-                frames.stream().flatMap(frame -> frame.lineMappings.stream()).toList());
+                frames.stream().flatMap(frame -> frame.lineMappings.stream()).toList(),
+                frames.stream().flatMap(frame -> frame.computedLines.stream()).toList());
         }
 
         CppSyntaxInput syntaxInput() {
@@ -1021,11 +1043,28 @@ public final class CppPreprocessor {
         }
     }
 
+    /** Expanded tokens of a #line operand stay attached to the directive, not the syntax stream. */
+    public record ComputedLineData(DirectiveOccurrence directive, List<Expansion> expansions) {
+        public ComputedLineData {
+            expansions = List.copyOf(expansions);
+        }
+    }
+
     public record Result(List<DirectiveOccurrence> occurrences, List<Report> reports, List<InactiveCode> inactive,
                          Map<String, MacroDefinition> macros, List<Expansion> expansions,
                          List<MacroDefinition> definitions, List<MacroArguments.Call> calls, List<ConditionData> conditions,
                          List<IncludeEntry> includes, List<ComputedIncludeData> computedIncludes, List<Fragment> conditionalPresence,
-                         List<LineMapping> lineMappings) {
+                         List<LineMapping> lineMappings, List<ComputedLineData> computedLines) {
+        public Result(final List<DirectiveOccurrence> occurrences, final List<Report> reports,
+                      final List<InactiveCode> inactive, final Map<String, MacroDefinition> macros,
+                      final List<Expansion> expansions, final List<MacroDefinition> definitions,
+                      final List<MacroArguments.Call> calls, final List<ConditionData> conditions,
+                      final List<IncludeEntry> includes, final List<ComputedIncludeData> computedIncludes,
+                      final List<Fragment> conditionalPresence, final List<LineMapping> lineMappings) {
+            this(occurrences, reports, inactive, macros, expansions, definitions, calls, conditions,
+                includes, computedIncludes, conditionalPresence, lineMappings, List.of());
+        }
+
         public Result(final List<DirectiveOccurrence> occurrences, final List<Report> reports,
                       final List<InactiveCode> inactive, final Map<String, MacroDefinition> macros,
                       final List<Expansion> expansions, final List<MacroDefinition> definitions,
@@ -1065,6 +1104,7 @@ public final class CppPreprocessor {
             computedIncludes = List.copyOf(computedIncludes);
             conditionalPresence = List.copyOf(conditionalPresence);
             lineMappings = List.copyOf(lineMappings);
+            computedLines = List.copyOf(computedLines);
         }
 
         public boolean hasInvocations() {
