@@ -288,3 +288,16 @@ recovery; a valid multiline call is still accepted. Wrong-arity macro
 arguments can retain name links, but are not an ordinary function call.
 Unmatched conditional directives in included files are reported against
 the header without changing the including file's active branch.
+
+### Macro lifetime and an alias followed by a call
+
+Only the selected conditional group can install its bindings. If it writes
+`#define RESULT VALUE`, ordinary use of `RESULT` looks up `VALUE` then,
+not when the definition is read. After `#undef VALUE` and a new definition,
+the next expansion therefore uses the new value; the earlier graph still
+points to its earlier definition. No binding survives the translation unit.
+
+For `#define BRIDGE PASS` and `#define PASS(x) x`, `BRIDGE` followed
+by a written `(RESULT)` can invoke `PASS` even across a newline. The JSON
+graph retains the outer expansion, the nested invocation and the exact
+written argument instead of treating the alias as a new directive.
