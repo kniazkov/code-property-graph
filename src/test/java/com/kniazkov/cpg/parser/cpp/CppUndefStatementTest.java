@@ -16,10 +16,28 @@ import com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.Outcome;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "16.3.5/2", title = "The #undef Directive", missing = {
-    "Check expansion of the branch-selected OK macro in the corpus example."
-})
+@Statement(corpus = "cpp/03", id = "16.3.5/2", title = "The #undef Directive")
 class CppUndefStatementTest {
+    @Test
+    void undefSelectsTheExpectedOrdinaryOkExpansion() {
+        try (var parser = CppDeclarationTest.syntaxParser()) {
+            final var graph = parser.parse("""
+                #define X 1
+                #undef X
+                #ifndef X
+                #define OK 1
+                #else
+                #define OK 0
+                #endif
+                int main() { return OK; }
+                """);
+            assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+            final var integer = graph.nodes().stream().filter(com.kniazkov.cpg.tree.IntegerLiteral.class::isInstance)
+                .map(com.kniazkov.cpg.tree.IntegerLiteral.class::cast).findFirst().orElseThrow();
+            assertEquals(1, integer.value());
+        }
+    }
+
     @Test
     void handlesEmptyDefinitionAndNoOpUndefWithoutExpandingWrittenDirectiveName() {
         final var source = new StringSource("#define FLAG\n#undef UNKNOWN\n#undef FLAG\n#define TILE 16\n"
