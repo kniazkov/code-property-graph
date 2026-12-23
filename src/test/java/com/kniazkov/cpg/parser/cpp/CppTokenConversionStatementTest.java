@@ -29,7 +29,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "2.4/1", title = "Preprocessing Token to Token", missing = {
-    "Conversion of floating literal tokens (task #333)"
+    "Computed floating literal type and target representability (task #334)"
 })
 class CppTokenConversionStatementTest {
     @Test
@@ -195,6 +195,29 @@ class CppTokenConversionStatementTest {
         assertEquals(Diagnostic.Phase.SYNTAX, findings.getFirst().phase());
         assertEquals("lexicalError", findings.getFirst().code());
         assertEquals(2, findings.getFirst().fragment().orElseThrow().end().offset());
+    }
+
+    @Test
+    void floatingTokensConvertToOrdinarySyntaxThroughDirectAndMacroPaths() throws Exception {
+        final String text = "#define FLOAT 1.5F\nint direct() { return 1.5F; }\nint generated() { return FLOAT; }\n";
+        final var source = new StringSource("float-conversion.cpp", text);
+        final var tokens = CppPreprocessor.scan(source).lexRemaining(source).tokens().stream()
+            .filter(token -> token.kind() == CppToken.Kind.FLOATING_LITERAL).toList();
+        assertEquals(List.of("1.5F", "1.5F"), tokens.stream().map(CppToken::spelling).toList());
+        assertEquals(List.of("1.5F", "FLOAT"), tokens.stream().map(t -> source.text(t.fragment())).toList());
+        try (var parser = new Parser(Language.CPP03)) {
+            final var original = parser.parse(source);
+            for (final var graph : List.of(original, DirectiveLifecycleChecks.roundTrip(original))) {
+                final var vector = new CppFloatingLiteralStatementTest.Vector("1.5F", "1.5", 0,
+                    com.kniazkov.cpg.tree.FloatingLiteral.Precision.FLOAT, 15, -1);
+                CppFloatingLiteralStatementTest.check(graph, CppFloatingLiteralStatementTest.expression(graph, "direct"), vector);
+                final var generated = CppFloatingLiteralStatementTest.expression(graph, "generated");
+                CppFloatingLiteralStatementTest.check(graph, generated, vector);
+                final var expansion = CppFunctionMacroExpansionStatementTest.only(graph, generated, Relation.HAS_MACRO_EXPANSION);
+                assertEquals("FLOAT", DirectiveLifecycleChecks.name(graph, expansion));
+                assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+            }
+        }
     }
 
     @Test

@@ -40,16 +40,16 @@ class CppMaximalMunchStatementTest {
 
     @Test
     void ppNumbersConsumeSignsOnlyAfterExponentLettersAndKeepOtherBoundaries() {
-        boundaries("1Ex", List.of("1Ex"), List.of(CppToken.Kind.DECIMAL_INTEGER));
-        boundaries("1e+2", List.of("1e+2"), List.of(CppToken.Kind.PP_NUMBER));
+        boundaries("1Ex", List.of("1Ex"), List.of(CppToken.Kind.PP_NUMBER));
+        boundaries("1e+2", List.of("1e+2"), List.of(CppToken.Kind.FLOATING_LITERAL));
         boundaries("1e+", List.of("1e+"), List.of(CppToken.Kind.PP_NUMBER));
-        boundaries("1E-2", List.of("1E-2"), List.of(CppToken.Kind.PP_NUMBER));
+        boundaries("1E-2", List.of("1E-2"), List.of(CppToken.Kind.FLOATING_LITERAL));
         boundaries("1 + 2", List.of("1", "+", "2"),
             List.of(CppToken.Kind.DECIMAL_INTEGER, CppToken.Kind.PLUS, CppToken.Kind.DECIMAL_INTEGER));
         boundaries("1p+2", List.of("1p", "+", "2"),
             List.of(CppToken.Kind.DECIMAL_INTEGER, CppToken.Kind.PLUS, CppToken.Kind.DECIMAL_INTEGER));
         boundaries(".5..e-3", List.of(".5..e-3"), List.of(CppToken.Kind.PP_NUMBER));
-        boundaries("1\\\nE+2", List.of("1E+2"), List.of(CppToken.Kind.PP_NUMBER));
+        boundaries("1\\\nE+2", List.of("1E+2"), List.of(CppToken.Kind.FLOATING_LITERAL));
         boundaries("1\\u03B1.2", List.of("1\\u03B1.2"), List.of(CppToken.Kind.PP_NUMBER));
         boundaries("1e++2", List.of("1e+", "+", "2"),
             List.of(CppToken.Kind.PP_NUMBER, CppToken.Kind.PLUS, CppToken.Kind.DECIMAL_INTEGER));
@@ -77,7 +77,7 @@ class CppMaximalMunchStatementTest {
             previousEnd = end;
             assertEquals(token.spelling(), source.text(range).replace("\\\n", ""));
             final var kind = switch (token.kind()) {
-                case DECIMAL_INTEGER, PP_NUMBER -> PreprocessingLexer.Kind.NUMBER;
+                case DECIMAL_INTEGER, FLOATING_LITERAL, PP_NUMBER -> PreprocessingLexer.Kind.NUMBER;
                 case IDENTIFIER -> PreprocessingLexer.Kind.IDENTIFIER;
                 default -> PreprocessingLexer.Kind.PUNCTUATOR;
             };
