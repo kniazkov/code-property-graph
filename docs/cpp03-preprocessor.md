@@ -127,7 +127,9 @@ The condition evaluator kernel operates on the normalized signed/unsigned 64-bit
 
 ### Resolving direct headers
 
-Active literal `#include "tile.h"` tries the directory of the current source, then the configured `-I` directories in order. For an unnamed string, the first step is used only with an explicit working directory. `#include <tile.h>` searches only the `-I` list; relative entries resolve against the translation unit's working directory. There are no implicit system directories. Names inside the delimiters are taken literally. A name must be relative and stay inside its candidate directory after lexical path normalization; nested names such as `nested/tile.h` are allowed. This check does not inspect the filesystem or resolve symbolic links: the configured provider controls what can actually be read.
+Active literal `#include "tile.h"` tries the directory of the current source, then the configured `-I` directories in order. For an unnamed string, the first step is used only with an explicit working directory. `#include <tile.h>` searches only the `-I` list; relative entries resolve against the translation unit's working directory. There are no implicit system directories. Defined names inside the delimiters are taken literally. A name must be relative and stay inside its candidate directory after lexical path normalization; nested names such as `nested/tile.h` are allowed. This check does not inspect the filesystem or resolve symbolic links: the configured provider controls what can actually be read.
+
+For the conservative CPG profile of §2.8/2 written header-name tokens, see [header-name context](cpp03-lexical.md#header-name-context-and-undefined-written-content-325). Computed names retain the established mapping below.
 
 Only the configured `SourceProvider` is queried. An absent candidate allows the next lookup; any returned source, including an empty file, ends the search. A read error stops this include and reports a diagnostic without blocking later directives or declarations. Malformed literal includes are diagnosed without lookup. Inactive includes are not read. A successful directive records the provider's resolved source name as `resolvedIncludeName`; its tokens are inserted at that position. Macro-formed names follow the rules below.
 
@@ -159,7 +161,7 @@ The active, exact `#pragma once` extension marks the current provider source ide
 
 The non-negative `TranslationUnitOptions.maxIncludeDepth` (CLI: `--max-include-depth N`) defaults to 256. The primary source is at depth zero. Exceeding the limit skips only the attempted entry, reports the limit and include chain, and retains the remaining partial graph. A proven once-suppressed self-include does not need an entry.
 
-Depth zero keeps active includes as `skippedByConfiguration` without searching headers. `includeHeaderSpelling` is present only when a header spelling is known after expansion; an unresolved operand has no guessed name. An empty include still reports a malformed directive. Local macros, inactive groups and ordinary parsing are unchanged. `includeOperandSpelling` retains the original operand verbatim.
+Depth zero keeps active includes as `skippedByConfiguration` without searching headers. `includeHeaderSpelling` is present only when a header spelling is known after expansion; an unresolved operand has no guessed name. An empty include still reports a malformed directive, and a complete written name with undefined content is also diagnosed before any lookup. Local macros, inactive groups and ordinary parsing are unchanged. `includeOperandSpelling` retains the original operand verbatim.
 
 ## Missing angle headers
 
