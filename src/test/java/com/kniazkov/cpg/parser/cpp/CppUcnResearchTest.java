@@ -78,8 +78,8 @@ class CppUcnResearchTest {
                 for (final String form : List.of("direct", "macro")) {
                     final var source = input(value, form);
                     final boolean macro = form.equals("macro");
-                    final int begin = macro ? source.text().lastIndexOf("VALUE") : source.text().indexOf('"');
-                    final int end = begin + (macro ? 5 : 8);
+                    final int begin = macro ? source.text().lastIndexOf("VALUE") : source.text().indexOf('"') + (value.equals("00E9") ? 0 : 1);
+                    final int end = begin + (macro ? 5 : value.equals("00E9") ? 8 : 6);
                     final var original = parser.parse(source);
                     for (final var graph : List.of(original, DirectiveLifecycleChecks.roundTrip(original))) {
                         final var unit = assertInstanceOf(TranslationUnit.class, graph.root());
@@ -98,14 +98,14 @@ class CppUcnResearchTest {
                         } else {
                             final var error = assertInstanceOf(ErrorExpression.class, expression);
                             assertEquals("syntax.invalidStringLiteral", error.code());
-                            assertEquals(List.of(), error.parameters());
+                            assertEquals(List.of("\\u" + value, value.equals("0041") ? "basicSource" : "control"), error.parameters());
                             final var findings = DiagnosticCollector.findings(graph);
                             assertEquals(1, findings.size());
                             final var report = findings.getFirst().diagnostic();
                             assertEquals(Diagnostic.Phase.SYNTAX, report.phase());
                             assertEquals(Diagnostic.Severity.ERROR, report.severity());
                             assertEquals("syntax.invalidStringLiteral", report.code());
-                            assertEquals(List.of(), report.parameters());
+                            assertEquals(error.parameters(), report.parameters());
                             assertEquals(expression.fragment().orElseThrow().begin(), report.fragment().orElseThrow().begin());
                             assertEquals(expression.fragment().orElseThrow().end(), report.fragment().orElseThrow().end());
                             assertEquals(List.of(expression), findings.getFirst().anchors());

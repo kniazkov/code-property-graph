@@ -269,3 +269,39 @@ statement group, shared four/eight-digit UCN decoding, precise error
 locations, boundary cases and adjacent-token behavior are the next task
 #320. The historical corpus files and strict CPG decoder remain unchanged,
 as does current statement coverage.
+
+### Universal character names: recognition and scalar validation (#320)
+
+The common decoder recognizes exactly four ASCII hexadecimal digits after
+`\u` or eight after `\U`. It leaves subsequent digits to the surrounding
+token, and never interprets the result of an escaped backslash as a second
+escape. It uses the frozen C++03 basic source set and rejects values below
+0x20, 0x7F–0x9F, basic source characters, surrogate values and values above
+U+10FFFF. In particular, U+0024, U+0040 and U+0060 are not members of the
+basic source set. These scalar checks do not imply any particular literal
+execution encoding or identifier eligibility (the latter belongs to #321).
+
+Unlike the historical observations recorded in #319, an ordinary invalid
+UCN in a string now produces one `syntax.invalidStringLiteral` finding with
+two ordered arguments: the logical UCN spelling and its stable reason
+(`incomplete`, `control`, `basicSource`, `surrogate`, `outOfRange`).
+Its physical range covers just the attempted escape, including original
+trigraphs and removed splices. A non-hexadecimal following unit is not part
+of an incomplete UCN. For generated tokens without a matching physical
+spelling, the range is the invocation and the macro origin retains the
+original replacement spelling. The parser retains the full consumed bounds
+and recovered neighboring literal tokens, and continues with subsequent
+statements; it does not invent a decoded value for an invalid sequence.
+The preprocessor's own directive and stringization diagnostic policy is
+unchanged.
+
+The exact fixture `src/test/resources/fixtures/cpp/03/lexical/ucn/decoder-example.cpp`
+contains the following input:
+
+```cpp
+int f() { "\u00E9"; "\u0041"; return 2; }
+```
+
+Run the packaged CLI with `--language cpp03`, the fixture path and
+`--json result.json`. The status is 1, the first literal has value U+00E9,
+the second has a typed syntax diagnostic, and the integer return remains 2.

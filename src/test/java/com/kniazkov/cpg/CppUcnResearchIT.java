@@ -35,7 +35,8 @@ class CppUcnResearchIT extends CliTestSupport {
                 final boolean accepted = value.equals("00E9");
                 assertEquals(accepted ? 0 : 1, run.status());
                 assertEquals(accepted ? "" : file + ":" + (form.equals("direct") ? 1 : 2)
-                    + ":11: ERROR syntax.invalidStringLiteral", run.error().strip());
+                    + (form.equals("direct") ? ":12" : ":11") + ": ERROR syntax.invalidStringLiteral \\u" + value
+                    + ", " + (value.equals("0041") ? "basicSource" : "control"), run.error().strip());
                 final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve(file + ".json")));
                 final var f = assertInstanceOf(TranslationUnit.class, graph.root()).functions().getFirst();
                 final var expression = assertInstanceOf(ExpressionStatement.class,

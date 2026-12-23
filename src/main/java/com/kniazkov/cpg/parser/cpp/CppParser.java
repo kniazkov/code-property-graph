@@ -800,6 +800,8 @@ public final class CppParser {
         final CppToken first = tokens.peek();
         CppToken last;
         boolean invalid = false;
+        Fragment precise = null;
+        List<String> parameters = List.of();
         boolean mixed = false;
         do {
             last = tokens.advance();
@@ -809,20 +811,28 @@ public final class CppParser {
                 final var string = CppStringDecoder.decode(last);
                 recovered.add(string);
                 parts.add(new StringLiteralPart(last.fragment(), string.value(), string.wide(), last.spelling()));
+            } catch (final UniversalCharacterName.Invalid exception) {
+                if (!invalid) {
+                    precise = CppStringDecoder.errorFragment(last, exception);
+                    parameters = List.of(exception.spelling(), exception.reason());
+                }
+                invalid = true;
             } catch (final IllegalArgumentException exception) {
                 invalid = true;
-
             }
         } while (tokens.peek().kind() == Kind.STRING_LITERAL || tokens.peek().kind() == Kind.WIDE_STRING_LITERAL);
         final Fragment range = span(first.fragment(), last.fragment());
         if (invalid || mixed) {
             final String code = invalid ? "syntax.invalidStringLiteral" : "syntax.mixedStringLiteralKinds";
+            final Fragment diagnostic = precise;
+            final List<String> arguments = parameters;
             if (recovering) {
-                // Original C++03 leaves mixed width undefined. Keep the source pieces, not a guessed value.
+                // Keep recovered pieces and full consumed bounds even when an escape has a narrower error range.
                 return coordinates.finish(first.fragment(), last.fragment(),
-                    fragment -> new ErrorExpression(fragment, code, List.of(), recovered));
+                    fragment -> new ErrorExpression(diagnostic == null ? fragment : diagnostic, code, arguments, recovered));
             }
-            throw new SyntaxException("Invalid string literal sequence", range == null ? first.fragment() : range, code, List.of());
+            throw new SyntaxException("Invalid string literal sequence",
+                diagnostic != null ? diagnostic : range == null ? first.fragment() : range, code, arguments);
         }
         if (parts.size() == 1) {
             return recovered.getFirst();
@@ -930,7 +940,7 @@ public final class CppParser {
                           final java.util.function.Function<Fragment, Expression> factory) {
             final var fragment = span(first, last);
             final var result = factory.apply(fragment);
-            if (fragment == null) {
+            if (fragment == null || !fragment.equals(result.fragment().orElse(null))) {
                 crossing.put(result, new Bounds(first, last));
             }
             return result;

@@ -213,24 +213,7 @@ final class PreprocessingLexer extends BaseLexer<PreprocessingLexer.Token> {
     }
 
     private int universalNameLength() {
-        if (peek() != '\\') {
-            return 0;
-        }
-        final int digits = switch (peek(1)) {
-            case 'u' -> 4;
-            case 'U' -> 8;
-            default -> 0;
-        };
-        if (digits == 0) {
-            return 0;
-        }
-        for (int offset = 2; offset < digits + 2; offset++) {
-            final int unit = peek(offset);
-            if (!(CppLexer.isDigit(unit) || unit >= 'a' && unit <= 'f' || unit >= 'A' && unit <= 'F')) {
-                return 0;
-            }
-        }
-        return digits + 2;
+        return UniversalCharacterName.writtenLength(this::peek);
     }
 
     private static boolean isNewline(final int unit) {
