@@ -248,6 +248,8 @@ public final class CppLexer extends BaseLexer<CppToken> {
                 result.put(spelling, kind);
             }
         }
+        // Include the alternative punctuators in longest-match recognition (notably four-unit %:%:).
+        result.putAll(CppAlternativeTokens.digraphs());
         return Map.copyOf(result);
     }
 

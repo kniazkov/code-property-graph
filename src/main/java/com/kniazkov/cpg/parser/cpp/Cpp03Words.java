@@ -26,25 +26,25 @@ public final class Cpp03Words {
         Kind.THIS, Kind.THROW, Kind.TRUE, Kind.TRY, Kind.TYPEDEF, Kind.TYPEID,
         Kind.TYPENAME, Kind.UNION, Kind.UNSIGNED, Kind.USING, Kind.VIRTUAL, Kind.VOID,
         Kind.VOLATILE, Kind.WCHAR_T, Kind.WHILE));
-    private static final Map<String, Kind> ALTERNATIVES = table(List.of(
-        Kind.ALT_AND, Kind.ALT_AND_EQ, Kind.ALT_BITAND, Kind.ALT_BITOR, Kind.ALT_COMPL, Kind.ALT_NOT,
-        Kind.ALT_NOT_EQ, Kind.ALT_OR, Kind.ALT_OR_EQ, Kind.ALT_XOR, Kind.ALT_XOR_EQ));
-
     private Cpp03Words() {
     }
 
     static Kind classify(final String spelling) {
         final Kind keyword = KEYWORDS.get(spelling);
-        return keyword == null ? ALTERNATIVES.getOrDefault(spelling, Kind.IDENTIFIER) : keyword;
+        if (keyword != null) {
+            return keyword;
+        }
+        final Kind alternative = CppAlternativeTokens.word(spelling);
+        return alternative == null ? Kind.IDENTIFIER : alternative;
     }
 
     /** Alphabetic alternative representations are preprocessing operators, not macro identifiers. */
     public static boolean isAlternativeOperator(final String spelling) {
-        return ALTERNATIVES.containsKey(spelling);
+        return CppAlternativeTokens.word(spelling) != null;
     }
 
     static boolean reserved(final CppToken token) {
-        return KEYWORDS.get(token.spelling()) == token.kind() || ALTERNATIVES.get(token.spelling()) == token.kind();
+        return KEYWORDS.get(token.spelling()) == token.kind() || CppAlternativeTokens.word(token.spelling()) == token.kind();
     }
 
     private static Map<String, Kind> table(final List<Kind> kinds) {
