@@ -68,6 +68,10 @@ public final class Identifiers {
     public static final String EXPRESSION_CALL = "expressionCall";
     public static final String EXPRESSION_STATEMENT = "expressionStatement";
     public static final String FOR = "for";
+    public static final String FLOATING_LITERAL = "floatingLiteral";
+    public static final String FLOATING_MANTISSA = "floatingMantissa";
+    public static final String FLOATING_EXPONENT = "floatingExponent";
+    public static final String FLOATING_PRECISION = "floatingPrecision";
     public static final String FUNCTION = "function";
     public static final String GREATER_THAN = "greaterThan";
     public static final String GROUPING = "grouping";

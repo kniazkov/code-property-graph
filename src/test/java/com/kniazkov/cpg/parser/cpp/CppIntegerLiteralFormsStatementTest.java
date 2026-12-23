@@ -129,9 +129,9 @@ class CppIntegerLiteralFormsStatementTest {
 
     @Test
     void invalidDigitsMissingHexDigitsAndRepeatedOrLaterEditionSuffixesRecoverWholeToken() throws Exception {
-        final List<String> invalid = List.of("08", "09", "0x", "0X", "0xG", "12LL", "12uU", "12LuL", "12f", "0b1", "1Ex");
+        final List<String> invalid = List.of("08", "09", "0x", "0X", "0xG", "12LL", "12uU", "12LuL", "12f", "0b1");
         final List<String> reasons = List.of("octalDigit", "octalDigit", "hexadecimalDigits", "hexadecimalDigits",
-            "hexadecimalDigits", "integerSuffix", "integerSuffix", "integerSuffix", "integerSuffix", "integerSuffix", "integerSuffix");
+            "hexadecimalDigits", "integerSuffix", "integerSuffix", "integerSuffix", "integerSuffix", "integerSuffix");
         final var text = new StringBuilder();
         for (int i = 0; i < invalid.size(); i++) {
             text.append("int f").append(i).append("() { return ").append(invalid.get(i)).append("; }\n");

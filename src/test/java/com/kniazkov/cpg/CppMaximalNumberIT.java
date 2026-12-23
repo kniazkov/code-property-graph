@@ -46,13 +46,13 @@ class CppMaximalNumberIT extends CliTestSupport {
         Files.writeString(temp.resolve("bad.cpp"), input);
         final var invalid = run("--language", "cpp03", "bad.cpp", "--json", "bad.json");
         assertEquals(1, invalid.status(), invalid.error());
-        assertTrue(invalid.error().contains("syntax.unconvertedNumber"), invalid.error());
+        assertTrue(invalid.error().contains("syntax.invalidFloatingLiteral"), invalid.error());
         final var partial = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("bad.json")));
         final var findings = DiagnosticCollector.collect(partial);
         assertEquals(1, findings.size());
         final var report = findings.getFirst();
-        assertEquals("syntax.unconvertedNumber", report.code());
-        assertEquals(List.of("1e+"), report.parameters());
+        assertEquals("syntax.invalidFloatingLiteral", report.code());
+        assertEquals(List.of("1e+", "floatingExponentDigits"), report.parameters());
         final var location = report.fragment().orElseThrow();
         assertEquals("JOIN(1e,+)", input.substring(location.begin().offset(), location.end().offset()));
         final var functions = assertInstanceOf(TranslationUnit.class, partial.root()).functions();

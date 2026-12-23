@@ -21,6 +21,7 @@ import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.ExpressionCall;
 import com.kniazkov.cpg.tree.ExpressionStatement;
 import com.kniazkov.cpg.tree.For;
+import com.kniazkov.cpg.tree.FloatingLiteral;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Grouping;
@@ -747,6 +748,7 @@ public final class CppParser {
     private Expression primary() {
         return switch (tokens.peek().kind()) {
             case DECIMAL_INTEGER -> integer();
+            case FLOATING_LITERAL -> floatingLiteral();
             case PP_NUMBER -> unconvertedNumber();
             case CHARACTER_LITERAL, WIDE_CHARACTER_LITERAL -> characterLiteral();
             case STRING_LITERAL, WIDE_STRING_LITERAL -> stringLiteral();
@@ -899,10 +901,29 @@ public final class CppParser {
         throw new SyntaxException("Invalid character literal", range, code, parameters);
     }
 
+    private Expression floatingLiteral() {
+        final CppToken literal = require(Kind.FLOATING_LITERAL);
+        final var form = CppFloatingLiteralForm.parse(literal.spelling());
+        return new FloatingLiteral(literal.fragment(), literal.spelling(), form.mantissa(), form.exponent(), form.precision());
+    }
+
     private Expression unconvertedNumber() {
         final CppToken literal = require(Kind.PP_NUMBER);
+        if (CppFloatingLiteralForm.attemptsFloating(literal.spelling())) {
+            try {
+                CppFloatingLiteralForm.parse(literal.spelling());
+                throw new IllegalStateException("A valid floating literal must have a converted token kind");
+            } catch (final CppFloatingLiteralForm.Invalid invalid) {
+                final String code = "syntax.invalidFloatingLiteral";
+                final List<String> parameters = List.of(literal.spelling(), invalid.constraint());
+                if (recovering) {
+                    return new ErrorExpression(literal.fragment(), code, parameters);
+                }
+                throw new SyntaxException("Invalid floating literal", literal.fragment(), code, parameters);
+            }
+        }
         final String code = "syntax.unconvertedNumber";
-        // The boundary is known, but literal conversion beyond the decimal subset is pending.
+        // The boundary is known, but no supported literal grammar matches this candidate.
         // Do not invent a floating/integer value or consume the following token during recovery.
         if (recovering) {
             return new ErrorExpression(literal.fragment(), code, List.of(literal.spelling()));

@@ -36,6 +36,11 @@ public final class Properties {
     public static final Property<CharacterCodes> CHARACTER_CODES = new Property<>(Identifiers.CHARACTER_CODES, CharacterCodes.class);
     public static final Property<Boolean> WIDE = new Property<>(Identifiers.WIDE, Boolean.class);
 
+    /** Exact written decimal floating mantissa and exponent, independent of target rounding. */
+    public static final Property<String> FLOATING_MANTISSA = new Property<>(Identifiers.FLOATING_MANTISSA, String.class);
+    public static final Property<BigInteger> FLOATING_EXPONENT = new Property<>(Identifiers.FLOATING_EXPONENT, BigInteger.class);
+    public static final Property<String> FLOATING_PRECISION = new Property<>(Identifiers.FLOATING_PRECISION, String.class);
+
     /** Whether a written base type or pointer level is const-qualified. */
     public static final Property<Boolean> CONST = new Property<>(Identifiers.CONST, Boolean.class);
     /** The original spelling of the declaration's base type specifiers. */

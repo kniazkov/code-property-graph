@@ -440,3 +440,57 @@ A pasted token may subsequently be interpreted by the ordinary parser
 using the unit's explicit policy; the paste itself is unaffected.
 All requirements of 2.13.2/5 are now checked including the explicit
 fallback vector T2, and the same coverage group becomes FULL.
+
+## Exact floating literal forms (#333)
+
+The fixture `src/test/resources/fixtures/cpp/03/literals/floating-literals.cpp`
+contains:
+
+```cpp
+int f() { log(.5,5.,1e2,1.5F,2.0L); return 0; }
+```
+
+```sh
+java -Duser.language=fr -Duser.country=FR -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/literals/floating-literals.cpp --json floating.json
+```
+
+Each argument is a distinct FloatingLiteral. The requested precision is
+DOUBLE, DOUBLE, DOUBLE, FLOAT and LONG_DOUBLE respectively, as indicated
+by the original C++03 suffix. The exact written mantissa (including
+leading/trailing zero digits and the decimal point), the signed decimal
+exponent as BigInteger (zero when omitted), the required precision and
+raw spelling are independent typed properties. The exact mathematical
+number is the integer `significand()` multiplied by
+10 raised to `decimalExponent()`; the latter subtracts the count of
+fractional digits from the written exponent. No such power or rounded
+host floating value is materialized. The representation handles very
+large positive and negative exponents, including beyond machine integer
+and BigDecimal scale bounds, without allocating memory proportional to
+the exponential magnitude. A written zero is an exact zero significand,
+not a missing value. A leading unary minus remains a separate node.
+
+The grammar uses ASCII decimal digits; the fraction or integer digits
+may be absent, but not both. A decimal point or exponent is required.
+An exponent has e/E, optional +/-, and at least one digit. The only
+suffixes are f/F or l/L. Thus 09.00E-02f, .5, 5., 1e2L and 1.e+02
+are valid even under a comma-decimal host locale; 1e+, 1Ex, 1.0ff and
+1e2u are not. The phase-three pp-number boundary is unchanged, including
+macro replacement and paste. Malformed apparent decimal floating forms
+now produce `syntax.invalidFloatingLiteral`, with parameters
+[logical spelling, grammar constraint] for the whole written token or
+macro invocation. Unknown non-floating candidates and invalid integer
+literals retain their original diagnostic mechanisms. Stringization and
+directives still process raw pp-numbers before ordinary conversion.
+
+The exact syntax is **not** a claim of representability in the target:
+no floating storage or precision/range model exists yet in the target
+profile. This task does not manufacture HAS_TYPE, rounded constants,
+infinities, or false signed-integer constants for a floating node.
+#334 will supply the explicit target floating profiles, corresponding
+semantic type identities and out-of-range diagnostics with range
+boundaries; astronomical exponents are retained exactly until that
+analysis (including a zero mantissa). This is why 2.13.3/1 is PARTIAL
+rather than FULL. 2.4/1 remains PARTIAL solely for the typed
+representability result in #334; 2.9/1 is FULL for the actual conversion
+of pp-number 1.5e2 into its exact ordinary FloatingLiteral. JSON and
+the real packaged CLI preserve the exact syntax and spelling.

@@ -78,14 +78,22 @@ public final class CppLexer extends BaseLexer<CppToken> {
             case IDENTIFIER -> identifierKind(spelling);
             case PUNCTUATOR -> Cpp03Words.isAlternativeOperator(spelling) ? Cpp03Words.classify(spelling)
                 : PUNCTUATORS.getOrDefault(spelling, Kind.INVALID);
-            case NUMBER -> isDigit(spelling.charAt(0)) && spelling.chars().allMatch(CppLexer::isIntegerCandidateCharacter)
-                ? Kind.DECIMAL_INTEGER : Kind.PP_NUMBER;
+            case NUMBER -> numberKind(spelling);
             case STRING_LITERAL -> spelling.charAt(0) == 'L' ? Kind.WIDE_STRING_LITERAL : Kind.STRING_LITERAL;
             case CHARACTER_LITERAL -> spelling.charAt(0) == 'L' ? Kind.WIDE_CHARACTER_LITERAL : Kind.CHARACTER_LITERAL;
             case HEADER_NAME, OTHER -> Kind.INVALID;
             case EOF -> Kind.EOF;
         };
         return new CppToken(kind, spelling, range);
+    }
+
+    private static Kind numberKind(final String spelling) {
+        if (CppFloatingLiteralForm.attemptsFloating(spelling)) {
+            // Keep malformed candidates whole for precise parser diagnostics and recovery.
+            return CppFloatingLiteralForm.matches(spelling) ? Kind.FLOATING_LITERAL : Kind.PP_NUMBER;
+        }
+        return isDigit(spelling.charAt(0)) && spelling.chars().allMatch(CppLexer::isIntegerCandidateCharacter)
+            ? Kind.DECIMAL_INTEGER : Kind.PP_NUMBER;
     }
 
     private static Kind identifierKind(final String spelling) {

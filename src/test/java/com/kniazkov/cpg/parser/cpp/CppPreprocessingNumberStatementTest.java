@@ -24,16 +24,30 @@ import com.kniazkov.cpg.tree.TranslationUnit;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "2.9/1", title = "Preprocessing Numbers Include Literals", missing = {
-    "Conversion of floating literal tokens including corpus vector 1.5e2 (task #333)"
-})
+@Statement(corpus = "cpp/03", id = "2.9/1", title = "Preprocessing Numbers Include Literals")
 class CppPreprocessingNumberStatementTest {
     @Test
     void decimalAndFloatingCorpusVectorsAreSinglePpNumbersBeforeConversion() {
         CppMaximalMunchStatementTest.boundaries("123", List.of("123"), List.of(CppToken.Kind.DECIMAL_INTEGER));
-        CppMaximalMunchStatementTest.boundaries("1e2L", List.of("1e2L"), List.of(CppToken.Kind.DECIMAL_INTEGER));
+        CppMaximalMunchStatementTest.boundaries("1e2L", List.of("1e2L"), List.of(CppToken.Kind.FLOATING_LITERAL));
         for (final String text : List.of("1.5e2", "150.0", ".5", "1.", "1e-2", "1.5f")) {
-            CppMaximalMunchStatementTest.boundaries(text, List.of(text), List.of(CppToken.Kind.PP_NUMBER));
+            CppMaximalMunchStatementTest.boundaries(text, List.of(text), List.of(CppToken.Kind.FLOATING_LITERAL));
+        }
+    }
+
+    @Test
+    void corpusNumberConvertsToExactDecimalLiteralInOrdinaryTokenStream() throws Exception {
+        final String text = "#define N 1.5e2\nint direct() { return 1.5e2; }\nint expanded() { return N; }\n";
+        try (var parser = new Parser(Language.CPP03)) {
+            final var original = parser.parse(text);
+            for (final var graph : List.of(original, DirectiveLifecycleChecks.roundTrip(original))) {
+                for (final var name : List.of("direct", "expanded")) {
+                    CppFloatingLiteralStatementTest.check(graph, CppFloatingLiteralStatementTest.expression(graph, name),
+                        new CppFloatingLiteralStatementTest.Vector("1.5e2", "1.5", 2,
+                            com.kniazkov.cpg.tree.FloatingLiteral.Precision.DOUBLE, 15, 1));
+                }
+                assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+            }
         }
     }
 
@@ -61,8 +75,8 @@ class CppPreprocessingNumberStatementTest {
             final var original = parser.parse(new StringSource("conversion.cpp", text));
             for (final var graph : List.of(original, DirectiveLifecycleChecks.roundTrip(original))) {
                 final var diagnostics = DiagnosticCollector.collect(graph);
-                assertEquals(List.of("invalidInteger", "syntax.unconvertedNumber", "syntax.unconvertedNumber",
-                    "syntax.unconvertedNumber"), diagnostics.stream().map(Diagnostic::code).toList());
+                assertEquals(java.util.Collections.nCopies(4, "syntax.invalidFloatingLiteral"),
+                    diagnostics.stream().map(Diagnostic::code).toList());
                 assertTrue(diagnostics.stream().allMatch(d -> d.phase() == Diagnostic.Phase.SYNTAX));
                 final var functions = assertInstanceOf(TranslationUnit.class, graph.root()).functions();
                 assertEquals(List.of("raw", "good", "badIdentifier", "badDirect", "badMacro", "badPaste", "tail"),
