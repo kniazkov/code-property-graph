@@ -33,13 +33,13 @@ final class MacroSubstitution {
                             final Map<String, MacroDefinition> macros, final GeneratedOperatorRescan.PhysicalTail tail) {
         final var frames = new ArrayDeque<Frame>();
         final List<Trace> traces = new ArrayList<>();
-        final var root = new Frame(call, -1, traces);
+        final var root = new Frame(call, -1, traces, tail);
         frames.push(root);
         while (!frames.isEmpty()) {
             final var frame = frames.peek();
             if (frame.parameter == frame.call.arguments().size()) {
                 final var result = GeneratedOperatorRescan.expand(
-                    substitute(frame, raw), frame.call.range(), macros, traces, frames.size() == 1 ? tail : null);
+                    substitute(frame, raw), frame.call.range(), macros, traces, frame.tail);
                 if (result == null) {
                     return null;
                 }
@@ -48,6 +48,9 @@ final class MacroSubstitution {
                     return CppPreprocessor.materialize(tail == null ? call.range() : tail.range(call.range()), traces, result);
                 }
                 final var parent = frames.peek();
+                // Nested replacement may consume more of the parent's current argument,
+                // but it is never given the tail of the top-level invocation.
+                parent.cursor = frame.tail.next();
                 for (final var token : result) {
                     parent.argument().add(token.argument() >= 0 ? token
                         : new Emission(token.trace(), token.written(), parent.parameter, token.definitionToken(), parent.call, token.unavailable(), token.generated(), token.separated(), token.inputs(), token.generatedIdentifier()));
@@ -76,12 +79,14 @@ final class MacroSubstitution {
                     return null;
                 }
                 frame.cursor = nestedCall.next();
-                frames.push(new Frame(nestedCall, frame.trace, traces));
+                frames.push(new Frame(nestedCall, frame.trace, traces, frame.continuation(raw)));
             } else if (nested != null && !nested.functionLike()) {
                 final var initial = new Emission(frame.trace,
                     new MacroToken(token.spelling(), token.separated(), token.fragment(), true),
                     frame.parameter, false, frame.call);
-                final var expanded = GeneratedOperatorRescan.expandArgument(initial, token.fragment(), macros, traces);
+                final var continuation = frame.continuation(raw);
+                final var expanded = GeneratedOperatorRescan.expandArgument(initial, token.fragment(), macros, traces, continuation);
+                frame.cursor = continuation.next();
                 if (expanded == null) {
                     return null;
                 }
@@ -170,14 +175,17 @@ final class MacroSubstitution {
     private static final class Frame {
         private final MacroArguments.Call call;
         private final int trace;
+        private final GeneratedOperatorRescan.PhysicalTail tail;
         private final Map<String, Integer> parameters = new HashMap<>();
         private final Map<Integer, List<Emission>> expanded = new HashMap<>();
         private final Set<Integer> used = new java.util.HashSet<>();
         private int parameter;
         private int cursor = -1;
 
-        private Frame(final MacroArguments.Call call, final int parent, final List<Trace> traces) {
+        private Frame(final MacroArguments.Call call, final int parent, final List<Trace> traces,
+                      final GeneratedOperatorRescan.PhysicalTail tail) {
             this.call = call;
+            this.tail = tail;
             this.trace = traces.size();
             traces.add(new Trace(call.range(), call.definition(), parent, call));
             for (int index = 0; index < call.definition().parameters().size(); index++) {
@@ -193,6 +201,11 @@ final class MacroSubstitution {
                     used.add(parameters.get(token.spelling()));
                 }
             }
+        }
+
+        private GeneratedOperatorRescan.PhysicalTail continuation(final List<PreprocessingLexer.Token> raw) {
+            final int limit = firstAt(raw, call.arguments().get(parameter).end().offset());
+            return new GeneratedOperatorRescan.PhysicalTail(raw, cursor, limit, trace, parameter, call);
         }
 
         private List<Emission> argument() {

@@ -36,9 +36,10 @@ final class GeneratedOperatorRescan {
     }
 
     static List<Emission> expandArgument(final Emission input, final Fragment range,
-                                         final Map<String, MacroDefinition> macros, final List<Trace> traces) {
+                                         final Map<String, MacroDefinition> macros, final List<Trace> traces,
+                                         final PhysicalTail tail) {
         // The physical call is a provenance parent, not an active replacement during its argument prescan.
-        return scan(List.of(new Pending(input, null)), range, macros, traces, null);
+        return scan(List.of(new Pending(input, null)), range, macros, traces, tail);
     }
 
     private static List<Emission> scan(final List<Pending> replacement, final Fragment range,
@@ -77,8 +78,8 @@ final class GeneratedOperatorRescan {
                 }
                 continue;
             }
-            // Only the root may reach the following physical stream. An argument prescan
-            // never borrows tokens from its enclosing replacement or from this tail.
+            // Only the root of this scan may read its supplied physical continuation.
+            // Generated argument prescans never borrow tokens from the enclosing invocation.
             final var following = scan == root ? tail : null;
             if (scan.pending.isEmpty() || !scan.pending.peekFirst().token().spelling().equals("(")) {
                 scan.output.add(trigger);
@@ -334,14 +335,29 @@ final class GeneratedOperatorRescan {
     private record Collected(List<List<Emission>> arguments, List<Fragment> ranges, Fragment closing) {
     }
 
-    /** A demand-driven cursor into untouched source tokens, owned by one root replacement. */
+    /** A demand-driven cursor, limited to one physical input region. */
     static final class PhysicalTail {
-        private final PreprocessingLexer.Scan input;
+        private final List<PreprocessingLexer.Token> raw;
+        private final int limit;
+        private final int trace;
+        private final int argument;
+        private final MacroArguments.Call owner;
         private int initial;
         private int next;
 
         PhysicalTail(final PreprocessingLexer.Scan input, final int next) {
-            this.input = input;
+            this(input.tokens(), next, input.tokens().size(), -1, -1, null);
+        }
+
+        // For a written outer argument, keep both the exclusive token bound and the
+        // owning argument. Borrowed tokens must retain that origin in nested calls.
+        PhysicalTail(final List<PreprocessingLexer.Token> raw, final int next, final int limit,
+                     final int trace, final int argument, final MacroArguments.Call owner) {
+            this.raw = raw;
+            this.limit = limit;
+            this.trace = trace;
+            this.argument = argument;
+            this.owner = owner;
             reset(next);
         }
 
@@ -355,36 +371,39 @@ final class GeneratedOperatorRescan {
         }
 
         boolean available() {
-            final var token = input.tokens().get(next);
+            if (next >= limit) {
+                return false;
+            }
+            final var token = raw.get(next);
             return token.kind() != PreprocessingLexer.Kind.EOF && !MacroArguments.directive(token);
         }
 
         boolean recoveryBoundary() {
-            final var token = input.tokens().get(next);
+            final var token = raw.get(next);
             return token.kind() == PreprocessingLexer.Kind.PUNCTUATOR
                 && (token.spelling().equals(";") || token.spelling().equals("}"));
         }
 
         Emission take() {
-            final var token = input.tokens().get(next++);
-            return new Emission(-1, new MacroToken(token.spelling(), token.separated(),
-                token.fragment(), token.kind() == PreprocessingLexer.Kind.IDENTIFIER), -1, false, null);
+            final var token = raw.get(next++);
+            return new Emission(trace, new MacroToken(token.spelling(), token.separated(),
+                token.fragment(), token.kind() == PreprocessingLexer.Kind.IDENTIFIER), argument, false, owner);
         }
 
         void recover(final int start, final int boundary) {
             // Successful invocations may span lines. Failed lookahead should not claim
             // a later declaration just because its semicolon was the first recovery token.
-            final int line = input.tokens().get(start - 1).logicalLine();
+            final int line = raw.get(start - 1).logicalLine();
             final int limit = boundary >= 0 ? boundary : next;
             next = start;
-            while (next < limit && available() && input.tokens().get(next).logicalLine() == line) {
+            while (next < limit && available() && raw.get(next).logicalLine() == line) {
                 next++;
             }
         }
 
         Fragment range(final Fragment anchor) {
             return next == initial ? anchor : ((StringSource) anchor.source()).fragment(
-                anchor.begin().offset(), input.tokens().get(next - 1).fragment().end().offset());
+                anchor.begin().offset(), raw.get(next - 1).fragment().end().offset());
         }
     }
 

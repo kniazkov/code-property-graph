@@ -178,6 +178,82 @@ class MacroBindingVectorsIT extends CliTestSupport {
         assertEquals(8, assertInstanceOf(IntegerLiteral.class, returned(tail)).value());
     }
 
+    @Test
+    void packagedCliContinuesWithinOnePhysicalOuterArgument() throws Exception {
+        Files.writeString(temp.resolve("bounded.cpp"), """
+            #define ADD(x,y) x+y
+            #define PREFIX ADD(4,
+            #define START(x) ADD(x,
+            #define WRAP(x) (x)
+            #define ARG 4
+            #define pARG 16
+            #define p4 99
+            #define MIX(x,y) x+y+p ## y
+            #define OPEN MIX(1,
+            #define BOTH(x,y) #x,y
+            #define QUOTED BOTH(AR
+            #define PASS(x) x
+            #define RAW(x) #x
+            int first() { return WRAP((PREFIX 6))); }
+            int nested() { return WRAP((START(4) 6))); }
+            int pasted() { return WRAP((OPEN ARG))) + 8; }
+            int use(const char *,int);
+            int strings() { return PASS((use(QUOTED G, ARG)))); }
+            const char* raw() { return RAW(PREFIX); }
+            int tail() { return 9; }
+            """);
+        final var result = run("--language", "cpp03", "bounded.cpp", "--json", "bounded.json");
+        assertEquals(0, result.status(), result.error());
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("bounded.json")));
+        assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+        assertEquals(List.of(1, 4, 4, 4, 4, 6, 6, 8, 9, 16), graph.treeNodes().stream()
+            .filter(IntegerLiteral.class::isInstance).map(IntegerLiteral.class::cast).map(IntegerLiteral::value).sorted().toList());
+        assertEquals(List.of("AR G", "PREFIX"), graph.treeNodes().stream()
+            .filter(com.kniazkov.cpg.tree.StringLiteral.class::isInstance)
+            .map(com.kniazkov.cpg.tree.StringLiteral.class::cast).map(com.kniazkov.cpg.tree.StringLiteral::value).sorted().toList());
+        final var first = graph.nodes().stream().filter(com.kniazkov.cpg.tree.cpp.MacroInvocation.class::isInstance)
+            .map(com.kniazkov.cpg.tree.cpp.MacroInvocation.class::cast).filter(call -> call.name().equals("ADD")
+                && call.fragment().orElseThrow().begin().line() == 14).findFirst().orElseThrow();
+        final var args = graph.edges(first).stream().filter(edge -> edge.relation() == Relation.HAS_MACRO_ARGUMENT)
+            .map(edge -> edge.node()).sorted(java.util.Comparator.comparingInt(node -> graph.property(node,
+                com.kniazkov.cpg.tree.cpp.MacroOrigin.TOKEN_INDEX).orElseThrow())).toList();
+        assertEquals(List.of("4", "6"), args.stream().map(arg -> graph.property(arg, Properties.NAME).orElseThrow()).toList());
+        assertTrue(args.getFirst().fragment().isEmpty());
+        final var piece = graph.edges(args.getLast()).stream().filter(edge -> edge.relation() == Relation.HAS_MACRO_TOKEN)
+            .findFirst().orElseThrow().node();
+        assertEquals(14, piece.fragment().orElseThrow().begin().line());
+        assertTrue(graph.edges(piece).stream().anyMatch(edge -> edge.relation() == Relation.MACRO_ARGUMENT_ORIGIN
+            && graph.property(edge.node(), Properties.NAME).orElseThrow().equals("(PREFIX 6)")));
+    }
+
+    @Test
+    void packagedCliMalformedBoundedListDoesNotBorrowAnotherArgument() throws Exception {
+        Files.writeString(temp.resolve("bounded-bad.cpp"), """
+            #define ADD(x,y) x+y
+            #define PREFIX ADD(4,
+            #define START(x) ADD(x,
+            #define CAT(a,b) a ## b
+            #define BROKEN CAT(+,
+            #define WRAP(x) x
+            #define SELECT(x,y) x+y
+            int wrong() { return WRAP((PREFIX 6,7)); }
+            int invalid() { return WRAP((BROKEN *)); }
+            int missing() { return SELECT(PREFIX, 8); }
+            int missingNested() { return SELECT(START(4), 9); }
+            #define AFTER 11
+            int tail() { return AFTER; }
+            """);
+        final var result = run("--language", "cpp03", "bounded-bad.cpp", "--json", "bounded-bad.json");
+        assertEquals(1, result.status());
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("bounded-bad.json")));
+        assertEquals(List.of("preprocessing.macroArgumentCount", "preprocessing.invalidTokenPaste",
+            "preprocessing.unterminatedMacroInvocation", "preprocessing.unterminatedMacroInvocation"),
+            DiagnosticCollector.collect(graph).stream().map(diagnostic -> diagnostic.code()).toList());
+        final var tail = ((TranslationUnit) graph.root()).functions().getLast();
+        assertEquals("tail", tail.name());
+        assertEquals(11, assertInstanceOf(IntegerLiteral.class, returned(tail)).value());
+    }
+
     private static Expression returned(final Function function) {
         return assertInstanceOf(Return.class, function.body().statements().getFirst()).expression().orElseThrow();
     }
