@@ -521,3 +521,60 @@ bases and suffixes #327, and floating literal syntax #333. Coverage for
 2.4/3 concerns maximal boundaries, not post-increment grammar or semantic
 validity. The lexical examples for 2.9/1 are checked, but the statement
 remains PARTIAL until the remaining literal conversions are demonstrated.
+
+### Header-name context and undefined written content (#325)
+
+Only the first operand after a line-leading include introducer can be
+a phase-three header-name token. Both `<name>` and `"name"` are kept as
+one token here; `a < b` is instead ordinary comparison syntax, and a
+quoted spelling outside that context is an ordinary literal. A
+header-looking expression is not a header lookup even if its grammar
+is invalid. Macro replacement lists retain ordinary preprocessing
+tokens; computed directives form a name only after bounded rescan
+according to the existing §16.2/4 profile.
+
+The exact fixture
+`src/test/resources/fixtures/cpp/03/lexical/headers/header-example.cpp`
+contains:
+
+```cpp
+#include <cstddef>
+int f(int a, int b) { return a < b; }
+```
+
+Its sibling file `cstddef` contains `int marker();`. From the repository
+root, run the packaged CLI:
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 -I src/test/resources/fixtures/cpp/03/lexical/headers src/test/resources/fixtures/cpp/03/lexical/headers/header-example.cpp --json header.json
+```
+
+The configured virtual source provider is consulted only for the first
+line, using the explicit include directory. The marker declaration owns
+its header's physical fragment and FROM_INCLUDE relation; the comparison
+has Boolean type and references its two local parameters. JSON preserves
+these results and the physical ranges. The quoted form still tries the
+including file's directory first.
+
+In the original §2.8/2, a single quote, backslash, `/*` or `//` in a
+written header-name token, and a double quote in its angle form, have
+undefined behavior. CPG keeps such a phase-three token and its raw span,
+then chooses a conservative static profile: a complete, active written
+name with one of these sequences is rejected before path normalization,
+absolute alias handling or any provider query. The existing
+`preprocessing.invalidInclude` error contains three parameters:
+`undefinedHeaderContent`, the first offending sequence, and the
+logical header-name spelling. The directive records the original
+operand and logical header spelling; the diagnostic covers the
+directive and further declarations are retained. The same rule applies
+to a known written name at depth zero, not to inactive directives.
+This rejection is a project policy, not a required C++03 diagnostic.
+
+The established computed-include mapping remains unchanged: after
+macro expansion the formed name is not re-lexed as a written
+phase-three header-name token. In particular a replacement literal
+containing two written backslashes still supplies the exact spelling
+to the existing provider-path policy; there is no escape decoding.
+Valid Unicode spellings remain distinct, and the provider still owns
+resource identity and path behavior. The C++03 standard does not
+prescribe a behavior for the undefined direct-name cases.

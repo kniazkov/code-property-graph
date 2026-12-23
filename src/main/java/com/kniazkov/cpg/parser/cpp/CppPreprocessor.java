@@ -462,7 +462,18 @@ public final class CppPreprocessor {
                     spelling = computed.spelling();
                 }
                 final boolean malformedWritten = operands.isEmpty() || (headerName ? operands.size() != 1 : literalStart);
-                if (options.maxIncludeDepth() == 0 && !malformedWritten) {
+                // A written phase-three header-name token is subject to the C++03 undefined-content
+                // rule. Computed names instead use the established implementation-defined mapping
+                // of expanded ordinary preprocessing tokens; never re-lex them as physical source.
+                final String undefinedContent = headerName && spelling != null
+                    ? undefinedHeaderContent(spelling) : null;
+                if (undefinedContent != null) {
+                    outcome = Outcome.INVALID_INCLUDE;
+                    includeHeaderSpelling = spelling;
+                    includeWrittenSpelling = source.text(operand.fragment());
+                    diagnostic = report(range, Diagnostic.Severity.ERROR, "preprocessing.invalidInclude",
+                        List.of("undefinedHeaderContent", undefinedContent, spelling));
+                } else if (options.maxIncludeDepth() == 0 && !malformedWritten) {
                     // Still expand local macros, but do not construct paths or ask for header content.
                     outcome = Outcome.INCLUDE_SKIPPED_BY_CONFIGURATION;
                     includeHeaderSpelling = spelling;
@@ -941,6 +952,23 @@ public final class CppPreprocessor {
             text.append(token.spelling());
         }
         return text.toString();
+    }
+
+    /** The first C++03 undefined header-name sequence, excluding the enclosing delimiters. */
+    private static String undefinedHeaderContent(final String spelling) {
+        final boolean angle = spelling.charAt(0) == '<';
+        final String content = spelling.substring(1, spelling.length() - 1);
+        for (int index = 0; index < content.length(); index++) {
+            final char unit = content.charAt(index);
+            if (unit == '\'' || unit == '\\' || angle && unit == '"') {
+                return String.valueOf(unit);
+            }
+            if (unit == '/' && index + 1 < content.length()
+                && (content.charAt(index + 1) == '*' || content.charAt(index + 1) == '/')) {
+                return content.substring(index, index + 2);
+            }
+        }
+        return null;
     }
 
     private static Diagnostic report(final Fragment range, final Diagnostic.Severity severity,
