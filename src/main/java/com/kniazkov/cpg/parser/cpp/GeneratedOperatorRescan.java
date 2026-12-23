@@ -63,7 +63,7 @@ final class GeneratedOperatorRescan {
             }
             final var next = scan.pending.removeFirst();
             final var trigger = next.token();
-            final var definition = trigger.identifier() ? macros.get(trigger.spelling()) : null;
+            final var definition = trigger.identifier() ? CppPreprocessor.lookup(macros, trigger.spelling()) : null;
             if (trigger.unavailable() || definition == null) {
                 scan.output.add(trigger);
                 continue;
@@ -71,12 +71,12 @@ final class GeneratedOperatorRescan {
             // Ineligibility belongs to this token occurrence, not just an invocation.
             // A bare function-like name encountered during its own replacement may acquire
             // an opener only after substitution or physical suffix rescan. Do not revive it then.
-            if (next.active() != null && next.active().contains(definition.name())) {
-                scan.output.add(trigger.suppress(definition.name()));
+            if (next.active() != null && next.active().contains(definition.key())) {
+                scan.output.add(trigger.suppress(definition.key()));
                 continue;
             }
             if (!definition.functionLike()) {
-                final var active = new Active(definition.name(), next.active());
+                final var active = new Active(definition.key(), next.active());
                 push(scan, CppPreprocessor.objectReplacement(definition, trigger, range, macros, traces), active,
                     trigger.separated());
                 continue;
@@ -94,10 +94,10 @@ final class GeneratedOperatorRescan {
                 ? java.util.Collections.nCopies(collected.arguments().size(), callRange)
                 : collected.ranges();
             final var call = new MacroArguments.Call(callRange, definition,
-                argumentRanges, collected.closing(), -1, null, collected.arguments());
+                argumentRanges, collected.closing(), -1, null, collected.arguments(), trigger.spelling());
             final int trace = traces.size();
             traces.add(new Trace(trigger.written().range(), definition, trigger.trace(), call));
-            final var active = new Active(definition.name(), next.active());
+            final var active = new Active(definition.key(), next.active());
             // Prescan only ordinary uses in independent frames. Raw operands retain the input
             // tokens of this invocation, which may already have been expanded by an outer macro.
             final var invocation = new Invocation(scan, definition, call, trace, next.active(), active,
@@ -230,7 +230,7 @@ final class GeneratedOperatorRescan {
         static Active ancestry(final int trace, final List<Trace> traces) {
             Active result = null;
             for (int index = trace; index >= 0; index = traces.get(index).parent()) {
-                result = new Active(traces.get(index).definition().name(), result);
+                result = new Active(traces.get(index).definition().key(), result);
             }
             return result;
         }
@@ -253,7 +253,7 @@ final class GeneratedOperatorRescan {
 
     private static int parameter(final MacroDefinition definition, final String spelling) {
         for (int index = 0; index < definition.parameters().size(); index++) {
-            if (definition.parameters().get(index).spelling().equals(spelling)) {
+            if (definition.parameters().get(index).key().equals(CppIdentifier.key(spelling))) {
                 return index;
             }
         }
@@ -409,11 +409,11 @@ final class GeneratedOperatorRescan {
     private static boolean validEmptyOperands(final MacroDefinition definition, final List<List<Emission>> arguments) {
         for (int index = 0; index < arguments.size(); index++) {
             if (arguments.get(index).isEmpty()) {
-                final var parameter = definition.parameters().get(index).spelling();
+                final var parameter = definition.parameters().get(index).key();
                 boolean pasted = false;
                 for (int token = 0; token < definition.tokens().size(); token++) {
                     final var item = definition.tokens().get(token);
-                    if (item.identifier() && item.spelling().equals(parameter)) {
+                    if (item.identifier() && parameter.equals(item.key())) {
                         if (!TokenPaste.adjacent(definition.tokens(), token)) {
                             return false;
                         }

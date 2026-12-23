@@ -337,11 +337,54 @@ An invalid candidate is not a later grammar failure:
 `lexical.invalidIdentifier` carries the invalid UCN spelling and reason
 and preserves the next valid statement in a recognized function body.
 
-Current coverage is PARTIAL for 2.10/1: equivalent UCN macro and parameter
-names in phase-four lookup/rescan remain a separate task. The existing
+At the end of #321, coverage was PARTIAL for 2.10/1: equivalent UCN macro and parameter
+names in phase-four lookup/rescan were the residual subsequently addressed by #522. The existing
 macro stringization/pasting spelling and provenance are not changed here.
 
 Canonical class and member names are stored consistently, and written class
 types resolve through the existing type pass. Field binding itself remains
 outside this task, as with ASCII field names; no reference is invented for a
 yet unsupported field access.
+
+### Phase-four macro and parameter name keys (#522)
+
+The macro table indexes definitions by the same canonical identifier used
+in phase seven. Definitions, parameter tokens, expansion origins and emitted
+tokens still retain their original UCN spelling and physical range.
+Directive checks (`#ifdef`, `#ifndef`, `defined`, `#undef`), configured
+`-D`/`-U`, argument binding, generated rescanning and permanent expansion
+suppression all consult the canonical key. An invalid UCN cannot install a
+macro or parameter binding. The configured-name API rejects an invalid name
+before parsing and does not manufacture a physical source range for it.
+
+The exact fixture `src/test/resources/fixtures/cpp/03/lexical/ucn/macro-key-example.cpp`
+is checked at preprocessing level, because the current syntax parser does
+not yet accept arbitrary file-scope object declarations:
+
+```cpp
+#define \u00E9 7
+#define F(\u00E9) #\U000000E9
+int n = \U000000E9;
+const char *s = F(abc);
+```
+
+It produces replacement tokens `7` and `"abc"`. The equivalent
+function-body variants are checked through the public Parser and CLI,
+including graph JSON round trips. Stringization copies the raw argument,
+and token paste joins raw spellings before the resulting identifier is
+compared by canonical key. The public preprocessing snapshot's
+`macros()` map is keyed by canonical names; each value's `name()` retains
+the written spelling.
+
+Redefinition still requires identical *written* parameter and replacement
+token spellings and gaps, as specified by 16.3/1–3. An equivalent UCN spelling
+for the **macro name** does not create a separate binding; a changed raw
+replacement or parameter list remains a redefinition conflict under the
+frozen C++03 policy. This preserves the raw spelling that may later be used
+by `#` and `##`. The former phase-four residual of 2.10/1 is covered.
+
+Macro expansion and invocation nodes retain their historical definition
+name in `name`. If the actual triggering identifier is written differently,
+`rawSpelling` records that spelling independently of the definition, even
+after JSON round-trip. For the same spelling this optional field is omitted,
+as in older graphs.

@@ -34,6 +34,10 @@ public final class Properties {
     public static final Property<String> TYPE_SPELLING =
         new Property<>(Identifiers.TYPE_SPELLING, String.class);
 
+    /** The written invocation name when its spelling differs from the bound definition. */
+    public static final Property<String> RAW_SPELLING =
+        new Property<>(Identifiers.RAW_SPELLING, String.class);
+
     /** The written operator that selects a member. */
     public static final Property<String> ACCESS = new Property<>(Identifiers.ACCESS, String.class);
 

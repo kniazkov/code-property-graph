@@ -13,6 +13,8 @@ import com.kniazkov.cpg.analysis.DiagnosticCollector;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Diagnostic;
 import com.kniazkov.cpg.tree.IntegerLiteral;
+import com.kniazkov.cpg.tree.ExpressionStatement;
+import com.kniazkov.cpg.tree.StringLiteral;
 import com.kniazkov.cpg.tree.Return;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.Variable;
@@ -48,5 +50,29 @@ class CppIdentifierIT extends CliTestSupport {
         final var body = assertInstanceOf(TranslationUnit.class, failed.root()).functions().getFirst().body();
         assertEquals(2, assertInstanceOf(IntegerLiteral.class,
             assertInstanceOf(Return.class, body.statements().getLast()).expression().orElseThrow()).value());
+    }
+
+    @Test
+    void canonicalPhaseFourNamesAndConfiguredKeys() throws Exception {
+        Files.writeString(temp.resolve("macro.cpp"), "#define F(\\u00E9) #\\U000000E9\n"
+            + "#ifdef \\U000000E9\nint f() { F(abc); return \\U000000e9; }\n#endif\n"
+            + "#ifndef \\u00C9\nint g() { return 2; }\n#endif\n");
+        final var run = run("--language", "cpp03", "-D\\u00E9=7", "-D\\u00C9=9", "-U\\U000000C9",
+            "macro.cpp", "--json", "macro.json");
+        assertEquals(0, run.status(), run.error());
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("macro.json")));
+        final var functions = assertInstanceOf(TranslationUnit.class, graph.root()).functions();
+        assertEquals(2, functions.size());
+        final var statements = functions.getFirst().body().statements();
+        assertEquals("abc", assertInstanceOf(StringLiteral.class,
+            assertInstanceOf(ExpressionStatement.class, statements.getFirst()).expression().orElseThrow()).value());
+        assertEquals(7, assertInstanceOf(IntegerLiteral.class,
+            assertInstanceOf(Return.class, statements.getLast()).expression().orElseThrow()).value());
+        assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+
+        Files.writeString(temp.resolve("bad-key.cpp"), "#define \\u00D7 7\nint f() { return 2; }\n");
+        final var bad = run("--language", "cpp03", "bad-key.cpp", "--json", "bad-key.json");
+        assertEquals(1, bad.status());
+        assertEquals("bad-key.cpp:1:9: ERROR preprocessing.invalidMacroDirective define", bad.error().strip());
     }
 }

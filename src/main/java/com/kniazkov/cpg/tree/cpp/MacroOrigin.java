@@ -76,8 +76,21 @@ public abstract sealed class MacroOrigin implements Node
     public static final class MacroExpansion extends MacroOrigin {
         public static final Type TYPE = new OriginType("cpp.macroExpansion", Shape.EXPANSION);
 
+        private final String rawSpelling;
+
         public MacroExpansion(final Fragment range, final String name) {
+            this(range, name, null);
+        }
+
+        public MacroExpansion(final Fragment range, final String name, final String rawSpelling) {
             super(range, name, null);
+            this.rawSpelling = name.equals(rawSpelling) ? null : rawSpelling;
+        }
+
+        @Override
+        public Map<Property<?>, Object> properties() {
+            return rawSpelling == null ? super.properties()
+                : Map.of(Properties.NAME, super.properties().get(Properties.NAME), Properties.RAW_SPELLING, rawSpelling);
         }
 
         @Override
@@ -112,7 +125,7 @@ public abstract sealed class MacroOrigin implements Node
             return switch (shape) {
                 case TOKEN -> Set.of(Properties.NAME, TOKEN_INDEX);
                 case DEFINITION -> Set.of(Properties.NAME, MACRO_KIND);
-                case EXPANSION -> Set.of(Properties.NAME);
+                case EXPANSION -> Set.of(Properties.NAME, Properties.RAW_SPELLING);
             };
         }
 
@@ -126,6 +139,7 @@ public abstract sealed class MacroOrigin implements Node
             return new com.kniazkov.cpg.tree.Builder() {
                 private Fragment fragment;
                 private String spelling;
+                private String rawSpelling;
                 private Integer index;
                 private String kind = "objectLike";
 
@@ -138,6 +152,11 @@ public abstract sealed class MacroOrigin implements Node
                 public <T> boolean setProperty(final Property<T> property, final T value) {
                     if (Properties.NAME.equals(property) && value instanceof String name) {
                         spelling = name;
+                        return true;
+                    }
+                    if (shape == Shape.EXPANSION && Properties.RAW_SPELLING.equals(property)
+                        && value instanceof String text) {
+                        rawSpelling = text;
                         return true;
                     }
                     if (shape == Shape.DEFINITION && MACRO_KIND.equals(property) && value instanceof String text
@@ -170,7 +189,7 @@ public abstract sealed class MacroOrigin implements Node
                 public Node create() {
                     return switch (shape) {
                         case DEFINITION -> new MacroDefinition(fragment, spelling, kind);
-                        case EXPANSION -> new MacroExpansion(fragment, spelling);
+                        case EXPANSION -> new MacroExpansion(fragment, spelling, rawSpelling);
                         case TOKEN -> new MacroToken(fragment, spelling, index);
                     };
                 }

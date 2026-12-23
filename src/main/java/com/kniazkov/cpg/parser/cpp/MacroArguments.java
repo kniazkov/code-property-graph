@@ -101,7 +101,7 @@ final class MacroArguments {
             : arguments.size() != definition.parameters().size() ? "macroArgumentCount"
             : emptyNotPasted(definition, arguments) ? "emptyMacroArgument" : null;
         return new Call(source.fragment(tokens.get(start).fragment().begin().offset(), end), definition,
-            List.copyOf(arguments), closing, next, issue);
+            List.copyOf(arguments), closing, next, issue, List.of(), tokens.get(start).spelling());
     }
 
     private static boolean emptyNotPasted(final CppPreprocessor.MacroDefinition definition,
@@ -114,7 +114,7 @@ final class MacroArguments {
             boolean pasted = false;
             for (int index = 0; index < definition.tokens().size(); index++) {
                 final var token = definition.tokens().get(index);
-                if (token.identifier() && token.spelling().equals(definition.parameters().get(argument).spelling())) {
+                if (token.identifier() && definition.parameters().get(argument).key().equals(token.key())) {
                     if (!TokenPaste.adjacent(definition.tokens(), index)) {
                         return true;
                     }
@@ -139,10 +139,11 @@ final class MacroArguments {
     }
 
     record Call(Fragment range, CppPreprocessor.MacroDefinition definition, List<Fragment> arguments,
-                Fragment closing, int next, String issue, List<List<CppPreprocessor.Emission>> generated) {
+                Fragment closing, int next, String issue, List<List<CppPreprocessor.Emission>> generated,
+                String operatorSpelling) {
         Call(final Fragment range, final CppPreprocessor.MacroDefinition definition, final List<Fragment> arguments,
              final Fragment closing, final int next, final String issue) {
-            this(range, definition, arguments, closing, next, issue, List.of());
+            this(range, definition, arguments, closing, next, issue, List.of(), definition.name());
         }
     }
 }

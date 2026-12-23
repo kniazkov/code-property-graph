@@ -69,7 +69,7 @@ final class MacroSubstitution {
             }
             final var token = raw.get(frame.cursor++);
             final boolean identifier = token.kind() == PreprocessingLexer.Kind.IDENTIFIER;
-            final var nested = identifier ? macros.get(token.spelling()) : null;
+            final var nested = identifier ? CppPreprocessor.lookup(macros, token.spelling()) : null;
             if (nested != null && nested.functionLike() && frame.cursor < raw.size()
                 && raw.get(frame.cursor).spelling().equals("(")
                 && raw.get(frame.cursor).fragment().end().offset() <= range.end().offset()) {
@@ -109,12 +109,12 @@ final class MacroSubstitution {
         for (int index = 0; index < definition.tokens().size(); index++) {
             final var replacement = definition.tokens().get(index);
             if (hash(replacement.spelling())) {
-                final int argument = frame.parameters.get(definition.tokens().get(++index).spelling());
+                final int argument = frame.parameters.get(definition.tokens().get(++index).key());
                 emissions.add(new Emission(frame.trace, replacement, argument, true, frame.call, false,
                     stringize(raw, frame.call.arguments().get(argument))));
                 continue;
             }
-            final var parameter = replacement.identifier() ? frame.parameters.get(replacement.spelling()) : null;
+            final var parameter = replacement.identifier() ? frame.parameters.get(replacement.key()) : null;
             if (parameter == null) {
                 emissions.add(new Emission(frame.trace, replacement, -1, true, null));
             } else {
@@ -127,7 +127,7 @@ final class MacroSubstitution {
             }
         }
         // A blocked occurrence carries its state when copied into a later replacement.
-        return emissions.stream().map(token -> token.suppress(definition.name())).toList();
+        return emissions.stream().map(token -> token.suppress(definition.key())).toList();
     }
 
     private static List<Emission> paste(final Frame frame, final List<PreprocessingLexer.Token> raw) {
@@ -135,9 +135,9 @@ final class MacroSubstitution {
         final List<TokenPaste.Piece> pieces = new ArrayList<>();
         for (int index = 0; index < definition.tokens().size(); index++) {
             final var token = definition.tokens().get(index);
-            final var parameter = token.identifier() ? frame.parameters.get(token.spelling()) : null;
+            final var parameter = token.identifier() ? frame.parameters.get(token.key()) : null;
             if (hash(token.spelling())) {
-                final int number = frame.parameters.get(definition.tokens().get(++index).spelling());
+                final int number = frame.parameters.get(definition.tokens().get(++index).key());
                 pieces.add(new TokenPaste.Piece(new Emission(frame.trace, token, number, true, frame.call, false,
                     stringize(raw, frame.call.arguments().get(number))), false));
             } else if (parameter == null) {
@@ -168,7 +168,7 @@ final class MacroSubstitution {
                 }
             }
         }
-        return TokenPaste.reduce(pieces).stream().map(token -> token.suppress(definition.name())).toList();
+        return TokenPaste.reduce(pieces).stream().map(token -> token.suppress(definition.key())).toList();
     }
 
     /** A suspended argument prescan, separate from the expansion's provenance ancestry. */
@@ -189,16 +189,16 @@ final class MacroSubstitution {
             this.trace = traces.size();
             traces.add(new Trace(call.range(), call.definition(), parent, call));
             for (int index = 0; index < call.definition().parameters().size(); index++) {
-                parameters.put(call.definition().parameters().get(index).spelling(), index);
+                parameters.put(call.definition().parameters().get(index).key(), index);
             }
             for (int index = 0; index < call.definition().tokens().size(); index++) {
                 final var token = call.definition().tokens().get(index);
                 if (hash(token.spelling())) {
                     // A parameter used only by # must never trigger argument prescan.
                     index++;
-                } else if (token.identifier() && parameters.containsKey(token.spelling())
+                } else if (token.identifier() && parameters.containsKey(token.key())
                     && !TokenPaste.adjacent(call.definition().tokens(), index)) {
-                    used.add(parameters.get(token.spelling()));
+                    used.add(parameters.get(token.key()));
                 }
             }
         }

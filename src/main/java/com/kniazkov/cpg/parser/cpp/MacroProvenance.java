@@ -86,7 +86,7 @@ public final class MacroProvenance {
         for (final var call : collected) {
             final var invocation = new MacroInvocation(call.range(), call.definition().name(),
                 call.definition().parameters().size(), call.arguments().size(),
-                call.issue() == null ? "collected" : call.issue());
+                call.issue() == null ? "collected" : call.issue(), call.operatorSpelling());
             invocations.put(call.range(), invocation);
             calls.put(call, invocation);
             builder.addEdge(unit, invocation, Relation.HAS_MACRO_INVOCATION);
@@ -130,7 +130,7 @@ public final class MacroProvenance {
         for (final var expansion : allExpansions) {
             final var rescan = new ArrayList<MacroExpansion>();
             for (final var trace : expansion.traces()) {
-                final var node = new MacroExpansion(trace.invocation(), trace.definition().name());
+                final var node = new MacroExpansion(trace.invocation(), trace.definition().name(), trace.operatorSpelling());
                 rescan.add(node);
                 if (trace.definition().builtIn() && !definitions.containsKey(trace.definition())) {
                     final var builtIn = new MacroDefinition(null, trace.definition().name(), "builtIn");

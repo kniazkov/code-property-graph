@@ -7,6 +7,7 @@
 package com.kniazkov.cpg.parser;
 
 import com.kniazkov.cpg.parser.cpp.CppTargetDataModel;
+import com.kniazkov.cpg.parser.cpp.CppIdentifier;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
@@ -108,7 +109,7 @@ public record TranslationUnitOptions(Path workingDirectory, List<Path> includeDi
     public record MacroOperation(String name, String replacement) {
         public MacroOperation {
             Objects.requireNonNull(name, "name");
-            if (!name.matches("[A-Za-z_][A-Za-z_0-9]*")) {
+            if (!CppIdentifier.validWrittenName(name)) {
                 throw new IllegalArgumentException("Invalid macro name: " + name);
             }
             if (replacement != null && (replacement.indexOf('\r') >= 0 || replacement.indexOf('\n') >= 0)) {

@@ -104,6 +104,7 @@ public final class Identifiers {
     public static final String TYPE = "type";
     public static final String TYPEDEF = "typedef";
     public static final String TYPE_SPELLING = "typeSpelling";
+    public static final String RAW_SPELLING = "rawSpelling";
     public static final String VALUE = "value";
     public static final String EXACT_INTEGER_VALUE = "exactIntegerValue";
     public static final String VARIABLE = "variable";

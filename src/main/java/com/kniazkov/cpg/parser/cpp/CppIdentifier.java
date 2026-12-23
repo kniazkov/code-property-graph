@@ -7,7 +7,7 @@
 package com.kniazkov.cpg.parser.cpp;
 
 /** C++03 identifier identity: no locale, case folding, NFC or later Unicode XID tables. */
-final class CppIdentifier {
+public final class CppIdentifier {
     // Inclusive endpoints from Annex E [extendid]; see WG21 N1905, pp. 831–832.
     private static final int[] ANNEX_E = {
         0x00C0, 0x00D6, 0x00D8, 0x00F6, 0x00F8, 0x01F5, 0x01FA, 0x0217,
@@ -73,6 +73,39 @@ final class CppIdentifier {
             }
         }
         return false;
+    }
+
+    /** Validates a complete configured name against the same phase-three and Annex E rules. */
+    public static boolean validWrittenName(final String spelling) {
+        if (spelling.isEmpty()) {
+            return false;
+        }
+        for (int offset = 0; offset < spelling.length();) {
+            final int unit = spelling.charAt(offset);
+            if (unit == '\\') {
+                final int start = offset;
+                final int length = UniversalCharacterName.writtenLength(index ->
+                    start + index < spelling.length() ? spelling.charAt(start + index) : -1);
+                if (length == 0) {
+                    return false;
+                }
+                offset += length;
+            } else if (CppSourceCharacters.isIdentifierStart(unit) || offset > 0 && CppSourceCharacters.isDigit(unit)) {
+                offset++;
+            } else {
+                return false;
+            }
+        }
+        return key(spelling) != null;
+    }
+
+    /** Invalid preprocessing identifiers cannot name a macro or match a parameter. */
+    static String key(final String spelling) {
+        try {
+            return canonical(spelling);
+        } catch (final UniversalCharacterName.Invalid ignored) {
+            return null;
+        }
     }
 
     static String canonical(final String spelling) {
