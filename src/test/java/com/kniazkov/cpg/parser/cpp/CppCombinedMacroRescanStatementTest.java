@@ -30,8 +30,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "16.3.4/1", title = "Rescanning After Substitution", missing = {
-    "Check rescanning with mixed generated argument lists.",
-    "Check rescanning after stringification and token pasting when these operators are supported."
+    "Check calls with mixed physical and generated argument lists."
 })
 class CppCombinedMacroRescanStatementTest {
     @Test
@@ -144,6 +143,32 @@ class CppCombinedMacroRescanStatementTest {
                 assertEquals(4, graph.treeNodes().stream().filter(IntegerLiteral.class::isInstance)
                     .map(IntegerLiteral.class::cast).mapToInt(IntegerLiteral::value).sum());
             }
+        }
+    }
+
+    @Test
+    void rescansMixedOperatorsBeforePhysicalTailAndKeepsTheStringToken() {
+        final String source = """
+            #define N 4
+            #define pN APPLY
+            #define APPLY(x) x
+            #define MIX(x) x + p ## x
+            #define GENERATED MIX(N)
+            #define PAIR(x) #x, x
+            #define STRINGS PAIR(N)
+            int f() { return GENERATED(8); }
+            int use(const char *, int);
+            int g() { return use(STRINGS); }
+            """;
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse(source);
+            assertEquals(List.of(), DiagnosticCollector.collect(graph));
+            assertEquals(List.of(4, 4, 8), graph.treeNodes().stream().filter(IntegerLiteral.class::isInstance)
+                .map(IntegerLiteral.class::cast).map(IntegerLiteral::value).sorted().toList());
+            assertEquals(List.of("N"), graph.treeNodes().stream()
+                .filter(com.kniazkov.cpg.tree.StringLiteral.class::isInstance)
+                .map(com.kniazkov.cpg.tree.StringLiteral.class::cast)
+                .map(com.kniazkov.cpg.tree.StringLiteral::value).toList());
         }
     }
 

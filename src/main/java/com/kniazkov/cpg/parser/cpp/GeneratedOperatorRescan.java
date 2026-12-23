@@ -76,31 +76,22 @@ final class GeneratedOperatorRescan {
                 scan.output.add(trigger.suppress(definition.name()));
                 continue;
             }
-            final boolean plain = definition.tokens().stream().noneMatch(item ->
-                MacroSubstitution.hash(item.spelling()) || TokenPaste.operator(item.spelling()));
-            // Mixed raw/normal uses still need independent argument views.
-            if (!plain && !rawOperandsOnly(definition)) {
-                return null;
-            }
             final var arguments = collect(scan.pending, definition);
             final var call = new MacroArguments.Call(range, definition,
                 java.util.Collections.nCopies(arguments.size(), range), null, -1, null, arguments);
             final int trace = traces.size();
             traces.add(new Trace(trigger.written().range(), definition, trigger.trace(), call));
             final var active = new Active(definition.name(), next.active());
-            if (plain) {
-                // Prescan only this argument's input tokens. Explicit frames keep nested generated calls off
-                // the Java stack, and no argument can see the next token in the enclosing scan.
-                final var invocation = new Plain(scan, definition, call, trace, next.active(), active, trigger.separated());
-                schedule(work, invocation);
-            } else {
-                push(scan, rawReplacement(definition, call, trace, arguments), active, trigger.separated());
-            }
+            // Prescan only ordinary uses in independent frames. Raw operands retain the input
+            // tokens of this invocation, which may already have been expanded by an outer macro.
+            final var invocation = new Invocation(scan, definition, call, trace, next.active(), active,
+                trigger.separated());
+            schedule(work, invocation);
         }
         return root.output;
     }
 
-    private static void schedule(final ArrayDeque<Scan> work, final Plain invocation) {
+    private static void schedule(final ArrayDeque<Scan> work, final Invocation invocation) {
         while (invocation.index < invocation.call.generated().size()) {
             final int argument = invocation.index++;
             if (!invocation.used[argument]) {
@@ -112,18 +103,7 @@ final class GeneratedOperatorRescan {
                 result -> invocation.expanded.set(argument, result)));
             return;
         }
-        final List<Emission> replacement = new ArrayList<>();
-        for (final var token : invocation.definition.tokens()) {
-            final int argument = token.identifier() ? parameter(invocation.definition, token.spelling()) : -1;
-            if (argument < 0) {
-                replacement.add(new Emission(invocation.trace, token, -1, true, null));
-            } else {
-                final int first = replacement.size();
-                replacement.addAll(invocation.expanded.get(argument));
-                MacroSubstitution.inheritGap(replacement, first, token.separated());
-            }
-        }
-        push(invocation.parent, replacement, invocation.active, invocation.separated);
+        push(invocation.parent, replacement(invocation), invocation.active, invocation.separated);
     }
 
     private static void push(final Scan scan, final List<Emission> tokens, final Active active, final boolean gap) {
@@ -140,27 +120,32 @@ final class GeneratedOperatorRescan {
             List.of(source), source.identifier())).toList();
     }
 
-    private static List<Emission> rawReplacement(final MacroDefinition definition, final MacroArguments.Call call,
-                                                 final int trace, final List<List<Emission>> arguments) {
+    private static List<Emission> replacement(final Invocation invocation) {
+        final var definition = invocation.definition;
         final List<TokenPaste.Piece> pieces = new ArrayList<>();
         for (int item = 0; item < definition.tokens().size(); item++) {
             final var token = definition.tokens().get(item);
             final int operand = token.identifier() ? parameter(definition, token.spelling()) : -1;
             if (MacroSubstitution.hash(token.spelling())) {
                 final int argument = parameter(definition, definition.tokens().get(++item).spelling());
-                pieces.add(new TokenPaste.Piece(new Emission(trace, token, argument, true, call, false,
-                    spell(arguments.get(argument), true)), false));
+                pieces.add(new TokenPaste.Piece(new Emission(invocation.trace, token, argument, true,
+                    invocation.call, false, spell(invocation.call.generated().get(argument), true)), false));
             } else if (operand >= 0) {
-                final var actual = bind(arguments.get(operand), operand, trace, call);
+                final boolean rawOperand = TokenPaste.adjacent(definition.tokens(), item);
+                final var actual = rawOperand
+                    ? bind(invocation.call.generated().get(operand), operand, invocation.trace, invocation.call)
+                    : invocation.expanded.get(operand);
                 for (int offset = 0; offset < actual.size(); offset++) {
                     final var source = actual.get(offset);
                     pieces.add(new TokenPaste.Piece(offset == 0 ? source.withSeparation(token.separated()) : source, false));
                 }
-                if (actual.isEmpty()) {
+                // An empty ordinary argument disappears; only a paste operand needs a placemarker.
+                if (rawOperand && actual.isEmpty()) {
                     pieces.add(new TokenPaste.Piece(null, false));
                 }
             } else {
-                pieces.add(new TokenPaste.Piece(new Emission(trace, token, -1, true, null), TokenPaste.operator(token.spelling())));
+                pieces.add(new TokenPaste.Piece(new Emission(invocation.trace, token, -1, true, null),
+                    TokenPaste.operator(token.spelling())));
             }
         }
         return TokenPaste.reduce(pieces);
@@ -170,7 +155,7 @@ final class GeneratedOperatorRescan {
         private final ArrayDeque<Pending> pending;
         private final List<Emission> output = new ArrayList<>();
         private final Consumer<List<Emission>> complete;
-        private Plain continuation;
+        private Invocation continuation;
 
         private Scan(final List<Pending> input, final Consumer<List<Emission>> complete) {
             this.pending = new ArrayDeque<>(input);
@@ -178,7 +163,7 @@ final class GeneratedOperatorRescan {
         }
     }
 
-    private static final class Plain {
+    private static final class Invocation {
         private final Scan parent;
         private final MacroDefinition definition;
         private final MacroArguments.Call call;
@@ -190,7 +175,7 @@ final class GeneratedOperatorRescan {
         private final List<List<Emission>> expanded;
         private int index;
 
-        private Plain(final Scan parent, final MacroDefinition definition, final MacroArguments.Call call,
+        private Invocation(final Scan parent, final MacroDefinition definition, final MacroArguments.Call call,
                       final int trace, final Active before, final Active active, final boolean separated) {
             this.parent = parent;
             this.definition = definition;
@@ -201,9 +186,12 @@ final class GeneratedOperatorRescan {
             this.separated = separated;
             this.used = new boolean[definition.parameters().size()];
             this.expanded = new ArrayList<>(java.util.Collections.nCopies(used.length, List.of()));
-            for (final var token : definition.tokens()) {
+            for (int index = 0; index < definition.tokens().size(); index++) {
+                final var token = definition.tokens().get(index);
                 final int argument = token.identifier() ? parameter(definition, token.spelling()) : -1;
-                if (argument >= 0) {
+                if (MacroSubstitution.hash(token.spelling())) {
+                    index++;
+                } else if (argument >= 0 && !TokenPaste.adjacent(definition.tokens(), index)) {
                     used[argument] = true;
                 }
             }
@@ -245,23 +233,6 @@ final class GeneratedOperatorRescan {
         List<String> parameters() {
             return parameters;
         }
-    }
-
-    private static boolean rawOperandsOnly(final MacroDefinition definition) {
-        boolean usesHash = false;
-        for (int index = 0; index < definition.tokens().size(); index++) {
-            final var token = definition.tokens().get(index);
-            if (MacroSubstitution.hash(token.spelling())) {
-                usesHash = true;
-                index++;
-            } else if (TokenPaste.operator(token.spelling())) {
-                usesHash = true;
-            } else if (token.identifier() && parameter(definition, token.spelling()) >= 0
-                && !TokenPaste.adjacent(definition.tokens(), index)) {
-                return false;
-            }
-        }
-        return usesHash;
     }
 
     private static int parameter(final MacroDefinition definition, final String spelling) {

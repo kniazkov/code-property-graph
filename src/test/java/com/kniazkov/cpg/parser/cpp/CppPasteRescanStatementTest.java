@@ -19,9 +19,7 @@ import com.kniazkov.cpg.tree.NamedCall;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "16.3.3/3", title = "Concatenation by ##", missing = {
-    "Check generated calls that mix ordinary substitution with pasting in the inner callee."
-})
+@Statement(corpus = "cpp/03", id = "16.3.3/3", title = "Concatenation by ##")
 class CppPasteRescanStatementTest {
     @Test
     void resolvesPastedCallAndBothArgumentsAfterJson() throws Exception {
@@ -111,4 +109,40 @@ class CppPasteRescanStatementTest {
             }
         }
     }
+    @Test
+    void mixedGeneratedPasteUsesExactInputOperandsAndRescansTheResult() throws Exception {
+        final String source = """
+            #define N 4
+            #define A 16
+            #define pN A
+            #define MIX(x,y) x + p ## y
+            #define GENERATED MIX(N,N)
+            #define FUSE(x,y,z) x + 1 ## y ## z
+            #define CHAINED FUSE(N,2,3)
+            #define BROKEN MIX(N,+)
+            int f() { return GENERATED + CHAINED; }
+            int bad() { return BROKEN; }
+            int tail() { return 9; }
+            """;
+        try (var parser = new Parser(Language.CPP03)) {
+            final var parsed = parser.parse(source);
+            final var restored = com.kniazkov.cpg.algorithms.GraphDeserializer.deserializeOrThrow(
+                com.kniazkov.cpg.algorithms.GraphSerializer.serialize(parsed));
+            for (final var graph : List.of(parsed, restored)) {
+                assertEquals(List.of("preprocessing.invalidTokenPaste"),
+                    DiagnosticCollector.collect(graph).stream().map(e -> e.code()).toList());
+                assertEquals(List.of(4, 4, 9, 16, 123), graph.treeNodes().stream()
+                    .filter(IntegerLiteral.class::isInstance).map(IntegerLiteral.class::cast)
+                    .map(IntegerLiteral::value).sorted().toList());
+                final var token = graph.nodes().stream()
+                    .filter(com.kniazkov.cpg.tree.cpp.MacroOrigin.MacroToken.class::isInstance)
+                    .filter(n -> graph.property(n, com.kniazkov.cpg.tree.Properties.NAME).orElseThrow().equals("123"))
+                    .findFirst().orElseThrow();
+                final var origins = graph.edges(token).stream().filter(e -> e.relation() == Relation.MACRO_TOKEN_ORIGIN)
+                    .map(e -> CppMacroArgumentCountStatementTest.text(source, e.node())).toList();
+                assertTrue(origins.containsAll(List.of("1", "2", "3")), origins.toString());
+            }
+        }
+    }
+
 }
