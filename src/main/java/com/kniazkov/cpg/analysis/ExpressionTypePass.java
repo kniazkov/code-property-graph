@@ -14,6 +14,7 @@ import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.Assignment;
 import com.kniazkov.cpg.tree.BinaryOperator;
 import com.kniazkov.cpg.tree.Call;
+import com.kniazkov.cpg.tree.CharacterLiteral;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.ComputedType.Kind;
 import com.kniazkov.cpg.tree.Conditional;
@@ -121,6 +122,8 @@ public final class ExpressionTypePass implements Pass {
         void add(final Expression expression) {
             final ComputedType type = switch (expression) {
                 case IntegerLiteral literal -> integerType(literal);
+                case CharacterLiteral literal -> builtin(literal.wide() ? Kind.WCHAR_T
+                    : literal.characterCount() == 1 ? Kind.CHAR : Kind.INT, literal);
                 case Variable variable -> variableType(variable);
                 case Grouping group -> resolved.get(group.expression());
                 case Dereference dereference -> dereference(dereference);

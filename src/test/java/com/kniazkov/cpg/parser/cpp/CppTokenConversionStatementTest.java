@@ -29,7 +29,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "2.4/1", title = "Preprocessing Token to Token", missing = {
-    "Conversion of ordinary and wide character literal values and types (task #332)",
     "Conversion of floating literal tokens (task #333)"
 })
 class CppTokenConversionStatementTest {
@@ -199,7 +198,7 @@ class CppTokenConversionStatementTest {
     }
 
     @Test
-    void letterAndWideCharacterAreSingleLanguageCandidatesButNotYetTypedValues() throws Exception {
+    void letterAndWideCharacterBecomeTypedLanguageValues() throws Exception {
         final String text = "#define C L'a'\nint direct() { return 'a'; }\nint generated() { return C; }\nint tail() { return 3; }\n";
         final var source = new StringSource("characters.cpp", text);
         final var remaining = CppPreprocessor.scan(source).lexRemaining(source);
@@ -211,11 +210,17 @@ class CppTokenConversionStatementTest {
         try (var parser = new Parser(Language.CPP03)) {
             final var original = parser.parse(source);
             for (final var graph : List.of(original, DirectiveLifecycleChecks.roundTrip(original))) {
-                final var findings = DiagnosticCollector.collect(graph);
-                assertEquals(2, findings.size());
-                assertEquals(List.of("syntax.unconvertedCharacterLiteral", "syntax.unconvertedCharacterLiteral"),
-                    findings.stream().map(Diagnostic::code).toList());
-                assertEquals(List.of(List.of("'a'"), List.of("L'a'")), findings.stream().map(Diagnostic::parameters).toList());
+                assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+                final var direct = CppCharacterLiteralStatementTest.expression(graph, "direct");
+                final var generated = CppCharacterLiteralStatementTest.expression(graph, "generated");
+                CppCharacterLiteralStatementTest.check(graph, direct, com.kniazkov.cpg.analysis.CppIntegralType.CHAR,
+                    CppTargetDataModel.DEFAULT, java.math.BigInteger.valueOf(97));
+                CppCharacterLiteralStatementTest.check(graph, generated, com.kniazkov.cpg.analysis.CppIntegralType.WCHAR_T,
+                    CppTargetDataModel.DEFAULT, java.math.BigInteger.valueOf(97));
+                assertEquals("'a'", direct.spelling());
+                assertEquals("L'a'", generated.spelling());
+                final var expansion = CppFunctionMacroExpansionStatementTest.only(graph, generated, Relation.HAS_MACRO_EXPANSION);
+                assertEquals("C", DirectiveLifecycleChecks.name(graph, expansion));
                 assertEquals(3, DirectiveLifecycleChecks.value(graph, "tail").value());
             }
         }

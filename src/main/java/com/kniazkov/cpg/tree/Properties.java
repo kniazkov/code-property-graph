@@ -28,13 +28,19 @@ public final class Properties {
     public static final Property<BigInteger> EXACT_INTEGER_VALUE =
         new Property<>(Identifiers.EXACT_INTEGER_VALUE, BigInteger.class);
 
+    /** Decoded characters before their execution codes are interpreted as a literal value. */
+    public static final Property<String> CHARACTER_TEXT = new Property<>(Identifiers.CHARACTER_TEXT, String.class);
+    /** Exact target-specific value of a character literal, not an integer-literal magnitude. */
+    public static final Property<BigInteger> CHARACTER_VALUE = new Property<>(Identifiers.CHARACTER_VALUE, BigInteger.class);
+    public static final Property<Boolean> WIDE = new Property<>(Identifiers.WIDE, Boolean.class);
+
     /** Whether a written base type or pointer level is const-qualified. */
     public static final Property<Boolean> CONST = new Property<>(Identifiers.CONST, Boolean.class);
     /** The original spelling of the declaration's base type specifiers. */
     public static final Property<String> TYPE_SPELLING =
         new Property<>(Identifiers.TYPE_SPELLING, String.class);
 
-    /** The written invocation name when its spelling differs from the bound definition. */
+    /** The original token spelling, or written invocation name when it differs from the definition. */
     public static final Property<String> RAW_SPELLING =
         new Property<>(Identifiers.RAW_SPELLING, String.class);
 

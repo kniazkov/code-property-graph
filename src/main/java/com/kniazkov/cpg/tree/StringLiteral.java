@@ -14,7 +14,7 @@ import java.util.Set;
 /** A decoded string, independently of how a language spells it. */
 public final class StringLiteral extends Literal {
     public static final Property<String> STRING_VALUE = new Property<>("stringValue", String.class);
-    public static final Property<Boolean> WIDE = new Property<>("wide", Boolean.class);
+    public static final Property<Boolean> WIDE = Properties.WIDE;
     public static final Type TYPE = new StringLiteralType();
     private final String value;
     private final boolean wide;
