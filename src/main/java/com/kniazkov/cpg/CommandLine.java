@@ -10,6 +10,7 @@ import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.Language;
 import com.kniazkov.cpg.parser.TranslationUnitOptions;
 import com.kniazkov.cpg.parser.cpp.CppCharacterProfile;
+import com.kniazkov.cpg.parser.cpp.CppCharacterFallback;
 import com.kniazkov.cpg.parser.cpp.CppExecutionEncoding;
 import com.kniazkov.cpg.parser.cpp.CppTargetDataModel;
 import com.kniazkov.cpg.parser.TranslationUnitOptions.MacroOperation;
@@ -34,7 +35,7 @@ import java.util.Set;
 record CommandLine(Language language, Path input, Path json, Path svg, ViewOptions view,
                    TranslationUnitOptions translationUnit) {
     private static final Set<String> OPTIONS = Set.of("--language", "--json", "--svg", "--svg-relations",
-        "--working-directory", "--cpp-data-model", "--cpp-character-profile", "--cpp-plain-char", "--translation-instant", "--max-include-depth", "--allow-missing-header", "--svg-template", "--svg-root-type", "--svg-root-property", "--svg-max-depth");
+        "--working-directory", "--cpp-data-model", "--cpp-character-profile", "--cpp-plain-char", "--cpp-char-fallback", "--cpp-wchar-fallback", "--translation-instant", "--max-include-depth", "--allow-missing-header", "--svg-template", "--svg-root-type", "--svg-root-property", "--svg-max-depth");
 
     static CommandLine parse(final String[] args) throws IOException {
         final Map<String, String> values = new LinkedHashMap<>();
@@ -129,6 +130,11 @@ record CommandLine(Language language, Path input, Path json, Path svg, ViewOptio
                 case "unsigned" -> false;
                 default -> throw new IllegalArgumentException("--cpp-plain-char requires signed or unsigned");
             });
+        }
+        if (values.containsKey("--cpp-char-fallback") || values.containsKey("--cpp-wchar-fallback")) {
+            model = model.withCharacterProfile(model.characterProfile().withFallback(new CppCharacterFallback(
+                CppCharacterFallback.parse(values.getOrDefault("--cpp-char-fallback", "")),
+                CppCharacterFallback.parse(values.getOrDefault("--cpp-wchar-fallback", "")))));
         }
         options = options.withCppDataModel(model);
         final String instant = values.get("--translation-instant");

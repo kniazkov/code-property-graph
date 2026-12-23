@@ -14,6 +14,7 @@ import com.kniazkov.cpg.tree.Cardinality;
 import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.ErrorParameters;
+import com.kniazkov.cpg.tree.CharacterCodes;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.MetadataSource;
 import com.kniazkov.cpg.tree.Node;
@@ -260,6 +261,13 @@ public final class GraphDeserializer {
             }
             if (valueType.equals(BigInteger.class)) {
                 return valueType.cast(value.decimalValueOrThrow().toBigIntegerExact());
+            }
+            if (valueType.equals(CharacterCodes.class)) {
+                final var codes = new ArrayList<BigInteger>();
+                for (final JsonElement code : array(value)) {
+                    codes.add(code.decimalValueOrThrow().toBigIntegerExact());
+                }
+                return valueType.cast(new CharacterCodes(codes));
             }
             if (valueType.equals(ErrorParameters.class)) {
                 final var parameters = new ArrayList<String>();

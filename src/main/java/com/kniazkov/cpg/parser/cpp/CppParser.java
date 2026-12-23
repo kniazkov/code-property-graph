@@ -879,7 +879,7 @@ public final class CppParser {
         try {
             final String decoded = CppStringDecoder.decodeText(literal.spelling(), wide, '\'', dataModel.characterProfile());
             final var value = CppCharacterValue.decode(decoded, wide, dataModel);
-            return new CharacterLiteral(literal.fragment(), decoded, wide, literal.spelling(), value);
+            return new CharacterLiteral(literal.fragment(), decoded, wide, literal.spelling(), value.value(), value.codes());
         } catch (final UniversalCharacterName.Invalid invalid) {
             return invalidCharacter(literal.physicalSubrange(invalid.start(), invalid.end()), code,
                 List.of(invalid.spelling(), invalid.reason()));

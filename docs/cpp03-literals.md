@@ -377,3 +377,66 @@ floating literal conversion residual (#333). Preprocessing character
 arithmetic is unchanged; no ordinary character promotions, declaration
 type completion, string-array types or later integer conversions are
 introduced here.
+
+## Explicit UCN fallback execution mapping (#539)
+
+An ordinary character literal whose source character has no representation in
+the selected execution set can now use an **explicit, optional** mapping.
+The default policy remains disabled: missing mappings cause the existing
+`syntax.invalidCharacterLiteral` diagnostic with reason
+`unrepresentableCharacter`. This is an implementation-defined profile,
+not a universal C++03 or host compiler mapping.
+
+The fixture `src/test/resources/fixtures/cpp/03/literals/character-fallback.cpp`
+contains `int f() { log('\u00E9'); return 0; }`. ASCII cannot represent
+U+00E9, so the first command reports an error and exports a graph with no
+value or type for that expression; the second explicitly selects code 65.
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 --cpp-character-profile ascii-wchar32 src/test/resources/fixtures/cpp/03/literals/character-fallback.cpp --json rejected.json
+java -jar target/cpg-0.0.1.jar --language cpp03 --cpp-character-profile ascii-wchar32 --cpp-char-fallback U+00E9=65 src/test/resources/fixtures/cpp/03/literals/character-fallback.cpp --json mapped.json
+```
+
+The successful CharacterLiteral has decoded source text é, its unchanged
+raw spelling, exact `characterCodes: [65]`, `characterValue: 65` and
+HAS_TYPE CHAR. For a macro-generated literal the same fields and value
+are retained, with physical fragment at the invocation and macro token
+origin at the definition. A raw extended source character follows the
+same execution mapping. A mapping to zero is explicit, not absence.
+Independent units may map the same character to different values; their
+otherwise compatible character types remain identical.
+
+`CppCharacterFallback` is an immutable snapshot of two maps (narrow and
+wide, Unicode code point to exact nonnegative BigInteger). Attach it to
+a `CppCharacterProfile` with `withFallback`, then select that model on the
+translation unit. CLI options `--cpp-char-fallback` and
+`--cpp-wchar-fallback` accept comma-separated `U+HHHH=decimal` entries
+(4–6 hex digits for the code point). The JSON target metadata saves both
+canonical sorted maps as `cppNarrowFallback` and `cppWideFallback`.
+The exact ordered selected execution codes of a new character literal are
+stored as an array of integers; old character nodes without that array
+remain readable. Existing profiles and historical JSON without fallback
+metadata retain the disabled policy.
+
+Only valid C++03 UCN keys absent from the primary execution set may be
+configured; an attempt to override a primary encoding is rejected.
+Duplicate, malformed or invalid Unicode keys and negative or fractional
+codes are invalid. Explicit fallback codes must fit the nonnegative
+range of the configured target type: for signed 8-bit char the maximum
+is 127, for unsigned 8-bit char it is 255. This stricter fallback
+configuration rule rejects rather than reinterprets an out-of-range
+requested code; the existing interpretation of **primary** raw codes
+(e.g. Latin1 233 as signed char -23) is unchanged.
+For example `--cpp-wchar-fallback U+1F600=60000` works with the
+unsigned 16-bit wchar_t BMP profile. An unmapped source character still
+receives the exact original diagnostic. A numeric escape outside the
+primary range is not a UCN and cannot access the fallback, even if
+its numeric digits happen to equal a configured key.
+
+This policy affects only ordinary character literal values. String
+literals, preprocessing arithmetic, stringization, token pasting and
+`#line` filename decoding continue to use their original mechanisms.
+A pasted token may subsequently be interpreted by the ordinary parser
+using the unit's explicit policy; the paste itself is unaffected.
+All requirements of 2.13.2/5 are now checked including the explicit
+fallback vector T2, and the same coverage group becomes FULL.

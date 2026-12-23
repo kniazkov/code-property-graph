@@ -8,14 +8,20 @@ package com.kniazkov.cpg.parser.cpp;
 
 import com.kniazkov.cpg.analysis.CppIntegralType;
 import java.math.BigInteger;
+import java.util.List;
 
 /** The explicit ordinary-language execution policy for C++03 character literals. */
 final class CppCharacterValue {
     private CppCharacterValue() {
     }
 
-    static BigInteger decode(final String decoded, final boolean wide, final CppTargetDataModel model) {
-        final var codes = model.characterProfile().codes(decoded, wide);
+    record Result(BigInteger value, List<BigInteger> codes) {
+    }
+
+    static Result decode(final String decoded, final boolean wide, final CppTargetDataModel model) {
+        // Numeric escapes were already checked against the primary encoding by the token decoder.
+        // Only extended source characters (direct phase-one equivalents or UCNs) can reach fallback.
+        final var codes = decoded.codePoints().mapToObj(point -> model.characterProfile().characterCode(point, wide)).toList();
         if (codes.isEmpty()) {
             throw new IllegalArgumentException("Empty character literal");
         }
@@ -23,16 +29,18 @@ final class CppCharacterValue {
             : codes.size() == 1 ? CppIntegralType.CHAR : CppIntegralType.INT;
         final var layout = type.layout(model).orElseThrow();
         BigInteger value = BigInteger.ZERO;
-        for (final int code : codes) {
+        for (final BigInteger code : codes) {
             // The explicit implementation-defined wide multicharacter value is the final code.
             // The narrow multicharacter value packs left-to-right in target character-width slots.
-            value = wide ? BigInteger.valueOf(code) : value.shiftLeft(model.charBits()).or(BigInteger.valueOf(code));
+            value = wide ? code : value.shiftLeft(model.charBits()).or(code);
             if (value.bitLength() > layout.bits()) {
                 value = value.mod(BigInteger.ONE.shiftLeft(layout.bits()));
             }
         }
         // Interpret the retained target representation as a signed value only for signed layouts.
-        return layout.signedness() == CppIntegralType.Signedness.SIGNED && value.testBit(layout.bits() - 1)
-            ? value.subtract(BigInteger.ONE.shiftLeft(layout.bits())) : value;
+        if (layout.signedness() == CppIntegralType.Signedness.SIGNED && value.testBit(layout.bits() - 1)) {
+            value = value.subtract(BigInteger.ONE.shiftLeft(layout.bits()));
+        }
+        return new Result(value, codes);
     }
 }

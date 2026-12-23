@@ -32,6 +32,8 @@ public final class Properties {
     public static final Property<String> CHARACTER_TEXT = new Property<>(Identifiers.CHARACTER_TEXT, String.class);
     /** Exact target-specific value of a character literal, not an integer-literal magnitude. */
     public static final Property<BigInteger> CHARACTER_VALUE = new Property<>(Identifiers.CHARACTER_VALUE, BigInteger.class);
+    /** Exact ordered nonnegative execution codes before the character value is interpreted. */
+    public static final Property<CharacterCodes> CHARACTER_CODES = new Property<>(Identifiers.CHARACTER_CODES, CharacterCodes.class);
     public static final Property<Boolean> WIDE = new Property<>(Identifiers.WIDE, Boolean.class);
 
     /** Whether a written base type or pointer level is const-qualified. */
@@ -101,6 +103,8 @@ public final class Properties {
     public static final Property<String> CPP_NARROW_ENCODING = new Property<>(Identifiers.CPP_NARROW_ENCODING, String.class);
     public static final Property<String> CPP_WIDE_ENCODING = new Property<>(Identifiers.CPP_WIDE_ENCODING, String.class);
     public static final Property<String> CPP_WCHAR_UNDERLYING = new Property<>(Identifiers.CPP_WCHAR_UNDERLYING, String.class);
+    public static final Property<String> CPP_NARROW_FALLBACK = new Property<>(Identifiers.CPP_NARROW_FALLBACK, String.class);
+    public static final Property<String> CPP_WIDE_FALLBACK = new Property<>(Identifiers.CPP_WIDE_FALLBACK, String.class);
 
     private Properties() {
     }
