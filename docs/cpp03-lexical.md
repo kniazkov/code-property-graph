@@ -305,3 +305,43 @@ int f() { "\u00E9"; "\u0041"; return 2; }
 Run the packaged CLI with `--language cpp03`, the fixture path and
 `--json result.json`. The status is 1, the first literal has value U+00E9,
 the second has a typed syntax diagnostic, and the integer return remains 2.
+
+### Identifier spelling and identity (#321)
+
+The phase-seven C++03 lexer distinguishes a token's logical written spelling
+from its semantic identifier name. The two UCN widths and hexadecimal letter
+cases that name the same allowed code point produce the same identifier.
+ASCII letter case and every subsequent character remain significant; no
+case folding, Unicode normalization or length truncation is performed.
+
+The allowed UCN code points come from the historical Annex E table, not
+the JVM's current Unicode identifier categories. The WG21 October 1997
+[extendid](https://www.open-std.org/jtc1/sc22/WG21/docs/wp/html/oct97/extendid.html)
+and [N1905](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2005/n1905.pdf)
+pp. 831–832 agree on these ranges. A UCN is an identifier-nondigit in this
+edition; an ASCII digit alone cannot start an identifier. The existing policy
+for physical non-ASCII source characters is unchanged.
+
+The exact fixture is `src/test/resources/fixtures/cpp/03/lexical/ucn/identifier-example.cpp`:
+
+```cpp
+int f(int \u00E9) { return \U000000E9; }
+```
+
+Run the packaged CLI with `--language cpp03`, that fixture and
+`--json result.json`. The name of both the parameter and its use is
+U+00E9, the use refers to the parameter, and the original physical
+ranges have different lengths. A macro-generated identifier retains
+the invocation range and its original replacement-token spelling.
+An invalid candidate is not a later grammar failure:
+`lexical.invalidIdentifier` carries the invalid UCN spelling and reason
+and preserves the next valid statement in a recognized function body.
+
+Current coverage is PARTIAL for 2.10/1: equivalent UCN macro and parameter
+names in phase-four lookup/rescan remain a separate task. The existing
+macro stringization/pasting spelling and provenance are not changed here.
+
+Canonical class and member names are stored consistently, and written class
+types resolve through the existing type pass. Field binding itself remains
+outside this task, as with ASCII field names; no reference is invented for a
+yet unsupported field access.

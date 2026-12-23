@@ -83,7 +83,7 @@ public final class DeclarationPass implements Pass {
         final int end = firstToken(tokens, range.end().offset());
         for (int index = start; index < end; index++) {
             final CppToken token = tokens.get(index);
-            if (token.kind() != Kind.IDENTIFIER || !token.spelling().equals(name)) {
+            if (token.kind() != Kind.IDENTIFIER || !token.nameSpelling().equals(name)) {
                 continue;
             }
             if (node instanceof Function || node instanceof Constructor) {

@@ -99,7 +99,7 @@ public final class DeclarationTypePass implements Pass {
             pointers++;
         }
         final var model = TypePool.model(graph, anchor);
-        return lift(writer, types, base(graph, writer, types, anchor, first.spelling(), model), pointers, model);
+        return lift(writer, types, base(graph, writer, types, anchor, first.nameSpelling(), model), pointers, model);
     }
 
     private static ComputedType lift(final Writer writer, final TypePool types,

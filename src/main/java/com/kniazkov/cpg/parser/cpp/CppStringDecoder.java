@@ -8,7 +8,6 @@ package com.kniazkov.cpg.parser.cpp;
 
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.StringLiteral;
-import com.kniazkov.cpg.tree.StringSource;
 
 /** Decodes one C++03 token, without concatenating adjacent literals. */
 final class CppStringDecoder {
@@ -20,35 +19,8 @@ final class CppStringDecoder {
         return new StringLiteral(token.fragment(), decodeText(token.spelling(), wide, '"'), wide);
     }
 
-    /** Map a logical escape onto its actual written units, not a generated invocation's text. */
     static Fragment errorFragment(final CppToken token, final UniversalCharacterName.Invalid error) {
-        final Fragment range = token.fragment();
-        if (!(range.source() instanceof StringSource) && !(range.source() instanceof CppSyntaxInput.Occurrence)) {
-            return range;
-        }
-        final var input = new SplicedSource(new StringSource(range.source().text(range)));
-        int start = 0;
-        int end = 0;
-        for (int index = 0; index < token.spelling().length(); index++) {
-            final var mark = input.mark();
-            if (index == error.start()) {
-                start = input.physicalOffset();
-            }
-            if (input.advance() != token.spelling().charAt(index)) {
-                return range;
-            }
-            if (index + 1 == error.end()) {
-                end = input.fragmentFrom(mark).end().offset();
-            }
-        }
-        if (input.peek(0) != -1) {
-            return range;
-        }
-        final StringSource physical = range.source() instanceof StringSource original ? original
-            : ((CppSyntaxInput.Occurrence) range.source()).physical();
-        final int offset = range.begin().offset();
-        final Fragment mapped = physical.fragment(offset + start, offset + end);
-        return range.source() instanceof CppSyntaxInput.Occurrence occurrence ? occurrence.locate(mapped) : mapped;
+        return token.physicalSubrange(error.start(), error.end());
     }
 
     /** Shared escape decoding; the caller chooses the delimiter and execution-character profile. */
