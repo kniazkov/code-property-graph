@@ -30,6 +30,9 @@ public final class Identifiers {
     public static final String CPP_LONG_BITS = "cppLongBits";
     public static final String CPP_POINTER_BITS = "cppPointerBits";
     public static final String CPP_PLAIN_CHAR_SIGNED = "cppPlainCharSigned";
+    public static final String CPP_NARROW_ENCODING = "cppNarrowEncoding";
+    public static final String CPP_WIDE_ENCODING = "cppWideEncoding";
+    public static final String CPP_WCHAR_UNDERLYING = "cppWcharUnderlying";
     public static final String CONDITIONAL = "conditional";
     public static final String CONST = "const";
     public static final String CONSTRUCTOR = "constructor";

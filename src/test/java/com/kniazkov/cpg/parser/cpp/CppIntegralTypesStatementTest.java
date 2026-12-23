@@ -35,12 +35,14 @@ class CppIntegralTypesStatementTest {
         for (final var type : CppIntegralType.values()) {
             assertEquals(expected.contains(type), type.isIntegral());
         }
-        // Classification does not invent an unconfigured bool or wchar_t storage layout.
+        // The character profile supplies char and wchar_t layouts, but not an
+        // unconfigured bool or enumeration storage representation.
         for (final var type : List.of(CppIntegralType.BOOL, CppIntegralType.CHAR,
             CppIntegralType.WCHAR_T, CppIntegralType.ENUMERATION)) {
-            assertTrue(type.layout(CppTargetDataModel.DEFAULT).isEmpty());
             assertTrue(type.counterpart().isEmpty());
         }
+        assertTrue(CppIntegralType.BOOL.layout(CppTargetDataModel.DEFAULT).isEmpty());
+        assertTrue(CppIntegralType.ENUMERATION.layout(CppTargetDataModel.DEFAULT).isEmpty());
         try (var parser = new Parser(Language.CPP03)) {
             final var graph = parser.parse(new StringSource("bool f(int x) { return x < 1; }\n"));
             final var comparison = graph.treeNodes().stream().filter(LessThan.class::isInstance)

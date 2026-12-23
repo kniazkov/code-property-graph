@@ -9,6 +9,8 @@ package com.kniazkov.cpg;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.Language;
 import com.kniazkov.cpg.parser.TranslationUnitOptions;
+import com.kniazkov.cpg.parser.cpp.CppCharacterProfile;
+import com.kniazkov.cpg.parser.cpp.CppExecutionEncoding;
 import com.kniazkov.cpg.parser.cpp.CppTargetDataModel;
 import com.kniazkov.cpg.parser.TranslationUnitOptions.MacroOperation;
 import com.kniazkov.cpg.tree.AbstractType;
@@ -32,7 +34,7 @@ import java.util.Set;
 record CommandLine(Language language, Path input, Path json, Path svg, ViewOptions view,
                    TranslationUnitOptions translationUnit) {
     private static final Set<String> OPTIONS = Set.of("--language", "--json", "--svg", "--svg-relations",
-        "--working-directory", "--cpp-data-model", "--translation-instant", "--max-include-depth", "--allow-missing-header", "--svg-template", "--svg-root-type", "--svg-root-property", "--svg-max-depth");
+        "--working-directory", "--cpp-data-model", "--cpp-character-profile", "--cpp-plain-char", "--translation-instant", "--max-include-depth", "--allow-missing-header", "--svg-template", "--svg-root-type", "--svg-root-property", "--svg-max-depth");
 
     static CommandLine parse(final String[] args) throws IOException {
         final Map<String, String> values = new LinkedHashMap<>();
@@ -106,11 +108,29 @@ record CommandLine(Language language, Path input, Path json, Path svg, ViewOptio
         }
         var options = new TranslationUnitOptions(Path.of(values.getOrDefault("--working-directory", "")),
             includeDirectories, macros, Map.of(), includeDepth(values.get("--max-include-depth")), allowedMissingHeaders);
-        options = options.withCppDataModel(switch (values.getOrDefault("--cpp-data-model", "lp64")) {
+        var model = switch (values.getOrDefault("--cpp-data-model", "lp64")) {
             case "ilp32" -> CppTargetDataModel.ILP32;
             case "lp64" -> CppTargetDataModel.LP64;
             default -> throw new IllegalArgumentException("--cpp-data-model requires ilp32 or lp64");
-        });
+        };
+        if (values.containsKey("--cpp-character-profile")) {
+            model = model.withCharacterProfile(switch (values.get("--cpp-character-profile")) {
+                case "latin1-wchar16" -> CppCharacterProfile.LATIN1_WCHAR16;
+                case "latin1-wchar32" -> CppCharacterProfile.LATIN1_WCHAR32;
+                case "ascii-wchar16" -> CppCharacterProfile.LATIN1_WCHAR16.withNarrow(CppExecutionEncoding.ASCII);
+                case "ascii-wchar32" -> CppCharacterProfile.LATIN1_WCHAR32.withNarrow(CppExecutionEncoding.ASCII);
+                default -> throw new IllegalArgumentException(
+                    "--cpp-character-profile requires latin1-wchar16, latin1-wchar32, ascii-wchar16 or ascii-wchar32");
+            });
+        }
+        if (values.containsKey("--cpp-plain-char")) {
+            model = model.withPlainCharSigned(switch (values.get("--cpp-plain-char")) {
+                case "signed" -> true;
+                case "unsigned" -> false;
+                default -> throw new IllegalArgumentException("--cpp-plain-char requires signed or unsigned");
+            });
+        }
+        options = options.withCppDataModel(model);
         final String instant = values.get("--translation-instant");
         if (instant != null) {
             try {

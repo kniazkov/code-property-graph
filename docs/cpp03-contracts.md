@@ -501,3 +501,90 @@ checks belong with #313 (character profile), #339 (specifier sequence),
 The ABI alignment and object/value representation gaps must also be
 resolved before the final acceptance in #508. Existing preprocessing
 arithmetic is unchanged.
+
+## Ordinary execution character profile (#313)
+
+The target model now carries an immutable `CppCharacterProfile`, independently
+of the host JVM's charset and locale. The old six-argument
+`CppTargetDataModel` constructor is retained: it chooses Latin-1 narrow
+execution codes and Unicode scalar wide execution codes. The named ILP32
+and LP64 models have signed plain char and a 32-bit signed int underlying
+`wchar_t`; when an older custom model has a signed int too small to hold
+all Unicode scalars, its signed long is used instead. A particular C++03
+implementation may choose different mappings. These are project profiles,
+not a claim that C++03 requires ASCII or Unicode.
+
+| Named CLI profile | Narrow codes | Wide codes | Underlying wchar_t (ILP32/LP64) |
+| --- | --- | --- | --- |
+| latin1-wchar32 (default) | Latin-1 | Unicode scalar | signed int, 32 bits |
+| latin1-wchar16 | Latin-1 | BMP scalar | unsigned short, 16 bits |
+| ascii-wchar32 | ASCII | Unicode scalar | signed int, 32 bits |
+| ascii-wchar16 | ASCII | BMP scalar | unsigned short, 16 bits |
+
+The BMP profile accepts individual BMP scalar values, not surrogate code
+units or supplementary characters encoded as a pair. The scalar profile
+accepts supplementary characters up to U+10FFFF, excluding surrogates.
+Codes map to their numeric Unicode value: null is zero, digit zero is 48,
+and all ten decimal digits are consecutive in both execution sets. The
+profile rejects an underlying integer too narrow to contain every wide
+code. This is an execution-code mapping, not the representation of stored
+negative narrow `char` values. The explicit target sign controls the plain
+char layout; its identity remains distinct from signed and unsigned char.
+`wchar_t` likewise retains its own identity while its layout uses the
+underlying type's width, signedness and numeric bounds.
+
+```cpp
+int f() { log("A"); return 0; }
+```
+
+```java
+var model = CppTargetDataModel.LP64.withPlainCharSigned(false)
+    .withCharacterProfile(CppCharacterProfile.LATIN1_WCHAR16);
+var options = TranslationUnitOptions.DEFAULT.withCppDataModel(model);
+try (var parser = new Parser(Language.CPP03)) {
+    var graph = parser.parse(new StringSource("CharacterProfile.cpp",
+        "int f() { log(\"A\"); return 0; }\n"), options);
+    var string = (StringLiteral) graph.treeNodes().stream()
+        .filter(StringLiteral.class::isInstance).findFirst().orElseThrow();
+    var target = CppTargetModels.forNode(graph, string).orElseThrow();
+    // target.characterProfile().codes(string.value(), string.wide()) == List.of(65)
+    // CppIntegralType.CHAR.layout(target).orElseThrow().signedness() == UNSIGNED
+    // CppIntegralType.WCHAR_T.layout(target).orElseThrow().bits() == 16
+}
+```
+
+The string syntax occurrence has decoded text and its original range; the
+call to an unresolved log has no fabricated target or inferred character
+type. The ordinary string syntax decoder does not change to a byte array;
+a consumer explicitly maps the decoded text with the configured profile.
+Syntax-only preserves the target but does not invent semantic type edges.
+Ordinary character literal parsing and storage remain later tasks. Mapping
+decoded text is not yet the final encoding of numeric escapes in ordinary
+literals: #331 must distinguish a directly specified numeric code from a
+character in the execution repertoire.
+The shared escape decoder and fixed Latin-1/Unicode-scalar validation used
+for preprocessing keep their existing behavior: even the ASCII/BMP target
+does not change the meaning of `#if '\xff'` or a supplementary wide
+preprocessing character.
+
+The optional JSON character profile is a complete set of typed string keys
+`cppNarrowEncoding`, `cppWideEncoding`, `cppWcharUnderlying`, on the translation
+unit. Non-default targets retain the six previous keys. Omitting the entire
+character group selects the deterministic default for the recorded widths;
+partial or inconsistent groups are rejected by typed lookup. No per-literal
+execution-code data are duplicated in JSON. Source ranges and type/structural
+edges survive the round trip, and the owning unit's metadata reconstructs
+the same codes and layouts.
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 CharacterProfile.cpp --cpp-character-profile ascii-wchar16 --cpp-plain-char unsigned --json characters.json
+```
+
+Invalid named profile or sign exits 2 before reading the input or creating
+the output. The corpus groups 2.2/3, 3.9.1/1 and 3.9.1/5 remain PARTIAL:
+the basic-code, rank/identity, range and underlying-type model vectors are
+tested; ordinary written character literals and declarations (#332/#339),
+sizeof expressions (#356/#370), alignment and representation remain to be
+verified. The selected code mappings do not establish all implementation-
+defined locale-specific extensions; they must not be presented as universal
+C++03 semantics.
