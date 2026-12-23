@@ -8,6 +8,7 @@ package com.kniazkov.cpg.tree;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /** A decoded string, independently of how a language spells it. */
@@ -20,12 +21,23 @@ public final class StringLiteral extends Literal {
     private final List<StringLiteralPart> parts;
 
     public StringLiteral(final Fragment fragment, final String value, final boolean wide) {
-        this(fragment, value, wide, List.of());
+        this(fragment, value, wide, List.of(), null);
     }
 
     public StringLiteral(final Fragment fragment, final String value, final boolean wide,
                          final List<StringLiteralPart> parts) {
-        super(fragment, Map.of(STRING_VALUE, value, WIDE, wide));
+        this(fragment, value, wide, parts, null);
+    }
+
+    /** A single written or generated token retains its spelling independently of its decoded value. */
+    public static StringLiteral token(final Fragment fragment, final String value, final boolean wide, final String spelling) {
+        return new StringLiteral(fragment, value, wide, List.of(), spelling);
+    }
+
+    private StringLiteral(final Fragment fragment, final String value, final boolean wide,
+                          final List<StringLiteralPart> parts, final String spelling) {
+        super(fragment, spelling == null ? Map.of(STRING_VALUE, value, WIDE, wide)
+            : Map.of(STRING_VALUE, value, WIDE, wide, Properties.RAW_SPELLING, spelling));
         this.parts = List.copyOf(parts);
         this.value = value;
         this.wide = wide;
@@ -34,6 +46,8 @@ public final class StringLiteral extends Literal {
     public String value() { return value; }
     public boolean wide() { return wide; }
     public List<StringLiteralPart> parts() { return parts; }
+    /** Single-token spelling, absent for older graphs and concatenated sequences. */
+    public Optional<String> spelling() { return property(Properties.RAW_SPELLING); }
     @Override public List<Node> children(final String tag) {
         return "part".equals(tag) ? List.copyOf(parts) : List.of();
     }
@@ -44,7 +58,7 @@ public final class StringLiteral extends Literal {
         @Override public Set<ChildDescriptor> children() {
             return ChildDescriptor.builder().list(StringLiteralPart.TYPE, "part").create();
         }
-        @Override public Set<Property<?>> properties() { return Set.of(STRING_VALUE, WIDE); }
+        @Override public Set<Property<?>> properties() { return Set.of(STRING_VALUE, WIDE, Properties.RAW_SPELLING); }
         @Override public Set<AbstractType> parents() { return Set.of(ExpressionType.INSTANCE); }
         @Override public Builder builder() { return new StringLiteralBuilder(); }
     }
@@ -53,6 +67,7 @@ public final class StringLiteral extends Literal {
         private Fragment fragment;
         private String value;
         private Boolean wide;
+        private String spelling;
         private List<StringLiteralPart> parts = List.of();
 
         @Override public void setFragment(final Fragment fragment) { this.fragment = fragment; }
@@ -65,6 +80,10 @@ public final class StringLiteral extends Literal {
                 wide = variant;
                 return true;
             }
+            if (Properties.RAW_SPELLING.equals(key) && item instanceof String text) {
+                spelling = text;
+                return true;
+            }
             return false;
         }
         @Override public boolean setChildren(final String tag, final List<Node> nodes) {
@@ -74,12 +93,12 @@ public final class StringLiteral extends Literal {
             parts = nodes.stream().map(StringLiteralPart.class::cast).toList();
             return true;
         }
-        @Override public boolean valid() { return value != null && wide != null; }
+        @Override public boolean valid() { return value != null && wide != null && (spelling == null || parts.isEmpty()); }
         @Override public Node create() {
             if (!valid()) {
                 throw new IllegalStateException("StringLiteral requires a value and a width");
             }
-            return new StringLiteral(fragment, value, wide, parts);
+            return new StringLiteral(fragment, value, wide, parts, spelling);
         }
     }
 }

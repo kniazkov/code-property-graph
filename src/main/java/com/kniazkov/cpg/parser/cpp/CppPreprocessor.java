@@ -147,9 +147,10 @@ public final class CppPreprocessor {
         if (unit.frames().size() == 1) {
             final var input = result.occurrences().isEmpty() && result.expansions().isEmpty() && !result.hasInvocations()
                 ? ordinaryTokens.apply(snapshot.source()) : result.lexRemaining(snapshot.source());
-            tree = CppParser.parseSyntaxInput(CppSyntaxInput.fromLexer(input, result.recoveredArguments()), physicalCommentReports);
+            tree = CppParser.parseSyntaxInput(CppSyntaxInput.fromLexer(input, result.recoveredArguments()), physicalCommentReports,
+                options.cppDataModel().characterProfile());
         } else {
-            tree = CppParser.parseSyntaxInput(unit.syntaxInput(), physicalCommentReports);
+            tree = CppParser.parseSyntaxInput(unit.syntaxInput(), physicalCommentReports, options.cppDataModel().characterProfile());
         }
         return new Translation(tree, result);
     }
