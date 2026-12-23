@@ -40,7 +40,6 @@ import com.kniazkov.cpg.tree.Subtraction;
 import com.kniazkov.cpg.tree.Variable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,7 +64,11 @@ public final class ExpressionTypePass implements Pass {
 
     @Override
     public void run(final Graph graph, final Writer writer) {
-        final var run = new Typing(graph, writer, pool == null ? new TypePool() : pool, reportErrors, resolveCalls);
+        final TypePool types = pool == null ? new TypePool() : pool;
+        if (pool == null) {
+            types.seedBuiltins(graph);
+        }
+        final var run = new Typing(graph, writer, types, reportErrors, resolveCalls);
         final var stack = new ArrayDeque<Visit>();
         stack.push(new Visit(graph.root(), false));
         while (!stack.isEmpty()) {
@@ -102,7 +105,6 @@ public final class ExpressionTypePass implements Pass {
         private final boolean reportErrors;
         private final ExactCallResolver calls;
         private final Map<Expression, ComputedType> resolved = new IdentityHashMap<>();
-        private final Map<Kind, ComputedType> builtins = new EnumMap<>(Kind.class);
 
         Typing(final Graph graph, final Writer writer, final TypePool pool, final boolean reportErrors,
                final boolean resolveCalls) {
@@ -111,21 +113,15 @@ public final class ExpressionTypePass implements Pass {
             this.pool = pool;
             this.reportErrors = reportErrors;
             this.calls = resolveCalls ? new ExactCallResolver(graph) : null;
-            // Prepared graphs may already have canonical types from another pass or a JSON load.
-            for (final Node node : graph.nodes()) {
-                if (node instanceof ComputedType type && numeric(type)) {
-                    builtins.putIfAbsent(type.kind(), type);
-                }
-            }
         }
 
         void add(final Expression expression) {
             final ComputedType type = switch (expression) {
-                case IntegerLiteral ignored -> builtin(Kind.INT);
+                case IntegerLiteral ignored -> builtin(Kind.INT, expression);
                 case Variable variable -> variableType(variable);
                 case Grouping group -> resolved.get(group.expression());
                 case Dereference dereference -> dereference(dereference);
-                case Negation negation -> promoted(resolved.get(negation.operand()));
+                case Negation negation -> promoted(resolved.get(negation.operand()), expression);
                 case PreIncrement increment -> {
                     final ComputedType operand = resolved.get(increment.operand());
                     yield isInt(operand) && place(increment.operand()) ? operand : null;
@@ -186,15 +182,15 @@ public final class ExpressionTypePass implements Pass {
                 return null;
             }
             return switch (binary) {
-                case Addition ignored -> arithmetic(left, right);
-                case Subtraction ignored -> arithmetic(left, right);
-                case Multiplication ignored -> arithmetic(left, right);
-                case EqualTo ignored -> comparable(left, right) ? builtin(Kind.BOOL) : null;
-                case LessThan ignored -> comparable(left, right) ? builtin(Kind.BOOL) : null;
-                case LessThanOrEqual ignored -> comparable(left, right) ? builtin(Kind.BOOL) : null;
-                case GreaterThan ignored -> comparable(left, right) ? builtin(Kind.BOOL) : null;
-                case LogicalAnd ignored -> scalar(left) && scalar(right) ? builtin(Kind.BOOL) : null;
-                case LogicalOr ignored -> scalar(left) && scalar(right) ? builtin(Kind.BOOL) : null;
+                case Addition ignored -> arithmetic(left, right, binary);
+                case Subtraction ignored -> arithmetic(left, right, binary);
+                case Multiplication ignored -> arithmetic(left, right, binary);
+                case EqualTo ignored -> comparable(left, right) ? builtin(Kind.BOOL, binary) : null;
+                case LessThan ignored -> comparable(left, right) ? builtin(Kind.BOOL, binary) : null;
+                case LessThanOrEqual ignored -> comparable(left, right) ? builtin(Kind.BOOL, binary) : null;
+                case GreaterThan ignored -> comparable(left, right) ? builtin(Kind.BOOL, binary) : null;
+                case LogicalAnd ignored -> scalar(left) && scalar(right) ? builtin(Kind.BOOL, binary) : null;
+                case LogicalOr ignored -> scalar(left) && scalar(right) ? builtin(Kind.BOOL, binary) : null;
                 case AdditionAssignment ignored -> isInt(left) && isInt(right) && place(binary.left()) ? left : null;
                 case Assignment ignored -> comparable(left, right) && place(binary.left()) ? left : null;
                 default -> null;
@@ -207,22 +203,22 @@ public final class ExpressionTypePass implements Pass {
             if (!scalar(resolved.get(choice.condition())) || yes == null || no == null) {
                 return null;
             }
-            return yes == no ? yes : arithmetic(yes, no);
+            return yes == no ? yes : arithmetic(yes, no, choice);
         }
 
-        private ComputedType promoted(final ComputedType type) {
-            return !numeric(type) ? null : type.kind() == Kind.DOUBLE ? type : builtin(Kind.INT);
+        private ComputedType promoted(final ComputedType type, final Expression anchor) {
+            return !numeric(type) ? null : type.kind() == Kind.DOUBLE ? type : builtin(Kind.INT, anchor);
         }
 
-        private ComputedType arithmetic(final ComputedType left, final ComputedType right) {
+        private ComputedType arithmetic(final ComputedType left, final ComputedType right, final Expression anchor) {
             if (!numeric(left) || !numeric(right)) {
                 return null;
             }
-            return builtin(left.kind() == Kind.DOUBLE || right.kind() == Kind.DOUBLE ? Kind.DOUBLE : Kind.INT);
+            return builtin(left.kind() == Kind.DOUBLE || right.kind() == Kind.DOUBLE ? Kind.DOUBLE : Kind.INT, anchor);
         }
 
-        private ComputedType builtin(final Kind kind) {
-            return builtins.computeIfAbsent(kind, pool::builtin);
+        private ComputedType builtin(final Kind kind, final Expression anchor) {
+            return pool.builtin(kind, TypePool.model(graph, anchor));
         }
 
         private Node onlyTarget(final Node node, final Relation relation) {
