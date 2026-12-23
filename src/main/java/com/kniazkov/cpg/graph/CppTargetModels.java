@@ -6,6 +6,9 @@
 
 package com.kniazkov.cpg.graph;
 
+import com.kniazkov.cpg.analysis.CppIntegralType;
+import com.kniazkov.cpg.parser.cpp.CppCharacterProfile;
+import com.kniazkov.cpg.parser.cpp.CppExecutionEncoding;
 import com.kniazkov.cpg.parser.cpp.CppTargetDataModel;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Properties;
@@ -21,6 +24,9 @@ public final class CppTargetModels {
     private static final List<Property<?>> KEYS = List.of(Properties.CPP_CHAR_BITS, Properties.CPP_SHORT_BITS,
         Properties.CPP_INT_BITS, Properties.CPP_LONG_BITS, Properties.CPP_POINTER_BITS, Properties.CPP_PLAIN_CHAR_SIGNED);
 
+    private static final List<Property<?>> CHARACTER_KEYS = List.of(Properties.CPP_NARROW_ENCODING,
+        Properties.CPP_WIDE_ENCODING, Properties.CPP_WCHAR_UNDERLYING);
+
     private CppTargetModels() { }
 
     /** Writes a non-default model; absent metadata retains the historical default. */
@@ -35,6 +41,12 @@ public final class CppTargetModels {
             builder.addProperty(unit, Properties.CPP_POINTER_BITS, model.pointerBits());
             builder.addProperty(unit, Properties.CPP_PLAIN_CHAR_SIGNED, model.plainCharSigned());
         }
+        if (model.hasCustomCharacterProfile()) {
+            final var profile = model.characterProfile();
+            builder.addProperty(unit, Properties.CPP_NARROW_ENCODING, profile.narrow().name());
+            builder.addProperty(unit, Properties.CPP_WIDE_ENCODING, profile.wide().name());
+            builder.addProperty(unit, Properties.CPP_WCHAR_UNDERLYING, profile.wideUnderlying().name());
+        }
     }
 
     /** Reads the model of an actual unit in this graph; historical JSON uses the default. */
@@ -42,14 +54,21 @@ public final class CppTargetModels {
         if (!graph.treeNodes().contains(Objects.requireNonNull(unit, "unit"))) {
             throw new IllegalArgumentException("Translation unit does not belong to this graph");
         }
-        if (KEYS.stream().noneMatch(key -> graph.property(unit, key).isPresent())) {
-            return CppTargetDataModel.DEFAULT;
+        // Each metadata group is atomic; old units contain neither the character keys nor
+        // necessarily the width keys, and retain the deterministic default for their widths.
+        final var model = KEYS.stream().noneMatch(key -> graph.property(unit, key).isPresent())
+            ? CppTargetDataModel.DEFAULT
+            : new CppTargetDataModel(required(graph, unit, Properties.CPP_CHAR_BITS),
+                required(graph, unit, Properties.CPP_SHORT_BITS), required(graph, unit, Properties.CPP_INT_BITS),
+                required(graph, unit, Properties.CPP_LONG_BITS), required(graph, unit, Properties.CPP_POINTER_BITS),
+                required(graph, unit, Properties.CPP_PLAIN_CHAR_SIGNED));
+        if (CHARACTER_KEYS.stream().noneMatch(key -> graph.property(unit, key).isPresent())) {
+            return model;
         }
-        // Do not silently combine partial metadata with defaults. A supplied profile is a whole value.
-        return new CppTargetDataModel(required(graph, unit, Properties.CPP_CHAR_BITS),
-            required(graph, unit, Properties.CPP_SHORT_BITS), required(graph, unit, Properties.CPP_INT_BITS),
-            required(graph, unit, Properties.CPP_LONG_BITS), required(graph, unit, Properties.CPP_POINTER_BITS),
-            required(graph, unit, Properties.CPP_PLAIN_CHAR_SIGNED));
+        return model.withCharacterProfile(new CppCharacterProfile(
+            CppExecutionEncoding.valueOf(required(graph, unit, Properties.CPP_NARROW_ENCODING)),
+            CppExecutionEncoding.valueOf(required(graph, unit, Properties.CPP_WIDE_ENCODING)),
+            CppIntegralType.valueOf(required(graph, unit, Properties.CPP_WCHAR_UNDERLYING))));
     }
 
     /** Resolves a syntax occurrence's unit by structural ownership, not source-file name. */

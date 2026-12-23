@@ -79,6 +79,9 @@ public final class Properties {
     public static final Property<Integer> CPP_LONG_BITS = new Property<>(Identifiers.CPP_LONG_BITS, Integer.class);
     public static final Property<Integer> CPP_POINTER_BITS = new Property<>(Identifiers.CPP_POINTER_BITS, Integer.class);
     public static final Property<Boolean> CPP_PLAIN_CHAR_SIGNED = new Property<>(Identifiers.CPP_PLAIN_CHAR_SIGNED, Boolean.class);
+    public static final Property<String> CPP_NARROW_ENCODING = new Property<>(Identifiers.CPP_NARROW_ENCODING, String.class);
+    public static final Property<String> CPP_WIDE_ENCODING = new Property<>(Identifiers.CPP_WIDE_ENCODING, String.class);
+    public static final Property<String> CPP_WCHAR_UNDERLYING = new Property<>(Identifiers.CPP_WCHAR_UNDERLYING, String.class);
 
     private Properties() {
     }

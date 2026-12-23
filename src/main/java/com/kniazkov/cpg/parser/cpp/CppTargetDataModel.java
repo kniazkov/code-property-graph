@@ -6,13 +6,16 @@
 
 package com.kniazkov.cpg.parser.cpp;
 
+import com.kniazkov.cpg.analysis.CppIntegralType.Signedness;
+import java.util.Objects;
+
 /**
  * Immutable C++03 ordinary-language integer and pointer widths, in bits.
  * The signedness of plain char is implementation-defined; explicitly signed/unsigned
  * integer types retain their specified signedness independently of this model.
  */
 public record CppTargetDataModel(int charBits, int shortBits, int intBits, int longBits,
-                                 int pointerBits, boolean plainCharSigned) {
+                                 int pointerBits, boolean plainCharSigned, CppCharacterProfile characterProfile) {
 
     /** Conventional 32-bit int, long and pointer profile with signed plain char. */
     public static final CppTargetDataModel ILP32 = new CppTargetDataModel(8, 16, 32, 32, 32, true);
@@ -23,6 +26,13 @@ public record CppTargetDataModel(int charBits, int shortBits, int intBits, int l
     /** Stable project default, independent of the JVM and host architecture. */
     public static final CppTargetDataModel DEFAULT = LP64;
 
+    /** Source-compatible constructor; older graphs and clients retain the historical profile. */
+    public CppTargetDataModel(final int charBits, final int shortBits, final int intBits, final int longBits,
+                              final int pointerBits, final boolean plainCharSigned) {
+        this(charBits, shortBits, intBits, longBits, pointerBits, plainCharSigned,
+            CppCharacterProfile.defaultForIntWidth(intBits));
+    }
+
     public CppTargetDataModel {
         // Every width describes an integral number of target bytes. Integer ranks cannot
         // decrease in width; the pointer width is independent of integer ranks.
@@ -32,5 +42,33 @@ public record CppTargetDataModel(int charBits, int shortBits, int intBits, int l
             || longBits % charBits != 0 || pointerBits % charBits != 0) {
             throw new IllegalArgumentException("Inconsistent C++ target data model widths");
         }
+        Objects.requireNonNull(characterProfile, "characterProfile");
+        final var underlying = characterProfile.wideUnderlying();
+        final int wideBits = switch (underlying.rank().orElseThrow()) {
+            case CHAR -> charBits;
+            case SHORT -> shortBits;
+            case INT -> intBits;
+            case LONG -> longBits;
+        };
+        final int required = Integer.SIZE - Integer.numberOfLeadingZeros(characterProfile.wide().maximumCode())
+            + (underlying.signedness().orElseThrow() == Signedness.SIGNED ? 1 : 0);
+        if (wideBits < required) {
+            throw new IllegalArgumentException("wchar_t underlying type cannot represent the wide execution set");
+        }
+    }
+
+    /** Returns a target with a different ordinary-language character profile. */
+    public CppTargetDataModel withCharacterProfile(final CppCharacterProfile profile) {
+        return new CppTargetDataModel(charBits, shortBits, intBits, longBits, pointerBits, plainCharSigned, profile);
+    }
+
+    /** Returns a target with a different implementation-defined plain char signedness. */
+    public CppTargetDataModel withPlainCharSigned(final boolean signed) {
+        return new CppTargetDataModel(charBits, shortBits, intBits, longBits, pointerBits, signed, characterProfile);
+    }
+
+    /** Tests whether the optional character metadata is necessary to preserve this target. */
+    public boolean hasCustomCharacterProfile() {
+        return !characterProfile.equals(CppCharacterProfile.defaultForIntWidth(intBits));
     }
 }

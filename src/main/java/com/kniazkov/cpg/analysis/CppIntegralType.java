@@ -103,9 +103,18 @@ public enum CppIntegralType {
         });
     }
 
-    /** Returns a layout for the eight explicit integer types under a target profile. */
+    /** Returns an explicit integer or character layout under a target profile. */
     public Optional<Layout> layout(final CppTargetDataModel model) {
         Objects.requireNonNull(model, "model");
+        if (this == CHAR) {
+            return Optional.of(new Layout(this, model.charBits(),
+                model.plainCharSigned() ? Signedness.SIGNED : Signedness.UNSIGNED));
+        }
+        if (this == WCHAR_T) {
+            final var underlying = model.characterProfile().wideUnderlying().layout(model).orElseThrow();
+            // Equal underlying representation does not make wchar_t the same type.
+            return Optional.of(new Layout(this, underlying.bits(), underlying.signedness()));
+        }
         return rank().map(value -> new Layout(this, value.bits(model)));
     }
 
@@ -138,28 +147,36 @@ public enum CppIntegralType {
     }
 
     /**
-     * Layout of an explicit integer type. The project profiles choose binary values and
+     * Layout of an explicit integer or character type. The project profiles choose binary values and
      * two's-complement signed ranges; this is not a claim about every C++03 implementation.
      * Bounds are computed on demand so merely inspecting a width does not allocate big integers.
      */
-    public record Layout(CppIntegralType type, int bits) {
+    public record Layout(CppIntegralType type, int bits, Signedness signedness) {
+
+        /** Retains the constructor for the explicitly signed and unsigned integer types. */
+        public Layout(final CppIntegralType type, final int bits) {
+            this(type, bits, type.signedness().orElseThrow(() ->
+                new IllegalArgumentException("Explicit integer signedness is required")));
+        }
 
         public Layout {
             Objects.requireNonNull(type, "type");
-            if (type.rank().isEmpty() || bits <= 0) {
+            Objects.requireNonNull(signedness, "signedness");
+            if (bits <= 0 || type.rank().isEmpty() && type != CHAR && type != WCHAR_T
+                || type.signedness().isPresent() && type.signedness().orElseThrow() != signedness) {
                 throw new IllegalArgumentException("Invalid explicit integer layout");
             }
         }
 
         /** Minimum representable value, inclusive. */
         public BigInteger minimum() {
-            return type.signedness == Signedness.SIGNED
+            return signedness == Signedness.SIGNED
                 ? BigInteger.ONE.shiftLeft(bits - 1).negate() : BigInteger.ZERO;
         }
 
         /** Maximum representable value, inclusive. */
         public BigInteger maximum() {
-            final int valueBits = type.signedness == Signedness.SIGNED ? bits - 1 : bits;
+            final int valueBits = signedness == Signedness.SIGNED ? bits - 1 : bits;
             return BigInteger.ONE.shiftLeft(valueBits).subtract(BigInteger.ONE);
         }
 

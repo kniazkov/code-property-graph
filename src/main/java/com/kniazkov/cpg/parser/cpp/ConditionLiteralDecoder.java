@@ -64,7 +64,7 @@ final class ConditionLiteralDecoder {
         for (int offset = 0; offset < decoded.length();) {
             final int code = decoded.codePointAt(offset);
             // Validate every unit, even those that will fall out of the narrow packing window.
-            if ((!wide && code > 0xff) || code >= 0xd800 && code <= 0xdfff) {
+            if (!(wide ? CppExecutionEncoding.UNICODE_SCALAR : CppExecutionEncoding.LATIN1).supports(code)) {
                 throw new IllegalArgumentException("Character not representable in the default profile");
             }
             // Java int retains the last four bytes; widening the result sign-extends the packed value.
