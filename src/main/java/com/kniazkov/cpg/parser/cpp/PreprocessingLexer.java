@@ -110,9 +110,9 @@ final class PreprocessingLexer extends BaseLexer<PreprocessingLexer.Token> {
             spelling = readIdentifier();
             // Keywords retain identifier status until phase seven, unlike reserved operator words.
             kind = Cpp03Words.isAlternativeOperator(spelling) ? Kind.PUNCTUATOR : Kind.IDENTIFIER;
-        } else if (CppLexer.isDigit(unit) || unit == '.' && CppLexer.isDigit(peek(1))) {
+        } else if (CppPreprocessingNumber.starts(unit, peek(1))) {
             kind = Kind.NUMBER;
-            spelling = readNumber();
+            spelling = CppPreprocessingNumber.read(this::peek, this::advance);
         } else {
             final String punctuator = readLongest(PUNCTUATORS, 4);
             kind = punctuator.isEmpty() ? Kind.OTHER : Kind.PUNCTUATOR;
@@ -183,22 +183,6 @@ final class PreprocessingLexer extends BaseLexer<PreprocessingLexer.Token> {
         while (true) {
             if (CppLexer.isIdentifierStart(peek()) || CppLexer.isDigit(peek())) {
                 spelling.append((char) advance());
-            } else if (!appendUniversalName(spelling)) {
-                return spelling.toString();
-            }
-        }
-    }
-
-    private String readNumber() {
-        final var spelling = new StringBuilder();
-        while (true) {
-            final int unit = peek();
-            if (unit == '.' || CppLexer.isDigit(unit) || CppLexer.isIdentifierStart(unit)) {
-                spelling.append((char) advance());
-                // The sign is part of a preprocessing number only after e/E in C++03.
-                if ((unit == 'e' || unit == 'E') && (peek() == '+' || peek() == '-')) {
-                    spelling.append((char) advance());
-                }
             } else if (!appendUniversalName(spelling)) {
                 return spelling.toString();
             }

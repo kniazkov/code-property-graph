@@ -738,6 +738,7 @@ public final class CppParser {
     private Expression primary() {
         return switch (tokens.peek().kind()) {
             case DECIMAL_INTEGER -> integer();
+            case PP_NUMBER -> unconvertedNumber();
             case STRING_LITERAL, WIDE_STRING_LITERAL -> stringLiteral();
             case MACRO_PENDING -> {
                 final var token = tokens.advance();
@@ -853,6 +854,18 @@ public final class CppParser {
         parts.forEach(part -> joined.append(part.value()));
         return coordinates.finish(first.fragment(), last.fragment(),
             fragment -> new StringLiteral(fragment, joined.toString(), parts.getFirst().wide(), parts));
+    }
+
+    private Expression unconvertedNumber() {
+        final CppToken literal = require(Kind.PP_NUMBER);
+        final String code = "syntax.unconvertedNumber";
+        // The boundary is known, but literal conversion beyond the decimal subset is pending.
+        // Do not invent a floating/integer value or consume the following token during recovery.
+        if (recovering) {
+            return new ErrorExpression(literal.fragment(), code, List.of(literal.spelling()));
+        }
+        throw new SyntaxException("Preprocessing number cannot be converted by the current literal parser",
+            literal.fragment(), code, List.of(literal.spelling()));
     }
 
     private Expression integer() {
