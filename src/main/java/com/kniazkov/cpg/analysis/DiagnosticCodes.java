@@ -1,0 +1,15 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.analysis;
+
+/** Stable message identifiers shared by semantic passes and their presentations. */
+public final class DiagnosticCodes {
+
+    public static final String INVALID_DEREFERENCE = "type.invalidDereference";
+
+    private DiagnosticCodes() { }
+}

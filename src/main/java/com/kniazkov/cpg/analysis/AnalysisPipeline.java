@@ -9,7 +9,7 @@ package com.kniazkov.cpg.analysis;
 import com.kniazkov.cpg.analysis.dataflow.ComputedDataFlowPass;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
-import com.kniazkov.cpg.parser.DiagnosticLevel;
+import com.kniazkov.cpg.tree.Diagnostic.Severity;
 import com.kniazkov.cpg.parser.Language;
 import com.kniazkov.cpg.parser.ParserConfiguration;
 import com.kniazkov.cpg.tree.Node;
@@ -134,7 +134,7 @@ public final class AnalysisPipeline {
         final var pass = new PassContract("collect-syntax-diagnostics", List.of(), List.of(output),
             (input, writer) -> {
                 // Today this pass only emits errors, so OFF is the only threshold that suppresses them.
-                if (configuration.diagnosticLevel() != DiagnosticLevel.OFF) {
+                if (configuration.diagnosticLevel().accepts(Severity.ERROR)) {
                     DiagnosticCollector.publishSyntax(input, writer);
                 }
             });
@@ -168,7 +168,7 @@ public final class AnalysisPipeline {
         // At each occurrence: type children, resolve the target, then publish its result type.
         final var products = resolveCalls ? List.of(expressionTypes, calls) : List.of(expressionTypes);
         contracts.add(new PassContract("type-expressions", prerequisites, products,
-            new ExpressionTypePass(pool, configuration.diagnosticLevel() != DiagnosticLevel.OFF, resolveCalls)));
+            new ExpressionTypePass(pool, configuration.diagnosticLevel().accepts(Severity.ERROR), resolveCalls)));
         final var conversions = new ScopedResult(INITIALIZER_CONVERSIONS, graph.root());
         contracts.add(new PassContract("convert-initializers", List.of(expressionTypes), List.of(conversions),
             new InitializerConversionPass()));

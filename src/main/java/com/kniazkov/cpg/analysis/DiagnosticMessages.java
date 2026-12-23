@@ -24,6 +24,18 @@ public final class DiagnosticMessages {
         this.templates = Map.copyOf(templates);
     }
 
+    /**
+     * Creates a built-in English or Russian presentation. Other locales use English;
+     * a code without a built-in template keeps the existing stable-code fallback.
+     */
+    public static DiagnosticMessages forLocale(final Locale locale) {
+        Objects.requireNonNull(locale, "locale");
+        final String pattern = locale.getLanguage().equals("ru")
+            ? "Нельзя разыменовать операнд типа {0}"
+            : "Cannot dereference an operand of type {0}";
+        return new DiagnosticMessages(locale, Map.of(DiagnosticCodes.INVALID_DEREFERENCE, pattern));
+    }
+
     /** Returns the localized message, or the stable code when no template is supplied. */
     public String format(final Diagnostic diagnostic) {
         final String template = templates.get(diagnostic.code());

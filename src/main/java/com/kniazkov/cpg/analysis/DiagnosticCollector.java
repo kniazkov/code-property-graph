@@ -10,6 +10,7 @@ import com.kniazkov.cpg.graph.Edge;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.PresumedLocations;
 import com.kniazkov.cpg.graph.Relation;
+import com.kniazkov.cpg.parser.DiagnosticLevel;
 import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.Diagnostic;
@@ -65,6 +66,14 @@ public final class DiagnosticCollector {
         return findings(graph).stream().map(Finding::diagnostic).toList();
     }
 
+    /**
+     * Presents collected reports above a threshold without rewriting the graph, including
+     * mandatory preprocessing failures and recoverable syntax errors in the original snapshot.
+     */
+    public static List<Diagnostic> collect(final Graph graph, final DiagnosticLevel level) {
+        return findings(graph, level).stream().map(Finding::diagnostic).toList();
+    }
+
     /** One distinct report and the committed AST occurrences that own it. */
     public record Finding(Diagnostic diagnostic, List<Node> anchors) {
         public Finding {
@@ -110,6 +119,12 @@ public final class DiagnosticCollector {
             .sorted(Comparator.comparing(Finding::diagnostic, SOURCE_ORDER)).toList();
     }
 
+    /** Filters report presentation while preserving the same diagnostic objects and anchors. */
+    public static List<Finding> findings(final Graph graph, final DiagnosticLevel level) {
+        Objects.requireNonNull(level, "level");
+        return findings(graph).stream().filter(finding -> level.accepts(finding.diagnostic().severity())).toList();
+    }
+
     private static final class Occurrences {
         private final Diagnostic report;
         private final List<Node> anchors = new ArrayList<>();
@@ -131,13 +146,34 @@ public final class DiagnosticCollector {
         for (final Location location : committedNodes(graph)) {
             final Node node = location.node();
             if (node instanceof SyntaxError error && !isPreprocessingInvocation(error.code())) {
-                final Diagnostic diagnostic = syntaxDiagnostic(error);
-                final ReportKey expected = ReportKey.of(graph, diagnostic, location);
-                if (graph.edges(node).stream().noneMatch(edge -> edge.relation() == Relation.HAS_DIAGNOSTIC
-                    && expected.equals(ReportKey.of(graph, (Diagnostic) edge.node(), location)))) {
-                    writer.addDiagnostic(node, diagnostic);
-                }
+                publish(graph, writer, location, syntaxDiagnostic(error));
             }
+        }
+    }
+
+    /**
+     * Publishes a report on a committed syntax anchor if the prepared input does not already
+     * contain the same report there. Different codes, arguments and ranges stay independent.
+     * Concurrent publications are still deduplicated by the collector.
+     */
+    static void publish(final Graph graph, final Writer writer, final Node anchor, final Diagnostic diagnostic) {
+        TranslationUnit unit = null;
+        for (Node current = anchor; current != null; current = graph.parent(current).orElse(null)) {
+            if (current instanceof TranslationUnit owner) {
+                unit = owner;
+                break;
+            }
+        }
+        publish(graph, writer, new Location(anchor, unit), diagnostic);
+    }
+
+    private static void publish(final Graph graph, final Writer writer, final Location location,
+                                final Diagnostic diagnostic) {
+        final var expected = ReportKey.of(graph, diagnostic, location);
+        final Node anchor = location.node();
+        if (graph.edges(anchor).stream().noneMatch(edge -> edge.relation() == Relation.HAS_DIAGNOSTIC
+            && expected.equals(ReportKey.of(graph, (Diagnostic) edge.node(), location)))) {
+            writer.addDiagnostic(anchor, diagnostic);
         }
     }
 
