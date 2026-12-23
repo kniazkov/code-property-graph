@@ -143,3 +143,69 @@ The selection rule in 2.13.1/2 is checked through the actual semantic
 types, including the four corpus suffix vectors and the target-specific
 rank/width boundaries. The separate unrepresentable-literal diagnosis
 of 2.13.1/3 is not implemented here.
+
+## Unrepresentable integer literals (#329)
+
+The exact fixture
+`src/test/resources/fixtures/cpp/03/literals/unrepresentable-integer.cpp`
+contains:
+
+```cpp
+int f() { log(18446744073709551616UL); return 4; }
+```
+
+Run the packaged CLI in the 64-bit-long model:
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 --cpp-data-model lp64 src/test/resources/fixtures/cpp/03/literals/unrepresentable-integer.cpp --json unrepresentable.json
+```
+
+The CLI returns exit 1 with a semantic error, while still exporting the
+graph. The syntax contains an IntegerLiteral with exact magnitude
+18446744073709551616 and the complete spelling
+`18446744073709551616UL`, not zero or a truncated machine number.
+Its range is the written token (or macro invocation if generated);
+its error is linked to that literal using HAS_DIAGNOSTIC. No HAS_TYPE
+edge or signed-int CONSTANT_VALUE is invented for the literal, and
+enclosing arithmetic requiring that unknown operand is not folded.
+The independent `return 4` remains available.
+
+The stable SEMANTIC/ERROR code is `type.unrepresentableIntegerLiteral`.
+Its ordered parameters are the logical token spelling, the full
+candidate type list from §2.13.1/2, the target int width and the target
+long width (in bits). The English and Russian message formatters both
+use these parameters. This is distinct from `invalidInteger`, which
+rejects malformed source spellings before type selection, for example
+`08` or `12LL`. A valid source form whose all permitted candidates
+are exhausted is retained but diagnosed exactly once per committed
+literal occurrence. Repeated emitted literals with equal reports at
+the same physical invocation retain distinct anchors, but the existing
+collector presents one physical finding. JSON retains its exact magnitude,
+parameters, location, diagnostic edge and macro provenance.
+
+The original C++03 §2.13.1/2 says that an unsuffixed decimal literal
+fitting neither int nor long has undefined behavior; §2.13.1/3 describes
+a translation unit containing an integer literal not representable
+by an allowed type as ill-formed. CPG adopts a conservative static
+policy for both cases: report this semantic error and leave its type
+unknown. This is deliberately not a claim that implementations must
+diagnose the former undefined case in the same way. The selection
+uses only the original ordered candidates and the explicit target
+widths, not a later-edition long-long extension or host compiler
+behavior. Thus `4294967296UL` is unrepresentable in ILP32 but has
+unsigned long type in LP64, and `18446744073709551615UL` fits LP64
+while the example's value does not.
+
+The literal's exact arbitrary precision survives even a very long
+written magnitude. The existing full/type-selected analysis publishes
+the semantic diagnostic at ERROR, WARNING or INFO thresholds. As in
+the diagnostic contract, syntax-only and selected analyses that do
+not run type analysis, or a diagnostic threshold of OFF, do not
+publish this optional semantic diagnostic. A detached synthetic
+node or unproved historical spelling is not diagnosed merely because
+its type is unknown. Inactive, stringized and discarded macro arguments
+are not converted ordinary literal failures; a recovered raw argument
+under a preprocessing error keeps that primary error. No preprocessing evaluation or literal folding
+rules are changed.
+
+Coverage: 2.13.1/3 is FULL for the project profile.

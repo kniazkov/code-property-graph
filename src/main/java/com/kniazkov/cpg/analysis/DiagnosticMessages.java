@@ -30,10 +30,14 @@ public final class DiagnosticMessages {
      */
     public static DiagnosticMessages forLocale(final Locale locale) {
         Objects.requireNonNull(locale, "locale");
-        final String pattern = locale.getLanguage().equals("ru")
-            ? "Нельзя разыменовать операнд типа {0}"
+        final boolean russian = locale.getLanguage().equals("ru");
+        final String dereference = russian ? "Нельзя разыменовать операнд типа {0}"
             : "Cannot dereference an operand of type {0}";
-        return new DiagnosticMessages(locale, Map.of(DiagnosticCodes.INVALID_DEREFERENCE, pattern));
+        final String integer = russian
+            ? "Целый литерал {0} не представим ни одним допустимым типом ({1}; int: {2} бит, long: {3} бит)"
+            : "Integer literal {0} is not representable by any candidate type ({1}; int: {2} bits, long: {3} bits)";
+        return new DiagnosticMessages(locale, Map.of(DiagnosticCodes.INVALID_DEREFERENCE, dereference,
+            DiagnosticCodes.UNREPRESENTABLE_INTEGER_LITERAL, integer));
     }
 
     /** Returns the localized message, or the stable code when no template is supplied. */
