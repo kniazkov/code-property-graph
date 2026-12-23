@@ -71,6 +71,7 @@ public final class CppParser {
 
     private final boolean recoveringArgument;
     private final boolean physicalCommentReports;
+    private final CppCharacterProfile characterProfile;
     private boolean reportedEndOfInput;
 
     CppParser(final TokenCursor<CppToken> tokens) {
@@ -88,12 +89,13 @@ public final class CppParser {
 
     private CppParser(final TokenCursor<CppToken> tokens, final boolean recovering,
                       final CppSyntaxInput syntaxInput, final boolean recoveringArgument) {
-        this(tokens, recovering, syntaxInput, recoveringArgument, false);
+        this(tokens, recovering, syntaxInput, recoveringArgument, false, CppTargetDataModel.DEFAULT.characterProfile());
     }
 
     private CppParser(final TokenCursor<CppToken> tokens, final boolean recovering,
                       final CppSyntaxInput syntaxInput, final boolean recoveringArgument,
-                      final boolean physicalCommentReports) {
+                      final boolean physicalCommentReports, final CppCharacterProfile characterProfile) {
+        this.characterProfile = characterProfile;
         this.physicalCommentReports = physicalCommentReports;
         this.recoveringArgument = recoveringArgument;
         this.syntaxInput = syntaxInput;
@@ -158,7 +160,13 @@ public final class CppParser {
     }
 
     static TranslationUnit parseSyntaxInput(final CppSyntaxInput input, final boolean physicalCommentReports) {
-        return new CppParser(new TokenCursor<>(input.tokens()), true, input, false, physicalCommentReports).translationUnit();
+        return parseSyntaxInput(input, physicalCommentReports, CppTargetDataModel.DEFAULT.characterProfile());
+    }
+
+    static TranslationUnit parseSyntaxInput(final CppSyntaxInput input, final boolean physicalCommentReports,
+                                            final CppCharacterProfile characterProfile) {
+        return new CppParser(new TokenCursor<>(input.tokens()), true, input, false, physicalCommentReports,
+            characterProfile).translationUnit();
     }
 
     private static List<CppToken> validatedTokens(final CppLexer.Result input) {
@@ -574,7 +582,7 @@ public final class CppParser {
     private <T extends Statement> Candidate<T> probe(final Trial<T> trial) {
         // Forking shares immutable tokens, not cursor position or parser state.
         // A strict probe cannot turn an invalid parse into a competing recovery node.
-        final var tentative = new CppParser(tokens.fork(), false, syntaxInput);
+        final var tentative = new CppParser(tokens.fork(), false, syntaxInput, false, physicalCommentReports, characterProfile);
         try {
             final T node = trial.parse(tentative);
             return new Candidate<>(node, tentative.tokens.position());
@@ -771,7 +779,7 @@ public final class CppParser {
         };
     }
 
-    private static java.util.Optional<Expression> recoverMacroArgument(final Fragment range) {
+    private java.util.Optional<Expression> recoverMacroArgument(final Fragment range) {
         final var occurrence = range.source() instanceof CppSyntaxInput.Occurrence item ? item : null;
         final var source = occurrence == null ? range.source() : occurrence.physical();
         if (!(source instanceof com.kniazkov.cpg.tree.StringSource original) || range.begin().equals(range.end())) {
@@ -787,7 +795,7 @@ public final class CppParser {
                 offset + token.fragment().end().offset());
             return new CppToken(token.kind(), token.spelling(), occurrence == null ? physical : occurrence.locate(physical));
         }).toList();
-        final var parser = new CppParser(new TokenCursor<>(mapped), false, null, true);
+        final var parser = new CppParser(new TokenCursor<>(mapped), false, null, true, false, characterProfile);
         try {
             final Expression value = parser.expression();
             return parser.tokens.peek().kind() == Kind.EOF ? java.util.Optional.of(value) : java.util.Optional.empty();
@@ -822,12 +830,18 @@ public final class CppParser {
             mixed |= last.kind() != first.kind();
             try {
                 // Decode before joining: digits in the next token cannot extend a hexadecimal escape.
-                final var string = CppStringDecoder.decode(last);
+                final var string = CppStringDecoder.decode(last, characterProfile);
                 recovered.add(string);
                 parts.add(new StringLiteralPart(last.fragment(), string.value(), string.wide(), last.spelling()));
             } catch (final UniversalCharacterName.Invalid exception) {
                 if (!invalid) {
                     precise = CppStringDecoder.errorFragment(last, exception);
+                    parameters = List.of(exception.spelling(), exception.reason());
+                }
+                invalid = true;
+            } catch (final CppStringDecoder.InvalidEscape exception) {
+                if (!invalid) {
+                    precise = last.physicalSubrange(exception.start(), exception.end());
                     parameters = List.of(exception.spelling(), exception.reason());
                 }
                 invalid = true;

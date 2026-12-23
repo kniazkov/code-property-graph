@@ -249,3 +249,60 @@ propagation, declaration conversions or the corpus illustration's bitwise
 complement. The 3.9.1/4 vectors T1 and T2 are tested as equivalent literal-only
 max-plus-one and subtraction-underflow expressions, including 32- and 64-bit
 boundaries, multiplication and additional configured widths.
+
+## Token-local escape sequences (#331)
+
+The fixture `src/test/resources/fixtures/cpp/03/literals/escape-sequences.cpp`
+contains:
+
+```cpp
+int f() { log("\101", "\x41", "\n"); return 0; }
+```
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/literals/escape-sequences.cpp --json escapes.json
+```
+
+The three StringLiteral arguments have values A, A and line feed (code
+10), respectively. Each single token now additionally stores its logical
+spelling in the optional shared property `RAW_SPELLING` (`rawSpelling` in
+JSON); its physical fragment and macro-origin relations are unchanged.
+Concatenated literals retain their existing ordered StringLiteralPart
+children instead of acquiring one fabricated spelling. Historical JSON
+without the new property is still accepted. String-array HAS_TYPE is
+not yet available (#358).
+
+One decoder works for both character and string token delimiters. Simple
+escapes denote one character: the seven standard control characters and
+escaped quote, apostrophe, question mark and backslash. Octal escapes
+consume one to three octal digits; hexadecimal escapes consume **all**
+hex digits within the current token and require at least one. A following
+non-digit is left as a separate character. Thus `"\1011"` is A followed
+by 1; `"\xA" "B"` is code 10 followed by B, while `"\xAB"` is one
+character of code 171. Leading zeros do not limit a hex run; a very large
+magnitude is detected without truncating or stopping consumption early.
+A NUL value (`"\0"`) is not an empty string.
+
+For ordinary numeric escapes, the active translation unit's configured
+execution mapping determines the permitted code range (ASCII, Latin1,
+Unicode BMP or Unicode scalar); invalid scalar values are excluded.
+An out-of-range numeric escape has an implementation-defined value in
+the original C++03 wording. CPG deliberately chooses conservative
+rejection rather than guessing a wrapped value; this is not a claim that
+C++03 mandates that diagnostic. An unspecified escape has undefined
+behavior under the original standard and is also rejected conservatively.
+The existing stable error `syntax.invalidStringLiteral` carries parameters
+[logical escape spelling, reason], where the reason is
+`unspecifiedEscape`, `missingHexDigits` or `numericEscapeOutOfRange`.
+The diagnostic spans the full offending written escape (including a
+physical splice), or the macro invocation when generated. No aggregate
+value is emitted for a malformed sequence, and later expressions are
+still accessible. The legacy UCN, #if, #line and stringization decoding
+contracts are unchanged; direct source and UCN execution mapping for
+typed characters is handled by #332, and the string type/size by #358.
+
+Coverage: 2.13.2/3 and 2.13.2/4 are PARTIAL. All listed simple and numeric
+character-token decoding vectors and the ordinary string results are
+checked; the public Parser's typed ordinary character-literal values
+remain the explicit residual for #332. No synthetic character AST or
+HAS_TYPE edge is invented to close that gap.
