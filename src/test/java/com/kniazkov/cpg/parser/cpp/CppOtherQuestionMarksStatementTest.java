@@ -99,7 +99,7 @@ class CppOtherQuestionMarksStatementTest {
         assertTrue(corpusTokens.stream().anyMatch(token -> token.kind() == PreprocessingLexer.Kind.PUNCTUATOR && token.spelling().equals("?")));
         for (final String spelling : List.of("\"?\"", "'?'")) {
             final var token = corpusTokens.stream().filter(item -> item.spelling().equals(spelling)).findFirst().orElseThrow();
-            assertEquals(PreprocessingLexer.Kind.LITERAL, token.kind());
+            assertEquals(spelling.startsWith("\"") ? PreprocessingLexer.Kind.STRING_LITERAL : PreprocessingLexer.Kind.CHARACTER_LITERAL, token.kind());
             assertEquals(spelling, corpus.text(token.fragment()));
         }
         try (var parser = new Parser(Language.CPP03)) {

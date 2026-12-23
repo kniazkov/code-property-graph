@@ -50,7 +50,7 @@ public record CppToken(Kind kind, String spelling, Fragment fragment) {
 
     /** The token kinds recognized by the initial C++03 lexer. */
     public enum Kind {
-        IDENTIFIER, INVALID_IDENTIFIER, DECIMAL_INTEGER, PP_NUMBER, STRING_LITERAL, WIDE_STRING_LITERAL, INVALID, MACRO_ERROR, MACRO_PENDING, EOF,
+        IDENTIFIER, INVALID_IDENTIFIER, DECIMAL_INTEGER, PP_NUMBER, STRING_LITERAL, WIDE_STRING_LITERAL, CHARACTER_LITERAL, WIDE_CHARACTER_LITERAL, INVALID, MACRO_ERROR, MACRO_PENDING, EOF,
         ASM("asm"), AUTO("auto"), BOOL("bool"), BREAK("break"), CASE("case"),
         CATCH("catch"), CHAR("char"), CLASS("class"), CONST("const"), CONST_CAST("const_cast"),
         CONTINUE("continue"), DEFAULT("default"), DELETE("delete"), DO("do"), DOUBLE("double"),

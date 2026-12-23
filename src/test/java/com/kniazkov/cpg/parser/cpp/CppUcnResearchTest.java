@@ -41,7 +41,7 @@ class CppUcnResearchTest {
             final var macro = input(value, "macro");
             final String spelling = "\"\\u" + value + "\"";
             final var written = PreprocessingLexer.lex(direct).stream()
-                .filter(item -> item.kind() == PreprocessingLexer.Kind.LITERAL).findFirst().orElseThrow();
+                .filter(item -> item.kind() == PreprocessingLexer.Kind.STRING_LITERAL).findFirst().orElseThrow();
             assertEquals(spelling, written.spelling());
             assertEquals(spelling, direct.text(written.fragment()));
             assertEquals(1, written.fragment().begin().line());

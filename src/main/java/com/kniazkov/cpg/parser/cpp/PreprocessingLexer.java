@@ -98,14 +98,15 @@ final class PreprocessingLexer extends BaseLexer<PreprocessingLexer.Token> {
         final var start = mark();
         final int unit = peek();
         final String header = directive == Directive.INCLUDE ? readHeader() : "";
+        final String literal = header.isEmpty() && CppQuotedToken.starts(unit, peek(1)) ? readLiteral() : null;
         final Kind kind;
         final String spelling;
         if (!header.isEmpty()) {
             kind = Kind.HEADER_NAME;
             spelling = header;
-        } else if (unit == '\'' || unit == '"' || unit == 'L' && (peek(1) == '\'' || peek(1) == '"')) {
-            kind = Kind.LITERAL;
-            spelling = readLiteral();
+        } else if (literal != null) {
+            kind = CppQuotedToken.character(literal) ? Kind.CHARACTER_LITERAL : Kind.STRING_LITERAL;
+            spelling = literal;
         } else if (CppLexer.isIdentifierStart(unit) || universalNameLength() != 0) {
             spelling = readIdentifier();
             // Keywords retain identifier status until phase seven, unlike reserved operator words.
@@ -159,23 +160,14 @@ final class PreprocessingLexer extends BaseLexer<PreprocessingLexer.Token> {
     }
 
     private String readLiteral() {
-        final var spelling = new StringBuilder();
-        if (peek() == 'L') {
-            spelling.append((char) advance());
-        }
-        final int quote = advance();
-        spelling.append((char) quote);
-        while (peek() != EOF && !isNewline(peek())) {
-            final int unit = advance();
-            spelling.append((char) unit);
-            if (unit == quote) {
-                break;
+        // A lone quote is an undefined catch-all token in C++03, rather than a literal.
+        try (var trial = input.trial()) {
+            final String spelling = CppQuotedToken.read(this::peek, this::advance);
+            if (spelling != null) {
+                trial.commit();
             }
-            if (unit == '\\' && peek() != EOF && !isNewline(peek())) {
-                spelling.append((char) advance());
-            }
+            return spelling;
         }
-        return spelling.toString();
     }
 
     private String readIdentifier() {
@@ -217,7 +209,11 @@ final class PreprocessingLexer extends BaseLexer<PreprocessingLexer.Token> {
     }
 
     enum Kind {
-        IDENTIFIER, NUMBER, LITERAL, HEADER_NAME, PUNCTUATOR, OTHER, EOF
+        IDENTIFIER, NUMBER, STRING_LITERAL, CHARACTER_LITERAL, HEADER_NAME, PUNCTUATOR, OTHER, EOF;
+
+        boolean literal() {
+            return this == STRING_LITERAL || this == CHARACTER_LITERAL;
+        }
     }
 
     record Token(Kind kind, String spelling, boolean separated, boolean lineStart, int logicalLine, Fragment fragment) {

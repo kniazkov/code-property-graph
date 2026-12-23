@@ -78,14 +78,14 @@ class CppBasicSourceCharactersStatementTest {
         final var quoted = new StringSource("quotes.cpp", "\"\\\\\" '?' _");
         final var literals = PreprocessingLexer.lex(quoted);
         assertEquals(List.of("\"\\\\\"", "'?'", "_", ""), literals.stream().map(PreprocessingLexer.Token::spelling).toList());
-        assertEquals(List.of(PreprocessingLexer.Kind.LITERAL, PreprocessingLexer.Kind.LITERAL,
+        assertEquals(List.of(PreprocessingLexer.Kind.STRING_LITERAL, PreprocessingLexer.Kind.CHARACTER_LITERAL,
             PreprocessingLexer.Kind.IDENTIFIER, PreprocessingLexer.Kind.EOF), literals.stream().map(PreprocessingLexer.Token::kind).toList());
 
         final var corpus = new StringSource("t_2_2_1_001.cpp", Files.readString(Path.of(
             "specifications/cpp/03/tests/2.2-1/t_2_2_1_001.cpp")));
         final var literal = PreprocessingLexer.lex(corpus).stream().filter(token -> token.spelling().startsWith("\"abcXYZ"))
             .findFirst().orElseThrow();
-        assertEquals(PreprocessingLexer.Kind.LITERAL, literal.kind());
+        assertEquals(PreprocessingLexer.Kind.STRING_LITERAL, literal.kind());
         assertEquals("\"abcXYZ019_{}[]#()<>%:;.?*+-/&|!=\"", literal.spelling());
         assertEquals(literal.spelling(), corpus.text(literal.fragment()));
         assertTrue(literal.spelling().chars().allMatch(CppSourceCharacters::isBasic));

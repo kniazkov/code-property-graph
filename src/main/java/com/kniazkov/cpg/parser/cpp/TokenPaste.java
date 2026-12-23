@@ -85,7 +85,7 @@ final class TokenPaste {
     private static boolean pasteable(final PreprocessingLexer.Token token) {
         return switch (token.kind()) {
             case IDENTIFIER, NUMBER, PUNCTUATOR -> true;
-            case LITERAL -> completeLiteral(token.spelling());
+            case STRING_LITERAL, CHARACTER_LITERAL -> completeLiteral(token.spelling());
             default -> false;
         };
     }

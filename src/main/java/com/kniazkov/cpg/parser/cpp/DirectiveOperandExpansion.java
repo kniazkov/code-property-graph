@@ -37,7 +37,7 @@ final class DirectiveOperandExpansion {
             final var token = bounded.get(i);
             final var definition = token.kind() == PreprocessingLexer.Kind.IDENTIFIER ? CppPreprocessor.lookup(macros, token.spelling()) : null;
             if (definition == null || definition.functionLike() && !bounded.get(i + 1).spelling().equals("(")) {
-                output.add(new Piece(token.spelling(), token.separated(), token.kind() == PreprocessingLexer.Kind.LITERAL));
+                output.add(new Piece(token.spelling(), token.separated(), token.kind().literal()));
                 continue;
             }
             try {

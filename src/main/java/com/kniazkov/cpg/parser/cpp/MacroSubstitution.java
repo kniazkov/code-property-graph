@@ -231,7 +231,7 @@ final class MacroSubstitution {
             if (token.fragment().end().offset() > range.end().offset()) {
                 break;
             }
-            spelling.append(token.spelling(), token.separated(), token.kind() == PreprocessingLexer.Kind.LITERAL);
+            spelling.append(token.spelling(), token.separated(), token.kind().literal());
         }
         return spelling.finish();
     }
