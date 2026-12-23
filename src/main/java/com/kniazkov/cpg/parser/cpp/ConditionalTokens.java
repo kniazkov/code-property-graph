@@ -115,7 +115,7 @@ final class ConditionalTokens {
                     }
                     remaining.add(new OperandToken(emitted.getFirst().kind(), emitted.getFirst().spelling(), expansion.invocation()));
                 }
-            } catch (final TokenPaste.InvalidPaste invalid) {
+            } catch (final TokenPaste.InvalidPaste | GeneratedOperatorRescan.InvalidCall invalid) {
                 return Result.failure(token.fragment());
             }
         }
