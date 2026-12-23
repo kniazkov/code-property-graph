@@ -11,6 +11,7 @@ import com.kniazkov.cpg.parser.TokenCursor;
 import com.kniazkov.cpg.parser.cpp.CppToken.Kind;
 import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.CharacterLiteral;
+import com.kniazkov.cpg.tree.BooleanLiteral;
 import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.Continue;
 import com.kniazkov.cpg.tree.Declaration;
@@ -749,6 +750,10 @@ public final class CppParser {
         return switch (tokens.peek().kind()) {
             case DECIMAL_INTEGER -> integer();
             case FLOATING_LITERAL -> floatingLiteral();
+            case TRUE, FALSE -> {
+                final CppToken token = tokens.advance();
+                yield new BooleanLiteral(token.fragment(), token.kind() == Kind.TRUE);
+            }
             case PP_NUMBER -> unconvertedNumber();
             case CHARACTER_LITERAL, WIDE_CHARACTER_LITERAL -> characterLiteral();
             case STRING_LITERAL, WIDE_STRING_LITERAL -> stringLiteral();

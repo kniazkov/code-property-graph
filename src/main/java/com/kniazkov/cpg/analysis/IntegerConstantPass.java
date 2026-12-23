@@ -10,6 +10,7 @@ import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.tree.Addition;
 import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.BinaryOperator;
+import com.kniazkov.cpg.tree.BooleanLiteral;
 import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.FloatingLiteral;
 import com.kniazkov.cpg.tree.Grouping;
@@ -26,7 +27,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Computes integer arithmetic constants and exact rounded values of floating literals. */
+/** Computes integer arithmetic constants and exact Boolean and rounded floating literal values. */
 public final class IntegerConstantPass implements Pass {
 
     @Override
@@ -38,7 +39,10 @@ public final class IntegerConstantPass implements Pass {
             final var visit = pending.pop();
             final Node node = visit.node();
             if (visit.childrenReady()) {
-                if (node instanceof FloatingLiteral literal) {
+                if (node instanceof BooleanLiteral literal) {
+                    // False is a proven Boolean constant, never a numeric zero or an absent value.
+                    writer.addProperty(literal, Properties.BOOLEAN_CONSTANT_VALUE, literal.value());
+                } else if (node instanceof FloatingLiteral literal) {
                     final var selection = FloatingLiteralAnalysis.inspect(graph, literal);
                     if (selection.value() != null) {
                         writer.addProperty(literal, Properties.FLOATING_CONSTANT_COEFFICIENT, selection.value().coefficient());

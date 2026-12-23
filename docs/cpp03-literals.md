@@ -573,3 +573,26 @@ largest subnormal, smallest normal, minimum subnormal and maximum
 finite of all four formats. This is literal rounding and type identity,
 not floating arithmetic operations or mixed conversions, and it does
 not change the preprocessing arithmetic model.
+
+### Boolean literals
+
+```cpp
+bool f() { return true; } bool g() { return false; }
+```
+
+Parse this input with the public CPP03 `Parser` or the packaged CLI
+(`--language cpp03 --json graph.json input.cpp`). The graph contains distinct
+`booleanLiteral` nodes with native Boolean `booleanValue` properties. Both
+`HAS_TYPE` edges target the same `BOOL` computed type. When constant analysis
+is requested, `booleanConstantValue` is present even for false. An unknown
+Boolean expression has no proved constant; integer zero is a different value
+and node kind. Syntax-only graphs retain the literal's own value. JSON round
+trips preserve both values, type identity, and the physical fragment; macro
+tokens also preserve their expansion and origin links. Boolean literals can be
+conditions and branches of the supported conditional expression without
+rewriting them to integer literals.
+
+Address-of a Boolean literal remains for #350, rejection of signed/unsigned/
+short/long bool specifier combinations for #339, and actual Boolean-to-int
+promotion values for #465. These residuals explicitly keep the two corpus
+groups partial. This task does not add general Boolean expression folding.

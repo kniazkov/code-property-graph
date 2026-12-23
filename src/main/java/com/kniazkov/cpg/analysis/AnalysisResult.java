@@ -27,6 +27,6 @@ public enum AnalysisResult {
     DFG,
     /** Direct declarations in each lexical scope and their points of declaration. */
     DECLARATIONS,
-    /** Constant values for the supported pure integer expressions. */
+    /** Constant values for supported integer expressions and Boolean or floating literals. */
     CONSTANTS
 }

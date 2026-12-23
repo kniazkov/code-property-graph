@@ -18,6 +18,9 @@ public final class Identifiers {
     public static final String ASSIGNMENT = "assignment";
     public static final String BLOCK = "block";
     public static final String BODY = "body";
+    public static final String BOOLEAN_LITERAL = "booleanLiteral";
+    public static final String BOOLEAN_VALUE = "booleanValue";
+    public static final String BOOLEAN_CONSTANT_VALUE = "booleanConstantValue";
     public static final String CALL = "call";
     public static final String CHARACTER_LITERAL = "characterLiteral";
     public static final String CHARACTER_TEXT = "characterText";

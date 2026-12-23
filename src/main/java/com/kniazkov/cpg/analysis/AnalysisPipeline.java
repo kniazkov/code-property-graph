@@ -54,7 +54,7 @@ public final class AnalysisPipeline {
 
     private static final AnalysisProduct CONSTANTS =
         new AnalysisProduct("integer-constants", Set.of(), Set.of(Properties.CONSTANT_VALUE, Properties.UNSIGNED_CONSTANT_VALUE,
-            Properties.FLOATING_CONSTANT_COEFFICIENT, Properties.FLOATING_CONSTANT_EXPONENT));
+            Properties.FLOATING_CONSTANT_COEFFICIENT, Properties.FLOATING_CONSTANT_EXPONENT, Properties.BOOLEAN_CONSTANT_VALUE));
 
     private static final AnalysisProduct CONTROL_FLOW = new AnalysisProduct("control-flow",
         Set.of(Relation.HAS_ENTRY, Relation.HAS_EXIT, Relation.CFG_NEXT, Relation.CFG_EVALUATES,
