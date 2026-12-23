@@ -81,3 +81,65 @@ Coverage: 2.13.1/1 is FULL; the integer-conversion residual of 2.9/1
 and 2.4/1 is removed. The remaining floating and character conversion
 requirements stay PARTIAL; the general type-selection and
 representability statements 2.13.1/2–3 are not claimed.
+
+## Integer literal type selection (#328)
+
+The exact fixture
+`src/test/resources/fixtures/cpp/03/literals/integer-types.cpp` contains:
+
+```cpp
+int f() { log(12,12u,12L,12UL,0xffffffff); return 0; }
+```
+
+Run the packaged CLI twice with
+`--language cpp03 --cpp-data-model ilp32` and
+`--language cpp03 --cpp-data-model lp64`, the fixture path, and
+`--json result.json`. The independent argument expressions retain
+their complete magnitude and each acquires its own HAS_TYPE edge.
+The five selected types are int, unsigned int, long, unsigned long,
+unsigned int in both profiles. Resolving the unknown call itself is not
+required to type its arguments; the call remains unresolved.
+
+The selection considers the original C++03 candidates **in this order**:
+
+| Form and suffix | Candidate types |
+|---|---|
+| Decimal, no suffix | int, long |
+| Octal or hexadecimal, no suffix | int, unsigned int, long, unsigned long |
+| U | unsigned int, unsigned long |
+| L | long, unsigned long |
+| UL or LU | unsigned long |
+
+The first type able to represent the exact nonnegative magnitude under
+the owning translation unit's target model wins. No host compiler type
+sizes, Java numeric narrowing or later C++ long-long types participate.
+For example, decimal `2147483648` selects long on LP64 and no type on
+ILP32; hexadecimal `0x80000000` selects unsigned int on both.
+`2147483648L` selects long on LP64 and unsigned long on ILP32.
+Unrepresentable magnitudes still preserve their exact syntax value
+without a HAS_TYPE edge; the dedicated #329 pass will attach the
+representability error. A detached historical synthetic wide node
+without written spelling does not provide base/suffix evidence and
+remains unknown.
+
+The new stable computed kinds UNSIGNED_INT, LONG and UNSIGNED_LONG
+are distinct from INT and each other, even if int and long are both
+32 bits. The type pool shares a kind only when its relevant target
+width and character-byte size match; `CppIntegralType.layoutForNode`
+reconstructs the layout from the actual HAS_TYPE edge and the containing
+unit's model. The same source/macro form with the same model selects the
+same kind. JSON preserves semantic identity, source range, written
+spelling/magnitude and macro origins.
+
+This task does not add declaration syntax, usual arithmetic conversions
+or long/unsigned constant folding. Existing CONSTANT_VALUE remains
+the signed Java-int property for a selected int whose exact magnitude
+fits it. A selected unsigned zero has exact magnitude 0 and a type,
+but not a fabricated signed-int CONSTANT_VALUE; #330 handles unsigned
+arithmetic separately. Enclosing arithmetic outside the supported
+subset stays unknown. A syntax-only request does not attach types.
+
+The selection rule in 2.13.1/2 is checked through the actual semantic
+types, including the four corpus suffix vectors and the target-specific
+rank/width boundaries. The separate unrepresentable-literal diagnosis
+of 2.13.1/3 is not implemented here.

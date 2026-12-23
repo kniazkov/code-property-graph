@@ -131,10 +131,12 @@ public enum CppIntegralType {
         if (edges.size() != 1 || !(edges.getFirst().node() instanceof ComputedType type)) {
             return Optional.empty();
         }
-        // The existing grammar computes INT and BOOL. New kinds can be mapped when
-        // their syntax and semantic inference are implemented, without guessing from spelling.
+        // Map only actual computed kinds; do not infer a type from a written declaration or suffix.
         return switch (type.kind()) {
             case INT -> Optional.of(INT);
+            case UNSIGNED_INT -> Optional.of(UNSIGNED_INT);
+            case LONG -> Optional.of(LONG);
+            case UNSIGNED_LONG -> Optional.of(UNSIGNED_LONG);
             case BOOL -> Optional.of(BOOL);
             default -> Optional.empty();
         };

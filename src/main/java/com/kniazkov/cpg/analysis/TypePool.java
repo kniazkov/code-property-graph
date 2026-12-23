@@ -109,7 +109,9 @@ final class TypePool {
 
     private static Key builtinKey(final Kind kind, final CppTargetDataModel model) {
         return switch (kind) {
-            case INT -> new Key(kind, null, model.charBits(), model.intBits(), null);
+            case INT, UNSIGNED_INT -> new Key(kind, null, model.charBits(), model.intBits(), null);
+            // Equal widths in ILP32 do not collapse the long and int ranks or their signedness.
+            case LONG, UNSIGNED_LONG -> new Key(kind, null, model.charBits(), model.longBits(), null);
             // No bool/double size or encoding is defined by this model. Do not infer one.
             case BOOL, DOUBLE -> new Key(kind, null, model.charBits(), 0, null);
             case VOID -> new Key(kind, null, 0, 0, null);

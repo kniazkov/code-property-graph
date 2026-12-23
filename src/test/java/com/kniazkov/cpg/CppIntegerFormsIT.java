@@ -70,7 +70,8 @@ class CppIntegerFormsIT extends CliTestSupport {
         assertEquals("0xFFFFFFFFFFFFFFFFUL", wide.spelling());
         for (final var literal : List.of(suffix, wide)) {
             assertTrue(partial.property(literal, Properties.CONSTANT_VALUE).isEmpty());
-            assertTrue(partial.edges(literal).stream().noneMatch(e -> e.relation() == Relation.HAS_TYPE));
+            assertEquals(ComputedType.Kind.UNSIGNED_LONG, assertInstanceOf(ComputedType.class, partial.edges(literal).stream()
+                .filter(e -> e.relation() == Relation.HAS_TYPE).findFirst().orElseThrow().node()).kind());
         }
         assertEquals(1, DiagnosticCollector.collect(partial).size());
         assertEquals(3, assertInstanceOf(IntegerLiteral.class, assertInstanceOf(Return.class,
