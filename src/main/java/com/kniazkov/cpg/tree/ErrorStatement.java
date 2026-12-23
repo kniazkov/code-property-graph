@@ -12,11 +12,17 @@ import java.util.List;
 public final class ErrorStatement extends SyntaxError implements Statement {
 
     /** The shared syntax type of this node. */
-    public static final Type TYPE = descriptor(Identifiers.ERROR_STATEMENT, StatementType.INSTANCE, ErrorStatement::new);
+    public static final Type TYPE = locationDescriptor(Identifiers.ERROR_STATEMENT, StatementType.INSTANCE, ErrorStatement::new);
 
     /** Creates an error with its physical range, code and ordered parameters. */
     public ErrorStatement(final Fragment fragment, final String code, final List<String> parameters) {
-        super(fragment, code, parameters);
+        this(fragment, code, parameters, null);
+    }
+
+    /** Retains the complete recovered statement and optional narrower failure site. */
+    public ErrorStatement(final Fragment fragment, final String code, final List<String> parameters,
+                          final ErrorLocation location) {
+        super(fragment, code, parameters, List.of(), location);
     }
 
     @Override

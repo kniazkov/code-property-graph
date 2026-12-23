@@ -174,8 +174,11 @@ class CppKeywordStatementTest {
             assertEquals("short", f.parameters().getFirst().typeName());
             final var statements = f.body().statements();
             final List<String> types = List.of("unsigned", "float", "wchar_t", "signed");
+            final List<String> normalized = List.of("unsigned int", "float", "wchar_t", "int");
             for (int index = 0; index < types.size(); index++) {
-                assertEquals(types.get(index), assertInstanceOf(Declaration.class, statements.get(index)).typeName());
+                final var declaration = assertInstanceOf(Declaration.class, statements.get(index));
+                assertEquals(types.get(index), declaration.typeSpelling());
+                assertEquals(normalized.get(index), declaration.typeName());
             }
         }
     }

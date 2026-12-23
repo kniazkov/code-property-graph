@@ -39,8 +39,12 @@ public final class DiagnosticMessages {
         final String floating = russian
             ? "Вещественный литерал {0} не представим форматом {2} типа {1} ({3})"
             : "Floating literal {0} is outside the representable range of format {2} for {1} ({3})";
+        final String specifiers = russian
+            ? "Недопустимая последовательность спецификаторов типа {0} ({1})"
+            : "Invalid type specifier sequence {0} ({1})";
         return new DiagnosticMessages(locale, Map.of(DiagnosticCodes.INVALID_DEREFERENCE, dereference,
-            DiagnosticCodes.UNREPRESENTABLE_INTEGER_LITERAL, integer, DiagnosticCodes.UNREPRESENTABLE_FLOATING_LITERAL, floating));
+            DiagnosticCodes.UNREPRESENTABLE_INTEGER_LITERAL, integer, DiagnosticCodes.UNREPRESENTABLE_FLOATING_LITERAL, floating,
+            DiagnosticCodes.INVALID_TYPE_SPECIFIERS, specifiers));
     }
 
     /** Returns the localized message, or the stable code when no template is supplied. */

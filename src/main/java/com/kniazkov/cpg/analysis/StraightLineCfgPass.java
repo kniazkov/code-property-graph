@@ -50,8 +50,8 @@ public final class StraightLineCfgPass implements Pass {
             final Node node = pending.pop();
             switch (node) {
                 case Function function -> function.bodyOptional().ifPresent(body ->
-                    build(writer, function, body, List.of(), function.returnTypeName().equals("void")
-                        || function.name().equals("main") && function.returnTypeName().equals("int")
+                    build(writer, function, body, List.of(), function.normalizedReturnType().equals("void")
+                        || function.name().equals("main") && function.normalizedReturnType().equals("int")
                             && graph.parent(function).orElse(null) instanceof TranslationUnit));
                 case Constructor ctor -> build(writer, ctor, ctor.body(), orderedInitializers(graph, ctor), true);
                 default -> {

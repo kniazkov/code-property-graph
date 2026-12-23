@@ -114,6 +114,8 @@ final class TypePool {
             case INT, UNSIGNED_INT -> new Key(kind, null, model.charBits(), model.intBits(), null, null, null);
             // Equal widths in ILP32 do not collapse the long and int ranks or their signedness.
             case LONG, UNSIGNED_LONG -> new Key(kind, null, model.charBits(), model.longBits(), null, null, null);
+            case SHORT, UNSIGNED_SHORT -> new Key(kind, null, model.charBits(), model.shortBits(), null, null, null);
+            case SIGNED_CHAR, UNSIGNED_CHAR -> new Key(kind, null, model.charBits(), model.charBits(), null, null, null);
             case CHAR -> new Key(kind, null, model.charBits(), model.charBits(), null,
                 new CharacterIdentity(model.characterProfile().narrow(), model.plainCharSigned(), CppIntegralType.CHAR), null);
             case WCHAR_T -> {

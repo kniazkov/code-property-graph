@@ -277,15 +277,16 @@ public final class CppParser {
             return tokens.peek(1).kind() == Kind.IDENTIFIER;
         }
         final var look = tokens.fork();
-        if (look.peek().kind() == Kind.CONST) {
+        boolean base = false;
+        while (isQualifier(look.peek().kind()) || isBuiltinType(look.peek().kind())
+            || !base && look.peek().kind() == Kind.IDENTIFIER) {
+            if (!isQualifier(look.peek().kind())) {
+                base = true;
+            }
             look.advance();
         }
-        if (look.peek().kind() != Kind.IDENTIFIER && !isBuiltinType(look.peek().kind())) {
+        if (!base) {
             return false;
-        }
-        look.advance();
-        if (look.peek().kind() == Kind.CONST) {
-            look.advance();
         }
         while (look.peek().kind() == Kind.STAR) {
             look.advance();
@@ -385,7 +386,7 @@ public final class CppParser {
             end = lastTokenFragment();
         }
         return new Function(span(start, end), header.name(), header.returnType(),
-            header.parameters(), header.methodConst(), body, new NameOrder(parsed.ordinal(), boundary));
+            header.parameters(), header.methodConst(), body, new NameOrder(parsed.ordinal(), boundary), header.normalizedReturnType());
     }
 
     /** Shared by top-level functions and member declarations. Does not consume the body or semicolon. */
@@ -406,7 +407,7 @@ public final class CppParser {
         final boolean methodConst = member && tokens.peek().kind() == Kind.CONST;
         final Fragment end = methodConst ? tokens.advance().fragment() : close.fragment();
         return new ParsedHeader(new FunctionHeader(span(start, end), name.nameSpelling(), result.spelling(),
-            parameters, methodConst), ordinal);
+            parameters, methodConst, result.normalized()), ordinal);
     }
 
     // The caller consumes the closing parenthesis to retain its exact end position.
@@ -443,48 +444,99 @@ public final class CppParser {
         final CppToken name = tokens.peek().kind() == Kind.IDENTIFIER ? tokens.advance() : null;
         final Fragment range = name == null ? type.fragment() : span(type.fragment(), name.fragment());
         return new Parameter(range, type.name(), type.spelling(), name == null ? null : name.nameSpelling(),
-            name == null ? NameOrder.ABSENT : new NameOrder(ordinal, tokens.position()));
+            name == null ? NameOrder.ABSENT : new NameOrder(ordinal, tokens.position()), type.normalized());
+    }
+
+    /** Parses one shared base sequence in local declarations, function results and parameters. */
+    private BaseType baseType() {
+        final int start = tokens.position();
+        final CppToken first = tokens.peek();
+        final var words = new ArrayList<Kind>();
+        String named = null;
+        boolean constQualified = false;
+        boolean volatileQualified = false;
+        boolean repeatedQualifier = false;
+        while (isQualifier(tokens.peek().kind()) || isBuiltinType(tokens.peek().kind())
+            || named == null && words.isEmpty() && tokens.peek().kind() == Kind.IDENTIFIER) {
+            final CppToken token = tokens.advance();
+            switch (token.kind()) {
+                case CONST -> {
+                    repeatedQualifier |= constQualified;
+                    constQualified = true;
+                }
+                case VOLATILE -> {
+                    repeatedQualifier |= volatileQualified;
+                    volatileQualified = true;
+                }
+                case IDENTIFIER -> named = token.nameSpelling();
+                default -> words.add(token.kind());
+            }
+        }
+        if (named == null && words.isEmpty()) {
+            throw unexpected("type name");
+        }
+        final Fragment range = span(first.fragment(), lastTokenFragment());
+        final String spelling = spell(range, start);
+        final String normalized = named != null
+            ? words.isEmpty() ? named : null
+            : CppBaseTypeSpecifiers.fundamentalName(words).orElse(null);
+        if (normalized == null || repeatedQualifier) {
+            throw new SyntaxException("Invalid C++03 base type specifiers", range == null ? lastTokenFragment() : range,
+                com.kniazkov.cpg.analysis.DiagnosticCodes.INVALID_TYPE_SPECIFIERS,
+                List.of(spelling, repeatedQualifier ? "duplicateQualifier" : "incompatibleTypeSpecifiers"));
+        }
+        return new BaseType(normalized, spelling, constQualified, volatileQualified, range);
     }
 
     private WrittenType writtenType() {
         final int firstIndex = tokens.position();
         final CppToken first = tokens.peek();
-        final boolean leadingConst = first.kind() == Kind.CONST;
-        if (leadingConst) {
-            tokens.advance();
+        final BaseType base = baseType();
+        final var normalized = new StringBuilder(base.name());
+        if (base.constQualified()) {
+            normalized.append(" const");
         }
-        final CppToken base = tokens.peek();
-        if (base.kind() != Kind.IDENTIFIER && !isBuiltinType(base.kind())) {
-            throw unexpected("type name");
-        }
-        tokens.advance();
-        CppToken last = base;
-        if (!leadingConst && tokens.peek().kind() == Kind.CONST) {
-            last = tokens.advance();
+        if (base.volatileQualified()) {
+            normalized.append(" volatile");
         }
         while (tokens.peek().kind() == Kind.STAR) {
-            last = tokens.advance();
+            tokens.advance();
+            normalized.append(" *");
             if (tokens.peek().kind() == Kind.CONST) {
-                last = tokens.advance();
+                tokens.advance();
+                normalized.append(" const");
             }
         }
-        final Fragment range = span(first.fragment(), last.fragment());
-        // Keep the original type spelling, but never include the function's trailing const.
-        return new WrittenType(base.nameSpelling(), spell(range, firstIndex), range);
+        final Fragment range = span(first.fragment(), lastTokenFragment());
+        // Keep physical spelling separate from the actual expanded token sequence.
+        return new WrittenType(base.name(), spell(range, firstIndex), normalized.toString(), range);
     }
+
+    private static boolean isQualifier(final Kind kind) {
+        return kind == Kind.CONST || kind == Kind.VOLATILE;
+    }
+
+    private record BaseType(String name, String spelling, boolean constQualified, boolean volatileQualified,
+                            Fragment fragment) { }
 
     /** The immutable written header, before binding names or interpreting types. */
     public record FunctionHeader(Fragment fragment, String name, String returnType, List<Parameter> parameters,
-                                 boolean methodConst) {
+                                 boolean methodConst, String normalizedReturnType) {
+
+        public FunctionHeader(final Fragment fragment, final String name, final String returnType,
+                              final List<Parameter> parameters, final boolean methodConst) {
+            this(fragment, name, returnType, parameters, methodConst, returnType);
+        }
 
         public FunctionHeader {
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(returnType, "returnType");
+            Objects.requireNonNull(normalizedReturnType, "normalizedReturnType");
             parameters = List.copyOf(parameters);
         }
     }
 
-    private record WrittenType(String name, String spelling, Fragment fragment) {
+    private record WrittenType(String name, String spelling, String normalized, Fragment fragment) {
     }
 
     private Block block() {
@@ -571,6 +623,11 @@ public final class CppParser {
             : span(first.fragment(), tokens.tokenAt(tokens.position() - 1).fragment());
         // Keep a comment's primary range exact, even if recovery discarded a prefix
         // (for instance, a partial return expression before the comment).
+        if (failure.code.equals(com.kniazkov.cpg.analysis.DiagnosticCodes.INVALID_TYPE_SPECIFIERS)) {
+            // As with recovered unit declarations, keep both the whole discarded
+            // statement and the exact offending base-specifier sequence.
+            return new ErrorStatement(range, failure.code, failure.parameters, new ErrorLocation(failure.fragment));
+        }
         return new ErrorStatement(failure.code.equals(LEXICAL_ERROR) || reserved || failure.code.equals("lexical.invalidIdentifier") ? failure.fragment : range, failure.code, failure.parameters);
     }
 
@@ -594,7 +651,7 @@ public final class CppParser {
     private static boolean restartsStatement(final Kind kind, final int nesting) {
         return switch (kind) {
             case LEFT_BRACE, RETURN, IF, FOR, CONTINUE -> true;
-            default -> nesting == 0 && (isBuiltinType(kind) || kind == Kind.CONST || kind == Kind.TYPEDEF);
+            default -> nesting == 0 && (isBuiltinType(kind) || isQualifier(kind) || kind == Kind.TYPEDEF);
         };
     }
 
@@ -675,8 +732,8 @@ public final class CppParser {
             // If neither strict probe succeeds, only this committed parse may recover.
             return expressionStatement();
         }
-        if (isBuiltinType(first) || first == Kind.CONST || first == Kind.TYPEDEF
-            || first == Kind.IDENTIFIER && (next == Kind.IDENTIFIER || next == Kind.CONST)) {
+        if (isBuiltinType(first) || isQualifier(first) || first == Kind.TYPEDEF
+            || first == Kind.IDENTIFIER && (next == Kind.IDENTIFIER || isQualifier(next))) {
             return declaration();
         }
         return expressionStatement();
@@ -709,21 +766,7 @@ public final class CppParser {
         if (typedef) {
             tokens.advance();
         }
-        final int firstSpecifierIndex = tokens.position();
-        final CppToken firstSpecifier = tokens.peek();
-        final boolean leadingConst = firstSpecifier.kind() == Kind.CONST;
-        if (leadingConst) {
-            tokens.advance();
-        }
-        final CppToken name = tokens.peek();
-        if (name.kind() != Kind.IDENTIFIER && !isBuiltinType(name.kind())) {
-            throw unexpected("type name");
-        }
-        tokens.advance();
-        final boolean trailingConst = !leadingConst && tokens.peek().kind() == Kind.CONST;
-        final CppToken last = trailingConst ? tokens.advance() : name;
-        final Fragment specifiers = span(firstSpecifier.fragment(), last.fragment());
-        final String spelling = spell(specifiers, firstSpecifierIndex);
+        final BaseType base = baseType();
 
         final var declarators = new ArrayList<Declarator>();
         declarators.add(declarator());
@@ -732,8 +775,8 @@ public final class CppParser {
             declarators.add(declarator());
         }
         final CppToken end = require(Kind.SEMICOLON);
-        return new Declaration(span(first.fragment(), end.fragment()), name.nameSpelling(), spelling,
-            leadingConst || trailingConst, typedef, declarators);
+        return new Declaration(span(first.fragment(), end.fragment()), base.name(), base.spelling(),
+            base.constQualified(), base.volatileQualified(), typedef, declarators);
     }
 
     private Declarator declarator() {
@@ -763,12 +806,7 @@ public final class CppParser {
     }
 
     private static boolean isBuiltinType(final Kind kind) {
-        return switch (kind) {
-            // These single-word written types already parsed as names before full keyword classification.
-            // Recognition here preserves that syntax; computed-type rules are separate.
-            case BOOL, CHAR, DOUBLE, FLOAT, INT, LONG, SHORT, SIGNED, UNSIGNED, VOID, WCHAR_T -> true;
-            default -> false;
-        };
+        return CppBaseTypeSpecifiers.fundamental(kind);
     }
 
     private Return returnStatement() {
