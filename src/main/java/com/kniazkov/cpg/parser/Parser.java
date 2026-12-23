@@ -16,6 +16,9 @@ import com.kniazkov.cpg.parser.cpp.CppTargetDataModel;
 import com.kniazkov.cpg.parser.cpp.MacroProvenance;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.SyntaxError;
+import com.kniazkov.cpg.tree.AlternativeNode;
+import java.util.ArrayDeque;
 import com.kniazkov.cpg.tree.Project;
 import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.tree.TranslationUnit;
@@ -244,7 +247,16 @@ public final class Parser implements AutoCloseable {
             preprocessing.reports().forEach(item -> {
                 if (item.diagnostic().severity() != com.kniazkov.cpg.tree.Diagnostic.Severity.INFO
                     || diagnosticLevel == DiagnosticLevel.INFO) {
-                    builder.addEdge(item.occurrence() == null ? anchor : item.occurrence(), item.diagnostic(), Relation.HAS_DIAGNOSTIC);
+                    final Node owner = item.unterminatedComment()
+                        ? committedCommentAnchor(anchor, item) : item.occurrence() == null ? anchor : item.occurrence();
+                    // A syntax pass may already have published the same physical error
+                    // on the recovery node. In syntax-only/OFF we still retain the mandatory report.
+                    if (!item.unterminatedComment() || graph.edges(owner).stream().noneMatch(edge ->
+                        edge.relation() == Relation.HAS_DIAGNOSTIC && edge.node() instanceof com.kniazkov.cpg.tree.Diagnostic report
+                            && report.phase() == item.diagnostic().phase() && report.code().equals(item.diagnostic().code())
+                            && report.parameters().equals(item.diagnostic().parameters()))) {
+                        builder.addEdge(owner, item.diagnostic(), Relation.HAS_DIAGNOSTIC);
+                    }
                 }
                 if (item.failureKind() != null) {
                     builder.addProperty(item.occurrence(), DirectiveOccurrence.INCLUDE_FAILURE_KIND, item.failureKind());
@@ -280,6 +292,23 @@ public final class Parser implements AutoCloseable {
             });
         }
         return origins.create();
+    }
+
+    private static Node committedCommentAnchor(final Node unit, final CppPreprocessor.Report report) {
+        final var pending = new ArrayDeque<Node>();
+        pending.push(unit);
+        while (!pending.isEmpty()) {
+            final var node = pending.pop();
+            if (node instanceof SyntaxError error && report.representedBy(error)) {
+                return node;
+            }
+            final List<? extends Node> alternatives = node instanceof AlternativeNode choice
+                ? choice.alternatives() : List.of();
+            node.type().children().forEach(role -> node.children(role.tag()).stream()
+                .filter(child -> alternatives.stream().noneMatch(candidate -> candidate == child))
+                .forEach(pending::push));
+        }
+        return unit;
     }
 
     private Graph analyze(final ParseContext context, final Node root, final List<SyntaxUnit> units) {

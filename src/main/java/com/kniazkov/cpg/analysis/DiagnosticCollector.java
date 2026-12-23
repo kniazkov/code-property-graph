@@ -98,7 +98,7 @@ public final class DiagnosticCollector {
                 }
             }
             if (node instanceof SyntaxError error && !isPreprocessingInvocation(error.code())) {
-                reports.add(syntaxDiagnostic(error));
+                reports.add(syntaxDiagnostic(graph, location, error));
             }
             for (final Diagnostic report : reports) {
                 final ReportKey key = ReportKey.of(graph, report, location);
@@ -146,7 +146,7 @@ public final class DiagnosticCollector {
         for (final Location location : committedNodes(graph)) {
             final Node node = location.node();
             if (node instanceof SyntaxError error && !isPreprocessingInvocation(error.code())) {
-                publish(graph, writer, location, syntaxDiagnostic(error));
+                publish(graph, writer, location, syntaxDiagnostic(graph, location, error));
             }
         }
     }
@@ -182,8 +182,21 @@ public final class DiagnosticCollector {
             || code.equals("preprocessing.unterminatedMacroInvocation");
     }
 
-    private static Diagnostic syntaxDiagnostic(final SyntaxError error) {
-        return new Diagnostic(error.fragment().orElse(null),
+    private static Diagnostic syntaxDiagnostic(final Graph graph, final Location location, final SyntaxError error) {
+        final boolean comment = error.code().equals("lexicalError")
+            && error.parameters().equals(List.of("UNTERMINATED_BLOCK_COMMENT"));
+        if (comment) {
+            // Historical JSON stored the same physical comment report as SYNTAX.
+            // Preserve that stored fact instead of inventing a second LEXICAL report on read.
+            final var legacy = new Diagnostic(error.fragment().orElse(null), Phase.SYNTAX, Severity.ERROR,
+                error.code(), error.parameters());
+            final var key = ReportKey.of(graph, legacy, location);
+            if (graph.edges(location.node()).stream().anyMatch(edge -> edge.relation() == Relation.HAS_DIAGNOSTIC
+                && key.equals(ReportKey.of(graph, (Diagnostic) edge.node(), location)))) {
+                return legacy;
+            }
+        }
+        return new Diagnostic(error.fragment().orElse(null), comment ? Phase.LEXICAL :
             "preprocessing.invalidTokenPaste".equals(error.code()) || "preprocessing.invalidStringization".equals(error.code())
                 ? Phase.PREPROCESSING : Phase.SYNTAX, Severity.ERROR,
             error.code(), error.parameters());

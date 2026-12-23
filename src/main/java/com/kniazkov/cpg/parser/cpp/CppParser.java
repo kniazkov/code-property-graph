@@ -70,6 +70,7 @@ public final class CppParser {
     private final PrecedenceParser<CppToken, Kind, Expression> expressions;
 
     private final boolean recoveringArgument;
+    private final boolean physicalCommentReports;
     private boolean reportedEndOfInput;
 
     CppParser(final TokenCursor<CppToken> tokens) {
@@ -87,6 +88,13 @@ public final class CppParser {
 
     private CppParser(final TokenCursor<CppToken> tokens, final boolean recovering,
                       final CppSyntaxInput syntaxInput, final boolean recoveringArgument) {
+        this(tokens, recovering, syntaxInput, recoveringArgument, false);
+    }
+
+    private CppParser(final TokenCursor<CppToken> tokens, final boolean recovering,
+                      final CppSyntaxInput syntaxInput, final boolean recoveringArgument,
+                      final boolean physicalCommentReports) {
+        this.physicalCommentReports = physicalCommentReports;
         this.recoveringArgument = recoveringArgument;
         this.syntaxInput = syntaxInput;
         this.tokens = tokens;
@@ -145,7 +153,11 @@ public final class CppParser {
     }
 
     static TranslationUnit parseSyntaxInput(final CppSyntaxInput input) {
-        return new CppParser(new TokenCursor<>(input.tokens()), true, input).translationUnit();
+        return parseSyntaxInput(input, false);
+    }
+
+    static TranslationUnit parseSyntaxInput(final CppSyntaxInput input, final boolean physicalCommentReports) {
+        return new CppParser(new TokenCursor<>(input.tokens()), true, input, false, physicalCommentReports).translationUnit();
     }
 
     private static List<CppToken> validatedTokens(final CppLexer.Result input) {
@@ -160,10 +172,22 @@ public final class CppParser {
         final var functions = new ArrayList<Function>();
         final var classes = new ArrayList<CppClass>();
         while (tokens.peek().kind() != Kind.EOF) {
-            if (tokens.peek().kind() == Kind.CLASS) {
-                classes.add(classDeclaration());
-            } else {
-                functions.add(function(false));
+            try {
+                if (physicalCommentReports && commentMarker(tokens.peek())) {
+                    // A source-ending block comment is reported by the physical scan.
+                    tokens.advance();
+                } else if (tokens.peek().kind() == Kind.CLASS) {
+                    classes.add(classDeclaration());
+                } else {
+                    functions.add(function(false));
+                }
+            } catch (final SyntaxException failure) {
+                if (!physicalCommentReports || !commentMarker(tokens.peek()) || !commentFailure(failure)) {
+                    throw failure;
+                }
+                // A partial top-level declaration cannot form a node. Its EOF marker
+                // has its own mandatory report; retain earlier complete declarations.
+                tokens.advance();
             }
         }
         // The unit covers all physical input, including leading and trailing trivia.
@@ -424,7 +448,18 @@ public final class CppParser {
         // Only boundaries can make this range empty, and their caller owns the next action.
         final Fragment range = tokens.position() == start ? insertion(first)
             : span(first.fragment(), tokens.tokenAt(tokens.position() - 1).fragment());
-        return new ErrorStatement(range, failure.code, failure.parameters);
+        // Keep a comment's primary range exact, even if recovery discarded a prefix
+        // (for instance, a partial return expression before the comment).
+        return new ErrorStatement(commentFailure(failure) ? failure.fragment : range, failure.code, failure.parameters);
+    }
+
+    private static boolean commentMarker(final CppToken token) {
+        return token.kind() == Kind.INVALID && token.spelling().isEmpty();
+    }
+
+    private static boolean commentFailure(final SyntaxException failure) {
+        return failure.code.equals(LEXICAL_ERROR)
+            && failure.parameters.equals(List.of(CppLexer.ErrorKind.UNTERMINATED_BLOCK_COMMENT.name()));
     }
 
     private static int updateNesting(final int nesting, final Kind kind) {
