@@ -30,7 +30,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "16.3.4/1", title = "Rescanning After Substitution", missing = {
-    "Check calls with mixed physical and generated argument lists."
+    "Check mixed physical and generated calls within a bounded outer argument.",
+    "Check mixed physical and generated calls within a directive operand."
 })
 class CppCombinedMacroRescanStatementTest {
     @Test
@@ -169,6 +170,189 @@ class CppCombinedMacroRescanStatementTest {
                 .filter(com.kniazkov.cpg.tree.StringLiteral.class::isInstance)
                 .map(com.kniazkov.cpg.tree.StringLiteral.class::cast)
                 .map(com.kniazkov.cpg.tree.StringLiteral::value).toList());
+        }
+    }
+
+    @Test
+    void continuesAnOpenGeneratedListAcrossEachRootEntryPointAfterJson() throws Exception {
+        final String source = """
+            #define ADD(x,y) x + y
+            #define PREFIX ADD(4,
+            #define START(x) ADD(x,
+            #define ALIAS START
+            #define HALF ADD(4 +
+            int first() { return PREFIX 6) + 9; }
+            int direct() { return START(4) 6); }
+            int bridged() { return ALIAS(4) 6); }
+            int mixed() { return HALF 2, (6)); }
+            int tail() { return 7; }
+            """;
+        try (var parser = new Parser(Language.CPP03)) {
+            final var parsed = parser.parse(source);
+            for (final var graph : List.of(parsed, GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(parsed)))) {
+                assertEquals(List.of(), DiagnosticCollector.collect(graph));
+                final var functions = ((TranslationUnit) graph.root()).functions();
+                assertEquals(List.of("first", "direct", "bridged", "mixed", "tail"), functions.stream()
+                    .map(function -> function.name()).toList());
+                assertEquals(List.of(2, 4, 4, 4, 4, 6, 6, 6, 6, 7, 9), graph.treeNodes().stream()
+                    .filter(IntegerLiteral.class::isInstance).map(IntegerLiteral.class::cast)
+                    .map(IntegerLiteral::value).sorted().toList());
+                final var invocations = graph.nodes().stream().filter(com.kniazkov.cpg.tree.cpp.MacroInvocation.class::isInstance)
+                    .map(com.kniazkov.cpg.tree.cpp.MacroInvocation.class::cast).filter(call -> call.name().equals("ADD")).toList();
+                assertEquals(4, invocations.size());
+                final var first = invocations.stream().filter(call -> text(source, call).equals("PREFIX 6)")).findFirst().orElseThrow();
+                final var args = graph.edges(first).stream().filter(e -> e.relation() == Relation.HAS_MACRO_ARGUMENT)
+                    .map(e -> e.node()).sorted(java.util.Comparator.comparingInt(node -> graph.property(node,
+                        com.kniazkov.cpg.tree.cpp.MacroOrigin.TOKEN_INDEX).orElseThrow())).toList();
+                assertEquals(List.of("4", "6"), args.stream().map(arg -> graph.property(arg, Properties.NAME).orElseThrow()).toList());
+                assertTrue(args.getFirst().fragment().isEmpty());
+                assertEquals("6", text(source, args.getLast()));
+                final var written4 = only(graph, only(graph, args.getFirst(), Relation.HAS_MACRO_TOKEN),
+                    Relation.MACRO_TOKEN_ORIGIN);
+                final var written6 = only(graph, only(graph, args.getLast(), Relation.HAS_MACRO_TOKEN),
+                    Relation.MACRO_TOKEN_ORIGIN);
+                assertEquals("4", text(source, written4));
+                assertEquals(2, written4.fragment().orElseThrow().begin().line());
+                assertEquals("6", text(source, written6));
+                assertEquals(6, written6.fragment().orElseThrow().begin().line());
+                final var mixed = invocations.stream().filter(call -> text(source, call).equals("HALF 2, (6))"))
+                    .findFirst().orElseThrow();
+                final var aggregate = graph.edges(mixed).stream().filter(e -> e.relation() == Relation.HAS_MACRO_ARGUMENT)
+                    .map(e -> e.node()).filter(arg -> graph.property(arg, Properties.NAME).orElseThrow().contains("+")).findFirst().orElseThrow();
+                assertTrue(aggregate.fragment().isEmpty());
+                final var pieces = graph.edges(aggregate).stream().filter(e -> e.relation() == Relation.HAS_MACRO_TOKEN)
+                    .map(e -> e.node()).sorted(java.util.Comparator.comparingInt(node -> graph.property(node,
+                        com.kniazkov.cpg.tree.cpp.MacroOrigin.TOKEN_INDEX).orElseThrow())).toList();
+                assertEquals(List.of("4", "+", "2"), pieces.stream().map(piece -> text(source, piece)).toList());
+                assertEquals(List.of(5, 5, 9), pieces.stream().map(piece -> piece.fragment().orElseThrow().begin().line()).toList());
+            }
+        }
+    }
+
+    @Test
+    void usesRawAndPrescannedPhysicalSuffixWithoutConsumingFollowingSyntax() throws Exception {
+        final String source = """
+            #define ARG 4
+            #define pARG 16
+            #define p4 99
+            #define MIX(x,y) x + y + p ## y
+            #define OPEN MIX(1,
+            #define BOTH(x,y) #x, y
+            #define QUOTED BOTH(AR
+            int use(const char *, int);
+            int pasted() { return OPEN ARG) + 8; }
+            int strings() { return use(QUOTED G, ARG)); }
+            """;
+        try (var parser = new Parser(Language.CPP03)) {
+            final Graph parsed = parser.parse(source);
+            for (final var graph : List.of(parsed, GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(parsed)))) {
+                assertEquals(List.of(), DiagnosticCollector.collect(graph));
+                assertEquals(List.of(1, 4, 4, 8, 16), graph.treeNodes().stream().filter(IntegerLiteral.class::isInstance)
+                    .map(IntegerLiteral.class::cast).map(IntegerLiteral::value).sorted().toList());
+                assertEquals(List.of("AR G"), graph.treeNodes().stream()
+                    .filter(com.kniazkov.cpg.tree.StringLiteral.class::isInstance)
+                    .map(com.kniazkov.cpg.tree.StringLiteral.class::cast)
+                    .map(com.kniazkov.cpg.tree.StringLiteral::value).toList());
+                final var pasted = graph.nodes().stream().filter(com.kniazkov.cpg.tree.cpp.MacroOrigin.MacroExpansion.class::isInstance)
+                    .filter(node -> graph.property(node, Properties.NAME).orElseThrow().equals("pARG")).findFirst().orElseThrow();
+                final var token = only(graph, pasted, Relation.HAS_MACRO_TOKEN);
+                final var origins = graph.edges(token).stream().filter(e -> e.relation() == Relation.MACRO_TOKEN_ORIGIN)
+                    .map(e -> text(source, e.node())).toList();
+                assertTrue(origins.containsAll(List.of("p", "ARG", "16")), origins.toString());
+                final var quoted = graph.nodes().stream().filter(com.kniazkov.cpg.tree.cpp.MacroInvocation.class::isInstance)
+                    .map(com.kniazkov.cpg.tree.cpp.MacroInvocation.class::cast).filter(call -> call.name().equals("BOTH")).findFirst().orElseThrow();
+                final var raw = graph.edges(quoted).stream().filter(e -> e.relation() == Relation.HAS_MACRO_ARGUMENT)
+                    .map(e -> e.node()).filter(arg -> graph.property(arg, Properties.NAME).orElseThrow().equals("AR G"))
+                    .findFirst().orElseThrow();
+                assertTrue(raw.fragment().isEmpty());
+                assertEquals(List.of("AR", "G"), graph.edges(raw).stream().filter(e -> e.relation() == Relation.HAS_MACRO_TOKEN)
+                    .map(e -> e.node()).sorted(java.util.Comparator.comparingInt(node -> graph.property(node,
+                        com.kniazkov.cpg.tree.cpp.MacroOrigin.TOKEN_INDEX).orElseThrow()))
+                    .map(node -> text(source, node)).toList());
+            }
+        }
+    }
+
+    @Test
+    void malformedMixedListsLeaveTheNextDeclarationAndDirectiveIntact() {
+        final String source = """
+            #define ADD(x,y) x+y
+            #define PREFIX ADD(4,
+            #define CAT(a,b) a ## b
+            #define BROKEN CAT(+,
+            int wrong() { return PREFIX 6,7); }
+            int invalid() { return BROKEN *); }
+            int unclosed() { return PREFIX 9;
+            #define AFTER 8
+            }
+            int tail() { return AFTER; }
+            """;
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse(source);
+            assertEquals(List.of("preprocessing.macroArgumentCount", "preprocessing.invalidTokenPaste",
+                "preprocessing.unterminatedMacroInvocation"), DiagnosticCollector.collect(graph).stream()
+                .map(diagnostic -> diagnostic.code()).toList());
+            assertEquals(List.of("wrong", "invalid", "unclosed", "tail"), ((TranslationUnit) graph.root()).functions()
+                .stream().map(function -> function.name()).toList());
+            assertEquals(List.of(8), graph.treeNodes().stream().filter(IntegerLiteral.class::isInstance)
+                .map(IntegerLiteral.class::cast).map(IntegerLiteral::value).toList());
+        }
+    }
+
+    @Test
+    void failedPhysicalLookaheadDoesNotConsumeALaterSourceLine() {
+        final String source = """
+            #define ADD(x,y) x+y
+            #define PREFIX ADD(4,
+            int missing() { return PREFIX 9
+            ; }
+            int tail() { return 7; }
+            """;
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse(source);
+            final var diagnostics = DiagnosticCollector.collect(graph);
+            assertEquals(List.of("preprocessing.unterminatedMacroInvocation"), diagnostics.stream()
+                .map(diagnostic -> diagnostic.code()).toList());
+            assertEquals("PREFIX 9", text(source, diagnostics.getFirst()));
+            assertEquals(List.of("missing", "tail"), ((TranslationUnit) graph.root()).functions()
+                .stream().map(function -> function.name()).toList());
+            assertEquals(List.of(7), graph.treeNodes().stream().filter(IntegerLiteral.class::isInstance)
+                .map(IntegerLiteral.class::cast).map(IntegerLiteral::value).toList());
+        }
+    }
+
+    @Test
+    void closedMultilineCallCanContainARecoveryLookingTokenInAnUnusedArgument() {
+        final String source = """
+            #define KEEP(x,y) x
+            #define PREFIX KEEP(8,
+            int first() {
+                return PREFIX ignored;
+                tokens) + 2;
+            }
+            int tail() { return 7; }
+            """;
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse(source);
+            assertEquals(List.of(), DiagnosticCollector.collect(graph));
+            assertEquals(List.of(2, 7, 8), graph.treeNodes().stream().filter(IntegerLiteral.class::isInstance)
+                .map(IntegerLiteral.class::cast).map(IntegerLiteral::value).sorted().toList());
+        }
+    }
+
+    @Test
+    void handlesModeratelyDeepAndWideMixedListsWithIndependentPhysicalCursors() {
+        final String source = "#define ADD(x,y) x+y\n#define PREFIX ADD(4,\n"
+            + "int deep() { return PREFIX " + "(".repeat(48) + "6" + ")".repeat(49) + "; }\n"
+            + "int broad() { return " + "PREFIX 6) + ".repeat(31) + "PREFIX 6); }\n";
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse(source);
+            assertEquals(List.of(), DiagnosticCollector.collect(graph));
+            final var values = graph.treeNodes().stream().filter(IntegerLiteral.class::isInstance)
+                .map(IntegerLiteral.class::cast).map(IntegerLiteral::value).toList();
+            assertEquals(33, values.stream().filter(value -> value == 4).count());
+            assertEquals(33, values.stream().filter(value -> value == 6).count());
+            assertEquals(66, values.size());
         }
     }
 

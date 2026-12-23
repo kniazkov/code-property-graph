@@ -101,7 +101,11 @@ public final class MacroProvenance {
                     : GeneratedOperatorRescan.spell(pieces, false), index);
                 for (int occurrence = 0; occurrence < pieces.size(); occurrence++) {
                     final var piece = pieces.get(occurrence);
-                    final var emitted = new MacroToken(range, piece.spelling(), occurrence);
+                    // In a mixed call a raw aggregate may have no physical span. Its individual input
+                    // pieces can still carry their exact written ranges (or origin edges for synthesized pieces).
+                    final var pieceRange = call.closing() == null ? range
+                        : piece.generated() == null ? piece.written().range() : null;
+                    final var emitted = new MacroToken(pieceRange, piece.spelling(), occurrence);
                     builder.addEdge(argument, emitted, Relation.HAS_MACRO_TOKEN);
                     pendingArgumentOrigins.add(() -> linkOrigins(builder, emitted, piece, written, arguments));
                 }

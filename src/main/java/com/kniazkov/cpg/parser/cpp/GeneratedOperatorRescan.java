@@ -8,8 +8,10 @@ package com.kniazkov.cpg.parser.cpp;
 
 import com.kniazkov.cpg.parser.cpp.CppPreprocessor.Emission;
 import com.kniazkov.cpg.parser.cpp.CppPreprocessor.MacroDefinition;
+import com.kniazkov.cpg.parser.cpp.CppPreprocessor.MacroToken;
 import com.kniazkov.cpg.parser.cpp.CppPreprocessor.Trace;
 import com.kniazkov.cpg.tree.Fragment;
+import com.kniazkov.cpg.tree.StringSource;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,18 +25,25 @@ final class GeneratedOperatorRescan {
 
     static List<Emission> expand(final List<Emission> replacement, final Fragment range,
                                  final Map<String, MacroDefinition> macros, final List<Trace> traces) {
+        return expand(replacement, range, macros, traces, null);
+    }
+
+    static List<Emission> expand(final List<Emission> replacement, final Fragment range,
+                                 final Map<String, MacroDefinition> macros, final List<Trace> traces,
+                                 final PhysicalTail tail) {
         return scan(replacement.stream().map(token ->
-            new Pending(token, Active.ancestry(token.trace(), traces))).toList(), range, macros, traces);
+            new Pending(token, Active.ancestry(token.trace(), traces))).toList(), range, macros, traces, tail);
     }
 
     static List<Emission> expandArgument(final Emission input, final Fragment range,
                                          final Map<String, MacroDefinition> macros, final List<Trace> traces) {
         // The physical call is a provenance parent, not an active replacement during its argument prescan.
-        return scan(List.of(new Pending(input, null)), range, macros, traces);
+        return scan(List.of(new Pending(input, null)), range, macros, traces, null);
     }
 
     private static List<Emission> scan(final List<Pending> replacement, final Fragment range,
-                                       final Map<String, MacroDefinition> macros, final List<Trace> traces) {
+                                       final Map<String, MacroDefinition> macros, final List<Trace> traces,
+                                       final PhysicalTail tail) {
         final var work = new ArrayDeque<Scan>();
         final var root = new Scan(replacement, ignored -> { });
         work.push(root);
@@ -68,6 +77,9 @@ final class GeneratedOperatorRescan {
                 }
                 continue;
             }
+            // Only the root may reach the following physical stream. An argument prescan
+            // never borrows tokens from its enclosing replacement or from this tail.
+            final var following = scan == root ? tail : null;
             if (scan.pending.isEmpty() || !scan.pending.peekFirst().token().spelling().equals("(")) {
                 scan.output.add(trigger);
                 continue;
@@ -76,9 +88,13 @@ final class GeneratedOperatorRescan {
                 scan.output.add(trigger.suppress(definition.name()));
                 continue;
             }
-            final var arguments = collect(scan.pending, definition);
-            final var call = new MacroArguments.Call(range, definition,
-                java.util.Collections.nCopies(arguments.size(), range), null, -1, null, arguments);
+            final var collected = collect(scan.pending, definition, following);
+            final var callRange = following == null ? range : following.range(range);
+            final var argumentRanges = collected.closing() == null
+                ? java.util.Collections.nCopies(collected.arguments().size(), callRange)
+                : collected.ranges();
+            final var call = new MacroArguments.Call(callRange, definition,
+                argumentRanges, collected.closing(), -1, null, collected.arguments());
             final int trace = traces.size();
             traces.add(new Trace(trigger.written().range(), definition, trigger.trace(), call));
             final var active = new Active(definition.name(), next.active());
@@ -244,18 +260,30 @@ final class GeneratedOperatorRescan {
         return -1;
     }
 
-    private static List<List<Emission>> collect(final ArrayDeque<Pending> pending, final MacroDefinition definition) {
+    private static Collected collect(final ArrayDeque<Pending> pending, final MacroDefinition definition,
+                                     final PhysicalTail tail) {
         final int count = definition.parameters().size();
+        final int start = tail == null ? -1 : tail.next();
+        // A generated opener may have no closer in the replacement. Consume physical input
+        // only until the matching closer, not the rest of the enclosing source.
         pending.removeFirst();
         final List<List<Emission>> arguments = new ArrayList<>();
+        final List<Fragment> ranges = new ArrayList<>();
         List<Emission> current = new ArrayList<>();
+        boolean physical = true;
         int depth = 0;
-        while (!pending.isEmpty()) {
-            final var token = pending.removeFirst().token();
+        int boundary = -1;
+        while (!pending.isEmpty() || tail != null && tail.available()) {
+            final boolean written = pending.isEmpty();
+            if (written && boundary < 0 && tail.recoveryBoundary()) {
+                boundary = tail.next();
+            }
+            final var token = written ? tail.take() : pending.removeFirst().token();
             final var spelling = token.spelling();
             if (spelling.equals(")") && depth == 0) {
                 if (!current.isEmpty() || count != 0 || !arguments.isEmpty()) {
                     arguments.add(List.copyOf(current));
+                    ranges.add(physicalRange(current, physical, token, written));
                 }
                 if (arguments.size() != count) {
                     throw new InvalidCall("macroArgumentCount", definition, arguments.size());
@@ -263,11 +291,14 @@ final class GeneratedOperatorRescan {
                 if (!validEmptyOperands(definition, arguments)) {
                     throw new InvalidCall("emptyMacroArgument", definition, arguments.size());
                 }
-                return List.copyOf(arguments);
+                return new Collected(List.copyOf(arguments), java.util.Collections.unmodifiableList(ranges),
+                    written ? token.written().range() : null);
             }
             if (spelling.equals(",") && depth == 0) {
                 arguments.add(List.copyOf(current));
+                ranges.add(physicalRange(current, physical, token, written));
                 current = new ArrayList<>();
+                physical = true;
             } else {
                 if (spelling.equals("(")) {
                     depth++;
@@ -275,9 +306,86 @@ final class GeneratedOperatorRescan {
                     depth--;
                 }
                 current.add(token);
+                physical &= written;
             }
         }
+        if (tail != null && tail.next() > start) {
+            // Semicolons and braces are legal tokens of a *closed* macro invocation.
+            // Use the first such token only after failed lookahead, to recover following C++.
+            tail.recover(start, boundary);
+        }
         throw new InvalidCall("unterminatedMacroInvocation", definition, arguments.size());
+    }
+
+    private static Fragment physicalRange(final List<Emission> tokens, final boolean physical,
+                                          final Emission delimiter, final boolean written) {
+        if (!physical) {
+            return null;
+        }
+        if (tokens.isEmpty()) {
+            return written ? ((StringSource) delimiter.written().range().source()).fragment(
+                delimiter.written().range().begin().offset(), delimiter.written().range().begin().offset()) : null;
+        }
+        final var first = tokens.getFirst().written().range();
+        final var last = tokens.getLast().written().range();
+        return ((StringSource) first.source()).fragment(first.begin().offset(), last.end().offset());
+    }
+
+    private record Collected(List<List<Emission>> arguments, List<Fragment> ranges, Fragment closing) {
+    }
+
+    /** A demand-driven cursor into untouched source tokens, owned by one root replacement. */
+    static final class PhysicalTail {
+        private final PreprocessingLexer.Scan input;
+        private int initial;
+        private int next;
+
+        PhysicalTail(final PreprocessingLexer.Scan input, final int next) {
+            this.input = input;
+            reset(next);
+        }
+
+        void reset(final int value) {
+            initial = value;
+            next = value;
+        }
+
+        int next() {
+            return next;
+        }
+
+        boolean available() {
+            final var token = input.tokens().get(next);
+            return token.kind() != PreprocessingLexer.Kind.EOF && !MacroArguments.directive(token);
+        }
+
+        boolean recoveryBoundary() {
+            final var token = input.tokens().get(next);
+            return token.kind() == PreprocessingLexer.Kind.PUNCTUATOR
+                && (token.spelling().equals(";") || token.spelling().equals("}"));
+        }
+
+        Emission take() {
+            final var token = input.tokens().get(next++);
+            return new Emission(-1, new MacroToken(token.spelling(), token.separated(),
+                token.fragment(), token.kind() == PreprocessingLexer.Kind.IDENTIFIER), -1, false, null);
+        }
+
+        void recover(final int start, final int boundary) {
+            // Successful invocations may span lines. Failed lookahead should not claim
+            // a later declaration just because its semicolon was the first recovery token.
+            final int line = input.tokens().get(start - 1).logicalLine();
+            final int limit = boundary >= 0 ? boundary : next;
+            next = start;
+            while (next < limit && available() && input.tokens().get(next).logicalLine() == line) {
+                next++;
+            }
+        }
+
+        Fragment range(final Fragment anchor) {
+            return next == initial ? anchor : ((StringSource) anchor.source()).fragment(
+                anchor.begin().offset(), input.tokens().get(next - 1).fragment().end().offset());
+        }
     }
 
     private static boolean validEmptyOperands(final MacroDefinition definition, final List<List<Emission>> arguments) {

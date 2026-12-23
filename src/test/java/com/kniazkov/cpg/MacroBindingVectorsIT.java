@@ -106,6 +106,78 @@ class MacroBindingVectorsIT extends CliTestSupport {
         }
     }
 
+    @Test
+    void packagedCliJoinsAnOpenReplacementWithThePhysicalArguments() throws Exception {
+        Files.writeString(temp.resolve("physical.cpp"), """
+            #define ADD(x,y) x + y
+            #define PREFIX ADD(4,
+            #define START(x) ADD(x,
+            #define ALIAS START
+            #define HALF ADD(4 +
+            #define ARG 4
+            #define pARG 16
+            #define p4 99
+            #define MIX(x,y) x + y + p ## y
+            #define OPEN MIX(1,
+            #define BOTH(x,y) #x, y
+            #define QUOTED BOTH(AR
+            int first() { return PREFIX 6) + 9; }
+            int direct() { return START(4) 6); }
+            int bridged() { return ALIAS(4) 6); }
+            int mixed() { return HALF 2, (6)); }
+            int use(const char *, int);
+            int pasted() { return OPEN ARG) + 8; }
+            int strings() { return use(QUOTED G, ARG)); }
+            """);
+        final var result = run("--language", "cpp03", "physical.cpp", "--json", "physical.json");
+        assertEquals(0, result.status(), result.error());
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("physical.json")));
+        assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+        final var functions = ((TranslationUnit) graph.root()).functions().stream()
+            .filter(function -> function.bodyOptional().isPresent()).toList();
+        assertEquals(List.of("first", "direct", "bridged", "mixed", "pasted", "strings"),
+            functions.stream().map(Function::name).toList());
+        assertEquals(List.of(1, 2, 4, 4, 4, 4, 4, 4, 6, 6, 6, 6, 8, 9, 16), graph.treeNodes().stream()
+            .filter(IntegerLiteral.class::isInstance).map(IntegerLiteral.class::cast)
+            .map(IntegerLiteral::value).sorted().toList());
+        final var call = assertInstanceOf(com.kniazkov.cpg.tree.NamedCall.class, returned(functions.getLast()));
+        assertEquals("AR G", assertInstanceOf(com.kniazkov.cpg.tree.StringLiteral.class, call.arguments().getFirst()).value());
+        assertEquals(4, assertInstanceOf(IntegerLiteral.class, call.arguments().getLast()).value());
+        final var first = graph.nodes().stream().filter(com.kniazkov.cpg.tree.cpp.MacroInvocation.class::isInstance)
+            .map(com.kniazkov.cpg.tree.cpp.MacroInvocation.class::cast).filter(node -> node.name().equals("ADD")
+                && node.fragment().orElseThrow().begin().line() == 13).findFirst().orElseThrow();
+        final var args = graph.edges(first).stream().filter(edge -> edge.relation() == Relation.HAS_MACRO_ARGUMENT)
+            .map(edge -> edge.node()).sorted(java.util.Comparator.comparingInt(node -> graph.property(node,
+                com.kniazkov.cpg.tree.cpp.MacroOrigin.TOKEN_INDEX).orElseThrow())).toList();
+        assertEquals(List.of("4", "6"), args.stream().map(arg -> graph.property(arg, Properties.NAME).orElseThrow()).toList());
+        assertTrue(args.getFirst().fragment().isEmpty());
+        assertEquals(13, args.getLast().fragment().orElseThrow().begin().line());
+    }
+
+    @Test
+    void packagedCliRecoversAfterMalformedMixedInput() throws Exception {
+        Files.writeString(temp.resolve("bad.cpp"), """
+            #define ADD(x,y) x + y
+            #define PREFIX ADD(4,
+            #define CAT(a,b) a ## b
+            #define BROKEN CAT(+,
+            int wrong() { return PREFIX 6,7); }
+            int invalid() { return BROKEN *); }
+            int unclosed() { return PREFIX 9;
+            #define AFTER 8
+            }
+            int tail() { return AFTER; }
+            """);
+        final var result = run("--language", "cpp03", "bad.cpp", "--json", "bad.json");
+        assertEquals(1, result.status());
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("bad.json")));
+        assertEquals(List.of("preprocessing.macroArgumentCount", "preprocessing.invalidTokenPaste",
+            "preprocessing.unterminatedMacroInvocation"), DiagnosticCollector.collect(graph).stream().map(d -> d.code()).toList());
+        final var tail = ((TranslationUnit) graph.root()).functions().getLast();
+        assertEquals("tail", tail.name());
+        assertEquals(8, assertInstanceOf(IntegerLiteral.class, returned(tail)).value());
+    }
+
     private static Expression returned(final Function function) {
         return assertInstanceOf(Return.class, function.body().statements().getFirst()).expression().orElseThrow();
     }
