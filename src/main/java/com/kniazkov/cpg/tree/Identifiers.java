@@ -105,6 +105,7 @@ public final class Identifiers {
     public static final String TYPEDEF = "typedef";
     public static final String TYPE_SPELLING = "typeSpelling";
     public static final String VALUE = "value";
+    public static final String EXACT_INTEGER_VALUE = "exactIntegerValue";
     public static final String VARIABLE = "variable";
     public static final String VISIBILITY = "visibility";
     public static final String WHEN_FALSE = "whenFalse";

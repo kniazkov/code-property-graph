@@ -588,3 +588,36 @@ sizeof expressions (#356/#370), alignment and representation remain to be
 verified. The selected code mappings do not establish all implementation-
 defined locale-specific extensions; they must not be presented as universal
 C++03 semantics.
+
+## Exact integer literal magnitude (#315)
+
+The source example `int f() { return 2147483647; }` is checked in
+`IntegerMagnitude.cpp`. Parse it through the public C++03 Parser or with
+`java -jar target/cpg-0.0.1.jar --language cpp03 IntegerMagnitude.cpp --json graph.json`.
+The historical `IntegerLiteral.value()` and typed `Properties.VALUE` (Integer)
+remain unchanged for values within the signed Java int range.
+
+Use the same builder with `setValue(new BigInteger("2147483648"))` or
+`setValue(new BigInteger("18446744073709551615"))` to create arbitrary
+nonnegative magnitudes. `exactValue()` returns the value without narrowing.
+For a magnitude above int, `value()` throws ArithmeticException;
+`Properties.VALUE` is absent and `Properties.EXACT_INTEGER_VALUE` contains
+the BigInteger. A legacy signed int constructor or builder and old
+`{"value":-1}` documents remain readable, but the new magnitude API rejects
+negative arguments. In C++ source the minus sign is a separate operator.
+
+JSON keeps historical small numeric `value` unchanged. Wide values use
+`{"exactIntegerValue":18446744073709551615}` as an exact JSON number,
+not a floating point number or quoted string. The reader accepts either
+encoding, rejects contradictory dual encodings, nonintegral numbers and
+negative exact magnitudes, and canonicalizes small exact values to the
+historical representation. A cloned tree preserves magnitude, spelling and
+fragment; JSON restores the exact magnitude and physical range.
+
+Full, constants-only and syntax-only requests retain the same literal;
+the selected passes alone publish analysis facts. Current ordinary source
+lexical acceptance is unchanged: a too-large decimal token still yields
+`invalidInteger` with `intRange`, while the following function survives.
+Prepared wide literal nodes are valid syntax but do not acquire a guessed
+signed int type or signed-int CONSTANT_VALUE; enclosing folds remain unknown
+until target-aware literal selection is implemented by subsequent tasks.

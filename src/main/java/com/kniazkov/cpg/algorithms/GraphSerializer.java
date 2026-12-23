@@ -18,6 +18,7 @@ import com.kniazkov.cpg.tree.Source;
 import com.kniazkov.json.Json;
 import com.kniazkov.json.JsonArray;
 import com.kniazkov.json.JsonObject;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -232,6 +233,7 @@ public final class GraphSerializer {
             case Boolean flag -> object.addBoolean(key.name(), flag);
             case Integer number -> object.addNumber(key.name(), number.longValue());
             case Long number -> object.addNumber(key.name(), number.longValue());
+            case BigInteger number -> object.addNumber(key.name(), number);
             case ErrorParameters parameters -> {
                 final JsonArray values = object.createArray(key.name());
                 parameters.values().forEach(values::addString);

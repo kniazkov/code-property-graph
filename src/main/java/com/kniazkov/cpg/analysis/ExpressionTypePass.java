@@ -36,6 +36,7 @@ import com.kniazkov.cpg.tree.Negation;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.PreIncrement;
+import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Subtraction;
 import com.kniazkov.cpg.tree.Variable;
 import java.util.ArrayDeque;
@@ -117,7 +118,9 @@ public final class ExpressionTypePass implements Pass {
 
         void add(final Expression expression) {
             final ComputedType type = switch (expression) {
-                case IntegerLiteral ignored -> builtin(Kind.INT, expression);
+                // Width and suffix selection for wide literal magnitudes belongs to a later pass.
+                case IntegerLiteral literal -> literal.property(Properties.VALUE).isPresent()
+                    ? builtin(Kind.INT, expression) : null;
                 case Variable variable -> variableType(variable);
                 case Grouping group -> resolved.get(group.expression());
                 case Dereference dereference -> dereference(dereference);
