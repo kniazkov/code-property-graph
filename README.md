@@ -510,6 +510,8 @@ with archived baseline graphs and the historical 332-statement inventory.
 See also [source text and tokens (English)](docs/cpp03-lexical.md) and
 [исходный текст и токены (русский)](docs/cpp03-lexical.ru.md) for the
 basic character set, initial translation phases, and physical source ranges.
+See also [literals and typed constants (English)](docs/cpp03-literals.md) and
+[литералы и типизированные константы (русский)](docs/cpp03-literals.ru.md).
 
 ## In-memory parser inputs
 

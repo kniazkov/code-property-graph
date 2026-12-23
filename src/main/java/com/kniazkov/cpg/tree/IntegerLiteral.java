@@ -18,7 +18,7 @@ import java.util.Set;
  */
 public final class IntegerLiteral extends Literal {
 
-    /** Written token spelling when it carries a suffix that the numeric value does not encode. */
+    /** Written token spelling when the canonical numeric value does not encode it. */
     public static final Property<String> SPELLING = new Property<>("integerSpelling", String.class);
 
     /**
@@ -90,6 +90,11 @@ public final class IntegerLiteral extends Literal {
     /** Returns the exact value, including historical signed synthetic int literals. */
     public BigInteger exactValue() {
         return value;
+    }
+
+    /** Returns the written spelling or the canonical decimal representation of a legacy node. */
+    public String spelling() {
+        return property(SPELLING).orElseGet(value::toString);
     }
 
     @Override

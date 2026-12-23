@@ -25,7 +25,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "2.9/1", title = "Preprocessing Numbers Include Literals", missing = {
-    "Conversion of the full C++03 integer literal bases and suffixes (task #327)",
     "Conversion of floating literal tokens including corpus vector 1.5e2 (task #333)"
 })
 class CppPreprocessingNumberStatementTest {
@@ -36,6 +35,11 @@ class CppPreprocessingNumberStatementTest {
         for (final String text : List.of("1.5e2", "150.0", ".5", "1.", "1e-2", "1.5f")) {
             CppMaximalMunchStatementTest.boundaries(text, List.of(text), List.of(CppToken.Kind.PP_NUMBER));
         }
+    }
+
+    @Test
+    void everyCxx03IntegerBaseAndSuffixBeginsAsOnePpNumberAndConvertsToExactMagnitude() throws Exception {
+        CppIntegerLiteralFormsStatementTest.verifyEveryIntegerForm();
     }
 
     @Test

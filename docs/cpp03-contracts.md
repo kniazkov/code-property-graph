@@ -621,3 +621,5 @@ lexical acceptance is unchanged: a too-large decimal token still yields
 Prepared wide literal nodes are valid syntax but do not acquire a guessed
 signed int type or signed-int CONSTANT_VALUE; enclosing folds remain unknown
 until target-aware literal selection is implemented by subsequent tasks.
+
+**Update #327:** source integer forms now retain their exact magnitudes beyond int as described in [literals and typed constants](cpp03-literals.md). Target selection and representability remain separate.

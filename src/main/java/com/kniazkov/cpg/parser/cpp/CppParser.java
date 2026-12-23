@@ -883,25 +883,15 @@ public final class CppParser {
     private Expression integer() {
         final CppToken literal = require(Kind.DECIMAL_INTEGER);
         final String spelling = literal.spelling();
-        int end = 0;
-        while (end < spelling.length() && CppLexer.isDigit(spelling.charAt(end))) {
-            end++;
-        }
-        final boolean suffixed = end != spelling.length();
-        if (suffixed && (end != spelling.length() - 1
-            || spelling.charAt(end) != 'L' && spelling.charAt(end) != 'l')) {
-            return invalidInteger(literal, "decimalSuffix", "Only a single decimal long suffix is supported");
-        }
-        // Support the profile's long spelling without extending the lexically accepted int range or adding other bases.
-        if (end > 1 && spelling.charAt(0) == '0') {
-            return invalidInteger(literal, "decimal",
-                "Only decimal integer literals and zero are supported");
-        }
         try {
-            return new IntegerLiteral(literal.fragment(), Integer.parseInt(spelling.substring(0, end)),
-                suffixed ? spelling : null);
-        } catch (final NumberFormatException exception) {
-            return invalidInteger(literal, "intRange", "Integer literal exceeds the currently accepted parser int range");
+            final var form = CppIntegerLiteralForm.parse(spelling);
+            // Canonical small decimals keep the historical compact encoding; every different
+            // spelling survives JSON through the existing optional spelling property.
+            final String written = form.magnitude().bitLength() <= 31 && spelling.equals(form.magnitude().toString())
+                ? null : spelling;
+            return new IntegerLiteral(literal.fragment(), form.magnitude(), written);
+        } catch (final CppIntegerLiteralForm.Invalid invalid) {
+            return invalidInteger(literal, invalid.constraint(), invalid.getMessage());
         }
     }
 
