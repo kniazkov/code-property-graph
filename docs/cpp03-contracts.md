@@ -1,0 +1,162 @@
+# C++03 graph contracts and target profile
+
+## Historical starting point of the declarations, types and lookup stage
+
+[Task #309](https://github.com/kniazkov/code-property-graph/issues/309) freezes the
+observable baseline before the tree or name/type passes change in
+[checklist #308](https://github.com/kniazkov/code-property-graph/issues/308).
+The accepted starting revision is
+[`7e734cf`](https://github.com/kniazkov/code-property-graph/commit/7e734cf0ab2725e723cc002ce3d0beeab952e3b8),
+tree `5567d41f02a059f02137353833d00a68e2c09df6`.
+The [recorded CI run](https://github.com/kniazkov/code-property-graph/actions/runs/51318399165)
+published the complete 3561-row report in artifact 17657061204.
+The ZIP SHA-256 is `3fe83833f83f84a425f06da9c8fb085e9923f93684b3c6f6083881b4a7a6d74c`;
+its `current.json` SHA-256 is
+`fb74c4395edf1bc61fd35fe1902d06ef82e50e9dcc1a95f42623897b40c6f44d`.
+
+The historical [selection snapshot](cpp03-contracts-baseline.json) records
+the exact published IDs, titles, statuses and outstanding requirements. This
+is not an estimate from the aggregate coverage percentage. The independently
+selected published locators in Chapters 2, 3, 7 and 8, excluding the 57
+deferred locators and the previously accepted 2.13.4/3, agree with the 332
+unique locators in the checklist, including the suffix locators 3.4.3.1/1a
+and 3.4.2/2a.
+
+| Chapter | Selected |
+| --- | ---: |
+| 2 | 37 |
+| 3 | 124 |
+| 7 | 93 |
+| 8 | 78 |
+| Total | 332 |
+
+At the baseline there are 0 FULL, 2 PARTIAL (`8.3.5/4`, Function
+cv-Qualifiers, and `8.3.5/8`, Parameter Names) and 330 UNCOVERED. The language
+inventory has 1378 published statements: 50 FULL, 8 PARTIAL and 1320 UNCOVERED.
+All previously accepted 48 preprocessing statements remain FULL. The initial
+baseline is deliberately historical: later tasks must improve the current
+report rather than match its old statuses.
+
+To check the archived report from the recorded CI artifact and the
+baseline-only #309 revision separately, on JDK 21:
+
+```sh
+mvn -B -Pall-tests verify
+mvn -B verify
+python3 -B -m unittest discover -s .github/scripts
+python3 -B .github/scripts/verify_cpp03_preprocessor.py target/statement-coverage.json
+python3 -B .github/scripts/verify_cpp03_contracts_baseline.py /path/to/archived/current.json \
+  --initial-report target/statement-coverage.json
+```
+
+The historical verifier first checks the archived report SHA-256 and the exact
+selection. The optional initial-report comparison checks a *separately
+generated* report against all 3561 original rows and counts. It neither
+rewrites nor substitutes the current report. Use this option for the initial
+baseline-only change, not for later tasks that increase coverage. The dry
+[48-statement preprocessor acceptance](cpp03-preprocessor.md#reproducible-acceptance-of-the-48-preprocessing-statements)
+remains a separate regression gate.
+
+## Observable graph and configuration contracts
+
+The examples below exercise the unified public Parser entry point (plan #1,
+decisions 3, 8, 24, 36, 41, 65 and 67). A parser with default configuration
+runs the available analysis. A second immutable configuration requests
+`CALLS` and `HAS_TYPE`; the orchestrator obtains the necessary scopes,
+declarations and name bindings without CFG/DFG. With `syntaxOnly()`, the
+tree and structural parent index remain but semantic passes do not run.
+Preprocessing provenance still belongs to the parsed input, including in
+syntax-only mode. Configuration and pass-completion state are not stored in
+graph JSON.
+
+```cpp
+int twice(int x) { return x + x; }
+```
+
+The two distinct variable occurrences refer to the same parameter through
+`REFERS_TO`, and the addition and both uses refer to the shared computed INT
+type through `HAS_TYPE`. In syntax-only mode the addition and both variables
+remain, with their original ranges and parent links but without those
+semantic relations. The existing computed INT kind is not yet a complete
+target data model; sizes, signedness and the target profile are later tasks.
+
+```java
+var configuration = ParserConfiguration.builder(Language.CPP03)
+    .analysis(AnalysisResult.CALLS, AnalysisResult.HAS_TYPE)
+    .build();
+try (var parser = new Parser(configuration)) {
+    var graph = parser.parse(new StringSource("Twice.cpp",
+        "int twice(int x) { return x + x; }\n"));
+    var restored = GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(graph));
+    // Query the same parameter and computed type in the restored graph.
+}
+```
+
+The Counter fixture retains field/parameter/local name resolution, method
+call targets, the branch and loop CFG, and the DFG path from the loop
+argument to the returned value. The call/type selection keeps bindings and
+types but does not build independent CFG or DFG. The macro fixture
+
+```cpp
+#define N 16
+int macro() { return N; }
+```
+
+returns an integer of value 16; its physical fragment is the one-character
+written `N` on line 2, not the spelling `16` in the definition.
+`HAS_MACRO_EXPANSION`, `HAS_MACRO_DEFINITION`, `HAS_MACRO_TOKEN` and
+`MACRO_TOKEN_ORIGIN` link the expansion, exact definition and written token.
+These relations survive even syntax-only parsing and JSON round trip.
+
+A recoverable syntax error is exercised separately:
+
+```cpp
+int broken(int x) { int value = x + ; return value; }
+int tail() { return 7; }
+```
+
+The error is `missingExpression` with parameter `SEMICOLON`, at line 1,
+column 37, UTF-16 offset 36, with a real zero-width fragment.
+The following return and function `tail` survive; full and selected
+analysis bind the use of `value` to its declaration. Full analysis attaches
+one SYNTAX/ERROR diagnostic via `HAS_DIAGNOSTIC`; the selective and syntax-only
+snapshots omit that diagnostic node, but the public collector can reconstruct
+the same report from the committed error expression. The packaged CLI exits
+1 and still writes the partial graph.
+
+All saved physical positions use the zero-based UTF-16 offset and inclusive
+begin/exclusive end convention. Graph JSON preserves the source name,
+coordinates, syntax data, detached nodes and the graph's recorded relations
+and properties. It does not embed source file contents; reading the original
+spelling at a restored range requires the external source. The tests match
+semantic endpoints and object identity *within each graph*, not serializer
+node numbers or edge iteration order.
+
+## Historical graph fixtures
+
+[Source fixtures and archived graphs](../src/test/resources/fixtures/cpp/03/contracts/)
+contain full, selected and syntax-only JSON for the four examples (Counter
+uses the existing shared [Counter.cpp](../src/test/resources/fixtures/cpp/03/Counter.cpp)).
+These files were written by the previously verified JDK 21 JAR built from
+the identical baseline tree before this change. The
+[snapshot manifest](../src/test/resources/fixtures/cpp/03/contracts/snapshot-manifest.json)
+records its JAR, sources, output hashes and CLI exit codes; tests check these
+historical bytes and load the graphs rather than regenerate them with the
+current implementation.
+
+To reproduce independently, use a clean checkout of `7e734cf`, package it
+with JDK 21, place copies of the four source files under their recorded
+basenames in a scratch directory, and run:
+
+```sh
+java -jar /path/to/historical/cpg-0.0.1.jar --language cpp03 Twice.cpp --json Twice.full.json
+# Repeat with Counter.cpp, Macro.cpp and Recovery.cpp and the matching output names.
+java --class-path /path/to/historical/cpg-0.0.1.jar GenerateSnapshots.java
+```
+
+The [small API generator](../src/test/resources/fixtures/cpp/03/contracts/GenerateSnapshots.java)
+uses the historical JAR for the selected/syntax-only views. The snapshots
+remain fixed thereafter; future serializer output may assign different node
+IDs. Existing Counter regressions, the new public tests and packaged CLI
+tests check the observed contracts, without claiming native execution or
+complete C++03 types and name lookup at this starting point.

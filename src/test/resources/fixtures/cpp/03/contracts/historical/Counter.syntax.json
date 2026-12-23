@@ -1,0 +1,977 @@
+{
+  "root": {
+    "id": 0,
+    "type": "translationUnit",
+    "fragment": {
+      "source": "Counter.cpp",
+      "begin": {
+        "line": 1,
+        "column": 1,
+        "offset": 0
+      },
+      "end": {
+        "line": 20,
+        "column": 1,
+        "offset": 284
+      }
+    },
+    "properties": {},
+    "children": {
+      "function": [
+        {
+          "id": 1,
+          "type": "function",
+          "fragment": {
+            "begin": {
+              "line": 14,
+              "column": 1,
+              "offset": 182
+            },
+            "end": {
+              "line": 19,
+              "column": 2,
+              "offset": 283
+            }
+          },
+          "properties": {
+            "name": "main",
+            "returnType": "int"
+          },
+          "children": {
+            "body": [
+              {
+                "id": 2,
+                "type": "block",
+                "fragment": {
+                  "begin": {
+                    "line": 14,
+                    "column": 12,
+                    "offset": 193
+                  },
+                  "end": {
+                    "line": 19,
+                    "column": 2,
+                    "offset": 283
+                  }
+                },
+                "properties": {},
+                "children": {
+                  "statement": [
+                    {
+                      "id": 3,
+                      "type": "declaration",
+                      "fragment": {
+                        "begin": {
+                          "line": 15,
+                          "column": 5,
+                          "offset": 199
+                        },
+                        "end": {
+                          "line": 15,
+                          "column": 15,
+                          "offset": 209
+                        }
+                      },
+                      "properties": {"type": "Counter"},
+                      "children": {
+                        "declarator": [
+                          {
+                            "id": 4,
+                            "type": "declarator",
+                            "fragment": {
+                              "begin": {
+                                "line": 15,
+                                "column": 13,
+                                "offset": 207
+                              },
+                              "end": {
+                                "line": 15,
+                                "column": 14,
+                                "offset": 208
+                              }
+                            },
+                            "properties": {"name": "c"},
+                            "children": {}
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": 5,
+                      "type": "for",
+                      "fragment": {
+                        "begin": {
+                          "line": 16,
+                          "column": 5,
+                          "offset": 214
+                        },
+                        "end": {
+                          "line": 17,
+                          "column": 18,
+                          "offset": 261
+                        }
+                      },
+                      "properties": {},
+                      "children": {
+                        "initializer": [
+                          {
+                            "id": 6,
+                            "type": "declaration",
+                            "fragment": {
+                              "begin": {
+                                "line": 16,
+                                "column": 10,
+                                "offset": 219
+                              },
+                              "end": {
+                                "line": 16,
+                                "column": 21,
+                                "offset": 230
+                              }
+                            },
+                            "properties": {"type": "int"},
+                            "children": {
+                              "declarator": [
+                                {
+                                  "id": 7,
+                                  "type": "declarator",
+                                  "fragment": {
+                                    "begin": {
+                                      "line": 16,
+                                      "column": 14,
+                                      "offset": 223
+                                    },
+                                    "end": {
+                                      "line": 16,
+                                      "column": 20,
+                                      "offset": 229
+                                    }
+                                  },
+                                  "properties": {"name": "i"},
+                                  "children": {
+                                    "initializer": [
+                                      {
+                                        "id": 8,
+                                        "type": "negation",
+                                        "fragment": {
+                                          "begin": {
+                                            "line": 16,
+                                            "column": 18,
+                                            "offset": 227
+                                          },
+                                          "end": {
+                                            "line": 16,
+                                            "column": 20,
+                                            "offset": 229
+                                          }
+                                        },
+                                        "properties": {},
+                                        "children": {
+                                          "operand": [
+                                            {
+                                              "id": 9,
+                                              "type": "integer",
+                                              "fragment": {
+                                                "begin": {
+                                                  "line": 16,
+                                                  "column": 19,
+                                                  "offset": 228
+                                                },
+                                                "end": {
+                                                  "line": 16,
+                                                  "column": 20,
+                                                  "offset": 229
+                                                }
+                                              },
+                                              "properties": {"value": 1},
+                                              "children": {}
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ],
+                        "condition": [
+                          {
+                            "id": 10,
+                            "type": "lessThanOrEqual",
+                            "fragment": {
+                              "begin": {
+                                "line": 16,
+                                "column": 22,
+                                "offset": 231
+                              },
+                              "end": {
+                                "line": 16,
+                                "column": 28,
+                                "offset": 237
+                              }
+                            },
+                            "properties": {},
+                            "children": {
+                              "left": [
+                                {
+                                  "id": 11,
+                                  "type": "variable",
+                                  "fragment": {
+                                    "begin": {
+                                      "line": 16,
+                                      "column": 22,
+                                      "offset": 231
+                                    },
+                                    "end": {
+                                      "line": 16,
+                                      "column": 23,
+                                      "offset": 232
+                                    }
+                                  },
+                                  "properties": {"name": "i"},
+                                  "children": {}
+                                }
+                              ],
+                              "right": [
+                                {
+                                  "id": 12,
+                                  "type": "integer",
+                                  "fragment": {
+                                    "begin": {
+                                      "line": 16,
+                                      "column": 27,
+                                      "offset": 236
+                                    },
+                                    "end": {
+                                      "line": 16,
+                                      "column": 28,
+                                      "offset": 237
+                                    }
+                                  },
+                                  "properties": {"value": 3},
+                                  "children": {}
+                                }
+                              ]
+                            }
+                          }
+                        ],
+                        "step": [
+                          {
+                            "id": 13,
+                            "type": "preIncrement",
+                            "fragment": {
+                              "begin": {
+                                "line": 16,
+                                "column": 30,
+                                "offset": 239
+                              },
+                              "end": {
+                                "line": 16,
+                                "column": 33,
+                                "offset": 242
+                              }
+                            },
+                            "properties": {},
+                            "children": {
+                              "operand": [
+                                {
+                                  "id": 14,
+                                  "type": "variable",
+                                  "fragment": {
+                                    "begin": {
+                                      "line": 16,
+                                      "column": 32,
+                                      "offset": 241
+                                    },
+                                    "end": {
+                                      "line": 16,
+                                      "column": 33,
+                                      "offset": 242
+                                    }
+                                  },
+                                  "properties": {"name": "i"},
+                                  "children": {}
+                                }
+                              ]
+                            }
+                          }
+                        ],
+                        "body": [
+                          {
+                            "id": 15,
+                            "type": "expressionStatement",
+                            "fragment": {
+                              "begin": {
+                                "line": 17,
+                                "column": 9,
+                                "offset": 252
+                              },
+                              "end": {
+                                "line": 17,
+                                "column": 18,
+                                "offset": 261
+                              }
+                            },
+                            "properties": {},
+                            "children": {
+                              "expression": [
+                                {
+                                  "id": 16,
+                                  "type": "memberCall",
+                                  "fragment": {
+                                    "begin": {
+                                      "line": 17,
+                                      "column": 9,
+                                      "offset": 252
+                                    },
+                                    "end": {
+                                      "line": 17,
+                                      "column": 17,
+                                      "offset": 260
+                                    }
+                                  },
+                                  "properties": {
+                                    "access": ".",
+                                    "name": "add"
+                                  },
+                                  "children": {
+                                    "receiver": [
+                                      {
+                                        "id": 17,
+                                        "type": "variable",
+                                        "fragment": {
+                                          "begin": {
+                                            "line": 17,
+                                            "column": 9,
+                                            "offset": 252
+                                          },
+                                          "end": {
+                                            "line": 17,
+                                            "column": 10,
+                                            "offset": 253
+                                          }
+                                        },
+                                        "properties": {"name": "c"},
+                                        "children": {}
+                                      }
+                                    ],
+                                    "argument": [
+                                      {
+                                        "id": 18,
+                                        "type": "variable",
+                                        "fragment": {
+                                          "begin": {
+                                            "line": 17,
+                                            "column": 15,
+                                            "offset": 258
+                                          },
+                                          "end": {
+                                            "line": 17,
+                                            "column": 16,
+                                            "offset": 259
+                                          }
+                                        },
+                                        "properties": {"name": "i"},
+                                        "children": {}
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": 19,
+                      "type": "return",
+                      "fragment": {
+                        "begin": {
+                          "line": 18,
+                          "column": 5,
+                          "offset": 266
+                        },
+                        "end": {
+                          "line": 18,
+                          "column": 20,
+                          "offset": 281
+                        }
+                      },
+                      "properties": {},
+                      "children": {
+                        "expression": [
+                          {
+                            "id": 20,
+                            "type": "memberCall",
+                            "fragment": {
+                              "begin": {
+                                "line": 18,
+                                "column": 12,
+                                "offset": 273
+                              },
+                              "end": {
+                                "line": 18,
+                                "column": 19,
+                                "offset": 280
+                              }
+                            },
+                            "properties": {
+                              "access": ".",
+                              "name": "get"
+                            },
+                            "children": {
+                              "receiver": [
+                                {
+                                  "id": 21,
+                                  "type": "variable",
+                                  "fragment": {
+                                    "begin": {
+                                      "line": 18,
+                                      "column": 12,
+                                      "offset": 273
+                                    },
+                                    "end": {
+                                      "line": 18,
+                                      "column": 13,
+                                      "offset": 274
+                                    }
+                                  },
+                                  "properties": {"name": "c"},
+                                  "children": {}
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "cpp.class": [
+        {
+          "id": 22,
+          "type": "cpp.class",
+          "fragment": {
+            "begin": {
+              "line": 1,
+              "column": 1,
+              "offset": 0
+            },
+            "end": {
+              "line": 12,
+              "column": 3,
+              "offset": 180
+            }
+          },
+          "properties": {"name": "Counter"},
+          "children": {
+            "member": [
+              {
+                "id": 23,
+                "type": "declaration",
+                "fragment": {
+                  "begin": {
+                    "line": 2,
+                    "column": 5,
+                    "offset": 20
+                  },
+                  "end": {
+                    "line": 2,
+                    "column": 15,
+                    "offset": 30
+                  }
+                },
+                "properties": {"type": "int"},
+                "children": {
+                  "declarator": [
+                    {
+                      "id": 24,
+                      "type": "declarator",
+                      "fragment": {
+                        "begin": {
+                          "line": 2,
+                          "column": 9,
+                          "offset": 24
+                        },
+                        "end": {
+                          "line": 2,
+                          "column": 14,
+                          "offset": 29
+                        }
+                      },
+                      "properties": {"name": "value"},
+                      "children": {}
+                    }
+                  ]
+                }
+              },
+              {
+                "id": 25,
+                "type": "cpp.accessLabel",
+                "fragment": {
+                  "begin": {
+                    "line": 3,
+                    "column": 1,
+                    "offset": 31
+                  },
+                  "end": {
+                    "line": 3,
+                    "column": 8,
+                    "offset": 38
+                  }
+                },
+                "properties": {"visibility": "public"},
+                "children": {}
+              },
+              {
+                "id": 26,
+                "type": "constructor",
+                "fragment": {
+                  "begin": {
+                    "line": 4,
+                    "column": 5,
+                    "offset": 43
+                  },
+                  "end": {
+                    "line": 4,
+                    "column": 28,
+                    "offset": 66
+                  }
+                },
+                "properties": {},
+                "children": {
+                  "identifier": [
+                    {
+                      "id": 27,
+                      "type": "identifier",
+                      "fragment": {
+                        "begin": {
+                          "line": 4,
+                          "column": 5,
+                          "offset": 43
+                        },
+                        "end": {
+                          "line": 4,
+                          "column": 12,
+                          "offset": 50
+                        }
+                      },
+                      "properties": {"name": "Counter"},
+                      "children": {}
+                    }
+                  ],
+                  "initializer": [
+                    {
+                      "id": 28,
+                      "type": "memberInitializer",
+                      "fragment": {
+                        "begin": {
+                          "line": 4,
+                          "column": 17,
+                          "offset": 55
+                        },
+                        "end": {
+                          "line": 4,
+                          "column": 25,
+                          "offset": 63
+                        }
+                      },
+                      "properties": {},
+                      "children": {
+                        "identifier": [
+                          {
+                            "id": 29,
+                            "type": "identifier",
+                            "fragment": {
+                              "begin": {
+                                "line": 4,
+                                "column": 17,
+                                "offset": 55
+                              },
+                              "end": {
+                                "line": 4,
+                                "column": 22,
+                                "offset": 60
+                              }
+                            },
+                            "properties": {"name": "value"},
+                            "children": {}
+                          }
+                        ],
+                        "argument": [
+                          {
+                            "id": 30,
+                            "type": "integer",
+                            "fragment": {
+                              "begin": {
+                                "line": 4,
+                                "column": 23,
+                                "offset": 61
+                              },
+                              "end": {
+                                "line": 4,
+                                "column": 24,
+                                "offset": 62
+                              }
+                            },
+                            "properties": {"value": 0},
+                            "children": {}
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "body": [
+                    {
+                      "id": 31,
+                      "type": "block",
+                      "fragment": {
+                        "begin": {
+                          "line": 4,
+                          "column": 26,
+                          "offset": 64
+                        },
+                        "end": {
+                          "line": 4,
+                          "column": 28,
+                          "offset": 66
+                        }
+                      },
+                      "properties": {},
+                      "children": {}
+                    }
+                  ]
+                }
+              },
+              {
+                "id": 32,
+                "type": "function",
+                "fragment": {
+                  "begin": {
+                    "line": 6,
+                    "column": 5,
+                    "offset": 72
+                  },
+                  "end": {
+                    "line": 9,
+                    "column": 6,
+                    "offset": 138
+                  }
+                },
+                "properties": {
+                  "name": "add",
+                  "returnType": "void"
+                },
+                "children": {
+                  "parameter": [
+                    {
+                      "id": 33,
+                      "type": "parameter",
+                      "fragment": {
+                        "begin": {
+                          "line": 6,
+                          "column": 14,
+                          "offset": 81
+                        },
+                        "end": {
+                          "line": 6,
+                          "column": 19,
+                          "offset": 86
+                        }
+                      },
+                      "properties": {
+                        "name": "n",
+                        "type": "int"
+                      },
+                      "children": {}
+                    }
+                  ],
+                  "body": [
+                    {
+                      "id": 34,
+                      "type": "block",
+                      "fragment": {
+                        "begin": {
+                          "line": 6,
+                          "column": 21,
+                          "offset": 88
+                        },
+                        "end": {
+                          "line": 9,
+                          "column": 6,
+                          "offset": 138
+                        }
+                      },
+                      "properties": {},
+                      "children": {
+                        "statement": [
+                          {
+                            "id": 35,
+                            "type": "if",
+                            "fragment": {
+                              "begin": {
+                                "line": 7,
+                                "column": 9,
+                                "offset": 98
+                              },
+                              "end": {
+                                "line": 8,
+                                "column": 24,
+                                "offset": 132
+                              }
+                            },
+                            "properties": {},
+                            "children": {
+                              "condition": [
+                                {
+                                  "id": 36,
+                                  "type": "greaterThan",
+                                  "fragment": {
+                                    "begin": {
+                                      "line": 7,
+                                      "column": 13,
+                                      "offset": 102
+                                    },
+                                    "end": {
+                                      "line": 7,
+                                      "column": 18,
+                                      "offset": 107
+                                    }
+                                  },
+                                  "properties": {},
+                                  "children": {
+                                    "left": [
+                                      {
+                                        "id": 37,
+                                        "type": "variable",
+                                        "fragment": {
+                                          "begin": {
+                                            "line": 7,
+                                            "column": 13,
+                                            "offset": 102
+                                          },
+                                          "end": {
+                                            "line": 7,
+                                            "column": 14,
+                                            "offset": 103
+                                          }
+                                        },
+                                        "properties": {"name": "n"},
+                                        "children": {}
+                                      }
+                                    ],
+                                    "right": [
+                                      {
+                                        "id": 38,
+                                        "type": "integer",
+                                        "fragment": {
+                                          "begin": {
+                                            "line": 7,
+                                            "column": 17,
+                                            "offset": 106
+                                          },
+                                          "end": {
+                                            "line": 7,
+                                            "column": 18,
+                                            "offset": 107
+                                          }
+                                        },
+                                        "properties": {"value": 0},
+                                        "children": {}
+                                      }
+                                    ]
+                                  }
+                                }
+                              ],
+                              "then": [
+                                {
+                                  "id": 39,
+                                  "type": "expressionStatement",
+                                  "fragment": {
+                                    "begin": {
+                                      "line": 8,
+                                      "column": 13,
+                                      "offset": 121
+                                    },
+                                    "end": {
+                                      "line": 8,
+                                      "column": 24,
+                                      "offset": 132
+                                    }
+                                  },
+                                  "properties": {},
+                                  "children": {
+                                    "expression": [
+                                      {
+                                        "id": 40,
+                                        "type": "additionAssignment",
+                                        "fragment": {
+                                          "begin": {
+                                            "line": 8,
+                                            "column": 13,
+                                            "offset": 121
+                                          },
+                                          "end": {
+                                            "line": 8,
+                                            "column": 23,
+                                            "offset": 131
+                                          }
+                                        },
+                                        "properties": {},
+                                        "children": {
+                                          "left": [
+                                            {
+                                              "id": 41,
+                                              "type": "variable",
+                                              "fragment": {
+                                                "begin": {
+                                                  "line": 8,
+                                                  "column": 13,
+                                                  "offset": 121
+                                                },
+                                                "end": {
+                                                  "line": 8,
+                                                  "column": 18,
+                                                  "offset": 126
+                                                }
+                                              },
+                                              "properties": {"name": "value"},
+                                              "children": {}
+                                            }
+                                          ],
+                                          "right": [
+                                            {
+                                              "id": 42,
+                                              "type": "variable",
+                                              "fragment": {
+                                                "begin": {
+                                                  "line": 8,
+                                                  "column": 22,
+                                                  "offset": 130
+                                                },
+                                                "end": {
+                                                  "line": 8,
+                                                  "column": 23,
+                                                  "offset": 131
+                                                }
+                                              },
+                                              "properties": {"name": "n"},
+                                              "children": {}
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "id": 43,
+                "type": "function",
+                "fragment": {
+                  "begin": {
+                    "line": 11,
+                    "column": 5,
+                    "offset": 144
+                  },
+                  "end": {
+                    "line": 11,
+                    "column": 38,
+                    "offset": 177
+                  }
+                },
+                "properties": {
+                  "methodConst": true,
+                  "name": "get",
+                  "returnType": "int"
+                },
+                "children": {
+                  "body": [
+                    {
+                      "id": 44,
+                      "type": "block",
+                      "fragment": {
+                        "begin": {
+                          "line": 11,
+                          "column": 21,
+                          "offset": 160
+                        },
+                        "end": {
+                          "line": 11,
+                          "column": 38,
+                          "offset": 177
+                        }
+                      },
+                      "properties": {},
+                      "children": {
+                        "statement": [
+                          {
+                            "id": 45,
+                            "type": "return",
+                            "fragment": {
+                              "begin": {
+                                "line": 11,
+                                "column": 23,
+                                "offset": 162
+                              },
+                              "end": {
+                                "line": 11,
+                                "column": 36,
+                                "offset": 175
+                              }
+                            },
+                            "properties": {},
+                            "children": {
+                              "expression": [
+                                {
+                                  "id": 46,
+                                  "type": "variable",
+                                  "fragment": {
+                                    "begin": {
+                                      "line": 11,
+                                      "column": 30,
+                                      "offset": 169
+                                    },
+                                    "end": {
+                                      "line": 11,
+                                      "column": 35,
+                                      "offset": 174
+                                    }
+                                  },
+                                  "properties": {"name": "value"},
+                                  "children": {}
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "edges": [],
+  "properties": {}
+}

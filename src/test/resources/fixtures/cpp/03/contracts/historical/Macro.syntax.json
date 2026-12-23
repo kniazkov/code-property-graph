@@ -1,0 +1,304 @@
+{
+  "root": {
+    "id": 0,
+    "type": "translationUnit",
+    "fragment": {
+      "source": "Macro.cpp",
+      "begin": {
+        "line": 1,
+        "column": 1,
+        "offset": 0
+      },
+      "end": {
+        "line": 3,
+        "column": 1,
+        "offset": 39
+      }
+    },
+    "properties": {},
+    "children": {
+      "function": [
+        {
+          "id": 1,
+          "type": "function",
+          "fragment": {
+            "begin": {
+              "line": 2,
+              "column": 1,
+              "offset": 13
+            },
+            "end": {
+              "line": 2,
+              "column": 26,
+              "offset": 38
+            }
+          },
+          "properties": {
+            "name": "macro",
+            "returnType": "int"
+          },
+          "children": {
+            "body": [
+              {
+                "id": 2,
+                "type": "block",
+                "fragment": {
+                  "begin": {
+                    "line": 2,
+                    "column": 13,
+                    "offset": 25
+                  },
+                  "end": {
+                    "line": 2,
+                    "column": 26,
+                    "offset": 38
+                  }
+                },
+                "properties": {},
+                "children": {
+                  "statement": [
+                    {
+                      "id": 3,
+                      "type": "return",
+                      "fragment": {
+                        "begin": {
+                          "line": 2,
+                          "column": 15,
+                          "offset": 27
+                        },
+                        "end": {
+                          "line": 2,
+                          "column": 24,
+                          "offset": 36
+                        }
+                      },
+                      "properties": {},
+                      "children": {
+                        "expression": [
+                          {
+                            "id": 4,
+                            "type": "integer",
+                            "fragment": {
+                              "begin": {
+                                "line": 2,
+                                "column": 22,
+                                "offset": 34
+                              },
+                              "end": {
+                                "line": 2,
+                                "column": 23,
+                                "offset": 35
+                              }
+                            },
+                            "properties": {"value": 16},
+                            "children": {}
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "edges": [
+    {
+      "source": 0,
+      "target": 6,
+      "relation": "HAS_MACRO_EXPANSION"
+    },
+    {
+      "source": 0,
+      "target": 7,
+      "relation": "HAS_MACRO_DEFINITION"
+    },
+    {
+      "source": 0,
+      "target": 10,
+      "relation": "HAS_DIRECTIVE"
+    },
+    {
+      "source": 5,
+      "target": 9,
+      "relation": "MACRO_TOKEN_ORIGIN"
+    },
+    {
+      "source": 2,
+      "target": 6,
+      "relation": "HAS_MACRO_EXPANSION"
+    },
+    {
+      "source": 1,
+      "target": 6,
+      "relation": "HAS_MACRO_EXPANSION"
+    },
+    {
+      "source": 3,
+      "target": 6,
+      "relation": "HAS_MACRO_EXPANSION"
+    },
+    {
+      "source": 4,
+      "target": 6,
+      "relation": "HAS_MACRO_EXPANSION"
+    },
+    {
+      "source": 6,
+      "target": 5,
+      "relation": "HAS_MACRO_TOKEN"
+    },
+    {
+      "source": 6,
+      "target": 7,
+      "relation": "HAS_MACRO_DEFINITION"
+    },
+    {
+      "source": 7,
+      "target": 8,
+      "relation": "HAS_MACRO_NAME"
+    },
+    {
+      "source": 7,
+      "target": 9,
+      "relation": "HAS_MACRO_TOKEN"
+    }
+  ],
+  "properties": {},
+  "detached": [
+    {
+      "id": 5,
+      "type": "cpp.macroToken",
+      "fragment": {
+        "source": "Macro.cpp",
+        "begin": {
+          "line": 2,
+          "column": 22,
+          "offset": 34
+        },
+        "end": {
+          "line": 2,
+          "column": 23,
+          "offset": 35
+        }
+      },
+      "properties": {
+        "macroTokenIndex": 0,
+        "name": "16"
+      },
+      "children": {}
+    },
+    {
+      "id": 6,
+      "type": "cpp.macroExpansion",
+      "fragment": {
+        "source": "Macro.cpp",
+        "begin": {
+          "line": 2,
+          "column": 22,
+          "offset": 34
+        },
+        "end": {
+          "line": 2,
+          "column": 23,
+          "offset": 35
+        }
+      },
+      "properties": {"name": "N"},
+      "children": {}
+    },
+    {
+      "id": 7,
+      "type": "cpp.macroDefinition",
+      "fragment": {
+        "source": "Macro.cpp",
+        "begin": {
+          "line": 1,
+          "column": 1,
+          "offset": 0
+        },
+        "end": {
+          "line": 1,
+          "column": 13,
+          "offset": 12
+        }
+      },
+      "properties": {
+        "macroKind": "objectLike",
+        "name": "N"
+      },
+      "children": {}
+    },
+    {
+      "id": 8,
+      "type": "cpp.macroToken",
+      "fragment": {
+        "source": "Macro.cpp",
+        "begin": {
+          "line": 1,
+          "column": 9,
+          "offset": 8
+        },
+        "end": {
+          "line": 1,
+          "column": 10,
+          "offset": 9
+        }
+      },
+      "properties": {
+        "macroTokenIndex": 0,
+        "name": "N"
+      },
+      "children": {}
+    },
+    {
+      "id": 9,
+      "type": "cpp.macroToken",
+      "fragment": {
+        "source": "Macro.cpp",
+        "begin": {
+          "line": 1,
+          "column": 11,
+          "offset": 10
+        },
+        "end": {
+          "line": 1,
+          "column": 13,
+          "offset": 12
+        }
+      },
+      "properties": {
+        "macroTokenIndex": 0,
+        "name": "16"
+      },
+      "children": {}
+    },
+    {
+      "id": 10,
+      "type": "directiveOccurrence",
+      "fragment": {
+        "source": "Macro.cpp",
+        "begin": {
+          "line": 1,
+          "column": 1,
+          "offset": 0
+        },
+        "end": {
+          "line": 1,
+          "column": 13,
+          "offset": 12
+        }
+      },
+      "properties": {
+        "directiveOutcome": "macroDefined",
+        "macroName": "N",
+        "name": "define",
+        "replacement": "16"
+      },
+      "children": {}
+    }
+  ]
+}
