@@ -596,3 +596,39 @@ Address-of a Boolean literal remains for #350, rejection of signed/unsigned/
 short/long bool specifier combinations for #339, and actual Boolean-to-int
 promotion values for #465. These residuals explicitly keep the two corpus
 groups partial. This task does not add general Boolean expression folding.
+
+### Five literal kinds and the preprocessing-number boundary
+
+```cpp
+#define V 3.14
+int f() { log(42,'A',V,"ok",true); return 0; }
+```
+
+Save this input in a file and use the public CPP03 `Parser`, or run the
+packaged CLI with `--language cpp03 --json graph.json input.cpp`. The five
+call arguments remain in source order as integer, character, floating,
+string and Boolean syntax nodes. Before analysis the literal forms and
+decoded values already exist. Full analysis supplies the integer `INT`,
+character `CHAR`, floating `DOUBLE` and Boolean `BOOL` type edges and the
+supported constant properties. For the default binary64 double, the exact
+written value 314 × 10⁻² has the rounded pair 7070651414971679 × 2⁻⁵¹.
+The string is still a distinct `StringLiteral`; its array type is deferred
+to #358. An unresolved call has no proven integer result, while the final
+return expression has the proven integer value zero.
+
+At phase 3, both `42` and `3.14` are preprocessing-number tokens: they
+carry a spelling and physical range, not a language value or type.
+After conversion to ordinary phase-7 literals the graph can express their
+values and types. The written `V` invocation and its replacement token
+`3.14` remain linked through macro provenance. `STR(3.14)` using
+`#define STR(x) #x` creates string text, not a floating value. The same
+number in inactive code is retained as inactive source, not an ordinary
+literal. Invalid whole token `1e+` has no type or numerical value and
+reports a stable syntax diagnostic; subsequent declarations remain
+available. JSON round trips preserve the distinctions, ranges and links.
+
+`NodeReplacer` can replace one call argument in the immutable syntax tree,
+sharing all unchanged arguments and other unaffected subtrees. It does not
+mutate the old tree or recompute semantic facts for the replacement. This
+test closes the five-kind and preprocessing-number boundary groups; it
+does not claim full array typing or general call evaluation.
