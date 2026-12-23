@@ -225,24 +225,15 @@ final class MacroSubstitution {
 
     private static String stringize(final List<PreprocessingLexer.Token> raw, final com.kniazkov.cpg.tree.Fragment range) {
         final int first = firstAt(raw, range.begin().offset());
-        final var spelling = new StringBuilder("\"");
+        final var spelling = new MacroStringization();
         for (int index = first; index < raw.size(); index++) {
             final var token = raw.get(index);
             if (token.fragment().end().offset() > range.end().offset()) {
                 break;
             }
-            if (index > first && token.separated()) {
-                spelling.append(' ');
-            }
-            for (int offset = 0; offset < token.spelling().length(); offset++) {
-                final char unit = token.spelling().charAt(offset);
-                if (token.kind() == PreprocessingLexer.Kind.LITERAL && (unit == '"' || unit == '\\')) {
-                    spelling.append('\\');
-                }
-                spelling.append(unit);
-            }
+            spelling.append(token.spelling(), token.separated(), token.kind() == PreprocessingLexer.Kind.LITERAL);
         }
-        return spelling.append('"').toString();
+        return spelling.finish();
     }
 
     private static int firstAt(final List<PreprocessingLexer.Token> raw, final int offset) {

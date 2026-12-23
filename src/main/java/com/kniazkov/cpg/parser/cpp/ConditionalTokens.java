@@ -119,7 +119,7 @@ final class ConditionalTokens {
                     }
                     remaining.add(new OperandToken(emitted.getFirst().kind(), emitted.getFirst().spelling(), expansion.invocation()));
                 }
-            } catch (final TokenPaste.InvalidPaste | GeneratedOperatorRescan.InvalidCall invalid) {
+            } catch (final TokenPaste.InvalidPaste | GeneratedOperatorRescan.InvalidCall | MacroStringization.InvalidResult invalid) {
                 return Result.failure(token.fragment());
             }
         }

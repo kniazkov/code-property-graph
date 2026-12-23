@@ -74,7 +74,7 @@ final class DirectiveOperandExpansion {
                     final boolean literal = expansion.tokens().get(j).kind() == CppToken.Kind.STRING_LITERAL;
                     output.add(new Piece(emission.spelling(), emission.separated(), literal));
                 }
-            } catch (final TokenPaste.InvalidPaste | GeneratedOperatorRescan.InvalidCall invalid) {
+            } catch (final TokenPaste.InvalidPaste | GeneratedOperatorRescan.InvalidCall | MacroStringization.InvalidResult invalid) {
                 return new Result(null, expansions);
             }
         }
