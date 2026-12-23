@@ -288,3 +288,76 @@ provider-supplied header text (including a minimal `<cstddef>` fixture),
 independent project units, inactive lines, macro-generated names at equal
 physical offsets and committed alternatives. The standard-library contents
 and full `std::size_t`/ `sizeof` syntax are outside this contract.
+
+## Diagnostic facts and presentation (#316)
+
+A diagnostic is a detached `Diagnostic` node attached to its committed syntax
+occurrence by `HAS_DIAGNOSTIC`. It has a stable phase, severity, code, ordered
+string parameters and an optional physical range. No displayed message or
+locale is stored. For example:
+
+```cpp
+int f() { return *42; }
+```
+
+With full analysis, or the `HAS_TYPE` request alone, the operand has computed
+INT type, while the dereference has no computed type and exactly one
+SEMANTIC/ERROR report `type.invalidDereference`, parameter `INT`.
+The anchor and diagnostic span `*42` (line 1, columns 18–21 exclusive,
+UTF-16 offsets 17–20). The syntax node survives and its subsequent siblings
+can still be analyzed. With `syntaxOnly()`, the same syntax/ranges survive
+without semantic types or reports. Requesting only `DIAGNOSTICS` gathers
+syntax reports without invoking type checking; semantic diagnostics produced
+by a requested analysis stage do not need that separate request.
+
+A valid `int *p` operand yields INT without an error. An unresolved `ptr()`
+from an allowed-missing header yields neither a guessed type nor an invalid
+dereference report: the missing header outcome records incomplete input.
+Restoring the header with `int *ptr();` makes the dereference valid; restoring
+it with `int ptr();` establishes the invalid operand. Unresolved alternatives
+and rejected branches do not produce committed diagnostics. An already
+reported invalid inner dereference does not cause an outer dereference error.
+
+```java
+try (var parser = new Parser(Language.CPP03)) {
+    var graph = parser.parse(new StringSource("DiagnosticDereference.cpp",
+        "int f() { return *42; }\n"));
+    var snapshot = GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(graph));
+    var report = DiagnosticCollector.collect(snapshot, DiagnosticLevel.ERROR).getFirst();
+    var english = DiagnosticMessages.forLocale(Locale.ENGLISH).format(report);
+    var russian = DiagnosticMessages.forLocale(Locale.forLanguageTag("ru")).format(report);
+}
+```
+
+`DiagnosticMessages.forLocale` provides English and Russian templates for the
+invalid dereference code; other locales fall back to English and unknown
+codes to their stable identifier. The custom template constructor still
+works. The two strings use the same parameters and unchanged snapshot.
+
+`DiagnosticLevel.accepts` implements the OFF/ERROR/WARNING/INFO threshold.
+Optional semantic and syntax publication respects the configured threshold;
+the existing preprocessing policy keeps mandatory physical failures even
+at OFF and stores allowed-missing INFO only at INFO. Recoverable syntax
+errors can also be reconstructed by the raw collector from committed error
+nodes even when the syntax diagnostic pass is disabled. This distinction
+keeps physical failure and recovery facts rather than erasing them. Use
+`DiagnosticCollector.collect(graph, level)` or `findings(graph, level)` to
+filter **presentation** at any threshold (OFF returns no reports), independently
+of what was stored. Filtering cannot recreate reports suppressed at analysis
+time; it never changes a graph or runs passes. The original unfiltered calls
+are unchanged. Configured thresholds, analysis requests and formatted text
+are not serialized.
+
+Publish semantic reports from committed occurrences; when rechecking a
+prepared snapshot, the publisher avoids an identical report already attached
+to the same anchor. The collector also coalesces duplicate reports from
+independent publications, preserving distinct parameters and anchor
+occurrences. A range alone is not an excuse to report a rejected candidate.
+This contract does not extend type inference to unsupported constructs.
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 DiagnosticDereference.cpp --json invalid.json
+```
+
+The packaged CLI returns 1, writes the partial graph, and prints exactly
+`DiagnosticDereference.cpp:1:18: ERROR type.invalidDereference INT`.

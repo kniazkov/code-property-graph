@@ -48,8 +48,6 @@ import java.util.Map;
 /** Types supported expressions without resolving call targets or changing the syntax tree. */
 public final class ExpressionTypePass implements Pass {
 
-    private static final String INVALID_DEREFERENCE = "type.invalidDereference";
-
     private final TypePool pool;
     private final boolean reportErrors;
     private final boolean resolveCalls;
@@ -174,8 +172,9 @@ public final class ExpressionTypePass implements Pass {
                 return type;
             }
             if (reportErrors && (operand.kind() != Kind.POINTER || element instanceof ComputedType)) {
-                writer.addDiagnostic(node, new Diagnostic(node.fragment().orElse(null), Phase.SEMANTIC,
-                    Severity.ERROR, INVALID_DEREFERENCE, List.of(operand.kind().name())));
+                // Rechecking an already prepared graph does not append another identical report.
+                DiagnosticCollector.publish(graph, writer, node, new Diagnostic(node.fragment().orElse(null), Phase.SEMANTIC,
+                    Severity.ERROR, DiagnosticCodes.INVALID_DEREFERENCE, List.of(operand.kind().name())));
             }
             return null;
         }
