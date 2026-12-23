@@ -24,9 +24,14 @@ public final class Identifier implements Node {
 
     /** Creates a syntax token with its own source range. */
     public Identifier(final Fragment fragment, final String name) {
+        this(fragment, name, NameOrder.ABSENT);
+    }
+
+    /** Creates a syntax occurrence with its optional preprocessed name coordinates. */
+    public Identifier(final Fragment fragment, final String name, final NameOrder order) {
         this.fragment = fragment;
         this.name = Objects.requireNonNull(name, "name");
-        this.properties = Map.of(Properties.NAME, name);
+        this.properties = order.properties(Map.of(Properties.NAME, name), false);
     }
 
     /** Returns the written identifier spelling. */
@@ -57,7 +62,7 @@ public final class Identifier implements Node {
     private static final class IdentifierType implements Type {
 
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
-        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.NAME);
+        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.NAME, Properties.TOKEN_ORDINAL);
 
         @Override
         public String name() {
@@ -82,6 +87,7 @@ public final class Identifier implements Node {
         @Override
         public Builder builder() {
             return new Builder() {
+                private final NameOrder.Builder order = new NameOrder.Builder(false);
                 private Fragment fragment;
                 private String name;
 
@@ -92,6 +98,9 @@ public final class Identifier implements Node {
 
                 @Override
                 public <T> boolean setProperty(final Property<T> key, final T value) {
+                    if (order.set(key, value)) {
+                        return true;
+                    }
                     if (Properties.NAME.equals(key) && value instanceof String text) {
                         name = text;
                         return true;
@@ -106,12 +115,12 @@ public final class Identifier implements Node {
 
                 @Override
                 public boolean valid() {
-                    return name != null;
+                    return name != null && order.valid();
                 }
 
                 @Override
                 public Node create() {
-                    return new Identifier(fragment, name);
+                    return new Identifier(fragment, name, order.create());
                 }
             };
         }

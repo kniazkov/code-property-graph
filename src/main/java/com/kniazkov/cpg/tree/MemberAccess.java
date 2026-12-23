@@ -26,11 +26,17 @@ public final class MemberAccess implements Expression {
     /** Creates a selection preserving the written access mode and receiver. */
     public MemberAccess(final Fragment fragment, final Expression receiver, final String name,
                         final MemberAccessKind access) {
+        this(fragment, receiver, name, access, NameOrder.ABSENT);
+    }
+
+    /** Creates a named syntax occurrence with optional preprocessed coordinates. */
+    public MemberAccess(final Fragment fragment, final Expression receiver, final String name,
+                        final MemberAccessKind access, final NameOrder order) {
         this.fragment = fragment;
         this.receiver = List.of(receiver);
         this.name = Objects.requireNonNull(name, "name");
         this.access = Objects.requireNonNull(access, "access");
-        this.properties = Map.of(Properties.NAME, name, Properties.ACCESS, access.spelling());
+        this.properties = order.properties(Map.of(Properties.NAME, name, Properties.ACCESS, access.spelling()), false);
     }
 
     /** Returns the written receiver expression. */

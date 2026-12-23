@@ -16,8 +16,8 @@ final class PostfixType implements Type {
 
     private static final Set<AbstractType> CALL_PARENT = Set.of(CallType.INSTANCE);
     private static final Set<AbstractType> EXPRESSION_PARENT = Set.of(ExpressionType.INSTANCE);
-    private static final Set<Property<?>> NAME = Set.of(Properties.NAME);
-    private static final Set<Property<?>> MEMBER = Set.of(Properties.NAME, Properties.ACCESS);
+    private static final Set<Property<?>> NAME = Set.of(Properties.NAME, Properties.TOKEN_ORDINAL);
+    private static final Set<Property<?>> MEMBER = Set.of(Properties.NAME, Properties.ACCESS, Properties.TOKEN_ORDINAL);
 
     static final Type NAMED_CALL = new PostfixType(Identifiers.NAMED_CALL, Form.NAMED, null, NAME);
     static final Type MEMBER_CALL = new PostfixType(Identifiers.MEMBER_CALL, Form.MEMBER, Identifiers.RECEIVER, MEMBER);
@@ -71,6 +71,7 @@ final class PostfixType implements Type {
     @Override
     public Builder builder() {
         return new Builder() {
+            private final NameOrder.Builder order = new NameOrder.Builder(false);
             private Fragment fragment;
             private String writtenName;
             private MemberAccessKind access;
@@ -84,7 +85,13 @@ final class PostfixType implements Type {
 
             @Override
             public <T> boolean setProperty(final Property<T> key, final T value) {
-                if (key == null || !properties.contains(key) || !(value instanceof String text)) {
+                if (key == null || !properties.contains(key)) {
+                    return false;
+                }
+                if (order.set(key, value)) {
+                    return true;
+                }
+                if (!(value instanceof String text)) {
                     return false;
                 }
                 if (Properties.NAME.equals(key)) {
@@ -137,10 +144,10 @@ final class PostfixType implements Type {
                     throw new IllegalStateException("Missing required syntax for " + name);
                 }
                 return switch (form) {
-                    case NAMED -> new NamedCall(fragment, writtenName, arguments);
-                    case MEMBER -> new MemberCall(fragment, target, writtenName, access, arguments);
+                    case NAMED -> new NamedCall(fragment, writtenName, arguments, order.create());
+                    case MEMBER -> new MemberCall(fragment, target, writtenName, access, arguments, order.create());
                     case EXPRESSION -> new ExpressionCall(fragment, target, arguments);
-                    case SELECTION -> new MemberAccess(fragment, target, writtenName, access);
+                    case SELECTION -> new MemberAccess(fragment, target, writtenName, access, order.create());
                 };
             }
         };

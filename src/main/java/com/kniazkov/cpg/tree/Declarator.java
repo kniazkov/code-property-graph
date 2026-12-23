@@ -44,12 +44,18 @@ public final class Declarator implements Node {
     /** Creates a declarator with its own pointer levels and optional initializer. */
     public Declarator(final Fragment fragment, final String name, final List<PointerSpecifier> pointers,
                       final Expression initializer) {
+        this(fragment, name, pointers, initializer, NameOrder.ABSENT);
+    }
+
+    /** Creates a syntax occurrence with its optional preprocessed name coordinates. */
+    public Declarator(final Fragment fragment, final String name, final List<PointerSpecifier> pointers,
+                      final Expression initializer, final NameOrder order) {
         this.fragment = fragment;
         this.pointers = List.copyOf(pointers);
         this.pointerNodes = List.copyOf(this.pointers);
         this.initializerNode = initializer == null ? Collections.emptyList() : List.of(initializer);
         this.name = Objects.requireNonNull(name, "name");
-        this.properties = Map.of(Properties.NAME, name);
+        this.properties = order.properties(Map.of(Properties.NAME, name), true);
     }
 
     /**
@@ -107,7 +113,7 @@ public final class Declarator implements Node {
             .optional(ExpressionType.INSTANCE, Identifiers.INITIALIZER)
             .create();
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
-        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.NAME);
+        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.NAME, Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER);
 
         @Override
         public String name() {
@@ -140,6 +146,7 @@ public final class Declarator implements Node {
      */
     public static final class DeclaratorBuilder implements Builder {
 
+        private final NameOrder.Builder order = new NameOrder.Builder(true);
         private Fragment fragment;
         private String name;
         private List<PointerSpecifier> pointers = Collections.emptyList();
@@ -163,6 +170,9 @@ public final class Declarator implements Node {
 
         @Override
         public <T> boolean setProperty(final Property<T> key, final T value) {
+            if (order.set(key, value)) {
+                return true;
+            }
             if (!Properties.NAME.equals(key) || !Properties.NAME.valueType().isInstance(value)) {
                 return false;
             }
@@ -199,7 +209,7 @@ public final class Declarator implements Node {
 
         @Override
         public boolean valid() {
-            return name != null;
+            return name != null && order.valid();
         }
 
         @Override
@@ -207,7 +217,7 @@ public final class Declarator implements Node {
             if (!valid()) {
                 throw new IllegalStateException("Declarator requires a name");
             }
-            return new Declarator(fragment, name, pointers, initializer);
+            return new Declarator(fragment, name, pointers, initializer, order.create());
         }
     }
 }

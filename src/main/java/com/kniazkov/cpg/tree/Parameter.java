@@ -27,6 +27,15 @@ public final class Parameter implements Node {
 
     /** Creates a parameter with its base name, full type spelling and optional parameter name. */
     public Parameter(final Fragment fragment, final String typeName, final String typeSpelling, final String name) {
+        this(fragment, typeName, typeSpelling, name, NameOrder.ABSENT);
+    }
+
+    /** Creates a named or unnamed parameter; only named parameters can have name coordinates. */
+    public Parameter(final Fragment fragment, final String typeName, final String typeSpelling,
+                     final String name, final NameOrder order) {
+        if (name == null && order.ordinal() != null) {
+            throw new IllegalArgumentException("An unnamed parameter has no name token");
+        }
         this.fragment = fragment;
         this.typeName = Objects.requireNonNull(typeName, "typeName");
         this.typeSpelling = Objects.requireNonNull(typeSpelling, "typeSpelling");
@@ -39,7 +48,7 @@ public final class Parameter implements Node {
         if (name != null) {
             values.put(Properties.NAME, name);
         }
-        this.properties = Map.copyOf(values);
+        this.properties = order.properties(values, true);
     }
 
     /** Returns the written base type name without resolving it. */
@@ -80,7 +89,8 @@ public final class Parameter implements Node {
     private static final class ParameterType implements Type {
 
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
-        private static final Set<Property<?>> KEYS = Set.of(Properties.TYPE_NAME, Properties.TYPE_SPELLING, Properties.NAME);
+        private static final Set<Property<?>> KEYS = Set.of(Properties.TYPE_NAME, Properties.TYPE_SPELLING, Properties.NAME,
+            Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER);
 
         @Override
         public String name() {
@@ -105,6 +115,7 @@ public final class Parameter implements Node {
         @Override
         public Builder builder() {
             return new Builder() {
+                private final NameOrder.Builder order = new NameOrder.Builder(true);
                 private Fragment fragment;
                 private String typeName;
                 private String spelling;
@@ -117,6 +128,9 @@ public final class Parameter implements Node {
 
                 @Override
                 public <T> boolean setProperty(final Property<T> key, final T value) {
+                    if (order.set(key, value)) {
+                        return true;
+                    }
                     if (!(value instanceof String text)) {
                         return false;
                     }
@@ -139,7 +153,7 @@ public final class Parameter implements Node {
 
                 @Override
                 public boolean valid() {
-                    return typeName != null;
+                    return typeName != null && order.valid() && (name != null || order.create().ordinal() == null);
                 }
 
                 @Override
@@ -147,7 +161,7 @@ public final class Parameter implements Node {
                     if (!valid()) {
                         throw new IllegalStateException("Parameter requires a written type");
                     }
-                    return new Parameter(fragment, typeName, spelling == null ? typeName : spelling, name);
+                    return new Parameter(fragment, typeName, spelling == null ? typeName : spelling, name, order.create());
                 }
             };
         }

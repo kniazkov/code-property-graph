@@ -45,6 +45,13 @@ public final class Function implements Node {
     /** Creates a named function with ordered parameters and a body only if written. */
     public Function(final Fragment fragment, final String name, final String returnTypeName,
                     final List<Parameter> parameters, final boolean methodConst, final Block body) {
+        this(fragment, name, returnTypeName, parameters, methodConst, body, NameOrder.ABSENT);
+    }
+
+    /** Creates a function with its optional preprocessed name and declaration boundary. */
+    public Function(final Fragment fragment, final String name, final String returnTypeName,
+                    final List<Parameter> parameters, final boolean methodConst, final Block body,
+                    final NameOrder order) {
         this.fragment = fragment;
         this.name = Objects.requireNonNull(name, "name");
         this.returnTypeName = Objects.requireNonNull(returnTypeName, "returnTypeName");
@@ -53,9 +60,9 @@ public final class Function implements Node {
         this.methodConst = methodConst;
         this.body = body;
         // A trailing method qualifier is not part of the result type.
-        this.properties = methodConst
+        this.properties = order.properties(methodConst
             ? Map.of(Properties.NAME, name, Properties.RETURN_TYPE_NAME, returnTypeName, Properties.METHOD_CONST, true)
-            : Map.of(Properties.NAME, name, Properties.RETURN_TYPE_NAME, returnTypeName);
+            : Map.of(Properties.NAME, name, Properties.RETURN_TYPE_NAME, returnTypeName), true);
         this.bodyNodes = body == null ? Collections.emptyList() : List.of(body);
     }
 
@@ -125,7 +132,8 @@ public final class Function implements Node {
             .list(Parameter.TYPE, Identifiers.PARAMETER).optional(Block.TYPE, Identifiers.BODY).create();
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
         private static final Set<Property<?>> PROPERTIES = Set.of(
-            Properties.NAME, Properties.RETURN_TYPE_NAME, Properties.METHOD_CONST);
+            Properties.NAME, Properties.RETURN_TYPE_NAME, Properties.METHOD_CONST,
+            Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER);
 
         @Override
         public Set<Property<?>> properties() {
@@ -156,6 +164,7 @@ public final class Function implements Node {
     /** Builds a {@link Function}. */
     public static final class FunctionBuilder implements Builder {
 
+        private final NameOrder.Builder order = new NameOrder.Builder(true);
         private Fragment fragment;
         private String name;
         private String returnTypeName;
@@ -200,6 +209,9 @@ public final class Function implements Node {
 
         @Override
         public <T> boolean setProperty(final Property<T> key, final T value) {
+            if (order.set(key, value)) {
+                return true;
+            }
             if (Properties.METHOD_CONST.equals(key) && value instanceof Boolean qualifier) {
                 setMethodConst(qualifier);
                 return true;
@@ -246,7 +258,7 @@ public final class Function implements Node {
 
         @Override
         public boolean valid() {
-            return name != null && returnTypeName != null;
+            return name != null && returnTypeName != null && order.valid();
         }
 
         @Override
@@ -254,7 +266,7 @@ public final class Function implements Node {
             if (!valid()) {
                 throw new IllegalStateException("Function requires a name and a written return type");
             }
-            return new Function(fragment, name, returnTypeName, parameters, methodConst, body);
+            return new Function(fragment, name, returnTypeName, parameters, methodConst, body, order.create());
         }
     }
 }

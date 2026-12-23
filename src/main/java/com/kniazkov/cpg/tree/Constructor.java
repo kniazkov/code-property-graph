@@ -26,11 +26,20 @@ public final class Constructor implements Node {
     private final List<MemberInitializer> initializers;
     private final List<Node> initializerNodes;
     private final List<Node> bodyNodes;
+    private final Map<Property<?>, Object> properties;
 
     /** Creates a constructor with ordered parameters, initializers and an explicit body block. */
     public Constructor(final Fragment fragment, final Identifier identifier,
                        final List<? extends Parameter> parameters,
                        final List<? extends MemberInitializer> initializers, final Block body) {
+        this(fragment, identifier, parameters, initializers, body, NameOrder.ABSENT);
+    }
+
+    /** Creates a constructor and its optional preprocessed name coordinates. */
+    public Constructor(final Fragment fragment, final Identifier identifier,
+                       final List<? extends Parameter> parameters,
+                       final List<? extends MemberInitializer> initializers, final Block body,
+                       final NameOrder order) {
         this.fragment = fragment;
         this.identifier = Objects.requireNonNull(identifier, "identifier");
         this.identifierNodes = List.of(identifier);
@@ -39,6 +48,7 @@ public final class Constructor implements Node {
         this.initializers = List.copyOf(initializers);
         this.initializerNodes = List.copyOf(initializers);
         this.bodyNodes = List.of(body);
+        this.properties = order.properties(Map.of(), true);
     }
 
     /** Returns the written constructor name. */
@@ -78,7 +88,7 @@ public final class Constructor implements Node {
 
     @Override
     public Map<Property<?>, Object> properties() {
-        return Map.of();
+        return properties;
     }
 
     @Override
@@ -94,6 +104,7 @@ public final class Constructor implements Node {
 
     private static final class ConstructorType implements Type {
 
+        private static final Set<Property<?>> KEYS = Set.of(Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER);
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
             .required(Identifier.TYPE, Identifiers.IDENTIFIER)
@@ -118,8 +129,14 @@ public final class Constructor implements Node {
         }
 
         @Override
+        public Set<Property<?>> properties() {
+            return KEYS;
+        }
+
+        @Override
         public Builder builder() {
             return new Builder() {
+                private final NameOrder.Builder order = new NameOrder.Builder(true);
                 private Fragment fragment;
                 private Identifier identifier;
                 private List<Parameter> parameters = List.of();
@@ -133,7 +150,7 @@ public final class Constructor implements Node {
 
                 @Override
                 public <T> boolean setProperty(final Property<T> key, final T value) {
-                    return false;
+                    return order.set(key, value);
                 }
 
                 @Override
@@ -158,12 +175,12 @@ public final class Constructor implements Node {
 
                 @Override
                 public boolean valid() {
-                    return identifier != null && body != null;
+                    return identifier != null && body != null && order.valid();
                 }
 
                 @Override
                 public Node create() {
-                    return new Constructor(fragment, identifier, parameters, initializers, body);
+                    return new Constructor(fragment, identifier, parameters, initializers, body, order.create());
                 }
             };
         }

@@ -15,6 +15,7 @@ import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Identifiers;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.NameOrder;
 import com.kniazkov.cpg.tree.NodeType;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Property;
@@ -38,13 +39,18 @@ public final class CppClass implements Node {
 
     /** Creates a class with its written member declarations and access labels in source order. */
     public CppClass(final Fragment fragment, final String name, final List<? extends Node> members) {
+        this(fragment, name, members, NameOrder.ABSENT);
+    }
+
+    /** Creates a syntax occurrence with its optional preprocessed name coordinates. */
+    public CppClass(final Fragment fragment, final String name, final List<? extends Node> members, final NameOrder order) {
         this.fragment = fragment;
         this.name = Objects.requireNonNull(name, "name");
         this.members = List.copyOf(members);
         if (!validMembers(this.members)) {
             throw new IllegalArgumentException("Unsupported class member");
         }
-        this.properties = Map.of(Properties.NAME, name);
+        this.properties = order.properties(Map.of(Properties.NAME, name), true);
     }
 
     /** Returns the written class name. */
@@ -93,7 +99,7 @@ public final class CppClass implements Node {
         // A single list lets JSON and cloning preserve the position of each access transition.
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
             .list(NodeType.INSTANCE, Identifiers.MEMBER).create();
-        private static final Set<Property<?>> KEYS = Set.of(Properties.NAME);
+        private static final Set<Property<?>> KEYS = Set.of(Properties.NAME, Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER);
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
 
         @Override
@@ -119,6 +125,7 @@ public final class CppClass implements Node {
         @Override
         public Builder builder() {
             return new Builder() {
+                private final NameOrder.Builder order = new NameOrder.Builder(true);
                 private Fragment fragment;
                 private String name;
                 private List<Node> members = List.of();
@@ -130,6 +137,9 @@ public final class CppClass implements Node {
 
                 @Override
                 public <T> boolean setProperty(final Property<T> key, final T value) {
+                    if (order.set(key, value)) {
+                        return true;
+                    }
                     if (Properties.NAME.equals(key) && value instanceof String candidate) {
                         name = candidate;
                         return true;
@@ -148,7 +158,7 @@ public final class CppClass implements Node {
 
                 @Override
                 public boolean valid() {
-                    return name != null;
+                    return name != null && order.valid();
                 }
 
                 @Override
@@ -156,7 +166,7 @@ public final class CppClass implements Node {
                     if (!valid()) {
                         throw new IllegalStateException("A class requires a name");
                     }
-                    return new CppClass(fragment, name, members);
+                    return new CppClass(fragment, name, members, order.create());
                 }
             };
         }

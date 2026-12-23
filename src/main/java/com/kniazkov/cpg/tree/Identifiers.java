@@ -32,6 +32,8 @@ public final class Identifiers {
     public static final String CPP_AMBIGUOUS_STATEMENT = "cpp.ambiguousStatement";
     public static final String CPP_CLASS = "cpp.class";
     public static final String DECLARATION_OFFSET = "declarationOffset";
+    public static final String TOKEN_ORDINAL = "tokenOrdinal";
+    public static final String DECLARATION_ORDER = "declarationOrder";
     public static final String DATA_FLOW_OCCURRENCE = "dataFlowOccurrence";
     public static final String DECLARATION = "declaration";
     public static final String DECLARATOR = "declarator";

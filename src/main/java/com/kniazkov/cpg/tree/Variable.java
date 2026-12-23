@@ -34,9 +34,14 @@ public final class Variable implements Expression {
      * @param name     the variable name
      */
     public Variable(final Fragment fragment, final String name) {
+        this(fragment, name, NameOrder.ABSENT);
+    }
+
+    /** Creates a syntax occurrence with its optional preprocessed name coordinates. */
+    public Variable(final Fragment fragment, final String name, final NameOrder order) {
         this.fragment = fragment;
         this.name = Objects.requireNonNull(name, "name");
-        this.properties = Map.of(Properties.NAME, name);
+        this.properties = order.properties(Map.of(Properties.NAME, name), false);
     }
 
     /**
@@ -74,7 +79,7 @@ public final class Variable implements Expression {
     private static final class VariableType implements Type {
 
         private static final Set<AbstractType> PARENTS = Set.of(ExpressionType.INSTANCE);
-        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.NAME);
+        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.NAME, Properties.TOKEN_ORDINAL);
 
         @Override
         public String name() {
@@ -107,6 +112,7 @@ public final class Variable implements Expression {
      */
     public static final class VariableBuilder implements Builder {
 
+        private final NameOrder.Builder order = new NameOrder.Builder(false);
         private Fragment fragment;
         private String name;
 
@@ -128,6 +134,9 @@ public final class Variable implements Expression {
 
         @Override
         public <T> boolean setProperty(final Property<T> key, final T value) {
+            if (order.set(key, value)) {
+                return true;
+            }
             if (!Properties.NAME.equals(key) || !Properties.NAME.valueType().isInstance(value)) {
                 return false;
             }
@@ -142,7 +151,7 @@ public final class Variable implements Expression {
 
         @Override
         public boolean valid() {
-            return name != null;
+            return name != null && order.valid();
         }
 
         @Override
@@ -150,7 +159,7 @@ public final class Variable implements Expression {
             if (!valid()) {
                 throw new IllegalStateException("Variable requires a name");
             }
-            return new Variable(fragment, name);
+            return new Variable(fragment, name, order.create());
         }
     }
 }
