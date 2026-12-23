@@ -26,9 +26,7 @@ import com.kniazkov.cpg.tree.Variable;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "16.3.1/1", title = "Argument Substitution", missing = {
-    "Check parameters excluded from ordinary substitution by # or ##."
-})
+@Statement(corpus = "cpp/03", id = "16.3.1/1", title = "Argument Substitution")
 class CppMacroSubstitutionStatementTest {
     @Test
     void prescansUsedArgumentsAndKeepsAdjacentInvocationsIndependent() {
@@ -144,6 +142,122 @@ class CppMacroSubstitutionStatementTest {
             assertEquals(33, numbers.size());
             assertEquals(32, numbers.stream().filter(value -> value == 3).count());
             assertTrue(numbers.contains(9));
+        }
+    }
+
+    @Test
+    void usesRawAndExpandedViewsOfTheSameGeneratedArgumentAfterJson() throws Exception {
+        final String source = """
+            #define ARG 4
+            #define pARG 16
+            #define p4 99
+            #define MIX(x) x + p ## x
+            #define GENERATED MIX(ARG)
+            #define WRAP(x) (x)
+            #define BOTH(x) #x, x
+            #define PAIR BOTH(ARG)
+            #define MIX2(x,y) x + 1 ## y
+            #define FORMED MIX2(ARG,6)
+            #define XSTR(x) STR(x)
+            #define STR(x) #x
+            #define CAT(a,b) a ## b
+            #define XCAT(a,b) CAT(a,b)
+            int direct() { return GENERATED; }
+            int nested() { return WRAP(GENERATED); }
+            int formed() { return FORMED; }
+            int use(const char *, int);
+            int strings() { return use(PAIR); }
+            const char* str() { return STR(ARG); }
+            const char* xstr() { return XSTR(ARG); }
+            int cat() { return CAT(p,ARG); }
+            int xcat() { return XCAT(p,ARG); }
+            """;
+        try (var parser = new Parser(Language.CPP03)) {
+            final var parsed = parser.parse(source);
+            for (final var graph : List.of(parsed, GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(parsed)))) {
+                assertEquals(List.of(), DiagnosticCollector.collect(graph));
+                final var numbers = graph.treeNodes().stream().filter(IntegerLiteral.class::isInstance)
+                    .map(IntegerLiteral.class::cast).map(IntegerLiteral::value).sorted().toList();
+                assertEquals(List.of(4, 4, 4, 4, 16, 16, 16, 16, 99), numbers);
+                assertEquals(List.of("4", "ARG", "ARG"), graph.treeNodes().stream()
+                    .filter(com.kniazkov.cpg.tree.StringLiteral.class::isInstance)
+                    .map(com.kniazkov.cpg.tree.StringLiteral.class::cast)
+                    .map(com.kniazkov.cpg.tree.StringLiteral::value).sorted().toList());
+                final var expansions = graph.nodes().stream()
+                    .filter(com.kniazkov.cpg.tree.cpp.MacroOrigin.MacroExpansion.class::isInstance)
+                    .toList();
+                final var mixes = expansions.stream().filter(n -> graph.property(n,
+                    com.kniazkov.cpg.tree.Properties.NAME).orElseThrow().equals("MIX")).toList();
+                assertEquals(2, mixes.size());
+                for (final var mix : mixes) {
+                    final var ordinary = graph.edges(mix).stream().filter(e -> e.relation() == Relation.NESTED_MACRO_EXPANSION)
+                        .map(e -> e.node()).filter(n -> graph.property(n, com.kniazkov.cpg.tree.Properties.NAME)
+                            .orElseThrow().equals("ARG")).findFirst().orElseThrow();
+                    final var pasted = graph.edges(mix).stream().filter(e -> e.relation() == Relation.NESTED_MACRO_EXPANSION)
+                        .map(e -> e.node()).filter(n -> graph.property(n, com.kniazkov.cpg.tree.Properties.NAME)
+                            .orElseThrow().equals("pARG")).findFirst().orElseThrow();
+                    final var only = CppFunctionMacroExpansionStatementTest.only(graph, ordinary, Relation.HAS_MACRO_TOKEN);
+                    assertEquals("4", graph.property(only, com.kniazkov.cpg.tree.Properties.NAME).orElseThrow());
+                    final var ordinaryDefinition = CppFunctionMacroExpansionStatementTest.only(graph, ordinary, Relation.HAS_MACRO_DEFINITION);
+                    assertEquals("#define ARG 4", CppMacroArgumentCountStatementTest.text(source, ordinaryDefinition));
+                    final var argument = graph.edges(only).stream()
+                        .filter(e -> e.relation() == Relation.MACRO_ARGUMENT_ORIGIN).map(e -> e.node())
+                        .filter(n -> graph.property(n, com.kniazkov.cpg.tree.Properties.NAME).orElseThrow().equals("ARG"))
+                        .findFirst().orElseThrow(); // Outer WRAP can also be an argument origin.
+                    final var argumentToken = CppFunctionMacroExpansionStatementTest.only(graph, argument, Relation.HAS_MACRO_TOKEN);
+                    final var argumentOrigin = CppFunctionMacroExpansionStatementTest.only(graph, argumentToken,
+                        Relation.MACRO_TOKEN_ORIGIN);
+                    assertEquals("ARG", CppMacroArgumentCountStatementTest.text(source, argumentOrigin));
+                    assertEquals(5, argumentOrigin.fragment().orElseThrow().begin().line());
+                    final var result = CppFunctionMacroExpansionStatementTest.only(graph, pasted, Relation.HAS_MACRO_TOKEN);
+                    assertEquals("16", graph.property(result, com.kniazkov.cpg.tree.Properties.NAME).orElseThrow());
+                    final var origins = graph.edges(result).stream().filter(e -> e.relation() == Relation.MACRO_TOKEN_ORIGIN)
+                        .map(e -> CppMacroArgumentCountStatementTest.text(source, e.node())).toList();
+                    assertTrue(origins.containsAll(List.of("p", "ARG", "16")), origins.toString());
+                    final var definition = CppFunctionMacroExpansionStatementTest.only(graph, pasted, Relation.HAS_MACRO_DEFINITION);
+                    assertEquals("#define pARG 16", CppMacroArgumentCountStatementTest.text(source, definition));
+                }
+                final var mix2 = expansions.stream().filter(n -> graph.property(n,
+                    com.kniazkov.cpg.tree.Properties.NAME).orElseThrow().equals("MIX2")).findFirst().orElseThrow();
+                final var merged = graph.edges(mix2).stream().filter(e -> e.relation() == Relation.HAS_MACRO_TOKEN)
+                    .map(e -> e.node()).filter(n -> graph.property(n, com.kniazkov.cpg.tree.Properties.NAME)
+                        .orElseThrow().equals("16")).findFirst().orElseThrow();
+                final var operands = graph.edges(merged).stream().filter(e -> e.relation() == Relation.MACRO_TOKEN_ORIGIN)
+                    .map(e -> e.node()).toList();
+                assertEquals(List.of("1", "6"), operands.stream()
+                    .map(n -> CppMacroArgumentCountStatementTest.text(source, n)).sorted().toList());
+                assertEquals(List.of(9, 10), operands.stream()
+                    .map(n -> n.fragment().orElseThrow().begin().line()).sorted().toList());
+                final var both = expansions.stream().filter(n -> graph.property(n,
+                    com.kniazkov.cpg.tree.Properties.NAME).orElseThrow().equals("BOTH")).findFirst().orElseThrow();
+                final var string = graph.edges(both).stream().filter(e -> e.relation() == Relation.HAS_MACRO_TOKEN)
+                    .map(e -> e.node()).filter(n -> graph.property(n, com.kniazkov.cpg.tree.Properties.NAME)
+                        .orElseThrow().equals("\"ARG\"")).findFirst().orElseThrow();
+                final var raw = CppFunctionMacroExpansionStatementTest.only(graph, string, Relation.MACRO_ARGUMENT_ORIGIN);
+                assertEquals("ARG", graph.property(raw, com.kniazkov.cpg.tree.Properties.NAME).orElseThrow());
+                final var written = CppFunctionMacroExpansionStatementTest.only(graph,
+                    CppFunctionMacroExpansionStatementTest.only(graph, raw, Relation.HAS_MACRO_TOKEN),
+                    Relation.MACRO_TOKEN_ORIGIN);
+                assertEquals("ARG", CppMacroArgumentCountStatementTest.text(source, written));
+                assertEquals(8, written.fragment().orElseThrow().begin().line());
+            }
+        }
+    }
+
+    @Test
+    void mixedGeneratedArgumentsRemainBoundedAcrossDeepAndWideInvocations() {
+        final String source = "#define ARG 4\n#define pARG 16\n#define MIX(x,y) x + p ## y\n"
+            + "#define DEEP " + "MIX(".repeat(48) + "ARG" + ",ARG)".repeat(48)
+            + "\n#define BROAD " + "MIX(ARG,ARG) + ".repeat(31) + "MIX(ARG,ARG)"
+            + "\nint deep() { return DEEP; }\nint broad() { return BROAD; }\n";
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse(source);
+            assertEquals(List.of(), DiagnosticCollector.collect(graph));
+            final var numbers = graph.treeNodes().stream().filter(IntegerLiteral.class::isInstance)
+                .map(IntegerLiteral.class::cast).map(IntegerLiteral::value).toList();
+            assertEquals(33, numbers.stream().filter(value -> value == 4).count());
+            assertEquals(80, numbers.stream().filter(value -> value == 16).count());
+            assertEquals(113, numbers.size());
         }
     }
 
