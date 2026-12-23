@@ -121,7 +121,7 @@ class CppCommentsStatementTest {
     void literalSpellingAndLineCommentControlCharacterPolicyAreSeparate() throws Exception {
         final var literalSource = new StringSource("literal.cpp", "char* f() { return \"/* // */\"; }");
         final var phaseThree = PreprocessingLexer.lex(literalSource);
-        final var literal = phaseThree.stream().filter(item -> item.kind() == PreprocessingLexer.Kind.LITERAL).findFirst().orElseThrow();
+        final var literal = phaseThree.stream().filter(item -> item.kind() == PreprocessingLexer.Kind.STRING_LITERAL).findFirst().orElseThrow();
         assertEquals("\"/* // */\"", literal.spelling());
         assertEquals(literal.spelling(), literalSource.text(literal.fragment()));
         try (var parser = new Parser(Language.CPP03)) {

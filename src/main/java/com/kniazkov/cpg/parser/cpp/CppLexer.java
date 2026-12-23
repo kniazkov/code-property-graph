@@ -52,28 +52,40 @@ public final class CppLexer extends BaseLexer<CppToken> {
     }
 
     static CppToken replacementToken(final String spelling, final boolean identifier, final Fragment invocation) {
-        final Kind kind;
-        if (Cpp03Words.isAlternativeOperator(spelling)) {
-            // The phase-three category of a word operator is punctuation, even when generated.
-            kind = Cpp03Words.classify(spelling);
-        } else if (identifier) {
-            kind = identifierKind(spelling);
-        } else if (!spelling.isEmpty() && spelling.charAt(0) == '"'
-            || spelling.length() > 1 && spelling.charAt(0) == 'L' && spelling.charAt(1) == '"') {
-            kind = spelling.charAt(0) == 'L' ? Kind.WIDE_STRING_LITERAL : Kind.STRING_LITERAL;
-        } else if (!spelling.isEmpty() && isDigit(spelling.charAt(0))
-            && spelling.chars().allMatch(CppLexer::isIntegerCandidateCharacter)) {
-            kind = Kind.DECIMAL_INTEGER;
+        // Replacement pieces have already been bounded by preprocessing. Recover their category
+        // from the spelling/identifier flag without replaying source-file transformations.
+        final PreprocessingLexer.Kind category;
+        if (identifier) {
+            category = PreprocessingLexer.Kind.IDENTIFIER;
+        } else if (Cpp03Words.isAlternativeOperator(spelling) || PUNCTUATORS.containsKey(spelling)) {
+            category = PreprocessingLexer.Kind.PUNCTUATOR;
+        } else if (spelling.length() > 1 && CppQuotedToken.character(spelling)) {
+            category = PreprocessingLexer.Kind.CHARACTER_LITERAL;
+        } else if (spelling.length() > 1 && (spelling.startsWith("\"") || spelling.startsWith("L\""))) {
+            category = PreprocessingLexer.Kind.STRING_LITERAL;
         } else if (!spelling.isEmpty() && CppPreprocessingNumber.starts(spelling.charAt(0),
             spelling.length() > 1 ? spelling.charAt(1) : EOF)) {
-            // Retain the complete pp-number for later conversion; do not split an invalid suffix
-            // or mistake a potentially valid floating literal for an unknown punctuator.
-            kind = Kind.PP_NUMBER;
+            category = PreprocessingLexer.Kind.NUMBER;
         } else {
-            // No re-lexing or token pasting: a replacement token keeps its original token boundary.
-            kind = PUNCTUATORS.getOrDefault(spelling, Kind.INVALID);
+            category = PreprocessingLexer.Kind.OTHER;
         }
-        return new CppToken(kind, spelling, invocation);
+        return convert(category, spelling, invocation);
+    }
+
+    /** Both written and emitted phase-three boundaries enter the same conversion table. */
+    private static CppToken convert(final PreprocessingLexer.Kind category, final String spelling, final Fragment range) {
+        final Kind kind = switch (category) {
+            case IDENTIFIER -> identifierKind(spelling);
+            case PUNCTUATOR -> Cpp03Words.isAlternativeOperator(spelling) ? Cpp03Words.classify(spelling)
+                : PUNCTUATORS.getOrDefault(spelling, Kind.INVALID);
+            case NUMBER -> isDigit(spelling.charAt(0)) && spelling.chars().allMatch(CppLexer::isIntegerCandidateCharacter)
+                ? Kind.DECIMAL_INTEGER : Kind.PP_NUMBER;
+            case STRING_LITERAL -> spelling.charAt(0) == 'L' ? Kind.WIDE_STRING_LITERAL : Kind.STRING_LITERAL;
+            case CHARACTER_LITERAL -> spelling.charAt(0) == 'L' ? Kind.WIDE_CHARACTER_LITERAL : Kind.CHARACTER_LITERAL;
+            case HEADER_NAME, OTHER -> Kind.INVALID;
+            case EOF -> Kind.EOF;
+        };
+        return new CppToken(kind, spelling, range);
     }
 
     private static Kind identifierKind(final String spelling) {
@@ -92,7 +104,7 @@ public final class CppLexer extends BaseLexer<CppToken> {
     @Override
     protected CppToken endToken() {
         final SourceCursor.Mark end = mark();
-        return new CppToken(Kind.EOF, "", fragmentFrom(end));
+        return convert(PreprocessingLexer.Kind.EOF, "", fragmentFrom(end));
     }
 
     @Override
@@ -151,8 +163,15 @@ public final class CppLexer extends BaseLexer<CppToken> {
     protected CppToken readToken() {
         final SourceCursor.Mark start = mark();
         final int unit = peek();
-        if (unit == '"' || unit == 'L' && peek(1) == '"') {
-            return stringToken(start, unit == 'L');
+        if (CppQuotedToken.starts(unit, peek(1))) {
+            try (var trial = input.trial()) {
+                final String spelling = CppQuotedToken.read(this::peek, this::advance);
+                if (spelling != null) {
+                    trial.commit();
+                    return convert(CppQuotedToken.character(spelling) ? PreprocessingLexer.Kind.CHARACTER_LITERAL
+                        : PreprocessingLexer.Kind.STRING_LITERAL, spelling, fragmentFrom(start));
+                }
+            }
         }
         if (isIdentifierStart(unit) || universalPrefix()) {
             return identifierToken(start);
@@ -160,18 +179,19 @@ public final class CppLexer extends BaseLexer<CppToken> {
         if (CppPreprocessingNumber.starts(unit, peek(1))) {
             // Direct and generated numbers follow the same phase-three boundary rule.
             final String spelling = CppPreprocessingNumber.read(this::peek, this::advance);
-            return replacementToken(spelling, false, fragmentFrom(start));
+            return convert(PreprocessingLexer.Kind.NUMBER, spelling, fragmentFrom(start));
         }
 
         final String punctuator = readLongest(PUNCTUATORS.keySet(), MAX_PUNCTUATOR_LENGTH);
         if (!punctuator.isEmpty()) {
-            return new CppToken(PUNCTUATORS.get(punctuator), punctuator, fragmentFrom(start));
+            return convert(PreprocessingLexer.Kind.PUNCTUATOR, punctuator, fragmentFrom(start));
         }
 
         final String spelling = readCharacter();
         final Fragment invalid = fragmentFrom(start);
-        diagnostics.add(new Diagnostic(ErrorKind.UNKNOWN_SYMBOL, invalid));
-        return new CppToken(Kind.INVALID, spelling, invalid);
+        final var token = convert(PreprocessingLexer.Kind.OTHER, spelling, invalid);
+        appendConversionDiagnostic(token, diagnostics);
+        return token;
     }
 
     private boolean universalPrefix() {
@@ -193,39 +213,33 @@ public final class CppLexer extends BaseLexer<CppToken> {
             }
         }
         final String spelling = name.toString();
-        final Kind kind = identifierKind(spelling);
-        final var token = new CppToken(kind, spelling, fragmentFrom(start));
-        if (kind == Kind.INVALID_IDENTIFIER) {
-            try {
-                CppIdentifier.canonical(spelling);
-            } catch (final UniversalCharacterName.Invalid error) {
-                diagnostics.add(new Diagnostic(ErrorKind.INVALID_IDENTIFIER,
-                    token.physicalSubrange(error.start(), error.end()), List.of(error.spelling(), error.reason())));
-            }
-        }
+        final var token = convert(Cpp03Words.isAlternativeOperator(spelling) ? PreprocessingLexer.Kind.PUNCTUATOR
+            : PreprocessingLexer.Kind.IDENTIFIER, spelling, fragmentFrom(start));
+        appendConversionDiagnostic(token, diagnostics);
         return token;
     }
 
-    private CppToken stringToken(final SourceCursor.Mark start, final boolean wide) {
-        final var spelling = new StringBuilder();
-        if (wide) {
-            spelling.append(readCharacter());
-        }
-        spelling.append(readCharacter());
-        boolean escaped = false;
-        while (peek() >= 0 && peek() != '\r' && peek() != '\n') {
-            final int unit = peek();
-            spelling.append(readCharacter());
-            if (!escaped && unit == '"') {
-                return new CppToken(wide ? Kind.WIDE_STRING_LITERAL : Kind.STRING_LITERAL,
-                    spelling.toString(), fragmentFrom(start));
+    /** The ordinary lexer and substituted syntax input report the same primary conversion failure. */
+    static void appendConversionDiagnostic(final CppToken token, final List<Diagnostic> output) {
+        if (token.kind() == Kind.INVALID) {
+            output.add(new Diagnostic(invalidKind(token.spelling()), token.fragment()));
+        } else if (token.kind() == Kind.INVALID_IDENTIFIER) {
+            try {
+                CppIdentifier.canonical(token.spelling());
+            } catch (final UniversalCharacterName.Invalid error) {
+                output.add(new Diagnostic(ErrorKind.INVALID_IDENTIFIER,
+                    token.physicalSubrange(error.start(), error.end()), List.of(error.spelling(), error.reason())));
             }
-            // Only an unescaped quote ends this token; the cursor already removes physical splices.
-            escaped = !escaped && unit == '\\';
         }
-        final Fragment range = fragmentFrom(start);
-        diagnostics.add(new Diagnostic(ErrorKind.UNTERMINATED_STRING_LITERAL, range));
-        return new CppToken(Kind.INVALID, spelling.toString(), range);
+    }
+
+    static ErrorKind invalidKind(final String spelling) {
+        return switch (spelling) {
+            case "" -> ErrorKind.UNTERMINATED_BLOCK_COMMENT;
+            case "\"" -> ErrorKind.UNTERMINATED_STRING_LITERAL;
+            case "'" -> ErrorKind.UNTERMINATED_CHARACTER_LITERAL;
+            default -> ErrorKind.UNKNOWN_SYMBOL;
+        };
     }
 
     static boolean isWhitespace(final int unit) {
@@ -260,7 +274,7 @@ public final class CppLexer extends BaseLexer<CppToken> {
 
     /** The lexical errors recoverable by this lexer. */
     public enum ErrorKind {
-        UNKNOWN_SYMBOL, UNTERMINATED_BLOCK_COMMENT, UNTERMINATED_STRING_LITERAL, INVALID_IDENTIFIER
+        UNKNOWN_SYMBOL, UNTERMINATED_BLOCK_COMMENT, UNTERMINATED_STRING_LITERAL, UNTERMINATED_CHARACTER_LITERAL, INVALID_IDENTIFIER
     }
 
     /** A classified error in a physical source range. */

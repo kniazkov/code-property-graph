@@ -1383,10 +1383,13 @@ public final class CppPreprocessor {
             for (final CppToken token : ordinary.tokens()) {
                 while (next < edits.size() && edits.get(next).invocation().begin().offset()
                     < token.fragment().begin().offset()) {
-                    combined.addAll(edits.get(next++).tokens());
+                    final var emitted = edits.get(next++).tokens();
+                    combined.addAll(emitted);
+                    emitted.forEach(item -> CppLexer.appendConversionDiagnostic(item, diagnostics));
                 }
                 combined.add(token);
             }
+            diagnostics.sort(Comparator.comparingInt(item -> item.fragment().begin().offset()));
             return new CppLexer.Result(combined, diagnostics);
         }
     }

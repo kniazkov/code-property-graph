@@ -183,10 +183,9 @@ public final class DiagnosticCollector {
     }
 
     private static Diagnostic syntaxDiagnostic(final Graph graph, final Location location, final SyntaxError error) {
-        final boolean comment = error.code().equals("lexicalError")
-            && error.parameters().equals(List.of("UNTERMINATED_BLOCK_COMMENT"));
-        if (comment) {
-            // Historical JSON stored the same physical comment report as SYNTAX.
+        final boolean lexical = error.code().equals("lexicalError");
+        if (lexical) {
+            // Historical JSON stored some lexer failures as SYNTAX.
             // Preserve that stored fact instead of inventing a second LEXICAL report on read.
             final var legacy = new Diagnostic(error.fragment().orElse(null), Phase.SYNTAX, Severity.ERROR,
                 error.code(), error.parameters());
@@ -196,7 +195,7 @@ public final class DiagnosticCollector {
                 return legacy;
             }
         }
-        return new Diagnostic(error.fragment().orElse(null), comment || error.code().equals("lexical.invalidIdentifier") ? Phase.LEXICAL :
+        return new Diagnostic(error.fragment().orElse(null), lexical || error.code().equals("lexical.invalidIdentifier") ? Phase.LEXICAL :
             "preprocessing.invalidTokenPaste".equals(error.code()) || "preprocessing.invalidStringization".equals(error.code())
                 ? Phase.PREPROCESSING : Phase.SYNTAX, Severity.ERROR,
             error.code(), error.parameters());

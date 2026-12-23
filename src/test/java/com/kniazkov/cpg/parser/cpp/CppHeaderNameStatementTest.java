@@ -96,7 +96,7 @@ class CppHeaderNameStatementTest {
         assertEquals(List.of("<sdk.h>", "\"local.h\""), tokens.stream()
             .filter(t -> t.kind() == PreprocessingLexer.Kind.HEADER_NAME).map(PreprocessingLexer.Token::spelling).toList());
         final var quoted = tokens.stream().filter(t -> t.spelling().equals("\"local.h\"")).toList();
-        assertEquals(List.of(PreprocessingLexer.Kind.LITERAL, PreprocessingLexer.Kind.HEADER_NAME, PreprocessingLexer.Kind.LITERAL),
+        assertEquals(List.of(PreprocessingLexer.Kind.STRING_LITERAL, PreprocessingLexer.Kind.HEADER_NAME, PreprocessingLexer.Kind.STRING_LITERAL),
             quoted.stream().map(PreprocessingLexer.Token::kind).toList());
         for (final var token : quoted) {
             assertEquals(token.spelling(), source.text(token.fragment()));

@@ -578,3 +578,60 @@ to the existing provider-path policy; there is no escape decoding.
 Valid Unicode spellings remain distinct, and the provider still owns
 resource identity and path behavior. The C++03 standard does not
 prescribe a behavior for the undefined direct-name cases.
+
+### Translating preprocessing token categories (#326)
+
+The phase-three token categories are now explicit: header name,
+identifier, preprocessing number, character literal, string literal,
+preprocessing operator or punctuator, and a residual non-whitespace
+character. A single quoted-token boundary scanner is shared by the
+preprocessor and ordinary lexer; it distinguishes character and
+string literals (including the C++03 wide forms) without decoding
+escapes. A lone unpaired quote falls into the residual category,
+which is undefined in C++03; CPG's bounded lexical recovery reports
+the failed quote rather than consuming the rest of its logical line.
+
+Written and macro-emitted ordinary tokens use one conversion table.
+A phase-three identifier can become an ordinary keyword or name; an
+operator/punctuator becomes its primary kind; a numeric candidate keeps
+the boundary from #324; and quoted candidates retain their written
+spelling and narrow/wide category. Header names are consumed by
+preprocessing and never become ordinary syntax tokens. Other residual
+tokens are not ordinary language tokens. Replacement pieces are not
+re-lexed as source files, and no type or value is assigned by this
+table.
+
+The exact fixture
+`src/test/resources/fixtures/cpp/03/lexical/conversion/conversion-example.cpp`
+contains:
+
+```cpp
+#define N 2
+int value() { return N + 1; }
+```
+
+Run the packaged CLI with `--language cpp03`, the fixture path and
+`--json conversion.json`. The ordinary tokens include INT, IDENTIFIER
+for value, two decimal candidates and PLUS. The graph has an addition
+with integers 2 and 1, and the expansion of N provides the first
+literal's written origin. JSON preserves the semantic types, constant
+values, ranges and expansion edges.
+
+An active residual `@` produces one `LEXICAL/ERROR lexicalError`
+finding with parameter `UNKNOWN_SYMBOL`, precisely on the written
+token (or on the macro invocation that emits it). A string
+`"@"`, `STR(@)` with STR defined as stringization, or an inactive
+conditional body does not expose an ordinary residual token and
+produces no such error. The following recoverable syntax survives.
+Previously serialized graphs with a stored SYNTAX lexical-error report
+retain that historical report without an additional duplicate.
+
+The character candidates CHARACTER_LITERAL and WIDE_CHARACTER_LITERAL
+are genuine bounded token categories; ordinary AST/value conversion
+is not implemented yet. On consumption the current parser reports
+one `syntax.unconvertedCharacterLiteral` finding with the raw spelling,
+rather than falsely diagnosing a valid quote as unknown punctuation.
+The full integer, character and floating conversions remain #327,
+#332 and #333. Coverage for 2.4/2 (categories and bounded undefined-quote
+policy) is FULL; 2.4/1 remains PARTIAL until those literal conversions
+are proven.

@@ -460,7 +460,7 @@ public final class CppParser {
             : span(first.fragment(), tokens.tokenAt(tokens.position() - 1).fragment());
         // Keep a comment's primary range exact, even if recovery discarded a prefix
         // (for instance, a partial return expression before the comment).
-        return new ErrorStatement(commentFailure(failure) || reserved || failure.code.equals("lexical.invalidIdentifier") ? failure.fragment : range, failure.code, failure.parameters);
+        return new ErrorStatement(failure.code.equals(LEXICAL_ERROR) || reserved || failure.code.equals("lexical.invalidIdentifier") ? failure.fragment : range, failure.code, failure.parameters);
     }
 
     private static boolean commentMarker(final CppToken token) {
@@ -739,6 +739,7 @@ public final class CppParser {
         return switch (tokens.peek().kind()) {
             case DECIMAL_INTEGER -> integer();
             case PP_NUMBER -> unconvertedNumber();
+            case CHARACTER_LITERAL, WIDE_CHARACTER_LITERAL -> unconvertedCharacter();
             case STRING_LITERAL, WIDE_STRING_LITERAL -> stringLiteral();
             case MACRO_PENDING -> {
                 final var token = tokens.advance();
@@ -856,6 +857,17 @@ public final class CppParser {
             fragment -> new StringLiteral(fragment, joined.toString(), parts.getFirst().wide(), parts));
     }
 
+    private Expression unconvertedCharacter() {
+        final CppToken literal = tokens.advance();
+        final String code = "syntax.unconvertedCharacterLiteral";
+        // Character-token classification is complete; decoding and the typed AST are separate work.
+        if (recovering) {
+            return new ErrorExpression(literal.fragment(), code, List.of(literal.spelling()));
+        }
+        throw new SyntaxException("Character literal conversion is not yet supported",
+            literal.fragment(), code, List.of(literal.spelling()));
+    }
+
     private Expression unconvertedNumber() {
         final CppToken literal = require(Kind.PP_NUMBER);
         final String code = "syntax.unconvertedNumber";
@@ -923,7 +935,7 @@ public final class CppParser {
             }
         }
         if (next.kind() == Kind.INVALID) {
-            final String kind = next.spelling().isEmpty() ? "UNTERMINATED_BLOCK_COMMENT" : "UNKNOWN_SYMBOL";
+            final String kind = CppLexer.invalidKind(next.spelling()).name();
             return new SyntaxException("Lexical error: " + kind, next.fragment(), LEXICAL_ERROR, List.of(kind));
         }
         return new SyntaxException("Expected " + expected + ", found " + next.kind(), next.fragment(),

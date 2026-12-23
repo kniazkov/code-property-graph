@@ -46,7 +46,7 @@ class PreprocessingLexerTest {
         assertFalse(tokens.get(3).separated());
         assertTrue(tokens.get(10).separated());
         assertEquals(List.of("\"#not_a_directive\"", "L'#'", "'\\''"),
-            tokens.stream().filter(token -> token.kind() == PreprocessingLexer.Kind.LITERAL)
+            tokens.stream().filter(token -> token.kind().literal())
                 .map(PreprocessingLexer.Token::spelling).toList());
         assertEquals(2, tokens.stream().filter(token -> token.spelling().equals("#")).count());
     }

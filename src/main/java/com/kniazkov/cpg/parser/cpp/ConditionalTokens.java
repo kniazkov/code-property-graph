@@ -216,7 +216,7 @@ final class ConditionalTokens {
         final boolean valid = switch (kind) {
             case NUMBER -> ConditionLiteralDecoder.INTEGER.matcher(spelling).matches();
             case PUNCTUATOR -> OPERATORS.contains(spelling);
-            case LITERAL -> (spelling.startsWith("'") || spelling.startsWith("L'")) && spelling.endsWith("'");
+            case CHARACTER_LITERAL -> (spelling.startsWith("'") || spelling.startsWith("L'")) && spelling.endsWith("'");
             default -> false;
         };
         if (valid) {

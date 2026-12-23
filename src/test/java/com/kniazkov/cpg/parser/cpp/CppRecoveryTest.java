@@ -108,7 +108,7 @@ class CppRecoveryTest {
                 final var dangling = assertInstanceOf(ErrorStatement.class, elseBlock.statements().getFirst());
                 assertErrorText(source, dangling, "expectedToken", List.of("IDENTIFIER", "RIGHT_BRACE"), "int y,");
                 final var unknown = assertInstanceOf(ErrorStatement.class, body.get(1));
-                assertErrorText(source, unknown, "lexicalError", List.of("UNKNOWN_SYMBOL"), "@;");
+                assertErrorText(source, unknown, "lexicalError", List.of("UNKNOWN_SYMBOL"), "@");
                 assertInstanceOf(Return.class, body.getLast());
                 assertEquals(4, errors(graph).size());
             }

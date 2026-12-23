@@ -101,7 +101,7 @@ class CppUndefinedHeaderNameStatementTest {
         final String text = "#define BACK \"dir\\\\file.h\"\n#include BACK\n#include \"dir\\\\file.h\"\nint tail();\n";
         final var source = new StringSource("src/main.cpp", text);
         final var written = PreprocessingLexer.lex(source).stream().filter(t -> t.spelling().equals("\"dir\\\\file.h\"")).toList();
-        assertEquals(List.of(PreprocessingLexer.Kind.LITERAL, PreprocessingLexer.Kind.HEADER_NAME),
+        assertEquals(List.of(PreprocessingLexer.Kind.STRING_LITERAL, PreprocessingLexer.Kind.HEADER_NAME),
             written.stream().map(PreprocessingLexer.Token::kind).toList());
         final var requests = new ArrayList<String>();
         final var original = CppHeaderNameStatementTest.parse(text, requests, Map.of("src/dir\\\\file.h", "int marker();"), 256);
