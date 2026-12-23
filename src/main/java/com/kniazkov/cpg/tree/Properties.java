@@ -24,6 +24,13 @@ public final class Properties {
     /** The value of an integer literal representable in the historical signed int API. */
     public static final Property<Integer> VALUE = new Property<>(Identifiers.VALUE, Integer.class);
 
+    /** The exact Boolean syntax value, independent of analysis. */
+    public static final Property<Boolean> BOOLEAN_VALUE =
+        new Property<>(Identifiers.BOOLEAN_VALUE, Boolean.class);
+    /** A proven Boolean constant; absence differs from false. */
+    public static final Property<Boolean> BOOLEAN_CONSTANT_VALUE =
+        new Property<>(Identifiers.BOOLEAN_CONSTANT_VALUE, Boolean.class);
+
     /** Exact nonnegative magnitude of an integer literal outside the historical int range. */
     public static final Property<BigInteger> EXACT_INTEGER_VALUE =
         new Property<>(Identifiers.EXACT_INTEGER_VALUE, BigInteger.class);

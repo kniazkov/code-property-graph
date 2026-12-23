@@ -26,6 +26,7 @@ public final class PropertyRegistry {
     private PropertyRegistry() {
         register(Properties.DECLARATION_OFFSET);
         register(Properties.CONSTANT_VALUE);
+        register(Properties.BOOLEAN_CONSTANT_VALUE);
         register(Properties.UNSIGNED_CONSTANT_VALUE);
         register(Properties.FLOATING_CONSTANT_COEFFICIENT);
         register(Properties.FLOATING_CONSTANT_EXPONENT);
