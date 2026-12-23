@@ -494,3 +494,82 @@ rather than FULL. 2.4/1 remains PARTIAL solely for the typed
 representability result in #334; 2.9/1 is FULL for the actual conversion
 of pp-number 1.5e2 into its exact ordinary FloatingLiteral. JSON and
 the real packaged CLI preserve the exact syntax and spelling.
+
+## Target floating types and exact binary rounding (#334)
+
+The fixture `src/test/resources/fixtures/cpp/03/literals/floating-types.cpp`
+contains `int f() { log(1.0f,1.0,1.0L); return 0; }`. Run:
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/literals/floating-types.cpp --json floating-types.json
+java -jar target/cpg-0.0.1.jar --language cpp03 --cpp-long-double-format binary64 src/test/resources/fixtures/cpp/03/literals/floating-types.cpp --json equal-formats.json
+```
+
+The three exact source literals have distinct HAS_TYPE targets FLOAT,
+DOUBLE and LONG_DOUBLE, even when two or all three target numerical
+formats coincide. The default **project** profile for both ILP32 and
+LP64 is binary32, binary64, binary80 respectively, independently of the
+host JVM/CPU/operating system. These names specify numerical precision
+and exponent range, not C++ object storage size or alignment:
+
+| Format | Significant bits p | Minimum normal exponent | Maximum normal exponent |
+| --- | ---: | ---: | ---: |
+| binary32 | 24 | -126 | 127 |
+| binary64 | 53 | -1022 | 1023 |
+| binary80 | 64 | -16382 | 16383 |
+| binary128 | 113 | -16382 | 16383 |
+
+The explicit `CppFloatingProfile` selects one such format (or UNKNOWN)
+for each language type on an immutable translation unit data model.
+Options `--cpp-float-format`, `--cpp-double-format` and
+`--cpp-long-double-format` accept binary32, binary64, binary80,
+binary128 or unknown. Known wider types must contain the values of
+known narrower types. Non-default formats are stored as an atomic group
+`cppFloatFormat`, `cppDoubleFormat`, `cppLongDoubleFormat` on the
+translation unit; old JSON without this group uses the fixed default.
+The type pool distinguishes the language kind and relevant numerical
+format, not unrelated pointer/integer widths.
+
+For known formats, finite positive decimal values are rounded using
+exact integer arithmetic to nearest, ties to even, with subnormals.
+The rounded value is stored as two **graph** properties:
+`floatingConstantCoefficient` (BigInteger) and
+`floatingConstantExponent` (Integer), meaning coefficient times
+2^exponent. Normal nonzero results have a p-bit coefficient;
+subnormals have fewer bits at the minimum scale; exact zero is
+coefficient 0 and exponent 0. For 1.0f under binary32 the pair is
+(8388608, -23); for 1.0L under binary80 it is (9223372036854775808, -63).
+The original decimal mantissa, exponent, requested type and raw
+spelling remain unchanged. No Java float/double conversion is involved.
+The exact algorithm compares integer ratios, tests the full finite range
+and rounds the quotient by comparing twice the remainder to its
+denominator. Coarse decimal-order bounds reject astronomical nonzero
+exponents before materializing a power of ten; the remaining power is
+bounded by the written mantissa length and finite format.
+
+The conservative **chosen profile policy**, not a claim about every
+C++03 implementation, rejects any strictly positive magnitude below
+the smallest positive subnormal or above the largest finite value.
+It does not substitute zero, infinity or a wrapped exponent. Exact
+zero is valid for any written exponent. The diagnostic
+`type.unrepresentableFloatingLiteral` is SEMANTIC/ERROR and carries
+[raw spelling, language kind, numerical format, aboveMaximum or
+belowMinimum]. It preserves the original literal and source range
+(including the macro invocation when generated), does not invent a
+type edge or rounded value for that erroneous occurrence, and permits
+following independent syntax to survive. In UNKNOWN numerical format
+the suffix still establishes the language kind (HAS_TYPE), but neither
+rounded value nor range diagnosis is guessed, even for zero.
+With constants-only analysis a known valid literal has its rounded
+pair without creating HAS_TYPE; full/type-selected analysis applies
+the semantic diagnostic threshold as in the integer range contract.
+Syntax-only creates neither derived property nor type edge.
+
+Corpus 2.13.3/1 and 2.4/1 are now FULL: actual types, correct suffix,
+exact finite range and precision policy, direct/macro tokens, JSON
+and both supported/unknown profiles are checked. The tests use exact
+dyadic decimal spellings of half-way positions, adjacent coefficients,
+largest subnormal, smallest normal, minimum subnormal and maximum
+finite of all four formats. This is literal rounding and type identity,
+not floating arithmetic operations or mixed conversions, and it does
+not change the preprocessing arithmetic model.

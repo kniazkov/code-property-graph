@@ -31,10 +31,17 @@ import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "2.13.3/1", title = "Floating Literals", missing = {
-    "Target floating type identity and representability/range diagnostics, including out-of-range values (task #334)"
-})
+@Statement(corpus = "cpp/03", id = "2.13.3/1", title = "Floating Literals")
 class CppFloatingLiteralStatementTest {
+    @Test
+    void targetRangePrecisionAndTypeIdentityCompleteTheCorpusContract() throws Exception {
+        final var target = new CppFloatingProfileTest();
+        target.exactIssueFixtureDistinguishesAllThreeKindsEvenWithSameNumericalFormat();
+        target.exactRationalTiesAndSubnormalTransitionsChooseEvenCoefficientAcrossAllFormats();
+        target.exactFiniteBoundsAndConservativeUnderflowRetainSyntaxNoFabricatedValueAndRecovery();
+        target.distinctProfilesAreScopedToUnitsAndMacroMatchesDirectWhileUnknownDoesNotInventRange();
+    }
+
     @Test
     void exactIssueFixtureRetainsFiveDifferentWrittenFormsAndRequestedPrecisionThroughJson() throws Exception {
         final String text = Files.readString(Path.of("src/test/resources/fixtures/cpp/03/literals/floating-literals.cpp"));
@@ -127,12 +134,21 @@ class CppFloatingLiteralStatementTest {
                 assertEquals(BigInteger.ONE, negative.significand());
                 assertEquals(BigInteger.ZERO, zero.significand());
                 assertEquals(new BigInteger(huge), zero.exponent());
-                for (final var literal : List.of(positive, negative, zero)) {
+                for (final var literal : List.of(positive, negative)) {
                     assertUnknownType(graph, literal);
+                    assertTrue(graph.property(literal, Properties.FLOATING_CONSTANT_COEFFICIENT).isEmpty());
                 }
-                // Range diagnosis is intentionally deferred to the explicit floating profile (#334);
-                // these values must not be mistaken for wrapped exponents, infinities or zero.
-                assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+                assertEquals(2, DiagnosticCollector.collect(graph).size());
+                final var high = assertInstanceOf(Diagnostic.class,
+                    CppFunctionMacroExpansionStatementTest.only(graph, positive, Relation.HAS_DIAGNOSTIC));
+                final var low = assertInstanceOf(Diagnostic.class,
+                    CppFunctionMacroExpansionStatementTest.only(graph, negative, Relation.HAS_DIAGNOSTIC));
+                assertEquals("aboveMaximum", high.parameters().getLast());
+                assertEquals("belowMinimum", low.parameters().getLast());
+                assertEquals(BigInteger.ZERO, graph.property(zero, Properties.FLOATING_CONSTANT_COEFFICIENT).orElseThrow());
+                assertEquals(0, graph.property(zero, Properties.FLOATING_CONSTANT_EXPONENT).orElseThrow());
+                assertEquals("FLOAT", assertInstanceOf(com.kniazkov.cpg.tree.ComputedType.class,
+                    CppFunctionMacroExpansionStatementTest.only(graph, zero, Relation.HAS_TYPE)).kind().name());
                 assertEquals(4, DirectiveLifecycleChecks.value(graph, "tail").value());
             }
         }
@@ -233,7 +249,12 @@ class CppFloatingLiteralStatementTest {
         assertEquals(vector.precision(), literal.precision());
         assertEquals(BigInteger.valueOf(vector.significand()), literal.significand());
         assertEquals(BigInteger.valueOf(vector.decimalExponent()), literal.decimalExponent());
-        assertUnknownType(graph, literal);
+        final var kind = assertInstanceOf(com.kniazkov.cpg.tree.ComputedType.class,
+            CppFunctionMacroExpansionStatementTest.only(graph, literal, Relation.HAS_TYPE)).kind();
+        assertEquals(vector.precision().name(), kind.name());
+        assertTrue(graph.property(literal, Properties.FLOATING_CONSTANT_COEFFICIENT).isPresent());
+        assertTrue(graph.property(literal, Properties.FLOATING_CONSTANT_EXPONENT).isPresent());
+        assertTrue(graph.property(literal, Properties.CONSTANT_VALUE).isEmpty());
     }
 
     record Vector(String spelling, String mantissa, int exponent, Precision precision, int significand, int decimalExponent) { }

@@ -36,8 +36,11 @@ public final class DiagnosticMessages {
         final String integer = russian
             ? "Целый литерал {0} не представим ни одним допустимым типом ({1}; int: {2} бит, long: {3} бит)"
             : "Integer literal {0} is not representable by any candidate type ({1}; int: {2} bits, long: {3} bits)";
+        final String floating = russian
+            ? "Вещественный литерал {0} не представим форматом {2} типа {1} ({3})"
+            : "Floating literal {0} is outside the representable range of format {2} for {1} ({3})";
         return new DiagnosticMessages(locale, Map.of(DiagnosticCodes.INVALID_DEREFERENCE, dereference,
-            DiagnosticCodes.UNREPRESENTABLE_INTEGER_LITERAL, integer));
+            DiagnosticCodes.UNREPRESENTABLE_INTEGER_LITERAL, integer, DiagnosticCodes.UNREPRESENTABLE_FLOATING_LITERAL, floating));
     }
 
     /** Returns the localized message, or the stable code when no template is supplied. */

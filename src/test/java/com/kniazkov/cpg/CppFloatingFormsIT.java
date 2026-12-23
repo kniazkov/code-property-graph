@@ -37,8 +37,13 @@ class CppFloatingFormsIT extends CliTestSupport {
         assertEquals(List.of(FloatingLiteral.Precision.DOUBLE, FloatingLiteral.Precision.DOUBLE,
             FloatingLiteral.Precision.DOUBLE, FloatingLiteral.Precision.FLOAT, FloatingLiteral.Precision.LONG_DOUBLE),
             literals.stream().map(FloatingLiteral::precision).toList());
-        assertTrue(literals.stream().allMatch(literal -> graph.edges(literal).stream().noneMatch(e -> e.relation() == Relation.HAS_TYPE)
-            && graph.property(literal, Properties.CONSTANT_VALUE).isEmpty()));
+        for (final var literal : literals) {
+            final var type = graph.edges(literal).stream().filter(e -> e.relation() == Relation.HAS_TYPE)
+                .findFirst().orElseThrow().node();
+            assertEquals(literal.precision().name(), assertInstanceOf(com.kniazkov.cpg.tree.ComputedType.class, type).kind().name());
+            assertTrue(graph.property(literal, Properties.FLOATING_CONSTANT_COEFFICIENT).isPresent());
+            assertTrue(graph.property(literal, Properties.CONSTANT_VALUE).isEmpty());
+        }
         assertTrue(DiagnosticCollector.collect(graph).isEmpty());
     }
 }

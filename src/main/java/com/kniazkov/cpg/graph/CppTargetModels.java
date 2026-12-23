@@ -11,6 +11,8 @@ import com.kniazkov.cpg.parser.cpp.CppCharacterProfile;
 import com.kniazkov.cpg.parser.cpp.CppCharacterFallback;
 import com.kniazkov.cpg.parser.cpp.CppExecutionEncoding;
 import com.kniazkov.cpg.parser.cpp.CppTargetDataModel;
+import com.kniazkov.cpg.parser.cpp.CppFloatingFormat;
+import com.kniazkov.cpg.parser.cpp.CppFloatingProfile;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Property;
@@ -28,6 +30,9 @@ public final class CppTargetModels {
     private static final List<Property<?>> CHARACTER_KEYS = List.of(Properties.CPP_NARROW_ENCODING,
         Properties.CPP_WIDE_ENCODING, Properties.CPP_WCHAR_UNDERLYING);
 
+    private static final List<Property<?>> FLOATING_KEYS = List.of(Properties.CPP_FLOAT_FORMAT,
+        Properties.CPP_DOUBLE_FORMAT, Properties.CPP_LONG_DOUBLE_FORMAT);
+
     private CppTargetModels() { }
 
     /** Writes a non-default model; absent metadata retains the historical default. */
@@ -41,6 +46,12 @@ public final class CppTargetModels {
             builder.addProperty(unit, Properties.CPP_LONG_BITS, model.longBits());
             builder.addProperty(unit, Properties.CPP_POINTER_BITS, model.pointerBits());
             builder.addProperty(unit, Properties.CPP_PLAIN_CHAR_SIGNED, model.plainCharSigned());
+        }
+        if (model.hasCustomFloatingProfile()) {
+            final var profile = model.floatingProfile();
+            builder.addProperty(unit, Properties.CPP_FLOAT_FORMAT, profile.floatFormat().name());
+            builder.addProperty(unit, Properties.CPP_DOUBLE_FORMAT, profile.doubleFormat().name());
+            builder.addProperty(unit, Properties.CPP_LONG_DOUBLE_FORMAT, profile.longDoubleFormat().name());
         }
         if (model.hasCustomCharacterProfile()) {
             final var profile = model.characterProfile();
@@ -61,12 +72,18 @@ public final class CppTargetModels {
         }
         // Each metadata group is atomic; old units contain neither the character keys nor
         // necessarily the width keys, and retain the deterministic default for their widths.
-        final var model = KEYS.stream().noneMatch(key -> graph.property(unit, key).isPresent())
+        var model = KEYS.stream().noneMatch(key -> graph.property(unit, key).isPresent())
             ? CppTargetDataModel.DEFAULT
             : new CppTargetDataModel(required(graph, unit, Properties.CPP_CHAR_BITS),
                 required(graph, unit, Properties.CPP_SHORT_BITS), required(graph, unit, Properties.CPP_INT_BITS),
                 required(graph, unit, Properties.CPP_LONG_BITS), required(graph, unit, Properties.CPP_POINTER_BITS),
                 required(graph, unit, Properties.CPP_PLAIN_CHAR_SIGNED));
+        if (FLOATING_KEYS.stream().anyMatch(key -> graph.property(unit, key).isPresent())) {
+            model = model.withFloatingProfile(new CppFloatingProfile(
+                CppFloatingFormat.valueOf(required(graph, unit, Properties.CPP_FLOAT_FORMAT)),
+                CppFloatingFormat.valueOf(required(graph, unit, Properties.CPP_DOUBLE_FORMAT)),
+                CppFloatingFormat.valueOf(required(graph, unit, Properties.CPP_LONG_DOUBLE_FORMAT))));
+        }
         final boolean fallbackPresent = graph.property(unit, Properties.CPP_NARROW_FALLBACK).isPresent()
             || graph.property(unit, Properties.CPP_WIDE_FALLBACK).isPresent();
         if (!fallbackPresent && CHARACTER_KEYS.stream().noneMatch(key -> graph.property(unit, key).isPresent())) {

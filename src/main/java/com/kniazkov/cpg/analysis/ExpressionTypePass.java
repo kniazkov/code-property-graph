@@ -25,6 +25,7 @@ import com.kniazkov.cpg.tree.Diagnostic.Phase;
 import com.kniazkov.cpg.tree.Diagnostic.Severity;
 import com.kniazkov.cpg.tree.EqualTo;
 import com.kniazkov.cpg.tree.Expression;
+import com.kniazkov.cpg.tree.FloatingLiteral;
 import com.kniazkov.cpg.tree.GreaterThan;
 import com.kniazkov.cpg.tree.Grouping;
 import com.kniazkov.cpg.tree.IntegerLiteral;
@@ -122,6 +123,7 @@ public final class ExpressionTypePass implements Pass {
         void add(final Expression expression) {
             final ComputedType type = switch (expression) {
                 case IntegerLiteral literal -> integerType(literal);
+                case FloatingLiteral literal -> floatingType(literal);
                 case CharacterLiteral literal -> builtin(literal.wide() ? Kind.WCHAR_T
                     : literal.characterCount() == 1 ? Kind.CHAR : Kind.INT, literal);
                 case Variable variable -> variableType(variable);
@@ -159,7 +161,21 @@ public final class ExpressionTypePass implements Pass {
             return selection.kind().map(kind -> pool.builtin(kind, selection.model())).orElse(null);
         }
 
-        private boolean committedLiteral(final IntegerLiteral literal) {
+        private ComputedType floatingType(final FloatingLiteral literal) {
+            final var selection = FloatingLiteralAnalysis.inspect(graph, literal);
+            if (selection.outOfRange()) {
+                if (reportErrors && literal.fragment().isPresent() && committedLiteral(literal)) {
+                    DiagnosticCollector.publish(graph, writer, literal, new Diagnostic(literal.fragment().orElseThrow(),
+                        Phase.SEMANTIC, Severity.ERROR, DiagnosticCodes.UNREPRESENTABLE_FLOATING_LITERAL,
+                        List.of(literal.spelling(), selection.kind().name(), selection.format().name(), selection.reason())));
+                }
+                return null;
+            }
+            // The suffix still establishes the distinct language type if the numerical format is unknown.
+            return builtin(selection.kind(), literal);
+        }
+
+        private boolean committedLiteral(final Node literal) {
             for (Node current = literal; current != null; current = graph.parent(current).orElse(null)) {
                 // Discarded macro arguments are recovered for lookup, never actual converted tokens
                 // of a successful translation. Their preprocessing error is the primary report.

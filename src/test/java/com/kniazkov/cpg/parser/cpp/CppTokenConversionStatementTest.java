@@ -28,9 +28,7 @@ import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "2.4/1", title = "Preprocessing Token to Token", missing = {
-    "Computed floating literal type and target representability (task #334)"
-})
+@Statement(corpus = "cpp/03", id = "2.4/1", title = "Preprocessing Token to Token")
 class CppTokenConversionStatementTest {
     @Test
     void exactIssueFixtureConvertsKeywordNameNumbersAndOperatorWithMacroOriginsAfterJson() throws Exception {
