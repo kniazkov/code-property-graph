@@ -6,6 +6,7 @@
 
 package com.kniazkov.cpg.parser;
 
+import com.kniazkov.cpg.parser.cpp.CppTargetDataModel;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
@@ -13,10 +14,11 @@ import java.util.Objects;
 import java.util.Map;
 import java.util.Set;
 
-/** Immutable preprocessing inputs for one translation unit. */
+/** Immutable source and target settings for one translation unit. */
 public record TranslationUnitOptions(Path workingDirectory, List<Path> includeDirectories,
                                      List<MacroOperation> macroOperations, Map<String, String> absoluteIncludes, int maxIncludeDepth,
-                                     Set<String> allowedMissingHeaders, Instant translationInstant) {
+                                     Set<String> allowedMissingHeaders, Instant translationInstant,
+                                     CppTargetDataModel cppDataModel) {
     public static final int DEFAULT_MAX_INCLUDE_DEPTH = 256;
     public static final TranslationUnitOptions DEFAULT = new TranslationUnitOptions(Path.of(""), List.of(), List.of());
 
@@ -43,13 +45,29 @@ public record TranslationUnitOptions(Path workingDirectory, List<Path> includeDi
             allowedMissingHeaders, null);
     }
 
+    /** Preserves the original constructor with the fixed default C++ target. */
+    public TranslationUnitOptions(final Path workingDirectory, final List<Path> includeDirectories,
+                                  final List<MacroOperation> macroOperations, final Map<String, String> absoluteIncludes,
+                                  final int maxIncludeDepth, final Set<String> allowedMissingHeaders,
+                                  final Instant translationInstant) {
+        this(workingDirectory, includeDirectories, macroOperations, absoluteIncludes, maxIncludeDepth,
+            allowedMissingHeaders, translationInstant, CppTargetDataModel.DEFAULT);
+    }
+
+    /** Copies these options with a different ordinary-language C++ data model. */
+    public TranslationUnitOptions withCppDataModel(final CppTargetDataModel model) {
+        return new TranslationUnitOptions(workingDirectory, includeDirectories, macroOperations, absoluteIncludes,
+            maxIncludeDepth, allowedMissingHeaders, translationInstant, model);
+    }
+
     /** Copies these options with a fixed UTC instant instead of sampling the parser's clock. */
     public TranslationUnitOptions withTranslationInstant(final Instant instant) {
         return new TranslationUnitOptions(workingDirectory, includeDirectories, macroOperations, absoluteIncludes,
-            maxIncludeDepth, allowedMissingHeaders, Objects.requireNonNull(instant, "instant"));
+            maxIncludeDepth, allowedMissingHeaders, Objects.requireNonNull(instant, "instant"), cppDataModel);
     }
 
     public TranslationUnitOptions {
+        Objects.requireNonNull(cppDataModel, "cppDataModel");
         if (translationInstant != null && (translationInstant.isBefore(Instant.parse("0001-01-01T00:00:00Z"))
             || !translationInstant.isBefore(Instant.parse("+10000-01-01T00:00:00Z")))) {
             throw new IllegalArgumentException("Translation instant requires a four-digit UTC year from 0001 to 9999");

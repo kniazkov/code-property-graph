@@ -26,6 +26,12 @@ public final class PropertyRegistry {
     private PropertyRegistry() {
         register(Properties.DECLARATION_OFFSET);
         register(Properties.CONSTANT_VALUE);
+        register(Properties.CPP_CHAR_BITS);
+        register(Properties.CPP_SHORT_BITS);
+        register(Properties.CPP_INT_BITS);
+        register(Properties.CPP_LONG_BITS);
+        register(Properties.CPP_POINTER_BITS);
+        register(Properties.CPP_PLAIN_CHAR_SIGNED);
         register(PresumedLocations.PHYSICAL_LINE_START);
         register(PresumedLocations.PRESUMED_LINE_START);
         register(PresumedLocations.PRESUMED_SOURCE_NAME);
