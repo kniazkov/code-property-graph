@@ -27,28 +27,46 @@ final class IntegerLiteralAnalysis {
     private IntegerLiteralAnalysis() {
     }
 
-    static Optional<CppIntegralType> select(final Graph graph, final IntegerLiteral literal) {
+    /** Distinguishes exhausted known candidates from a literal whose written form is unproved. */
+    record Selection(CppTargetDataModel model, CppIntegralType selected, List<CppIntegralType> candidates) {
+        boolean unrepresentable() {
+            return selected == null && !candidates.isEmpty();
+        }
+
+        Optional<Kind> kind() {
+            return Optional.ofNullable(selected).map(type -> switch (type) {
+                case INT -> Kind.INT;
+                case UNSIGNED_INT -> Kind.UNSIGNED_INT;
+                case LONG -> Kind.LONG;
+                case UNSIGNED_LONG -> Kind.UNSIGNED_LONG;
+                default -> throw new IllegalArgumentException("Not an integer-literal candidate: " + type);
+            });
+        }
+    }
+
+    static Selection inspect(final Graph graph, final IntegerLiteral literal) {
         final CppTargetDataModel model = TypePool.model(graph, literal);
+        final Selection unknown = new Selection(model, null, List.of());
         if (literal.property(IntegerLiteral.SPELLING).isEmpty()) {
             // An old detached wide node contains a magnitude but no evidence of base or suffix.
             // Preserve the legacy unknown type instead of inventing a source spelling for it.
             if (literal.property(Properties.VALUE).isEmpty()) {
-                return Optional.empty();
+                return unknown;
             }
             if (literal.exactValue().signum() < 0) {
                 // Historical signed synthetic int nodes do not represent written negative literals.
                 return literal.exactValue().bitLength() < model.intBits()
-                    ? Optional.of(CppIntegralType.INT) : Optional.empty();
+                    ? new Selection(model, CppIntegralType.INT, List.of()) : unknown;
             }
         }
         final CppIntegerLiteralForm form;
         try {
             form = CppIntegerLiteralForm.parse(literal.spelling());
         } catch (final CppIntegerLiteralForm.Invalid invalid) {
-            return Optional.empty();
+            return unknown;
         }
         if (!form.magnitude().equals(literal.exactValue())) {
-            return Optional.empty();
+            return unknown;
         }
         final List<CppIntegralType> candidates = switch (form.suffix()) {
             case NONE -> form.base() == CppIntegerLiteralForm.Base.DECIMAL ? DECIMAL : NON_DECIMAL;
@@ -62,26 +80,16 @@ final class IntegerLiteralAnalysis {
             // A nonnegative value fits precisely when its significant bits fit the value bits.
             // Do not allocate a huge BigInteger boundary merely to inspect a configured width.
             if (form.magnitude().bitLength() <= magnitudeBits) {
-                return Optional.of(candidate);
+                return new Selection(model, candidate, candidates);
             }
         }
-        // The exact syntax remains available; the representability diagnostic is a separate pass.
-        return Optional.empty();
-    }
-
-    static Optional<Kind> kind(final Graph graph, final IntegerLiteral literal) {
-        return select(graph, literal).map(type -> switch (type) {
-            case INT -> Kind.INT;
-            case UNSIGNED_INT -> Kind.UNSIGNED_INT;
-            case LONG -> Kind.LONG;
-            case UNSIGNED_LONG -> Kind.UNSIGNED_LONG;
-            default -> throw new IllegalArgumentException("Not an integer-literal candidate: " + type);
-        });
+        // A verified source form has exhausted its actual candidate types, not a guessed host range.
+        return new Selection(model, null, candidates);
     }
 
     static boolean definiteInt(final Graph graph, final IntegerLiteral literal) {
         // Existing CONSTANT_VALUE is an Integer. Do not narrow a valid wider target int,
         // nor evaluate unsigned/long arithmetic as signed int before its own analysis exists.
-        return literal.property(Properties.VALUE).isPresent() && select(graph, literal).orElse(null) == CppIntegralType.INT;
+        return literal.property(Properties.VALUE).isPresent() && inspect(graph, literal).selected() == CppIntegralType.INT;
     }
 }

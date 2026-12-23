@@ -38,6 +38,8 @@ import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.PreIncrement;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Subtraction;
+import com.kniazkov.cpg.tree.SyntaxError;
+import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.Variable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -118,8 +120,7 @@ public final class ExpressionTypePass implements Pass {
 
         void add(final Expression expression) {
             final ComputedType type = switch (expression) {
-                case IntegerLiteral literal -> IntegerLiteralAnalysis.kind(graph, literal)
-                    .map(kind -> builtin(kind, expression)).orElse(null);
+                case IntegerLiteral literal -> integerType(literal);
                 case Variable variable -> variableType(variable);
                 case Grouping group -> resolved.get(group.expression());
                 case Dereference dereference -> dereference(dereference);
@@ -137,6 +138,36 @@ public final class ExpressionTypePass implements Pass {
                 resolved.put(expression, type);
                 writer.addEdge(expression, type, Relation.HAS_TYPE);
             }
+        }
+
+        private ComputedType integerType(final IntegerLiteral literal) {
+            final var selection = IntegerLiteralAnalysis.inspect(graph, literal);
+            if (reportErrors && selection.unrepresentable() && literal.fragment().isPresent()
+                && committedLiteral(literal)) {
+                // A valid written magnitude without an admissible type remains an IntegerLiteral.
+                // Report the actual candidate set and target widths, not a narrowed value or a syntax error.
+                final String candidates = String.join(", ", selection.candidates().stream()
+                    .map(CppIntegralType::name).toList());
+                DiagnosticCollector.publish(graph, writer, literal, new Diagnostic(literal.fragment().orElseThrow(),
+                    Phase.SEMANTIC, Severity.ERROR, DiagnosticCodes.UNREPRESENTABLE_INTEGER_LITERAL,
+                    List.of(literal.spelling(), candidates, Integer.toString(selection.model().intBits()),
+                        Integer.toString(selection.model().longBits()))));
+            }
+            return selection.kind().map(kind -> pool.builtin(kind, selection.model())).orElse(null);
+        }
+
+        private boolean committedLiteral(final IntegerLiteral literal) {
+            for (Node current = literal; current != null; current = graph.parent(current).orElse(null)) {
+                // Discarded macro arguments are recovered for lookup, never actual converted tokens
+                // of a successful translation. Their preprocessing error is the primary report.
+                if (current instanceof SyntaxError) {
+                    return false;
+                }
+                if (current instanceof TranslationUnit) {
+                    return true;
+                }
+            }
+            return false; // detached historical/synthetic nodes are not source occurrences
         }
 
         private ComputedType callResult(final Call call) {

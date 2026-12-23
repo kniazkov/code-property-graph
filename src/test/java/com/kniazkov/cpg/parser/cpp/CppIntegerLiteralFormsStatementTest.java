@@ -170,7 +170,9 @@ class CppIntegerLiteralFormsStatementTest {
         try (var parser = new Parser(Language.CPP03)) {
             final var original = parser.parse(new StringSource("wide.cpp", text));
             for (final var graph : List.of(original, DirectiveLifecycleChecks.roundTrip(original))) {
-                assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+                final var reports = DiagnosticCollector.collect(graph);
+                assertEquals(List.of(com.kniazkov.cpg.analysis.DiagnosticCodes.UNREPRESENTABLE_INTEGER_LITERAL),
+                    reports.stream().map(com.kniazkov.cpg.tree.Diagnostic::code).toList());
                 final var minus = assertInstanceOf(Negation.class, DirectiveLifecycleChecks.expression(graph, "minus"));
                 final var magnitude = assertInstanceOf(IntegerLiteral.class, minus.operand());
                 assertEquals(BigInteger.valueOf(12), magnitude.exactValue());

@@ -109,7 +109,8 @@ class CppIntegerLiteralTypesStatementTest {
                 final var original = parser.parse(new StringSource("boundaries.cpp", text.toString()),
                     TranslationUnitOptions.DEFAULT.withCppDataModel(model));
                 for (final var graph : List.of(original, DirectiveLifecycleChecks.roundTrip(original))) {
-                    assertTrue(DiagnosticCollector.collect(graph).isEmpty()); // representability reports belong to #329
+                    assertEquals(vectors.stream().filter(v -> (model == CppTargetDataModel.ILP32
+                        ? v.ilp32() : v.lp64()) == null).count(), DiagnosticCollector.collect(graph).size());
                     for (int i = 0; i < vectors.size(); i++) {
                         final var v = vectors.get(i);
                         final var literal = DirectiveLifecycleChecks.value(graph, "f" + i);
@@ -120,6 +121,10 @@ class CppIntegerLiteralTypesStatementTest {
                         if (type == null) {
                             assertTrue(CppIntegralType.forNode(graph, literal).isEmpty());
                             assertTrue(DirectiveLifecycleChecks.targets(graph, literal, Relation.HAS_TYPE).isEmpty());
+                            final var report = assertInstanceOf(com.kniazkov.cpg.tree.Diagnostic.class,
+                                CppFunctionMacroExpansionStatementTest.only(graph, literal, Relation.HAS_DIAGNOSTIC));
+                            assertEquals(com.kniazkov.cpg.analysis.DiagnosticCodes.UNREPRESENTABLE_INTEGER_LITERAL, report.code());
+                            assertEquals(literal.spelling(), report.parameters().getFirst());
                         } else {
                             checkType(graph, literal, type, model);
                         }
