@@ -21,8 +21,7 @@ import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "2.6/1", title = "Token Kinds and White Space",
-    missing = "Classify the separated alphabetic alternative spellings as ordinary operator tokens (task #323)")
+@Statement(corpus = "cpp/03", id = "2.6/1", title = "Token Kinds and White Space")
 class CppTokenKindsWhitespaceStatementTest {
 
     @Test
@@ -52,6 +51,25 @@ class CppTokenKindsWhitespaceStatementTest {
         assertEquals(List.of("a", "and", "b", ""), alternative.stream().map(PreprocessingLexer.Token::spelling).toList());
         assertTrue(alternative.get(1).separated());
         assertTrue(alternative.get(2).separated());
+        assertEquals(PreprocessingLexer.Kind.PUNCTUATOR, alternative.get(1).kind());
+        final var separated = CppLexer.lex(new StringSource("a/**/and/**/b"));
+        assertEquals(List.of(CppToken.Kind.IDENTIFIER, CppToken.Kind.AND_AND,
+            CppToken.Kind.IDENTIFIER, CppToken.Kind.EOF), separated.tokens().stream().map(CppToken::kind).toList());
+        assertEquals("and", separated.tokens().get(1).spelling());
+        for (final var pair : CppAlternativeTokenCases.PAIRS) {
+            if (!Cpp03Words.isAlternativeOperator(pair.alternative())) {
+                continue;
+            }
+            final var split = new StringSource("a /*comment*/ " + pair.alternative() + "\t b");
+            final var pp = PreprocessingLexer.lex(split);
+            assertTrue(pp.get(1).separated());
+            assertTrue(pp.get(2).separated());
+            assertEquals(PreprocessingLexer.Kind.PUNCTUATOR, pp.get(1).kind());
+            final var tokensAfterPreprocessing = CppLexer.lex(split);
+            assertEquals(List.of(CppToken.Kind.IDENTIFIER, pair.kind(), CppToken.Kind.IDENTIFIER, CppToken.Kind.EOF),
+                tokensAfterPreprocessing.tokens().stream().map(CppToken::kind).toList());
+            assertEquals(pair.alternative(), tokensAfterPreprocessing.tokens().get(1).spelling());
+        }
     }
 
     @Test

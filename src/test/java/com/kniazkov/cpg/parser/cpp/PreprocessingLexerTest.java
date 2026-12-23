@@ -90,8 +90,10 @@ class PreprocessingLexerTest {
             assertEquals("f", root.functions().getFirst().name());
             assertEquals(source.fragment(0, source.text().length()), root.fragment().orElseThrow());
         }
-        // A suffix now stays on its candidate through parser validation; digraph framing remains unchanged.
-        assertEquals(List.of("16UL", "%", ":", "%", ":", ""),
-            CppLexer.lex(new StringSource("16UL %:%:")).tokens().stream().map(CppToken::spelling).toList());
+        // Preserve the integer candidate and recognize the complete four-unit alternative punctuator.
+        final var tokens = CppLexer.lex(new StringSource("16UL %:%:")).tokens();
+        assertEquals(List.of("16UL", "%:%:", ""), tokens.stream().map(CppToken::spelling).toList());
+        assertEquals(List.of(CppToken.Kind.DECIMAL_INTEGER, CppToken.Kind.HASH_HASH, CppToken.Kind.EOF),
+            tokens.stream().map(CppToken::kind).toList());
     }
 }

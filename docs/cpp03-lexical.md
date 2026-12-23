@@ -165,10 +165,9 @@ five ordinary token categories on supported examples, token separation,
 logical splicing, and direct versus macro-emitted kinds and ranges.
 Adjacent spellings can form valid larger tokens (e.g. `intvalue`) or
 preprocessing-number candidates rather than necessarily a lexical error.
-The latter group remains PARTIAL: alphabetic alternative operator
-spellings are separated as preprocessing names but ordinary operator
-categorization belongs to task #323. That task must close the explicitly
-recorded missing requirement before the stage is accepted.
+At #318, the latter group was PARTIAL: alphabetic alternative operator
+spellings had not yet acquired their primary ordinary operator kinds.
+Task #323 closes that missing requirement.
 
 ## Research: universal-character names in the original C++03 literal slice (#319)
 
@@ -423,13 +422,58 @@ and does not report a lexer error. Replacing `and` with the name
 `value` succeeds. A macro-generated reserved word preserves the
 corresponding invocation range in its diagnostic and graph provenance.
 
-The alternative word kinds remain distinct from their primary operator
-kinds at this stage. The subsequent normalization of the complete
-alternative word and punctuator set into primary syntactic operators,
-with unchanged raw spelling, belongs to #323; 2.11/2 remains PARTIAL.
+At #322, alternative word kinds were distinct from their primary operator
+kinds. Task #323 normalizes the complete alternative word and punctuator
+set while retaining raw spelling; ordinary expression semantics for
+the still unsupported primary operators remain separately tracked.
 
 The previously accepted single-word written built-in types (for example
 `long`, `short` and `wchar_t`) retain their syntax after changing from
 identifier tokens to keyword tokens; this does not add computed types.
 Macro-generated declarations retain the existing binding limitations of
 the analysis passes; lexical keyword classification does not change them.
+
+### Primary kinds for alternative token representations (#323)
+
+Every one of the seventeen alternative C++03 spellings has exactly the
+same ordinary token kind as its primary spelling. The phase-three
+punctuator category, logical token spelling, original physical range
+and macro provenance are unchanged. In particular, longest-match
+lexing recognizes `%:%:` as one hash-hash token, and alphabetic
+operators separated by whitespace or comments become ordinary
+operator kinds without being treated as macro identifiers.
+
+The exact fixture
+`src/test/resources/fixtures/cpp/03/lexical/keywords/alternative-example.cpp`
+contains:
+
+```cpp
+int f(int x) <% return x and x; %>
+```
+
+Run the packaged CLI with `--language cpp03`, that fixture and
+`--json result.json`. It succeeds and produces the same LogicalAnd
+node, parameter references and Boolean expression type as
+`int f(int x) { return x && x; }`. The live graph's source fragments
+include the actual digraphs and word operator. JSON stores the original
+source name and physical coordinates, not a second copy of the source
+file. A macro-generated alternative also retains its raw replacement
+token spelling in the graph after JSON round-trip.
+
+Stringization of `<:` and `[` yields different strings, as does
+stringization of `and` and `&&`; the original spelling is not
+canonicalized before `#` or `##`. The alternate `%:` and `%:%:` forms
+work in macro directives and replacements. Pasting `an` and `d` emits
+the spelling `and`, with ordinary kind AND_AND.
+
+This task closes the lexical inventory and boundary requirements
+2.5/1, 2.6/1 and 2.12/1. Groups 2.5/2 and 2.11/2 remain PARTIAL,
+not because alternate spellings differ lexically but because ordinary
+primary expression support is incomplete. The existing logical AND/OR
+nodes and the preprocessor's arithmetic/condition evaluation are checked
+now. Ordinary unary `!`/`~` (#526), binary `&`/`|`/`^`/`!=` (#527),
+compound assignments after #445, Boolean literals (#335) and array
+declaration/subscript semantics (#352/#357) have separate residual
+acceptance. An unsupported primary token and its alternative both give
+a later syntax error, not a lexical error; no operator node or evaluated
+result is invented by the normalizer.

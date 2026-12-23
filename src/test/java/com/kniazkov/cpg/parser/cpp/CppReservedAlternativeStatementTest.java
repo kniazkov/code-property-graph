@@ -15,6 +15,9 @@ import com.kniazkov.cpg.parser.Language;
 import com.kniazkov.cpg.parser.Parser;
 import com.kniazkov.cpg.parser.TranslationUnitOptions.MacroOperation;
 import com.kniazkov.cpg.tree.Diagnostic;
+import com.kniazkov.cpg.tree.ComputedType;
+import com.kniazkov.cpg.tree.LogicalAnd;
+import com.kniazkov.cpg.tree.LogicalOr;
 import com.kniazkov.cpg.tree.ErrorStatement;
 import com.kniazkov.cpg.tree.IntegerLiteral;
 import com.kniazkov.cpg.tree.Return;
@@ -23,14 +26,22 @@ import com.kniazkov.cpg.tree.TranslationUnit;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Locale;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "2.11/2", title = "Reserved Alternative Representations",
-    missing = "Normalize alternative word and punctuator representations to primary syntactic operators (task #323)")
+    missing = {
+        "Ordinary-expression nodes and results for ! and ~ (task #526)",
+        "Ordinary-expression nodes and results for &, |, ^ and != (task #527)",
+        "Ordinary-expression nodes, type and assignment effects for &=, |= and ^= (after task #445)"
+    })
 class CppReservedAlternativeStatementTest {
     private static final List<String> WORDS = List.of(
         "and", "and_eq", "bitand", "bitor", "compl", "not", "not_eq", "or", "or_eq", "xor", "xor_eq");
+
+    private static final List<CppToken.Kind> PRIMARY = List.of(
+        CppToken.Kind.AND_AND, CppToken.Kind.AMPERSAND_ASSIGN, CppToken.Kind.AMPERSAND,
+        CppToken.Kind.PIPE, CppToken.Kind.TILDE, CppToken.Kind.NOT, CppToken.Kind.NOT_EQUAL,
+        CppToken.Kind.OR_OR, CppToken.Kind.PIPE_ASSIGN, CppToken.Kind.CARET, CppToken.Kind.CARET_ASSIGN);
 
     @Test
     void allAlphabeticAlternativeRepresentationsAreReservedBeforeMacroLookup() {
@@ -42,7 +53,7 @@ class CppReservedAlternativeStatementTest {
             final String word = WORDS.get(index);
             assertEquals(PreprocessingLexer.Kind.PUNCTUATOR, pp.get(index).kind());
             final var token = ordinary.tokens().get(index);
-            assertEquals(CppToken.Kind.valueOf("ALT_" + word.toUpperCase(Locale.ROOT)), token.kind());
+            assertEquals(PRIMARY.get(index), token.kind());
             assertEquals(word, token.spelling());
             assertEquals(pp.get(index).fragment(), token.fragment());
             assertEquals(word, source.text(token.fragment()));
@@ -129,13 +140,36 @@ class CppReservedAlternativeStatementTest {
     }
 
     @Test
-    void generatedWordOperatorKeepsOriginalTokenSpellingWithoutGrammarNormalization() {
+    void generatedWordOperatorKeepsOriginalTokenSpellingWithPrimaryKind() {
         final var source = new StringSource("formed.cpp",
             "#define JOIN(a,b) a##b\n#define STR(x) #x\nJOIN(an,d) STR(and)\n");
         final var scan = CppPreprocessor.scan(source);
         assertTrue(scan.reports().isEmpty());
-        assertEquals(CppToken.Kind.ALT_AND, scan.expansions().getFirst().tokens().getFirst().kind());
+        assertEquals(CppToken.Kind.AND_AND, scan.expansions().getFirst().tokens().getFirst().kind());
         assertEquals("and", scan.expansions().getFirst().tokens().getFirst().spelling());
         assertEquals("\"and\"", scan.expansions().getLast().tokens().getFirst().spelling());
+    }
+
+    @Test
+    void supportedAlternativeWordsAndPrimaryOperatorsAlreadyProduceEquivalentNodes() throws Exception {
+        try (var parser = new Parser(Language.CPP03)) {
+            for (final String spelling : List.of("and", "&&", "or", "||")) {
+                final var source = new StringSource("word.cpp",
+                    "int f(int x) { return x " + spelling + " x; }\n");
+                final var graph = parser.parse(source);
+                for (final var result : List.of(graph, DirectiveLifecycleChecks.roundTrip(graph))) {
+                    final var f = assertInstanceOf(TranslationUnit.class, result.root()).functions().getFirst();
+                    final var value = assertInstanceOf(Return.class, f.body().statements().getFirst()).expression().orElseThrow();
+                    if (spelling.equals("and") || spelling.equals("&&")) {
+                        assertInstanceOf(LogicalAnd.class, value);
+                    } else {
+                        assertInstanceOf(LogicalOr.class, value);
+                    }
+                    final var type = DirectiveLifecycleChecks.targets(result, value, Relation.HAS_TYPE).getFirst();
+                    assertEquals(ComputedType.Kind.BOOL, assertInstanceOf(ComputedType.class, type).kind());
+                    assertTrue(DiagnosticCollector.collect(result).isEmpty());
+                }
+            }
+        }
     }
 }

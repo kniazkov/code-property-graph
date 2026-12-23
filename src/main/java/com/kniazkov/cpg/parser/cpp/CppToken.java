@@ -64,10 +64,6 @@ public record CppToken(Kind kind, String spelling, Fragment fragment) {
         TRUE("true"), TRY("try"), TYPEDEF("typedef"), TYPEID("typeid"), TYPENAME("typename"),
         UNION("union"), UNSIGNED("unsigned"), USING("using"), VIRTUAL("virtual"), VOID("void"),
         VOLATILE("volatile"), WCHAR_T("wchar_t"), WHILE("while"),
-        // Distinct word representations; primary operator normalization is a later parser boundary.
-        ALT_AND("and"), ALT_AND_EQ("and_eq"), ALT_BITAND("bitand"), ALT_BITOR("bitor"), ALT_COMPL("compl"),
-        ALT_NOT("not"), ALT_NOT_EQ("not_eq"), ALT_OR("or"), ALT_OR_EQ("or_eq"), ALT_XOR("xor"),
-        ALT_XOR_EQ("xor_eq"),
         LEFT_PAREN("("), RIGHT_PAREN(")"), LEFT_BRACE("{"), RIGHT_BRACE("}"),
         LEFT_BRACKET("["), RIGHT_BRACKET("]"), SEMICOLON(";"), COLON(":"),
         SCOPE("::"), COMMA(","), DOT("."), ELLIPSIS("..."), QUESTION("?"),
