@@ -164,11 +164,17 @@ class CppFunctionHeaderTest {
     void freeFunctionCannotUseTrailingConstAndTrailingCommaIsNotAParameter() {
         try (var parser = CppDeclarationTest.syntaxParser()) {
             final var free = new StringSource("int f() const;");
-            final var trailingConst = assertThrows(CppParser.SyntaxException.class, () -> parser.parse(free));
+            final var trailingConst = assertThrows(CppParser.SyntaxException.class, () -> CppParser.parse(CppLexer.lex(free)));
             assertEquals(free.fragment(8, 13), trailingConst.fragment());
             final var comma = new StringSource("void f(int,);");
-            final var missing = assertThrows(CppParser.SyntaxException.class, () -> parser.parse(comma));
+            final var missing = assertThrows(CppParser.SyntaxException.class, () -> CppParser.parse(CppLexer.lex(comma)));
             assertEquals(comma.fragment(11, 12), missing.fragment());
+            for (final var source : List.of(free, comma)) {
+                final var unit = (TranslationUnit) parser.parse(source).root();
+                final var errorNode = assertInstanceOf(com.kniazkov.cpg.tree.ErrorDeclaration.class, unit.declarations().getFirst());
+                assertEquals(source == free ? trailingConst.fragment() : missing.fragment(),
+                    errorNode.diagnosticFragment().orElseThrow());
+            }
         }
     }
 

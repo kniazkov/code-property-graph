@@ -187,7 +187,7 @@ public final class DiagnosticCollector {
         if (lexical) {
             // Historical JSON stored some lexer failures as SYNTAX.
             // Preserve that stored fact instead of inventing a second LEXICAL report on read.
-            final var legacy = new Diagnostic(error.fragment().orElse(null), Phase.SYNTAX, Severity.ERROR,
+            final var legacy = new Diagnostic(error.diagnosticFragment().orElse(null), Phase.SYNTAX, Severity.ERROR,
                 error.code(), error.parameters());
             final var key = ReportKey.of(graph, legacy, location);
             if (graph.edges(location.node()).stream().anyMatch(edge -> edge.relation() == Relation.HAS_DIAGNOSTIC
@@ -195,7 +195,7 @@ public final class DiagnosticCollector {
                 return legacy;
             }
         }
-        return new Diagnostic(error.fragment().orElse(null), lexical || error.code().equals("lexical.invalidIdentifier") ? Phase.LEXICAL :
+        return new Diagnostic(error.diagnosticFragment().orElse(null), lexical || error.code().equals("lexical.invalidIdentifier") ? Phase.LEXICAL :
             "preprocessing.invalidTokenPaste".equals(error.code()) || "preprocessing.invalidStringization".equals(error.code())
                 ? Phase.PREPROCESSING : Phase.SYNTAX, Severity.ERROR,
             error.code(), error.parameters());

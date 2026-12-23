@@ -17,6 +17,8 @@ import com.kniazkov.cpg.tree.Continue;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.ErrorExpression;
+import com.kniazkov.cpg.tree.ErrorDeclaration;
+import com.kniazkov.cpg.tree.ErrorLocation;
 import com.kniazkov.cpg.tree.ErrorStatement;
 import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.ExpressionCall;
@@ -145,8 +147,7 @@ public final class CppParser {
     }
 
     /**
-     * Preserves statement and expression errors inside recognized function bodies.
-     * A malformed top-level function header still cannot form a translation unit.
+     * Preserves declaration, statement and expression errors in a partial translation unit.
      */
     public static TranslationUnit parseRecovering(final CppLexer.Result input) {
         return parseRecovering(input, Map.of());
@@ -183,6 +184,7 @@ public final class CppParser {
     private TranslationUnit translationUnit() {
         final var declarations = new ArrayList<Node>();
         while (tokens.peek().kind() != Kind.EOF) {
+            final int start = tokens.position();
             try {
                 if (physicalCommentReports && commentMarker(tokens.peek())) {
                     // A source-ending block comment is reported by the physical scan.
@@ -193,17 +195,105 @@ public final class CppParser {
                     declarations.add(function(false));
                 }
             } catch (final SyntaxException failure) {
-                if (!physicalCommentReports || !commentMarker(tokens.peek()) || !commentFailure(failure)) {
+                if (!recovering || commentFailure(failure) && !physicalCommentReports) {
                     throw failure;
                 }
-                // A partial top-level declaration cannot form a node. Its EOF marker
-                // has its own mandatory report; retain earlier complete declarations.
-                tokens.advance();
+                if (physicalCommentReports && commentMarker(tokens.peek()) && commentFailure(failure)) {
+                    // The marker has its own mandatory physical report. Preserve the old
+                    // phase-three recovery contract without manufacturing a second one.
+                    tokens.advance();
+                } else {
+                    declarations.add(recoverDeclaration(start, failure));
+                }
             }
         }
         // The unit covers all physical input, including leading and trailing trivia.
         final Fragment eof = tokens.peek().fragment();
         return new TranslationUnit(new Fragment(eof.source(), new Position(1, 1, 0), eof.end()), declarations);
+    }
+
+    /** Discard one damaged declaration without treating its class/body members as unit declarations. */
+    private ErrorDeclaration recoverDeclaration(final int start, final SyntaxException failure) {
+        final CppToken first = tokens.tokenAt(start);
+        int braces = 0;
+        boolean bodyClosed = false;
+        for (int cursor = start; cursor < tokens.position(); cursor++) {
+            final Kind kind = tokens.tokenAt(cursor).kind();
+            if (kind == Kind.LEFT_BRACE) {
+                braces++;
+            } else if (kind == Kind.RIGHT_BRACE && braces > 0 && --braces == 0) {
+                bodyClosed = true;
+            }
+        }
+
+        while (tokens.peek().kind() != Kind.EOF) {
+            final CppToken token = tokens.peek();
+            final Kind kind = token.kind();
+            if (tokens.position() > start && (token.fragment().source() != first.fragment().source()
+                || physicalCommentReports && commentMarker(token))) {
+                // Recovery must not consume unrelated input in the next physical occurrence.
+                break;
+            }
+            if (braces == 0 && tokens.position() > start && (bodyClosed || restartsDeclaration())) {
+                // A completed class body may still own its semicolon, but not the next header.
+                if (kind == Kind.SEMICOLON) {
+                    tokens.advance();
+                }
+                break;
+            }
+            tokens.advance();
+            if (kind == Kind.LEFT_BRACE) {
+                braces++;
+            } else if (kind == Kind.RIGHT_BRACE) {
+                if (braces == 0 || --braces == 0) {
+                    // Include a class terminator, if present, without reading its successor.
+                    if (tokens.peek().kind() == Kind.SEMICOLON
+                        && tokens.peek().fragment().source() == first.fragment().source()) {
+                        tokens.advance();
+                    }
+                    break;
+                }
+            } else if (kind == Kind.SEMICOLON && braces == 0) {
+                // Unlike a valid header, a malformed parenthesized prefix may not
+                // possess its closing delimiter. A unit-level semicolon still bounds it.
+                break;
+            }
+        }
+        if (tokens.position() == start && tokens.peek().kind() != Kind.EOF) {
+            // A stray token (including a stray closing brace) is owned by this recovery.
+            tokens.advance();
+        }
+        final Fragment range = tokens.position() == start ? insertion(first)
+            : span(first.fragment(), tokens.tokenAt(tokens.position() - 1).fragment());
+        return new ErrorDeclaration(range, failure.code, failure.parameters,
+            new ErrorLocation(failure.fragment));
+    }
+
+    /** Recognize a possible new supported header without changing the actual cursor. */
+    private boolean restartsDeclaration() {
+        if (tokens.peek().kind() == Kind.CLASS) {
+            // A class keyword used as a broken function name (int class();) is
+            // not an independent new header without a following class name.
+            return tokens.peek(1).kind() == Kind.IDENTIFIER;
+        }
+        final var look = tokens.fork();
+        if (look.peek().kind() == Kind.CONST) {
+            look.advance();
+        }
+        if (look.peek().kind() != Kind.IDENTIFIER && !isBuiltinType(look.peek().kind())) {
+            return false;
+        }
+        look.advance();
+        if (look.peek().kind() == Kind.CONST) {
+            look.advance();
+        }
+        while (look.peek().kind() == Kind.STAR) {
+            look.advance();
+            if (look.peek().kind() == Kind.CONST) {
+                look.advance();
+            }
+        }
+        return look.peek().kind() == Kind.IDENTIFIER && look.peek(1).kind() == Kind.LEFT_PAREN;
     }
 
     private CppClass classDeclaration() {
@@ -321,19 +411,30 @@ public final class CppParser {
 
     // The caller consumes the closing parenthesis to retain its exact end position.
     private List<Parameter> parameters() {
-        require(Kind.LEFT_PAREN);
+        final CppToken opening = require(Kind.LEFT_PAREN);
         final var parameters = new ArrayList<Parameter>();
         if (tokens.peek().kind() == Kind.VOID && tokens.peek(1).kind() == Kind.RIGHT_PAREN) {
             // A sole unadorned void denotes an empty parameter list, not one unnamed parameter.
             tokens.advance();
         } else if (tokens.peek().kind() != Kind.RIGHT_PAREN) {
-            parameters.add(parameter());
+            parameters.add(parameterInHeader(opening));
             while (tokens.peek().kind() == Kind.COMMA) {
                 tokens.advance();
-                parameters.add(parameter());
+                parameters.add(parameterInHeader(opening));
             }
         }
         return parameters;
+    }
+
+    private Parameter parameterInHeader(final CppToken opening) {
+        // A complete function/class prefix in a new source occurrence cannot be
+        // a supported parameter. Leave it to the unit-level recovery rather than
+        // consuming its type/name before discovering the following parenthesis.
+        if (recovering && tokens.peek().fragment().source() != opening.fragment().source()
+            && restartsDeclaration()) {
+            throw unexpected(Kind.RIGHT_PAREN.name());
+        }
+        return parameter();
     }
 
     private Parameter parameter() {

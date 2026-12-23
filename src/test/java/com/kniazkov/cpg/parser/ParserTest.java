@@ -18,7 +18,6 @@ import com.kniazkov.cpg.algorithms.GraphSerializer;
 import com.kniazkov.cpg.analysis.AnalysisResult;
 import com.kniazkov.cpg.analysis.ParserPassFixture;
 import com.kniazkov.cpg.graph.Graph;
-import com.kniazkov.cpg.parser.cpp.CppParser;
 import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import java.io.IOException;
@@ -152,8 +151,8 @@ class ParserTest {
             }, (graph, writer) -> writer.addProperty(graph.root(), ParserPassFixture.SECOND, 2));
         try (var parser = new Parser(config().build(), pipeline)) {
             assertThrows(IOException.class, () -> parser.parsePath("missing.cpp"));
-            assertThrows(CppParser.SyntaxException.class, () -> parser.parse("int bad("));
-            final var error = assertThrows(IllegalStateException.class, () -> parser.parse("void f() {}"));
+            // Recovered syntax now reaches analysis; a pass failure must still leave the parser reusable.
+            final var error = assertThrows(IllegalStateException.class, () -> parser.parse("int bad("));
             assertEquals("Controlled failure", error.getCause().getMessage());
             final Graph ok = parser.parse("void g() {}");
             assertEquals(Optional.of(2), ok.property(ok.root(), ParserPassFixture.SECOND));
