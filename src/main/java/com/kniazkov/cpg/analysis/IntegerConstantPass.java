@@ -37,7 +37,7 @@ public final class IntegerConstantPass implements Pass {
             final Node node = visit.node();
             if (visit.childrenReady()) {
                 if (node instanceof Expression expression) {
-                    final Integer value = fold(expression, values);
+                    final Integer value = fold(graph, expression, values);
                     if (value != null) {
                         values.put(expression, value);
                         writer.addProperty(expression, Properties.CONSTANT_VALUE, value);
@@ -59,11 +59,11 @@ public final class IntegerConstantPass implements Pass {
         }
     }
 
-    private static Integer fold(final Expression expression, final Map<Expression, Integer> values) {
+    private static Integer fold(final Graph graph, final Expression expression, final Map<Expression, Integer> values) {
         try {
             return switch (expression) {
                 // No signed-int constant or enclosing fold for an unsupported magnitude.
-                case IntegerLiteral literal -> literal.property(Properties.VALUE).orElse(null);
+                case IntegerLiteral literal -> IntegerLiteralAnalysis.definiteInt(graph, literal) ? literal.value() : null;
                 case Grouping group -> values.get(group.expression());
                 case Negation negation -> {
                     final Integer operand = values.get(negation.operand());

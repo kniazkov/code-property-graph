@@ -119,7 +119,7 @@ public final class ExpressionTypePass implements Pass {
         void add(final Expression expression) {
             final ComputedType type = switch (expression) {
                 // Width and suffix selection for wide literal magnitudes belongs to a later pass.
-                case IntegerLiteral literal -> literal.property(Properties.VALUE).isPresent()
+                case IntegerLiteral literal -> IntegerLiteralAnalysis.definiteInt(graph, literal)
                     ? builtin(Kind.INT, expression) : null;
                 case Variable variable -> variableType(variable);
                 case Grouping group -> resolved.get(group.expression());

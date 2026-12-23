@@ -635,3 +635,5 @@ The full integer, character and floating conversions remain #327,
 #332 and #333. Coverage for 2.4/2 (categories and bounded undefined-quote
 policy) is FULL; 2.4/1 remains PARTIAL until those literal conversions
 are proven.
+
+**Update #327:** [integer literal forms](cpp03-literals.md) now convert every C++03 base and suffix to an exact magnitude. Only the character/floating conversion residuals remain for 2.4/1, and the floating residual for 2.9/1.

@@ -29,7 +29,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "2.4/1", title = "Preprocessing Token to Token", missing = {
-    "Conversion of all C++03 integer literal bases and suffixes (task #327)",
     "Conversion of ordinary and wide character literal values and types (task #332)",
     "Conversion of floating literal tokens (task #333)"
 })
@@ -78,6 +77,59 @@ class CppTokenConversionStatementTest {
                 assertEquals("2", text.substring(origin.fragment().orElseThrow().begin().offset(), origin.fragment().orElseThrow().end().offset()));
                 assertEquals(10, origin.fragment().orElseThrow().begin().offset());
                 assertEquals(text.indexOf("N + 1"), sum.left().fragment().orElseThrow().begin().offset());
+            }
+        }
+    }
+
+    @Test
+    void directAndGeneratedIntegerFormsConvertToSameExactLiteralsAndOnlyProvedIntTypes() throws Exception {
+        final String text = """
+            #define OCT 014
+            #define HEX 0xC
+            #define SUFFIX 0XcLu
+            int directOct() { return 014; }
+            int macroOct() { return OCT; }
+            int directHex() { return 0xC; }
+            int macroHex() { return HEX; }
+            int directSuffix() { return 0XcLu; }
+            int macroSuffix() { return SUFFIX; }
+            """;
+        final var source = new StringSource("integer-conversion.cpp", text);
+        final var scan = CppPreprocessor.scan(source);
+        assertTrue(scan.reports().isEmpty());
+        final var ordinary = scan.lexRemaining(source);
+        final var candidates = ordinary.tokens().stream().filter(t -> t.kind() == CppToken.Kind.DECIMAL_INTEGER).toList();
+        assertEquals(List.of("014", "014", "0xC", "0xC", "0XcLu", "0XcLu"),
+            candidates.stream().map(CppToken::spelling).toList());
+        assertEquals(List.of("014", "OCT", "0xC", "HEX", "0XcLu", "SUFFIX"),
+            candidates.stream().map(t -> source.text(t.fragment())).toList());
+        try (var parser = new Parser(Language.CPP03)) {
+            final var original = parser.parse(source);
+            for (final var graph : List.of(original, DirectiveLifecycleChecks.roundTrip(original))) {
+                assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+                final var functions = assertInstanceOf(TranslationUnit.class, graph.root()).functions();
+                for (int i = 0; i < candidates.size(); i++) {
+                    final var literal = assertInstanceOf(IntegerLiteral.class,
+                        assertInstanceOf(Return.class, functions.get(i).body().statements().getFirst()).expression().orElseThrow());
+                    assertEquals(candidates.get(i).spelling(), literal.spelling());
+                    assertEquals(java.math.BigInteger.valueOf(12), literal.exactValue());
+                    assertEquals(candidates.get(i).fragment().begin(), literal.fragment().orElseThrow().begin());
+                    assertEquals(candidates.get(i).fragment().end(), literal.fragment().orElseThrow().end());
+                    if (i < 4) {
+                        CppIntegerLiteralFormsStatementTest.assertInt(graph, literal);
+                        assertEquals(12, graph.property(literal, Properties.CONSTANT_VALUE).orElseThrow());
+                    } else {
+                        CppIntegerLiteralFormsStatementTest.assertUnproved(graph, literal);
+                    }
+                    if (i % 2 == 1) {
+                        final var expansion = CppFunctionMacroExpansionStatementTest.only(graph, literal, Relation.HAS_MACRO_EXPANSION);
+                        final var emitted = CppFunctionMacroExpansionStatementTest.only(graph, expansion, Relation.HAS_MACRO_TOKEN);
+                        assertEquals(literal.spelling(), DirectiveLifecycleChecks.name(graph, emitted));
+                        final var origin = CppFunctionMacroExpansionStatementTest.only(graph, emitted, Relation.MACRO_TOKEN_ORIGIN);
+                        final var range = origin.fragment().orElseThrow();
+                        assertEquals(literal.spelling(), text.substring(range.begin().offset(), range.end().offset()));
+                    }
+                }
             }
         }
     }
