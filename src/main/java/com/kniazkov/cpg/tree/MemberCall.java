@@ -24,11 +24,17 @@ public final class MemberCall extends Call {
     /** Creates a member call with the written receiver, name, access mode and arguments. */
     public MemberCall(final Fragment fragment, final Expression receiver, final String name,
                       final MemberAccessKind access, final List<? extends Expression> arguments) {
+        this(fragment, receiver, name, access, arguments, NameOrder.ABSENT);
+    }
+
+    /** Creates a named syntax occurrence with optional preprocessed coordinates. */
+    public MemberCall(final Fragment fragment, final Expression receiver, final String name,
+                      final MemberAccessKind access, final List<? extends Expression> arguments, final NameOrder order) {
         super(fragment, arguments);
         this.receiver = List.of(receiver);
         this.name = Objects.requireNonNull(name, "name");
         this.access = Objects.requireNonNull(access, "access");
-        this.properties = Map.of(Properties.NAME, name, Properties.ACCESS, access.spelling());
+        this.properties = order.properties(Map.of(Properties.NAME, name, Properties.ACCESS, access.spelling()), false);
     }
 
     /** Returns the receiver with its own source range, excluding the member selection. */

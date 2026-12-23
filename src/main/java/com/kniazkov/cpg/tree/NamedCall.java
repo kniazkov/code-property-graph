@@ -21,9 +21,14 @@ public final class NamedCall extends Call {
 
     /** Creates a call with its written name and arguments. */
     public NamedCall(final Fragment fragment, final String name, final List<? extends Expression> arguments) {
+        this(fragment, name, arguments, NameOrder.ABSENT);
+    }
+
+    /** Creates a named syntax occurrence with optional preprocessed coordinates. */
+    public NamedCall(final Fragment fragment, final String name, final List<? extends Expression> arguments, final NameOrder order) {
         super(fragment, arguments);
         this.name = Objects.requireNonNull(name, "name");
-        this.properties = Map.of(Properties.NAME, name);
+        this.properties = order.properties(Map.of(Properties.NAME, name), false);
     }
 
     /** Returns the written name, not a resolved function name. */

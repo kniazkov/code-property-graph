@@ -58,6 +58,14 @@ public final class Properties {
     public static final Property<Integer> DECLARATION_OFFSET =
         new Property<>(Identifiers.DECLARATION_OFFSET, Integer.class);
 
+    /** Zero-based ordinal of a name token in its preprocessed translation unit. */
+    public static final Property<Integer> TOKEN_ORDINAL =
+        new Property<>(Identifiers.TOKEN_ORDINAL, Integer.class);
+
+    /** Exclusive token boundary of a declaration in the preprocessed translation unit. */
+    public static final Property<Integer> DECLARATION_ORDER =
+        new Property<>(Identifiers.DECLARATION_ORDER, Integer.class);
+
     /** The stable kind of a computed type, distinct from the node's syntax descriptor. */
     public static final Property<String> TYPE_KIND = new Property<>(Identifiers.TYPE_KIND, String.class);
 

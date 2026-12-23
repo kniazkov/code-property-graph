@@ -34,6 +34,7 @@ import com.kniazkov.cpg.tree.MemberCall;
 import com.kniazkov.cpg.tree.MemberInitializer;
 import com.kniazkov.cpg.tree.NamedCall;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.NameOrder;
 import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.PointerSpecifier;
 import com.kniazkov.cpg.tree.Position;
@@ -172,7 +173,9 @@ public final class CppParser {
 
     private CppClass classDeclaration() {
         final CppToken start = require(Kind.CLASS);
+        final int ordinal = tokens.position();
         final CppToken name = require(Kind.IDENTIFIER);
+        final int boundary = tokens.position();
         require(Kind.LEFT_BRACE);
         final var members = new ArrayList<Node>();
         while (tokens.peek().kind() != Kind.RIGHT_BRACE && tokens.peek().kind() != Kind.EOF) {
@@ -192,7 +195,7 @@ public final class CppParser {
         }
         require(Kind.RIGHT_BRACE);
         final CppToken end = require(Kind.SEMICOLON);
-        return new CppClass(span(start.fragment(), end.fragment()), name.spelling(), members);
+        return new CppClass(span(start.fragment(), end.fragment()), name.spelling(), members, new NameOrder(ordinal, boundary));
     }
 
     private Node classMember(final String className) {
@@ -213,9 +216,11 @@ public final class CppParser {
     }
 
     private Constructor constructor() {
+        final int ordinal = tokens.position();
         final Identifier name = identifier();
         final List<Parameter> parameters = parameters();
         require(Kind.RIGHT_PAREN);
+        final int boundary = tokens.position();
         final var initializers = new ArrayList<MemberInitializer>();
         if (tokens.peek().kind() == Kind.COLON) {
             do {
@@ -231,17 +236,20 @@ public final class CppParser {
         }
         final Block body = block();
         return new Constructor(span(name.fragment().orElseThrow(), lastTokenFragment()),
-            name, parameters, initializers, body);
+            name, parameters, initializers, body, new NameOrder(ordinal, boundary));
     }
 
     private Identifier identifier() {
+        final int ordinal = tokens.position();
         final CppToken token = require(Kind.IDENTIFIER);
-        return new Identifier(token.fragment(), token.spelling());
+        return new Identifier(token.fragment(), token.spelling(), new NameOrder(ordinal, null));
     }
 
     private Function function(final boolean member) {
         final Fragment start = tokens.peek().fragment();
-        final FunctionHeader header = functionHeader(member);
+        final ParsedHeader parsed = parsedHeader(member);
+        final FunctionHeader header = parsed.header();
+        final int boundary = tokens.position();
         final Block body;
         final Fragment end;
         if (tokens.peek().kind() == Kind.SEMICOLON) {
@@ -252,20 +260,28 @@ public final class CppParser {
             end = lastTokenFragment();
         }
         return new Function(span(start, end), header.name(), header.returnType(),
-            header.parameters(), header.methodConst(), body);
+            header.parameters(), header.methodConst(), body, new NameOrder(parsed.ordinal(), boundary));
     }
 
     /** Shared by top-level functions and member declarations. Does not consume the body or semicolon. */
     FunctionHeader functionHeader(final boolean member) {
+        return parsedHeader(member).header();
+    }
+
+    private record ParsedHeader(FunctionHeader header, int ordinal) {
+    }
+
+    private ParsedHeader parsedHeader(final boolean member) {
         final Fragment start = tokens.peek().fragment();
         final WrittenType result = writtenType();
+        final int ordinal = tokens.position();
         final CppToken name = require(Kind.IDENTIFIER);
         final List<Parameter> parameters = parameters();
         final CppToken close = require(Kind.RIGHT_PAREN);
         final boolean methodConst = member && tokens.peek().kind() == Kind.CONST;
         final Fragment end = methodConst ? tokens.advance().fragment() : close.fragment();
-        return new FunctionHeader(span(start, end), name.spelling(), result.spelling(),
-            parameters, methodConst);
+        return new ParsedHeader(new FunctionHeader(span(start, end), name.spelling(), result.spelling(),
+            parameters, methodConst), ordinal);
     }
 
     // The caller consumes the closing parenthesis to retain its exact end position.
@@ -287,9 +303,11 @@ public final class CppParser {
 
     private Parameter parameter() {
         final WrittenType type = writtenType();
+        final int ordinal = tokens.position();
         final CppToken name = tokens.peek().kind() == Kind.IDENTIFIER ? tokens.advance() : null;
         final Fragment range = name == null ? type.fragment() : span(type.fragment(), name.fragment());
-        return new Parameter(range, type.name(), type.spelling(), name == null ? null : name.spelling());
+        return new Parameter(range, type.name(), type.spelling(), name == null ? null : name.spelling(),
+            name == null ? NameOrder.ABSENT : new NameOrder(ordinal, tokens.position()));
     }
 
     private WrittenType writtenType() {
@@ -572,7 +590,9 @@ public final class CppParser {
             final CppToken end = qualified ? tokens.advance() : star;
             pointers.add(new PointerSpecifier(span(star.fragment(), end.fragment()), qualified));
         }
+        final int ordinal = tokens.position();
         final CppToken name = require(Kind.IDENTIFIER);
+        final int boundary = tokens.position();
         final Expression initializer;
         if (tokens.peek().kind() == Kind.ASSIGN) {
             // This '=' introduces a child, not an assignment expression targeting the declarator.
@@ -582,7 +602,8 @@ public final class CppParser {
             initializer = null;
         }
         final Fragment end = initializer == null ? name.fragment() : coordinates.last(initializer);
-        return new Declarator(span(start.fragment(), end), name.spelling(), pointers, initializer);
+        return new Declarator(span(start.fragment(), end), name.spelling(), pointers, initializer,
+            new NameOrder(ordinal, boundary));
     }
 
     private static boolean isBuiltinType(final Kind kind) {
@@ -614,11 +635,12 @@ public final class CppParser {
                 case LEFT_PAREN -> operand = call(operand);
                 case DOT, ARROW -> {
                     tokens.advance();
+                    final int ordinal = tokens.position();
                     final CppToken member = require(Kind.IDENTIFIER);
                     final var access = kind == Kind.DOT ? MemberAccessKind.DOT : MemberAccessKind.ARROW;
                     final var receiver = operand;
                     operand = coordinates.finish(start, member.fragment(),
-                        fragment -> new MemberAccess(fragment, receiver, member.spelling(), access));
+                        fragment -> new MemberAccess(fragment, receiver, member.spelling(), access, recoveringArgument ? NameOrder.ABSENT : new NameOrder(ordinal, null)));
                 }
                 case INCREMENT -> {
                     if (!recoveringArgument) {
@@ -644,9 +666,10 @@ public final class CppParser {
         // Preserve the written call shape even if no target can be resolved.
         // A Grouping stays a callee expression; never unwrap it into a named or member call.
         return coordinates.finish(coordinates.first(callee), close.fragment(), fragment -> switch (callee) {
-            case Variable variable -> new NamedCall(fragment, variable.name(), arguments);
+            // The call replaces a selection node but retains its actual name token.
+            case Variable variable -> new NamedCall(fragment, variable.name(), arguments, NameOrder.from(variable));
             case MemberAccess member -> new MemberCall(fragment, member.receiver(), member.name(),
-                member.access(), arguments);
+                member.access(), arguments, NameOrder.from(member));
             default -> new ExpressionCall(fragment, callee, arguments);
         });
     }
@@ -682,8 +705,11 @@ public final class CppParser {
                 yield new ErrorExpression(token.fragment(), "preprocessing." + token.spelling(), List.of(), recovered);
             }
             case IDENTIFIER -> {
+                final int ordinal = tokens.position();
                 final CppToken identifier = tokens.advance();
-                yield new Variable(identifier.fragment(), identifier.spelling());
+                // Recovered discarded macro arguments are not part of this token stream.
+                yield new Variable(identifier.fragment(), identifier.spelling(),
+                    recoveringArgument ? NameOrder.ABSENT : new NameOrder(ordinal, null));
             }
             case LEFT_PAREN -> {
                 final CppToken open = tokens.advance();

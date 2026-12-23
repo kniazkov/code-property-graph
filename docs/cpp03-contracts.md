@@ -224,3 +224,67 @@ The ordinary model does **not** change the existing preprocessing profile:
 `#if (0xffffffffUL + 1) == 0x100000000UL` still selects true with ILP32 and
 LP64 under the established 64-bit preprocessing arithmetic. This separation
 keeps all 48 previously accepted preprocessing statements covered.
+
+## Name occurrence order after preprocessing (#314)
+
+The token stream of each translation unit has its own zero-based order,
+including tokens contributed by entered headers and expansions. A syntactic
+name occurrence (declared name, variable, identifier, named/member call or
+member selection) has the graph property `tokenOrdinal` (`TOKEN_ORDINAL`).
+A declaration also has `declarationOrder` (`DECLARATION_ORDER`): the exclusive
+token boundary after the declared name, or after the closing parenthesis and
+optional trailing const of a callable header. A use at that boundary or later
+follows the declaration. This is a coordinate, not a proof that the declaration
+is visible under all C++ lookup rules.
+
+For example, parse `main.cpp` with the provider entry `a.h = "int g();\n"`:
+
+```cpp
+#include "a.h"
+int f() { return g(); }
+```
+
+The declaration of `g` has name ordinal 1, declaration order 4 and, with
+declaration analysis enabled, the physical `DECLARATION_OFFSET` 7 in a.h.
+The call of `g` has name ordinal 11 in the same translation unit. Reversing
+the two lines reverses their relative token order, regardless of the numeric
+source offsets. Repeating the header produces another declaration with the
+same physical coordinates but a different ordinal and `FROM_INCLUDE` owner.
+The project contains only its explicitly supplied main translation units,
+not a separate unit for each header. Equal ordinals in different units are
+not comparable.
+
+```java
+var configuration = ParserConfiguration.builder(Language.CPP03)
+    .sourceProvider(SourceProvider.inMemory(Map.of("a.h", "int g();\n")))
+    .build();
+try (var parser = new Parser(configuration)) {
+    var graph = parser.parse(new StringSource("main.cpp",
+        "#include \"a.h\"\nint f() { return g(); }\n"));
+    var unit = (TranslationUnit) graph.root();
+    var declaration = unit.functions().getFirst();
+    assert graph.property(declaration, Properties.TOKEN_ORDINAL).orElseThrow() == 1;
+    assert graph.property(declaration, Properties.DECLARATION_ORDER).orElseThrow() == 4;
+}
+```
+
+The two token coordinates are immutable own syntax properties, accessible
+through both the node and the graph. They originate from the preprocessed token
+sequence and survive full, selected, and syntax-only configurations, local
+alternative resolution, tree cloning and JSON serialization. In contrast,
+`DECLARATION_OFFSET` remains a physical UTF-16 coordinate emitted by the
+declaration pass; it is absent when that pass is not requested or cannot
+identify a physical point. Older JSON without the new properties remains
+readable; their absence is not an ordinal of zero. Discarded macro operands,
+unnamed parameters and generated analysis nodes have no actual written name
+token in this stream and are not assigned a coordinate.
+
+The order facts do not themselves change lookup, overload resolution, type
+inference or complete-class lookup. Those analysis rules are separate tasks
+in #308; a call may still be resolved or unresolved by the historical
+physical-offset implementation even if its new order is known. The
+`CppTranslationOrderStatementTest` verifies both vectors of §2/1 using
+provider-supplied header text (including a minimal `<cstddef>` fixture),
+independent project units, inactive lines, macro-generated names at equal
+physical offsets and committed alternatives. The standard-library contents
+and full `std::size_t`/ `sizeof` syntax are outside this contract.

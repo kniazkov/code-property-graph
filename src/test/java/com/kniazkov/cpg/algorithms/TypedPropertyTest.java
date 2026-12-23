@@ -63,8 +63,17 @@ class TypedPropertyTest {
             () -> literal.type().properties().clear());
 
         final Builder builder = Variable.TYPE.builder();
-        assertSame(Properties.NAME, Declarator.TYPE.properties().iterator().next());
-        assertSame(Properties.NAME, Variable.TYPE.properties().iterator().next());
+        assertEquals(Set.of(Properties.NAME, Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER),
+            Declarator.TYPE.properties());
+        assertEquals(Set.of(Properties.NAME, Properties.TOKEN_ORDINAL), Variable.TYPE.properties());
+        for (final var type : List.of(Declarator.TYPE, Variable.TYPE)) {
+            assertSame(Properties.NAME, type.properties().stream()
+                .filter(Properties.NAME::equals).findFirst().orElseThrow());
+            assertSame(Properties.TOKEN_ORDINAL, type.properties().stream()
+                .filter(Properties.TOKEN_ORDINAL::equals).findFirst().orElseThrow());
+        }
+        assertSame(Properties.DECLARATION_ORDER, Declarator.TYPE.properties().stream()
+            .filter(Properties.DECLARATION_ORDER::equals).findFirst().orElseThrow());
         assertFalse(builder.setProperty(Properties.NAME, null));
         assertTrue(builder.setProperty(Properties.NAME, ""));
         assertEquals(Optional.of(""), builder.create().property(Properties.NAME));
