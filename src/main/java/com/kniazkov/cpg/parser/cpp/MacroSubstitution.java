@@ -26,6 +26,11 @@ final class MacroSubstitution {
 
     static Expansion expand(final MacroArguments.Call call, final List<PreprocessingLexer.Token> raw,
                             final Map<String, MacroDefinition> macros) {
+        return expand(call, raw, macros, null);
+    }
+
+    static Expansion expand(final MacroArguments.Call call, final List<PreprocessingLexer.Token> raw,
+                            final Map<String, MacroDefinition> macros, final GeneratedOperatorRescan.PhysicalTail tail) {
         final var frames = new ArrayDeque<Frame>();
         final List<Trace> traces = new ArrayList<>();
         final var root = new Frame(call, -1, traces);
@@ -34,13 +39,13 @@ final class MacroSubstitution {
             final var frame = frames.peek();
             if (frame.parameter == frame.call.arguments().size()) {
                 final var result = GeneratedOperatorRescan.expand(
-                    substitute(frame, raw), frame.call.range(), macros, traces);
+                    substitute(frame, raw), frame.call.range(), macros, traces, frames.size() == 1 ? tail : null);
                 if (result == null) {
                     return null;
                 }
                 frames.pop();
                 if (frames.isEmpty()) {
-                    return CppPreprocessor.materialize(call.range(), traces, result);
+                    return CppPreprocessor.materialize(tail == null ? call.range() : tail.range(call.range()), traces, result);
                 }
                 final var parent = frames.peek();
                 for (final var token : result) {

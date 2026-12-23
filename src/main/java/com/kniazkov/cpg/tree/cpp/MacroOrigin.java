@@ -161,7 +161,8 @@ public abstract sealed class MacroOrigin implements Node
                 @Override
                 public boolean valid() {
                     final boolean builtIn = shape == Shape.DEFINITION && kind.equals("builtIn");
-                    return (builtIn ? fragment == null : fragment != null) && spelling != null
+                    // A compound generated argument may have no contiguous physical source interval.
+                    return (builtIn ? fragment == null : shape == Shape.TOKEN || fragment != null) && spelling != null
                         && (shape != Shape.TOKEN || index != null);
                 }
 

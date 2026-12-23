@@ -23,6 +23,12 @@ final class MacroSuffixRescan {
     static Result join(final StringSource source, final PreprocessingLexer.Scan input,
                        final Map<String, MacroDefinition> macros, final Expansion first, final int following,
                        final List<MacroArguments.Call> calls) {
+        return join(source, input, macros, first, following, calls, null);
+    }
+
+    static Result join(final StringSource source, final PreprocessingLexer.Scan input,
+                       final Map<String, MacroDefinition> macros, final Expansion first, final int following,
+                       final List<MacroArguments.Call> calls, final GeneratedOperatorRescan.PhysicalTail tail) {
         if (first.emissions().isEmpty() || !input.tokens().get(following).spelling().equals("(")) {
             return new Result(first, following);
         }
@@ -44,9 +50,17 @@ final class MacroSuffixRescan {
             final var call = new MacroArguments.Call(range, definition, collected.arguments(),
                 collected.closing(), collected.next(), collected.issue());
             calls.add(call);
+            // The fully physical invocation still has its original collection and prescan.
+            // Only its root replacement may demand further tokens from the physical tail.
+            if (tail != null) {
+                tail.reset(call.next());
+            }
             final var child = call.issue() == null
-                ? MacroSubstitution.expand(call, input.tokens().subList(next + 1, call.next() - 1), macros) : null;
-            next = call.next();
+                ? MacroSubstitution.expand(call, input.tokens().subList(next + 1, call.next() - 1), macros, tail) : null;
+            next = tail == null ? call.next() : tail.next();
+            if (child != null) {
+                range = child.invocation();
+            }
             output.removeLast();
             if (child == null) {
                 final var partial = CppPreprocessor.materialize(range, traces, output);

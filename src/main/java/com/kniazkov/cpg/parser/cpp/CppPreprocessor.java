@@ -217,23 +217,29 @@ public final class CppPreprocessor {
                     if (definition != null) {
                         Expansion expansion = null;
                         int next = index + 1;
+                        final var tail = new GeneratedOperatorRescan.PhysicalTail(input, next);
                         try {
                             if (!definition.functionLike()) {
-                                expansion = expand(hash, macros);
+                                expansion = expand(hash, macros, tail);
                             } else if (tokens.get(next).spelling().equals("(")) {
                                 final var call = MacroArguments.collect(source, input, index, definition);
                                 calls.add(call);
                                 next = call.next();
+                                tail.reset(next);
                                 if (call.issue() == null) {
-                                    expansion = MacroSubstitution.expand(call, tokens.subList(index + 2, next - 1), macros);
+                                    expansion = MacroSubstitution.expand(call, tokens.subList(index + 2, next - 1),
+                                        macros, tail);
                                 }
                             }
+                            next = tail.next();
                             if (expansion != null) {
-                                final var rescanned = MacroSuffixRescan.join(source, input, macros, expansion, next, calls);
+                                final var rescanned = MacroSuffixRescan.join(source, input, macros, expansion,
+                                    next, calls, tail);
                                 expansions.add(rescanned.expansion());
                                 next = rescanned.next();
                             }
                         } catch (final TokenPaste.InvalidPaste | GeneratedOperatorRescan.InvalidCall invalid) {
+                            next = tail.next();
                             final int end = next == index + 1 ? hash.fragment().end().offset()
                                 : tokens.get(next - 1).fragment().end().offset();
                             final var range = source.fragment(hash.fragment().begin().offset(), end);
@@ -916,14 +922,19 @@ public final class CppPreprocessor {
     }
 
     static Expansion expand(final PreprocessingLexer.Token root, final Map<String, MacroDefinition> macros) {
+        return expand(root, macros, null);
+    }
+
+    private static Expansion expand(final PreprocessingLexer.Token root, final Map<String, MacroDefinition> macros,
+                                    final GeneratedOperatorRescan.PhysicalTail tail) {
         final var definition = macros.get(root.spelling());
         final List<Trace> traces = new ArrayList<>();
         final var trigger = new Emission(-1, new MacroToken(root.spelling(), root.separated(), root.fragment(), true),
             -1, false, null);
-        final var emissions = GeneratedOperatorRescan.expand(List.of(trigger), root.fragment(), macros, traces);
+        final var emissions = GeneratedOperatorRescan.expand(List.of(trigger), root.fragment(), macros, traces, tail);
         return emissions == null ? new Expansion(root.fragment(),
             List.of(new CppToken(CppToken.Kind.MACRO_PENDING, definition.name(), root.fragment())), List.of(), List.of())
-            : materialize(root.fragment(), traces, emissions);
+            : materialize(tail == null ? root.fragment() : tail.range(root.fragment()), traces, emissions);
     }
 
     private static final class MacroTable extends LinkedHashMap<String, MacroDefinition> {
