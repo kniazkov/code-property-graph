@@ -27,6 +27,7 @@ import com.kniazkov.json.JsonArray;
 import com.kniazkov.json.JsonElement;
 import com.kniazkov.json.JsonException;
 import com.kniazkov.json.JsonObject;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -256,6 +257,9 @@ public final class GraphDeserializer {
             }
             if (valueType.equals(Long.class)) {
                 return valueType.cast(value.longValueOrThrow());
+            }
+            if (valueType.equals(BigInteger.class)) {
+                return valueType.cast(value.decimalValueOrThrow().toBigIntegerExact());
             }
             if (valueType.equals(ErrorParameters.class)) {
                 final var parameters = new ArrayList<String>();

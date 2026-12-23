@@ -810,7 +810,7 @@ public final class CppParser {
             || spelling.charAt(end) != 'L' && spelling.charAt(end) != 'l')) {
             return invalidInteger(literal, "decimalSuffix", "Only a single decimal long suffix is supported");
         }
-        // Support the profile's long spelling without widening the AST's integer range or adding other bases.
+        // Support the profile's long spelling without extending the lexically accepted int range or adding other bases.
         if (end > 1 && spelling.charAt(0) == '0') {
             return invalidInteger(literal, "decimal",
                 "Only decimal integer literals and zero are supported");
@@ -819,7 +819,7 @@ public final class CppParser {
             return new IntegerLiteral(literal.fragment(), Integer.parseInt(spelling.substring(0, end)),
                 suffixed ? spelling : null);
         } catch (final NumberFormatException exception) {
-            return invalidInteger(literal, "intRange", "Integer literal does not fit the tree's int value");
+            return invalidInteger(literal, "intRange", "Integer literal exceeds the currently accepted parser int range");
         }
     }
 

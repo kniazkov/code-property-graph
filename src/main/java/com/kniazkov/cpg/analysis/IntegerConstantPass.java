@@ -62,7 +62,8 @@ public final class IntegerConstantPass implements Pass {
     private static Integer fold(final Expression expression, final Map<Expression, Integer> values) {
         try {
             return switch (expression) {
-                case IntegerLiteral literal -> literal.value();
+                // No signed-int constant or enclosing fold for an unsupported magnitude.
+                case IntegerLiteral literal -> literal.property(Properties.VALUE).orElse(null);
                 case Grouping group -> values.get(group.expression());
                 case Negation negation -> {
                     final Integer operand = values.get(negation.operand());

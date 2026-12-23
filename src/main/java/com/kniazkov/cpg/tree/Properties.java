@@ -6,6 +6,8 @@
 
 package com.kniazkov.cpg.tree;
 
+import java.math.BigInteger;
+
 /** Canonical typed property keys shared by the built-in tree nodes. */
 public final class Properties {
 
@@ -19,8 +21,12 @@ public final class Properties {
     /** The return type name as written, not the result of analysis. */
     public static final Property<String> RETURN_TYPE_NAME =
         new Property<>(Identifiers.RETURN_TYPE, String.class);
-    /** The value of an integer literal. */
+    /** The value of an integer literal representable in the historical signed int API. */
     public static final Property<Integer> VALUE = new Property<>(Identifiers.VALUE, Integer.class);
+
+    /** Exact nonnegative magnitude of an integer literal outside the historical int range. */
+    public static final Property<BigInteger> EXACT_INTEGER_VALUE =
+        new Property<>(Identifiers.EXACT_INTEGER_VALUE, BigInteger.class);
 
     /** Whether a written base type or pointer level is const-qualified. */
     public static final Property<Boolean> CONST = new Property<>(Identifiers.CONST, Boolean.class);
