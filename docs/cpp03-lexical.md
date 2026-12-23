@@ -388,3 +388,48 @@ name in `name`. If the actual triggering identifier is written differently,
 `rawSpelling` records that spelling independently of the definition, even
 after JSON round-trip. For the same spelling this optional field is omitted,
 as in older graphs.
+
+### Frozen keyword and alternative-word classification (#322)
+
+The C++03 profile has an explicit inventory of 63 original keywords and
+11 reserved alphabetic operator spellings. It uses the WG21
+[October 1997 working draft, §2.11 tables 3 and 4](https://www.open-std.org/jtc1/sc22/WG21/docs/wp/html/oct97/lex.html),
+rather than importing a newer compiler's keyword table: for example,
+`static_assert` was added in later work, and `constexpr`, `nullptr`
+and `override` are ordinary names in this profile.
+
+Ordinary keywords remain identifiers while preprocessing executes.
+For example, `#define if value` can replace the written name before
+phase seven; a remaining `if` is a keyword and cannot declare an
+identifier. Alternative words differ: they are preprocessing
+operator/punctuator tokens and cannot name macros, including configured
+`-D`/`-U` operations. Existing C++03 conditional preprocessing
+expressions continue to accept the alternate operators.
+After phase four, direct and emitted keyword/operator tokens have
+identical categories, still preserving their logical spelling and
+physical source or invocation range. This classification does not
+imply that every classified token has a supported grammar production.
+
+The exact fixture `src/test/resources/fixtures/cpp/03/lexical/keywords/reserved-example.cpp` is:
+
+```cpp
+int f() { int and; return 3; }
+```
+
+Run the packaged CLI with `--language cpp03`, the fixture path and
+`--json result.json`. It reports `syntax.reservedIdentifier` at the
+written `and` token, retains the following integer return 3,
+and does not report a lexer error. Replacing `and` with the name
+`value` succeeds. A macro-generated reserved word preserves the
+corresponding invocation range in its diagnostic and graph provenance.
+
+The alternative word kinds remain distinct from their primary operator
+kinds at this stage. The subsequent normalization of the complete
+alternative word and punctuator set into primary syntactic operators,
+with unchanged raw spelling, belongs to #323; 2.11/2 remains PARTIAL.
+
+The previously accepted single-word written built-in types (for example
+`long`, `short` and `wchar_t`) retain their syntax after changing from
+identifier tokens to keyword tokens; this does not add computed types.
+Macro-generated declarations retain the existing binding limitations of
+the analysis passes; lexical keyword classification does not change them.

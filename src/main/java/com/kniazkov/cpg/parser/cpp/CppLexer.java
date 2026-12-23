@@ -17,14 +17,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Lexes the C++03 prototype subset: basic identifiers, selected keywords,
+ * Lexes the C++03 prototype subset: identifiers, the frozen word inventory,
  * decimal digit sequences, comments and punctuators. It does not execute
  * preprocessor directives, expand macros, or implement other literal forms.
  */
 public final class CppLexer extends BaseLexer<CppToken> {
 
-    private static final Map<String, Kind> KEYWORDS = fixedKinds(true);
-    private static final Map<String, Kind> PUNCTUATORS = fixedKinds(false);
+    private static final Map<String, Kind> PUNCTUATORS = fixedPunctuators();
     private static final int MAX_PUNCTUATOR_LENGTH =
         PUNCTUATORS.keySet().stream().mapToInt(String::length).max().orElseThrow();
 
@@ -54,7 +53,10 @@ public final class CppLexer extends BaseLexer<CppToken> {
 
     static CppToken replacementToken(final String spelling, final boolean identifier, final Fragment invocation) {
         final Kind kind;
-        if (identifier) {
+        if (Cpp03Words.isAlternativeOperator(spelling)) {
+            // The phase-three category of a word operator is punctuation, even when generated.
+            kind = Cpp03Words.classify(spelling);
+        } else if (identifier) {
             kind = identifierKind(spelling);
         } else if (!spelling.isEmpty() && spelling.charAt(0) == '"'
             || spelling.length() > 1 && spelling.charAt(0) == 'L' && spelling.charAt(1) == '"') {
@@ -72,7 +74,7 @@ public final class CppLexer extends BaseLexer<CppToken> {
     private static Kind identifierKind(final String spelling) {
         try {
             CppIdentifier.canonical(spelling);
-            return KEYWORDS.getOrDefault(spelling, Kind.IDENTIFIER);
+            return Cpp03Words.classify(spelling);
         } catch (final UniversalCharacterName.Invalid error) {
             return Kind.INVALID_IDENTIFIER;
         }
@@ -238,11 +240,11 @@ public final class CppLexer extends BaseLexer<CppToken> {
         return CppSourceCharacters.isDigit(unit);
     }
 
-    private static Map<String, Kind> fixedKinds(final boolean keywords) {
+    private static Map<String, Kind> fixedPunctuators() {
         final Map<String, Kind> result = new HashMap<>();
         for (final Kind kind : Kind.values()) {
             final String spelling = kind.fixedSpelling();
-            if (!spelling.isEmpty() && isIdentifierStart(spelling.charAt(0)) == keywords) {
+            if (!spelling.isEmpty() && !isIdentifierStart(spelling.charAt(0))) {
                 result.put(spelling, kind);
             }
         }

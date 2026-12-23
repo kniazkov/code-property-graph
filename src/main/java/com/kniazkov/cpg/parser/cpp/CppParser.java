@@ -423,6 +423,15 @@ public final class CppParser {
             nesting = updateNesting(nesting, tokens.tokenAt(cursor).kind());
         }
 
+        final boolean reserved = failure.code.equals("syntax.reservedIdentifier");
+        // A reserved word used as a declarator followed by its own punctuation is not
+        // the beginning of a new control statement (e.g. "int if;").
+        if (reserved && tokens.peek().fragment().equals(failure.fragment)
+            && !(preserveElse && tokens.peek().kind() == Kind.ELSE)
+            && (tokens.peek(1).kind() == Kind.SEMICOLON || tokens.peek(1).kind() == Kind.ASSIGN
+                || tokens.peek(1).kind() == Kind.COMMA)) {
+            tokens.advance();
+        }
         boolean terminated = false;
         // A closing brace or owned else is never recovery text. Semicolons in
         // a broken header are not statement boundaries while delimiters are open.
@@ -451,7 +460,7 @@ public final class CppParser {
             : span(first.fragment(), tokens.tokenAt(tokens.position() - 1).fragment());
         // Keep a comment's primary range exact, even if recovery discarded a prefix
         // (for instance, a partial return expression before the comment).
-        return new ErrorStatement(commentFailure(failure) || failure.code.equals("lexical.invalidIdentifier") ? failure.fragment : range, failure.code, failure.parameters);
+        return new ErrorStatement(commentFailure(failure) || reserved || failure.code.equals("lexical.invalidIdentifier") ? failure.fragment : range, failure.code, failure.parameters);
     }
 
     private static boolean commentMarker(final CppToken token) {
@@ -644,7 +653,9 @@ public final class CppParser {
 
     private static boolean isBuiltinType(final Kind kind) {
         return switch (kind) {
-            case BOOL, CHAR, DOUBLE, INT, VOID -> true;
+            // These single-word written types already parsed as names before full keyword classification.
+            // Recognition here preserves that syntax; computed-type rules are separate.
+            case BOOL, CHAR, DOUBLE, FLOAT, INT, LONG, SHORT, SIGNED, UNSIGNED, VOID, WCHAR_T -> true;
             default -> false;
         };
     }
@@ -885,6 +896,10 @@ public final class CppParser {
 
     private SyntaxException unexpected(final String expected) {
         final CppToken next = tokens.peek();
+        if (expected.equals(Kind.IDENTIFIER.name()) && Cpp03Words.reserved(next)) {
+            return new SyntaxException("Reserved word cannot be an identifier", next.fragment(),
+                "syntax.reservedIdentifier", List.of(next.spelling()));
+        }
         if (next.kind() == Kind.INVALID_IDENTIFIER) {
             try {
                 CppIdentifier.canonical(next.spelling());

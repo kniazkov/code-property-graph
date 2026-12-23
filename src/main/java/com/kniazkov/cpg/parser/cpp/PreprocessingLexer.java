@@ -107,8 +107,9 @@ final class PreprocessingLexer extends BaseLexer<PreprocessingLexer.Token> {
             kind = Kind.LITERAL;
             spelling = readLiteral();
         } else if (CppLexer.isIdentifierStart(unit) || universalNameLength() != 0) {
-            kind = Kind.IDENTIFIER;
             spelling = readIdentifier();
+            // Keywords retain identifier status until phase seven, unlike reserved operator words.
+            kind = Cpp03Words.isAlternativeOperator(spelling) ? Kind.PUNCTUATOR : Kind.IDENTIFIER;
         } else if (CppLexer.isDigit(unit) || unit == '.' && CppLexer.isDigit(peek(1))) {
             kind = Kind.NUMBER;
             spelling = readNumber();
