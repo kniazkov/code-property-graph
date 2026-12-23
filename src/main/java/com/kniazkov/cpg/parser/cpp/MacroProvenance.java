@@ -98,7 +98,7 @@ public final class MacroProvenance {
                 final var pieces = call.generated().isEmpty() ? List.<CppPreprocessor.Emission>of()
                     : call.generated().get(index);
                 final var argument = new MacroToken(range, call.generated().isEmpty() ? ((StringSource) range.source()).text(range)
-                    : GeneratedOperatorRescan.spell(pieces, false), index);
+                    : GeneratedOperatorRescan.spell(pieces), index);
                 for (int occurrence = 0; occurrence < pieces.size(); occurrence++) {
                     final var piece = pieces.get(occurrence);
                     // In a mixed call a raw aggregate may have no physical span. Its individual input

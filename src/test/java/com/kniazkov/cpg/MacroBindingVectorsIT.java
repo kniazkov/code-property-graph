@@ -398,6 +398,111 @@ class MacroBindingVectorsIT extends CliTestSupport {
         assertEquals(2, expansions.stream().filter(node -> graph.property(node, Properties.NAME).orElseThrow().equals("recur")).count());
     }
 
+    @Test
+    void packagedCliStringizesCpp03UcnAndPreservesSpellingSeparatelyFromValue() throws Exception {
+        Files.writeString(temp.resolve("tile.h"), "int header() { return 11; }");
+        Files.writeString(temp.resolve("stringize.cpp"), """
+            #define STR(x) #x
+            #define XSTR(x) STR(x)
+            #define NARROW "\\u03B1"
+            #define WIDE L'\\U000003B2'
+            #define GENERATED STR("\\u03B1")
+            const char* spacing() { return STR(  alpha   /* gap */ beta  ); }
+            const char* narrow() { return STR("\\u03B1"); }
+            const char* wide() { return STR(L'\\U000003B2'); }
+            const char* character() { return STR('\\\\"'); }
+            const char* escapes() { return STR("a\\"b\\\\c"); }
+            const char* bare() { return STR(\\u03B1); }
+            const char* generated() { return GENERATED; }
+            const char* wrapper() { return XSTR(NARROW); }
+            const char* wrapperWide() { return XSTR(WIDE); }
+            const char* charQuote() { return STR('\\"'); }
+            const char* charSlash() { return STR('\\\\'); }
+            #include STR(tile.h)
+            #line 42 STR(\\u03B1)
+            int line() { return __LINE__; }
+            """);
+        final var result = run("--language", "cpp03", "stringize.cpp", "--json", "stringize.json");
+        assertEquals(0, result.status(), result.error());
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("stringize.json")));
+        assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+        final var functions = ((TranslationUnit) graph.root()).functions();
+        final List<String> spellings = List.of(
+            "\"alpha beta\"", "\"\\\"\\\\u03B1\\\"\"", "\"L'\\\\U000003B2'\"", "\"'\\\\\\\\\\\"'\"", "\"\\\"a\\\\\\\"b\\\\\\\\c\\\"\"",
+            "\"\\u03B1\"", "\"\\\"\\\\u03B1\\\"\"", "\"\\\"\\\\u03B1\\\"\"", "\"L'\\\\U000003B2'\"", "\"'\\\\\\\"'\"", "\"'\\\\\\\\'\"");
+        final List<String> values = List.of(
+            "alpha beta", "\"\\u03B1\"", "L'\\U000003B2'", "'\\\\\"'", "\"a\\\"b\\\\c\"", "α",
+            "\"\\u03B1\"", "\"\\u03B1\"", "L'\\U000003B2'", "'\\\"'", "'\\\\'");
+        for (int index = 0; index < values.size(); index++) {
+            final var literal = assertInstanceOf(com.kniazkov.cpg.tree.StringLiteral.class, returned(functions.get(index)));
+            assertFalse(literal.wide());
+            assertTrue(literal.parts().isEmpty());
+            assertEquals(values.get(index), literal.value());
+            final var emitted = graph.edges(literal).stream().filter(edge -> edge.relation() == Relation.STRING_PART_ORIGIN)
+                .findFirst().orElseThrow().node();
+            assertEquals(spellings.get(index), graph.property(emitted, Properties.NAME).orElseThrow());
+        }
+        assertEquals(11, assertInstanceOf(IntegerLiteral.class, returned(functions.get(11))).value());
+        final var line = functions.getLast();
+        assertEquals(42, assertInstanceOf(IntegerLiteral.class, returned(line)).value());
+        assertEquals("α", com.kniazkov.cpg.graph.PresumedLocations.fragment(graph, line).orElseThrow().source().name());
+    }
+
+    @Test
+    void packagedCliInvalidStringizationReportsOnceAndDoesNotBecomeAHeaderPath() throws Exception {
+        Files.writeString(temp.resolve("tile.h"), "int header() { return 11; }");
+        Files.writeString(temp.resolve("invalid-stringize.cpp"), """
+            #define STR(x) #x
+            #define BROKEN STR(\\)
+            const char* direct() { return STR(\\); }
+            const char* generated() { return BROKEN; }
+            #include STR(\\)
+            #include BROKEN
+            #line 42 STR(\\)
+            #include STR(tile.h)
+            #line 25
+            int tail() { return __LINE__; }
+            """);
+        final var result = run("--language", "cpp03", "invalid-stringize.cpp", "--json", "invalid-stringize.json");
+        assertEquals(1, result.status());
+        assertFalse(result.error().contains("includeNotFound"), result.error());
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("invalid-stringize.json")));
+        final var diagnostics = DiagnosticCollector.collect(graph);
+        assertEquals(List.of("preprocessing.invalidStringization", "preprocessing.invalidStringization",
+            "preprocessing.invalidInclude", "preprocessing.invalidInclude", "preprocessing.invalidLineNumber"),
+            diagnostics.stream().map(item -> item.code()).toList());
+        assertEquals(List.of(3, 4, 5, 6, 7), diagnostics.stream()
+            .map(item -> item.fragment().orElseThrow().begin().line()).toList());
+        final var functions = ((TranslationUnit) graph.root()).functions();
+        assertEquals(List.of("direct", "generated", "header", "tail"), functions.stream().map(Function::name).toList());
+        assertEquals(25, assertInstanceOf(IntegerLiteral.class, returned(functions.getLast())).value());
+    }
+
+    @Test
+    void packagedCliDoesNotRescanGeneratedStringLiteralAsPhysicalSource() throws Exception {
+        Files.writeString(temp.resolve("phase.cpp"), """
+            #define STR(x) #x
+            #define GENERATED STR(??\\
+            /)
+            const char* direct() { return STR(??\\
+            /); }
+            const char* generated() { return GENERATED; }
+            """);
+        final var result = run("--language", "cpp03", "phase.cpp", "--json", "phase.json");
+        assertEquals(0, result.status(), result.error());
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("phase.json")));
+        assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+        final var functions = ((TranslationUnit) graph.root()).functions();
+        assertEquals(List.of("direct", "generated"), functions.stream().map(Function::name).toList());
+        for (final var function : functions) {
+            final var literal = assertInstanceOf(com.kniazkov.cpg.tree.StringLiteral.class, returned(function));
+            assertEquals("??/", literal.value());
+            final var emitted = graph.edges(literal).stream().filter(edge -> edge.relation() == Relation.STRING_PART_ORIGIN)
+                .findFirst().orElseThrow().node();
+            assertEquals("\"??/\"", graph.property(emitted, Properties.NAME).orElseThrow());
+        }
+    }
+
     private static Expression returned(final Function function) {
         return assertInstanceOf(Return.class, function.body().statements().getFirst()).expression().orElseThrow();
     }

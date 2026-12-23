@@ -238,7 +238,7 @@ public final class CppPreprocessor {
                                 expansions.add(rescanned.expansion());
                                 next = rescanned.next();
                             }
-                        } catch (final TokenPaste.InvalidPaste | GeneratedOperatorRescan.InvalidCall invalid) {
+                        } catch (final TokenPaste.InvalidPaste | GeneratedOperatorRescan.InvalidCall | MacroStringization.InvalidResult invalid) {
                             next = tail.next();
                             final int end = next == index + 1 ? hash.fragment().end().offset()
                                 : tokens.get(next - 1).fragment().end().offset();

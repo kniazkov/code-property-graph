@@ -145,7 +145,7 @@ final class GeneratedOperatorRescan {
             if (MacroSubstitution.hash(token.spelling())) {
                 final int argument = parameter(definition, definition.tokens().get(++item).spelling());
                 pieces.add(new TokenPaste.Piece(new Emission(invocation.trace, token, argument, true,
-                    invocation.call, false, spell(invocation.call.generated().get(argument), true)), false));
+                    invocation.call, false, stringize(invocation.call.generated().get(argument))), false));
             } else if (operand >= 0) {
                 final boolean rawOperand = TokenPaste.adjacent(definition.tokens(), item);
                 final var actual = rawOperand
@@ -428,27 +428,27 @@ final class GeneratedOperatorRescan {
         return true;
     }
 
-    static String spell(final List<Emission> argument, final boolean quote) {
-        final var text = new StringBuilder();
-        if (quote) {
-            text.append('"');
+    private static String stringize(final List<Emission> argument) {
+        final var result = new MacroStringization();
+        for (final var piece : argument) {
+            final var spelling = piece.spelling();
+            final boolean literal = spelling.startsWith("\"") || spelling.startsWith("L\"")
+                || spelling.startsWith("'") || spelling.startsWith("L'");
+            result.append(spelling, piece.separated(), literal);
         }
+        return result.finish();
+    }
+
+    /** Retains raw argument spelling for the graph, independently of the # operator. */
+    static String spell(final List<Emission> argument) {
+        final var text = new StringBuilder();
         for (int index = 0; index < argument.size(); index++) {
             final var piece = argument.get(index);
-            final var spelling = piece.spelling();
             if (index > 0 && piece.separated()) {
                 text.append(' ');
             }
-            final boolean literal = spelling.startsWith("\"") || spelling.startsWith("L\"")
-                || spelling.startsWith("'") || spelling.startsWith("L'");
-            for (int offset = 0; offset < spelling.length(); offset++) {
-                final char unit = spelling.charAt(offset);
-                if (quote && literal && (unit == '"' || unit == '\\')) {
-                    text.append('\\');
-                }
-                text.append(unit);
-            }
+            text.append(piece.spelling());
         }
-        return quote ? text.append('"').toString() : text.toString();
+        return text.toString();
     }
 }
