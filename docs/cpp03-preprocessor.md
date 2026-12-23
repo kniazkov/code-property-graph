@@ -331,3 +331,69 @@ An actual cast, a malformed token (such as `0x`), and a lexically valid
 string used as an integer operand are separate reasons for the same
 recoverable condition diagnostic. The condition is false and processing
 continues; a skipped `#elif` is not scanned for these errors.
+
+## Reproducible acceptance of the 48 preprocessing statements
+
+The acceptance gate is intentionally narrower than general C++03 coverage. It
+pins the 47 published Clause 16 locators and the adjacent-string rule 2.13.4/3,
+including their exact English titles. The verifier independently reads the
+published manifest and checks each of those rows in the analyzer report. A
+missing, duplicate, unexpected or wrong-title row, or a
+non-FULL status, an absent executable group, a zero-success group, any failed,
+skipped, aborted, unrun or incomplete-container count, or a missing requirement
+list or nonempty list of requirements blocks acceptance. A row from a different
+corpus cannot replace a required row. The gate does not demand FULL status for
+the unrelated published statements.
+
+Run from the repository root with JDK 21, Python 3 and Graphviz available:
+
+```sh
+mvn -B -Pall-tests verify
+python3 -B -m unittest discover -s .github/scripts
+python3 .github/scripts/verify_cpp03_preprocessor.py target/statement-coverage.json
+mvn -B verify
+```
+
+The verifier is read-only by default; a successful run prints 48/48 FULL and
+returns zero. Its regression tests also construct invalid reports to prove each
+rejection. The public Parser/JSON acceptance test and the packaged CLI/Graphviz
+test use the same
+[PreprocessingAcceptance.cpp](../src/test/resources/fixtures/cpp/03/PreprocessingAcceptance.cpp)
+fixture. It contains exactly one active function, `ok`, whose argument to
+`log` is `tile:16` with distinct written and macro-generated part origins; its
+return expression is 16 and the inactive `#error` contributes no diagnostic.
+It can also be reproduced directly:
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 \
+  src/test/resources/fixtures/cpp/03/PreprocessingAcceptance.cpp \
+  --json target/preprocessor-acceptance.json --svg target/preprocessor-acceptance.svg
+```
+
+The Analyzer statement coverage workflow performs the same gate on
+`current.json` and publishes the report even when the gate fails. On success it
+also records `current-revision.json` in the `statement-coverage` artifact:
+the checked-out commit and tree IDs and the SHA-256 of the actual report.
+After merge, check that the Java and Analyzer statement coverage workflows are
+green for the merged revision, then download that revision's
+`statement-coverage` artifact. Use a clean checkout at its recorded commit
+(the PR merge-preview revision is not the post-merge revision) and regenerate
+rather than reuse a stale local report:
+
+```sh
+git checkout --detach <commit-from-current-revision.json>
+mvn -B -Pspec-statements clean test
+python3 .github/scripts/verify_cpp03_preprocessor.py target/statement-coverage.json \
+  --compare-artifact /path/to/downloaded/statement-coverage
+```
+
+The comparison verifies the artifact's commit/tree and report hash, checks the
+48-row gate on both reports, and compares the complete report data, including
+the other published rows and counts. An unrelated row may be PARTIAL or
+UNCOVERED, but its reported data must reproduce at the same revision. The
+`--record-revision <metadata-file>` option explicitly writes metadata for a
+fresh report from a clean checkout; it is only needed when producing an
+artifact, not for ordinary dry verification. Do not mark the checklist
+complete until the merged revision passes both workflows and this comparison.
+This is acceptance of the documented static preprocessing/graph behavior,
+not a claim that all C++03 is covered or its native code is executed.

@@ -38,11 +38,13 @@ jobs:
           java-version: "21"
           cache: maven
 
-      - name: Test coverage comparison
-        run: python3 -m unittest discover -s .github/scripts
+      - name: Test coverage comparison and acceptance
+        run: python3 -B -m unittest discover -s .github/scripts
 
       - name: Run analyzer statement tests
-        run: mvn -B -Pspec-statements test
+        run: |
+          rm -f target/statement-coverage.json
+          mvn -B -Pspec-statements test
 
       - name: Generate baseline report
         if: ${{ !cancelled() }}
@@ -82,6 +84,12 @@ jobs:
           fi
           python3 .github/scripts/statement_coverage_summary.py "$REPORT_DIR" >> "$GITHUB_STEP_SUMMARY"
           test -s "$REPORT_DIR/current.json"
+
+      - name: Verify C++03 preprocessor acceptance
+        if: ${{ !cancelled() }}
+        run: |
+          python3 .github/scripts/verify_cpp03_preprocessor.py "$REPORT_DIR/current.json" \
+            --record-revision "$REPORT_DIR/current-revision.json"
 
       - name: Upload coverage reports
         if: ${{ !cancelled() }}

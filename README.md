@@ -493,8 +493,15 @@ from changed coverage states and changes to the published inventory.
 To render the same summary locally, put copies of the Maven report in a
 directory as `current.json` and, optionally, `baseline.json`, and run
 `python3 .github/scripts/statement_coverage_summary.py <report-directory>`.
-Run the comparison regression tests with
-`python3 -m unittest discover -s .github/scripts`.
+Run the comparison and acceptance regression tests with
+`python3 -B -m unittest discover -s .github/scripts`.
+
+The C++03 preprocessor has an additional exact 48-statement acceptance gate:
+`python3 .github/scripts/verify_cpp03_preprocessor.py target/statement-coverage.json`.
+See [preprocessor acceptance (English)](docs/cpp03-preprocessor.md#reproducible-acceptance-of-the-48-preprocessing-statements)
+and [приёмка препроцессора (русский)](docs/cpp03-preprocessor.ru.md#воспроизводимая-приёмка-48-утверждений-препроцессора)
+for the public API and packaged CLI/SVG sample, CI artifact comparison at the
+same revision, and post-merge acceptance procedure.
 
 ## In-memory parser inputs
 
