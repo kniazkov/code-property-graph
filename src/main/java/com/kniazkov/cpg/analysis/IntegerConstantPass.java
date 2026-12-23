@@ -11,6 +11,7 @@ import com.kniazkov.cpg.tree.Addition;
 import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.BinaryOperator;
 import com.kniazkov.cpg.tree.Expression;
+import com.kniazkov.cpg.tree.FloatingLiteral;
 import com.kniazkov.cpg.tree.Grouping;
 import com.kniazkov.cpg.tree.IntegerLiteral;
 import com.kniazkov.cpg.tree.Multiplication;
@@ -25,7 +26,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Computes literal-only signed int and same-type unsigned integer arithmetic. */
+/** Computes integer arithmetic constants and exact rounded values of floating literals. */
 public final class IntegerConstantPass implements Pass {
 
     @Override
@@ -37,7 +38,13 @@ public final class IntegerConstantPass implements Pass {
             final var visit = pending.pop();
             final Node node = visit.node();
             if (visit.childrenReady()) {
-                if (node instanceof Expression expression) {
+                if (node instanceof FloatingLiteral literal) {
+                    final var selection = FloatingLiteralAnalysis.inspect(graph, literal);
+                    if (selection.value() != null) {
+                        writer.addProperty(literal, Properties.FLOATING_CONSTANT_COEFFICIENT, selection.value().coefficient());
+                        writer.addProperty(literal, Properties.FLOATING_CONSTANT_EXPONENT, selection.value().exponent());
+                    }
+                } else if (node instanceof Expression expression) {
                     final Value value = fold(graph, expression, values);
                     if (value != null) {
                         values.put(expression, value);

@@ -11,6 +11,8 @@ import com.kniazkov.cpg.parser.Language;
 import com.kniazkov.cpg.parser.TranslationUnitOptions;
 import com.kniazkov.cpg.parser.cpp.CppCharacterProfile;
 import com.kniazkov.cpg.parser.cpp.CppCharacterFallback;
+import com.kniazkov.cpg.parser.cpp.CppFloatingFormat;
+import com.kniazkov.cpg.parser.cpp.CppFloatingProfile;
 import com.kniazkov.cpg.parser.cpp.CppExecutionEncoding;
 import com.kniazkov.cpg.parser.cpp.CppTargetDataModel;
 import com.kniazkov.cpg.parser.TranslationUnitOptions.MacroOperation;
@@ -35,7 +37,7 @@ import java.util.Set;
 record CommandLine(Language language, Path input, Path json, Path svg, ViewOptions view,
                    TranslationUnitOptions translationUnit) {
     private static final Set<String> OPTIONS = Set.of("--language", "--json", "--svg", "--svg-relations",
-        "--working-directory", "--cpp-data-model", "--cpp-character-profile", "--cpp-plain-char", "--cpp-char-fallback", "--cpp-wchar-fallback", "--translation-instant", "--max-include-depth", "--allow-missing-header", "--svg-template", "--svg-root-type", "--svg-root-property", "--svg-max-depth");
+        "--working-directory", "--cpp-data-model", "--cpp-character-profile", "--cpp-plain-char", "--cpp-char-fallback", "--cpp-wchar-fallback", "--cpp-float-format", "--cpp-double-format", "--cpp-long-double-format", "--translation-instant", "--max-include-depth", "--allow-missing-header", "--svg-template", "--svg-root-type", "--svg-root-property", "--svg-max-depth");
 
     static CommandLine parse(final String[] args) throws IOException {
         final Map<String, String> values = new LinkedHashMap<>();
@@ -136,6 +138,14 @@ record CommandLine(Language language, Path input, Path json, Path svg, ViewOptio
                 CppCharacterFallback.parse(values.getOrDefault("--cpp-char-fallback", "")),
                 CppCharacterFallback.parse(values.getOrDefault("--cpp-wchar-fallback", "")))));
         }
+        if (values.containsKey("--cpp-float-format") || values.containsKey("--cpp-double-format")
+            || values.containsKey("--cpp-long-double-format")) {
+            final var defaults = model.floatingProfile();
+            model = model.withFloatingProfile(new CppFloatingProfile(
+                floatingFormat(values, "--cpp-float-format", defaults.floatFormat()),
+                floatingFormat(values, "--cpp-double-format", defaults.doubleFormat()),
+                floatingFormat(values, "--cpp-long-double-format", defaults.longDoubleFormat())));
+        }
         options = options.withCppDataModel(model);
         final String instant = values.get("--translation-instant");
         if (instant != null) {
@@ -150,6 +160,21 @@ record CommandLine(Language language, Path input, Path json, Path svg, ViewOptio
         distinct(resolvedInput, svg);
         distinct(json, svg);
         return new CommandLine(Language.CPP03, input, json, svg, view(values, filters), options);
+    }
+
+    private static CppFloatingFormat floatingFormat(final Map<String, String> values, final String flag,
+                                                     final CppFloatingFormat fallback) {
+        if (!values.containsKey(flag)) {
+            return fallback;
+        }
+        return switch (values.get(flag)) {
+            case "binary32" -> CppFloatingFormat.BINARY32;
+            case "binary64" -> CppFloatingFormat.BINARY64;
+            case "binary80" -> CppFloatingFormat.BINARY80;
+            case "binary128" -> CppFloatingFormat.BINARY128;
+            case "unknown" -> CppFloatingFormat.UNKNOWN;
+            default -> throw new IllegalArgumentException(flag + " requires binary32, binary64, binary80, binary128 or unknown");
+        };
     }
 
     private static int includeDepth(final String value) {

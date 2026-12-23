@@ -15,7 +15,8 @@ import java.util.Objects;
  * integer types retain their specified signedness independently of this model.
  */
 public record CppTargetDataModel(int charBits, int shortBits, int intBits, int longBits,
-                                 int pointerBits, boolean plainCharSigned, CppCharacterProfile characterProfile) {
+                                 int pointerBits, boolean plainCharSigned, CppCharacterProfile characterProfile,
+                                 CppFloatingProfile floatingProfile) {
 
     /** Conventional 32-bit int, long and pointer profile with signed plain char. */
     public static final CppTargetDataModel ILP32 = new CppTargetDataModel(8, 16, 32, 32, 32, true);
@@ -30,7 +31,13 @@ public record CppTargetDataModel(int charBits, int shortBits, int intBits, int l
     public CppTargetDataModel(final int charBits, final int shortBits, final int intBits, final int longBits,
                               final int pointerBits, final boolean plainCharSigned) {
         this(charBits, shortBits, intBits, longBits, pointerBits, plainCharSigned,
-            CppCharacterProfile.defaultForIntWidth(intBits));
+            CppCharacterProfile.defaultForIntWidth(intBits), CppFloatingProfile.DEFAULT);
+    }
+
+    /** Existing clients that specify a character profile retain the fixed default floating profile. */
+    public CppTargetDataModel(final int charBits, final int shortBits, final int intBits, final int longBits,
+                              final int pointerBits, final boolean plainCharSigned, final CppCharacterProfile characterProfile) {
+        this(charBits, shortBits, intBits, longBits, pointerBits, plainCharSigned, characterProfile, CppFloatingProfile.DEFAULT);
     }
 
     public CppTargetDataModel {
@@ -43,6 +50,7 @@ public record CppTargetDataModel(int charBits, int shortBits, int intBits, int l
             throw new IllegalArgumentException("Inconsistent C++ target data model widths");
         }
         Objects.requireNonNull(characterProfile, "characterProfile");
+        Objects.requireNonNull(floatingProfile, "floatingProfile");
         final var underlying = characterProfile.wideUnderlying();
         final int wideBits = switch (underlying.rank().orElseThrow()) {
             case CHAR -> charBits;
@@ -67,12 +75,20 @@ public record CppTargetDataModel(int charBits, int shortBits, int intBits, int l
 
     /** Returns a target with a different ordinary-language character profile. */
     public CppTargetDataModel withCharacterProfile(final CppCharacterProfile profile) {
-        return new CppTargetDataModel(charBits, shortBits, intBits, longBits, pointerBits, plainCharSigned, profile);
+        return new CppTargetDataModel(charBits, shortBits, intBits, longBits, pointerBits, plainCharSigned, profile, floatingProfile);
     }
 
     /** Returns a target with a different implementation-defined plain char signedness. */
     public CppTargetDataModel withPlainCharSigned(final boolean signed) {
-        return new CppTargetDataModel(charBits, shortBits, intBits, longBits, pointerBits, signed, characterProfile);
+        return new CppTargetDataModel(charBits, shortBits, intBits, longBits, pointerBits, signed, characterProfile, floatingProfile);
+    }
+
+    public CppTargetDataModel withFloatingProfile(final CppFloatingProfile profile) {
+        return new CppTargetDataModel(charBits, shortBits, intBits, longBits, pointerBits, plainCharSigned, characterProfile, profile);
+    }
+
+    public boolean hasCustomFloatingProfile() {
+        return !floatingProfile.equals(CppFloatingProfile.DEFAULT);
     }
 
     /** Tests whether the optional character metadata is necessary to preserve this target. */

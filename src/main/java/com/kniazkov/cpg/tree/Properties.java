@@ -40,6 +40,11 @@ public final class Properties {
     public static final Property<String> FLOATING_MANTISSA = new Property<>(Identifiers.FLOATING_MANTISSA, String.class);
     public static final Property<BigInteger> FLOATING_EXPONENT = new Property<>(Identifiers.FLOATING_EXPONENT, BigInteger.class);
     public static final Property<String> FLOATING_PRECISION = new Property<>(Identifiers.FLOATING_PRECISION, String.class);
+    /** Rounded finite binary value: coefficient times 2 to this exponent, not host double. */
+    public static final Property<BigInteger> FLOATING_CONSTANT_COEFFICIENT =
+        new Property<>(Identifiers.FLOATING_CONSTANT_COEFFICIENT, BigInteger.class);
+    public static final Property<Integer> FLOATING_CONSTANT_EXPONENT =
+        new Property<>(Identifiers.FLOATING_CONSTANT_EXPONENT, Integer.class);
 
     /** Whether a written base type or pointer level is const-qualified. */
     public static final Property<Boolean> CONST = new Property<>(Identifiers.CONST, Boolean.class);
@@ -110,6 +115,9 @@ public final class Properties {
     public static final Property<String> CPP_WCHAR_UNDERLYING = new Property<>(Identifiers.CPP_WCHAR_UNDERLYING, String.class);
     public static final Property<String> CPP_NARROW_FALLBACK = new Property<>(Identifiers.CPP_NARROW_FALLBACK, String.class);
     public static final Property<String> CPP_WIDE_FALLBACK = new Property<>(Identifiers.CPP_WIDE_FALLBACK, String.class);
+    public static final Property<String> CPP_FLOAT_FORMAT = new Property<>(Identifiers.CPP_FLOAT_FORMAT, String.class);
+    public static final Property<String> CPP_DOUBLE_FORMAT = new Property<>(Identifiers.CPP_DOUBLE_FORMAT, String.class);
+    public static final Property<String> CPP_LONG_DOUBLE_FORMAT = new Property<>(Identifiers.CPP_LONG_DOUBLE_FORMAT, String.class);
 
     private Properties() {
     }

@@ -27,6 +27,8 @@ public final class PropertyRegistry {
         register(Properties.DECLARATION_OFFSET);
         register(Properties.CONSTANT_VALUE);
         register(Properties.UNSIGNED_CONSTANT_VALUE);
+        register(Properties.FLOATING_CONSTANT_COEFFICIENT);
+        register(Properties.FLOATING_CONSTANT_EXPONENT);
         register(Properties.CPP_CHAR_BITS);
         register(Properties.CPP_SHORT_BITS);
         register(Properties.CPP_INT_BITS);
@@ -38,6 +40,9 @@ public final class PropertyRegistry {
         register(Properties.CPP_WCHAR_UNDERLYING);
         register(Properties.CPP_NARROW_FALLBACK);
         register(Properties.CPP_WIDE_FALLBACK);
+        register(Properties.CPP_FLOAT_FORMAT);
+        register(Properties.CPP_DOUBLE_FORMAT);
+        register(Properties.CPP_LONG_DOUBLE_FORMAT);
         register(PresumedLocations.PHYSICAL_LINE_START);
         register(PresumedLocations.PRESUMED_LINE_START);
         register(PresumedLocations.PRESUMED_SOURCE_NAME);

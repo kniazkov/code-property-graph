@@ -641,3 +641,5 @@ are proven.
 **Update #332:** [character literal conversion](cpp03-literals.md) now constructs ordinary and wide character nodes with exact target values and HAS_TYPE. Only floating conversion (#333) remains for 2.4/1.
 
 **Update #333:** [floating literal forms](cpp03-literals.md) now convert valid decimal pp-numbers to exact ordinary FloatingLiteral nodes. Malformed decimal floating candidates (including 1Ex and 1e+) have the dedicated syntax.invalidFloatingLiteral code, without changing preprocessing boundaries or stringization. 2.9/1 is FULL; 2.4/1 still requires computed floating types and representability (#334).
+
+**Update #334:** [target floating formats](cpp03-literals.md) complete the actual floating type and range contract; the existing 2.4/1 group is now FULL.

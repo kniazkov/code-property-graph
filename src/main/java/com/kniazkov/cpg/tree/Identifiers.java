@@ -72,6 +72,11 @@ public final class Identifiers {
     public static final String FLOATING_MANTISSA = "floatingMantissa";
     public static final String FLOATING_EXPONENT = "floatingExponent";
     public static final String FLOATING_PRECISION = "floatingPrecision";
+    public static final String FLOATING_CONSTANT_COEFFICIENT = "floatingConstantCoefficient";
+    public static final String FLOATING_CONSTANT_EXPONENT = "floatingConstantExponent";
+    public static final String CPP_FLOAT_FORMAT = "cppFloatFormat";
+    public static final String CPP_DOUBLE_FORMAT = "cppDoubleFormat";
+    public static final String CPP_LONG_DOUBLE_FORMAT = "cppLongDoubleFormat";
     public static final String FUNCTION = "function";
     public static final String GREATER_THAN = "greaterThan";
     public static final String GROUPING = "grouping";
