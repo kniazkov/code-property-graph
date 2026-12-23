@@ -22,6 +22,9 @@ public final class Identifiers {
     public static final String CHARACTER_LITERAL = "characterLiteral";
     public static final String CHARACTER_TEXT = "characterText";
     public static final String CHARACTER_VALUE = "characterValue";
+    public static final String CHARACTER_CODES = "characterCodes";
+    public static final String CPP_NARROW_FALLBACK = "cppNarrowFallback";
+    public static final String CPP_WIDE_FALLBACK = "cppWideFallback";
     public static final String WIDE = "wide";
     public static final String CALLEE = "callee";
     public static final String CONDITION = "condition";

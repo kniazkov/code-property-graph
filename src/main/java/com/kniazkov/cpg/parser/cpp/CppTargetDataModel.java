@@ -55,6 +55,14 @@ public record CppTargetDataModel(int charBits, int shortBits, int intBits, int l
         if (wideBits < required) {
             throw new IllegalArgumentException("wchar_t underlying type cannot represent the wide execution set");
         }
+        // Explicit fallback codes must themselves fit the selected nonnegative signed/unsigned range.
+        // This differs from reinterpreting a primary encoding's high-bit raw code as signed char.
+        final int narrowValueBits = charBits - (plainCharSigned ? 1 : 0);
+        final int wideValueBits = wideBits - (underlying.signedness().orElseThrow() == Signedness.SIGNED ? 1 : 0);
+        if (characterProfile.fallback().narrow().values().stream().anyMatch(code -> code.bitLength() > narrowValueBits)
+            || characterProfile.fallback().wide().values().stream().anyMatch(code -> code.bitLength() > wideValueBits)) {
+            throw new IllegalArgumentException("Character fallback code is not representable by the target type");
+        }
     }
 
     /** Returns a target with a different ordinary-language character profile. */

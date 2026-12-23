@@ -36,6 +36,8 @@ public final class PropertyRegistry {
         register(Properties.CPP_NARROW_ENCODING);
         register(Properties.CPP_WIDE_ENCODING);
         register(Properties.CPP_WCHAR_UNDERLYING);
+        register(Properties.CPP_NARROW_FALLBACK);
+        register(Properties.CPP_WIDE_FALLBACK);
         register(PresumedLocations.PHYSICAL_LINE_START);
         register(PresumedLocations.PRESUMED_LINE_START);
         register(PresumedLocations.PRESUMED_SOURCE_NAME);

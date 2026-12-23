@@ -8,6 +8,7 @@ package com.kniazkov.cpg.graph;
 
 import com.kniazkov.cpg.analysis.CppIntegralType;
 import com.kniazkov.cpg.parser.cpp.CppCharacterProfile;
+import com.kniazkov.cpg.parser.cpp.CppCharacterFallback;
 import com.kniazkov.cpg.parser.cpp.CppExecutionEncoding;
 import com.kniazkov.cpg.parser.cpp.CppTargetDataModel;
 import com.kniazkov.cpg.tree.Node;
@@ -46,6 +47,10 @@ public final class CppTargetModels {
             builder.addProperty(unit, Properties.CPP_NARROW_ENCODING, profile.narrow().name());
             builder.addProperty(unit, Properties.CPP_WIDE_ENCODING, profile.wide().name());
             builder.addProperty(unit, Properties.CPP_WCHAR_UNDERLYING, profile.wideUnderlying().name());
+            if (profile.fallback().enabled()) {
+                builder.addProperty(unit, Properties.CPP_NARROW_FALLBACK, CppCharacterFallback.format(profile.fallback().narrow()));
+                builder.addProperty(unit, Properties.CPP_WIDE_FALLBACK, CppCharacterFallback.format(profile.fallback().wide()));
+            }
         }
     }
 
@@ -62,13 +67,19 @@ public final class CppTargetModels {
                 required(graph, unit, Properties.CPP_SHORT_BITS), required(graph, unit, Properties.CPP_INT_BITS),
                 required(graph, unit, Properties.CPP_LONG_BITS), required(graph, unit, Properties.CPP_POINTER_BITS),
                 required(graph, unit, Properties.CPP_PLAIN_CHAR_SIGNED));
-        if (CHARACTER_KEYS.stream().noneMatch(key -> graph.property(unit, key).isPresent())) {
+        final boolean fallbackPresent = graph.property(unit, Properties.CPP_NARROW_FALLBACK).isPresent()
+            || graph.property(unit, Properties.CPP_WIDE_FALLBACK).isPresent();
+        if (!fallbackPresent && CHARACTER_KEYS.stream().noneMatch(key -> graph.property(unit, key).isPresent())) {
             return model;
         }
+        final var fallback = fallbackPresent ? new CppCharacterFallback(
+            CppCharacterFallback.parse(required(graph, unit, Properties.CPP_NARROW_FALLBACK)),
+            CppCharacterFallback.parse(required(graph, unit, Properties.CPP_WIDE_FALLBACK)))
+            : CppCharacterFallback.NONE;
         return model.withCharacterProfile(new CppCharacterProfile(
             CppExecutionEncoding.valueOf(required(graph, unit, Properties.CPP_NARROW_ENCODING)),
             CppExecutionEncoding.valueOf(required(graph, unit, Properties.CPP_WIDE_ENCODING)),
-            CppIntegralType.valueOf(required(graph, unit, Properties.CPP_WCHAR_UNDERLYING))));
+            CppIntegralType.valueOf(required(graph, unit, Properties.CPP_WCHAR_UNDERLYING)), fallback));
     }
 
     /** Resolves a syntax occurrence's unit by structural ownership, not source-file name. */
