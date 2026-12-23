@@ -306,3 +306,74 @@ character-token decoding vectors and the ordinary string results are
 checked; the public Parser's typed ordinary character-literal values
 remain the explicit residual for #332. No synthetic character AST or
 HAS_TYPE edge is invented to close that gap.
+
+## Ordinary and wide character literals (#332)
+
+The exact fixture `src/test/resources/fixtures/cpp/03/literals/character-literals.cpp`
+contains:
+
+```cpp
+int f() { log('A',L'A','ab',L'\u00E9'); return 0; }
+```
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/literals/character-literals.cpp --json characters.json
+```
+
+The arguments are dedicated CharacterLiteral syntax nodes of types CHAR,
+WCHAR_T, INT and WCHAR_T with values 65, 65, 24930 and 233 in the
+default profile. The node owns `CHARACTER_TEXT` (decoded character
+sequence), `WIDE`, `RAW_SPELLING` and `CHARACTER_VALUE` (exact signed
+or unsigned BigInteger). The graph's HAS_TYPE edge is computed separately.
+Syntax-only still retains the literal's execution value but does not
+invent a type edge. An actual zero value is present as zero; a rejected
+literal has no character value. The old integer-literal and signed
+integer-constant properties are not overloaded.
+
+The explicit implementation profile uses the configured execution encoding
+and integer layout:
+
+- One ordinary character has type char; interpret its execution code in
+  the configured plain-char width and signedness. For example Latin1 é
+  has decoded code 233, and its signed 8-bit char value is -23, or 233
+  when char is unsigned.
+- More than one ordinary character has type int. Pack codes left to right
+  into target char-width slots; retain the low target int-width bits and
+  interpret the resulting signed representation using the chosen
+  two's-complement layout. On a 32-bit int with eight-bit chars, 'abcd'
+  is 0x61626364 and 'abcdef' retains 0x63646566.
+- A wide literal always has type wchar_t. A single character has its
+  configured wide execution code; for a multicharacter wide literal the
+  chosen policy is the final decoded code. This is implementation-defined
+  and not a universal claim about C++03 implementations. GCC 14.2 in
+  C++03 mode accepts L'ab' with a warning and returns 98 in a controlled
+  test; Clang 19.1 rejects that spelling. Both pass the ordinary single,
+  multi and wide single type/value oracle; GCC also confirms signed
+  Latin1 char value -23 with its explicit execution charset option.
+- All codes must be representable in the selected mapping, including codes
+  which may later be discarded by the packing rule. An unrepresentable
+  UCN or direct extended character is rejected conservatively; no
+  replacement code is fabricated. A configurable alternate encoding
+  remains required for the implementation-defined fallback part of
+  §2.13.2/5.
+
+Malformed escapes and unrepresentable characters produce
+`syntax.invalidCharacterLiteral`; a malformed escape preserves the
+precise logical escape parameters and written span, an absent execution
+encoding uses the whole written token or macro invocation with reason
+`unrepresentableCharacter`. An empty quoted token is already rejected
+at the lexical boundary. JSON preserves the exact character data, source
+range, computed type, diagnostics and macro origin. Character type
+identities share only compatible target representations: char width,
+plain-char sign and narrow encoding; wchar_t width, underlying type and
+wide encoding. Unrelated pointer and long widths do not split char or
+wchar_t types.
+
+The former #331 escape groups 2.13.2/3 and 2.13.2/4 now also test the
+actual typed ordinary character nodes and become FULL. 2.13.2/1 and
+2.13.2/2 are FULL for the documented target policy. 2.13.2/5 remains
+PARTIAL for the absent alternate encoding. 2.4/1 retains only the
+floating literal conversion residual (#333). Preprocessing character
+arithmetic is unchanged; no ordinary character promotions, declaration
+type completion, string-array types or later integer conversions are
+introduced here.

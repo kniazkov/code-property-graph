@@ -10,6 +10,7 @@ import com.kniazkov.cpg.parser.PrecedenceParser;
 import com.kniazkov.cpg.parser.TokenCursor;
 import com.kniazkov.cpg.parser.cpp.CppToken.Kind;
 import com.kniazkov.cpg.tree.Block;
+import com.kniazkov.cpg.tree.CharacterLiteral;
 import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.Continue;
 import com.kniazkov.cpg.tree.Declaration;
@@ -71,7 +72,7 @@ public final class CppParser {
 
     private final boolean recoveringArgument;
     private final boolean physicalCommentReports;
-    private final CppCharacterProfile characterProfile;
+    private final CppTargetDataModel dataModel;
     private boolean reportedEndOfInput;
 
     CppParser(final TokenCursor<CppToken> tokens) {
@@ -89,13 +90,13 @@ public final class CppParser {
 
     private CppParser(final TokenCursor<CppToken> tokens, final boolean recovering,
                       final CppSyntaxInput syntaxInput, final boolean recoveringArgument) {
-        this(tokens, recovering, syntaxInput, recoveringArgument, false, CppTargetDataModel.DEFAULT.characterProfile());
+        this(tokens, recovering, syntaxInput, recoveringArgument, false, CppTargetDataModel.DEFAULT);
     }
 
     private CppParser(final TokenCursor<CppToken> tokens, final boolean recovering,
                       final CppSyntaxInput syntaxInput, final boolean recoveringArgument,
-                      final boolean physicalCommentReports, final CppCharacterProfile characterProfile) {
-        this.characterProfile = characterProfile;
+                      final boolean physicalCommentReports, final CppTargetDataModel dataModel) {
+        this.dataModel = dataModel;
         this.physicalCommentReports = physicalCommentReports;
         this.recoveringArgument = recoveringArgument;
         this.syntaxInput = syntaxInput;
@@ -160,13 +161,13 @@ public final class CppParser {
     }
 
     static TranslationUnit parseSyntaxInput(final CppSyntaxInput input, final boolean physicalCommentReports) {
-        return parseSyntaxInput(input, physicalCommentReports, CppTargetDataModel.DEFAULT.characterProfile());
+        return parseSyntaxInput(input, physicalCommentReports, CppTargetDataModel.DEFAULT);
     }
 
     static TranslationUnit parseSyntaxInput(final CppSyntaxInput input, final boolean physicalCommentReports,
-                                            final CppCharacterProfile characterProfile) {
+                                            final CppTargetDataModel dataModel) {
         return new CppParser(new TokenCursor<>(input.tokens()), true, input, false, physicalCommentReports,
-            characterProfile).translationUnit();
+            dataModel).translationUnit();
     }
 
     private static List<CppToken> validatedTokens(final CppLexer.Result input) {
@@ -582,7 +583,7 @@ public final class CppParser {
     private <T extends Statement> Candidate<T> probe(final Trial<T> trial) {
         // Forking shares immutable tokens, not cursor position or parser state.
         // A strict probe cannot turn an invalid parse into a competing recovery node.
-        final var tentative = new CppParser(tokens.fork(), false, syntaxInput, false, physicalCommentReports, characterProfile);
+        final var tentative = new CppParser(tokens.fork(), false, syntaxInput, false, physicalCommentReports, dataModel);
         try {
             final T node = trial.parse(tentative);
             return new Candidate<>(node, tentative.tokens.position());
@@ -747,7 +748,7 @@ public final class CppParser {
         return switch (tokens.peek().kind()) {
             case DECIMAL_INTEGER -> integer();
             case PP_NUMBER -> unconvertedNumber();
-            case CHARACTER_LITERAL, WIDE_CHARACTER_LITERAL -> unconvertedCharacter();
+            case CHARACTER_LITERAL, WIDE_CHARACTER_LITERAL -> characterLiteral();
             case STRING_LITERAL, WIDE_STRING_LITERAL -> stringLiteral();
             case MACRO_PENDING -> {
                 final var token = tokens.advance();
@@ -795,7 +796,7 @@ public final class CppParser {
                 offset + token.fragment().end().offset());
             return new CppToken(token.kind(), token.spelling(), occurrence == null ? physical : occurrence.locate(physical));
         }).toList();
-        final var parser = new CppParser(new TokenCursor<>(mapped), false, null, true, false, characterProfile);
+        final var parser = new CppParser(new TokenCursor<>(mapped), false, null, true, false, dataModel);
         try {
             final Expression value = parser.expression();
             return parser.tokens.peek().kind() == Kind.EOF ? java.util.Optional.of(value) : java.util.Optional.empty();
@@ -830,7 +831,7 @@ public final class CppParser {
             mixed |= last.kind() != first.kind();
             try {
                 // Decode before joining: digits in the next token cannot extend a hexadecimal escape.
-                final var string = CppStringDecoder.decode(last, characterProfile);
+                final var string = CppStringDecoder.decode(last, dataModel.characterProfile());
                 recovered.add(string);
                 parts.add(new StringLiteralPart(last.fragment(), string.value(), string.wide(), last.spelling()));
             } catch (final UniversalCharacterName.Invalid exception) {
@@ -871,15 +872,31 @@ public final class CppParser {
             fragment -> new StringLiteral(fragment, joined.toString(), parts.getFirst().wide(), parts));
     }
 
-    private Expression unconvertedCharacter() {
+    private Expression characterLiteral() {
         final CppToken literal = tokens.advance();
-        final String code = "syntax.unconvertedCharacterLiteral";
-        // Character-token classification is complete; decoding and the typed AST are separate work.
-        if (recovering) {
-            return new ErrorExpression(literal.fragment(), code, List.of(literal.spelling()));
+        final boolean wide = literal.kind() == Kind.WIDE_CHARACTER_LITERAL;
+        final String code = "syntax.invalidCharacterLiteral";
+        try {
+            final String decoded = CppStringDecoder.decodeText(literal.spelling(), wide, '\'', dataModel.characterProfile());
+            final var value = CppCharacterValue.decode(decoded, wide, dataModel);
+            return new CharacterLiteral(literal.fragment(), decoded, wide, literal.spelling(), value);
+        } catch (final UniversalCharacterName.Invalid invalid) {
+            return invalidCharacter(literal.physicalSubrange(invalid.start(), invalid.end()), code,
+                List.of(invalid.spelling(), invalid.reason()));
+        } catch (final CppStringDecoder.InvalidEscape invalid) {
+            return invalidCharacter(literal.physicalSubrange(invalid.start(), invalid.end()), code,
+                List.of(invalid.spelling(), invalid.reason()));
+        } catch (final IllegalArgumentException invalid) {
+            // The spelling may contain a valid UCN but no character in the configured execution set.
+            return invalidCharacter(literal.fragment(), code, List.of(literal.spelling(), "unrepresentableCharacter"));
         }
-        throw new SyntaxException("Character literal conversion is not yet supported",
-            literal.fragment(), code, List.of(literal.spelling()));
+    }
+
+    private Expression invalidCharacter(final Fragment range, final String code, final List<String> parameters) {
+        if (recovering) {
+            return new ErrorExpression(range, code, parameters);
+        }
+        throw new SyntaxException("Invalid character literal", range, code, parameters);
     }
 
     private Expression unconvertedNumber() {

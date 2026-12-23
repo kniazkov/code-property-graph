@@ -19,6 +19,10 @@ public final class Identifiers {
     public static final String BLOCK = "block";
     public static final String BODY = "body";
     public static final String CALL = "call";
+    public static final String CHARACTER_LITERAL = "characterLiteral";
+    public static final String CHARACTER_TEXT = "characterText";
+    public static final String CHARACTER_VALUE = "characterValue";
+    public static final String WIDE = "wide";
     public static final String CALLEE = "callee";
     public static final String CONDITION = "condition";
     public static final String COMPUTED_TYPE = "computedType";

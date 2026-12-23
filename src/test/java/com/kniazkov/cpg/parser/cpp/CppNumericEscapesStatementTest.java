@@ -19,10 +19,32 @@ import com.kniazkov.cpg.tree.StringSource;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "2.13.2/4", title = "Octal and Hexadecimal Escapes",
-    missing = "Verify ordinary character literal typed values for octal, hexadecimal and zero vectors through the public Parser (#332).")
+@Statement(corpus = "cpp/03", id = "2.13.2/4", title = "Octal and Hexadecimal Escapes")
 class CppNumericEscapesStatementTest {
     private static final CppCharacterProfile PROFILE = CppTargetDataModel.DEFAULT.characterProfile();
+
+    @Test
+    void ordinaryNumericCharacterVectorsAreTypedAcrossSignedAndUnsignedProfiles() throws Exception {
+        final String text = "int oct() { return '\\101'; } int hex() { return '\\x41'; } "
+            + "int zero() { return '\\0'; } int high() { return '\\xFF'; } int wide() { return L'\\xFF'; }";
+        try (var parser = new Parser(Language.CPP03)) {
+            for (final var model : List.of(CppTargetDataModel.DEFAULT, CppTargetDataModel.DEFAULT.withPlainCharSigned(false))) {
+                final var original = parser.parse(new StringSource("numeric-character.cpp", text),
+                    TranslationUnitOptions.DEFAULT.withCppDataModel(model));
+                for (final var graph : List.of(original, DirectiveLifecycleChecks.roundTrip(original))) {
+                    final var names = List.of("oct", "hex", "zero", "high", "wide");
+                    final var values = List.of(65, 65, 0, model.plainCharSigned() ? -1 : 255, 255);
+                    for (int i = 0; i < names.size(); i++) {
+                        final var literal = CppCharacterLiteralStatementTest.expression(graph, names.get(i));
+                        CppCharacterLiteralStatementTest.check(graph, literal,
+                            i == 4 ? com.kniazkov.cpg.analysis.CppIntegralType.WCHAR_T : com.kniazkov.cpg.analysis.CppIntegralType.CHAR,
+                            model, java.math.BigInteger.valueOf(values.get(i)));
+                    }
+                    assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+                }
+            }
+        }
+    }
 
     @Test
     void numericCharacterVectorsUseOneToThreeOctalDigitsAndUnboundedHexRuns() {

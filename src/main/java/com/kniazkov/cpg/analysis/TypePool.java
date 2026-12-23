@@ -10,6 +10,7 @@ import com.kniazkov.cpg.graph.CppTargetModels;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.cpp.CppTargetDataModel;
+import com.kniazkov.cpg.parser.cpp.CppExecutionEncoding;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.ComputedType.Kind;
 import com.kniazkov.cpg.tree.Node;
@@ -39,12 +40,12 @@ final class TypePool {
 
     ComputedType pointer(final ComputedType target, final CppTargetDataModel model) {
         // Equal pointees do not identify pointers in different address-size models.
-        return intern(new Key(Kind.POINTER, new Identity(target), model.charBits(), model.pointerBits(), null));
+        return intern(new Key(Kind.POINTER, new Identity(target), model.charBits(), model.pointerBits(), null, null));
     }
 
     ComputedType clazz(final CppClass declaration, final CppTargetDataModel model) {
         // Class layout may depend on the entire model; equal spelling is never declaration identity.
-        return intern(new Key(Kind.CLASS, new Identity(declaration), 0, 0, model));
+        return intern(new Key(Kind.CLASS, new Identity(declaration), 0, 0, model, null));
     }
 
     /**
@@ -109,12 +110,20 @@ final class TypePool {
 
     private static Key builtinKey(final Kind kind, final CppTargetDataModel model) {
         return switch (kind) {
-            case INT, UNSIGNED_INT -> new Key(kind, null, model.charBits(), model.intBits(), null);
+            case INT, UNSIGNED_INT -> new Key(kind, null, model.charBits(), model.intBits(), null, null);
             // Equal widths in ILP32 do not collapse the long and int ranks or their signedness.
-            case LONG, UNSIGNED_LONG -> new Key(kind, null, model.charBits(), model.longBits(), null);
+            case LONG, UNSIGNED_LONG -> new Key(kind, null, model.charBits(), model.longBits(), null, null);
+            case CHAR -> new Key(kind, null, model.charBits(), model.charBits(), null,
+                new CharacterIdentity(model.characterProfile().narrow(), model.plainCharSigned(), CppIntegralType.CHAR));
+            case WCHAR_T -> {
+                final var layout = CppIntegralType.WCHAR_T.layout(model).orElseThrow();
+                yield new Key(kind, null, model.charBits(), layout.bits(), null,
+                    new CharacterIdentity(model.characterProfile().wide(),
+                        layout.signedness() == CppIntegralType.Signedness.SIGNED, model.characterProfile().wideUnderlying()));
+            }
             // No bool/double size or encoding is defined by this model. Do not infer one.
-            case BOOL, DOUBLE -> new Key(kind, null, model.charBits(), 0, null);
-            case VOID -> new Key(kind, null, 0, 0, null);
+            case BOOL, DOUBLE -> new Key(kind, null, model.charBits(), 0, null, null);
+            case VOID -> new Key(kind, null, 0, 0, null, null);
             case POINTER, CLASS -> throw new IllegalArgumentException("A related type or declaration is required");
         };
     }
@@ -123,7 +132,12 @@ final class TypePool {
         return types.computeIfAbsent(key, value -> new ComputedType(value.kind()));
     }
 
-    private record Key(Kind kind, Identity identity, int charBits, int width, CppTargetDataModel classModel) {
+    private record Key(Kind kind, Identity identity, int charBits, int width, CppTargetDataModel classModel,
+                       CharacterIdentity characterIdentity) {
+    }
+
+    /** Only the relevant character representation participates in type identity. */
+    private record CharacterIdentity(CppExecutionEncoding encoding, boolean signed, CppIntegralType underlying) {
     }
 
     /** The defining graph occurrence or already interned element, never structural equality. */

@@ -27,10 +27,32 @@ import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "2.13.2/3", title = "Escape Sequences",
-    missing = "Verify ordinary character literal typed values for the escape vectors through the public Parser (#332).")
+@Statement(corpus = "cpp/03", id = "2.13.2/3", title = "Escape Sequences")
 class CppEscapeSequencesStatementTest {
     static final CppCharacterProfile PROFILE = CppTargetDataModel.DEFAULT.characterProfile();
+
+    @Test
+    void ordinaryCharacterEscapeVectorsAreTypedInThePublicParser() throws Exception {
+        final var escapes = List.of("a", "b", "f", "n", "r", "t", "v", "'", "\"", "?", "\\");
+        final var codes = List.of(7, 8, 12, 10, 13, 9, 11, 39, 34, 63, 92);
+        final var text = new StringBuilder();
+        for (int i = 0; i < escapes.size(); i++) {
+            text.append("int f").append(i).append("() { return '\\").append(escapes.get(i)).append("'; }\n");
+        }
+        try (var parser = new Parser(Language.CPP03)) {
+            final var original = parser.parse(text.toString());
+            for (final var graph : List.of(original, DirectiveLifecycleChecks.roundTrip(original))) {
+                assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+                for (int i = 0; i < escapes.size(); i++) {
+                    final var literal = CppCharacterLiteralStatementTest.expression(graph, "f" + i);
+                    assertEquals(1, literal.characterCount());
+                    CppCharacterLiteralStatementTest.check(graph, literal,
+                        com.kniazkov.cpg.analysis.CppIntegralType.CHAR, CppTargetDataModel.DEFAULT,
+                        java.math.BigInteger.valueOf(codes.get(i)));
+                }
+            }
+        }
+    }
 
     @Test
     void exactIssueFixtureRetainsAllValuesSpellingsAndRangesThroughJson() throws Exception {

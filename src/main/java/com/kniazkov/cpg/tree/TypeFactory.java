@@ -53,6 +53,7 @@ public final class TypeFactory {
         register(AdditionAssignment.TYPE);
         register(Conditional.TYPE);
         register(IntegerLiteral.TYPE);
+        register(CharacterLiteral.TYPE);
         register(StringLiteral.TYPE);
         register(StringLiteralPart.TYPE);
         register(com.kniazkov.cpg.tree.cpp.ConditionOperand.TYPE);
