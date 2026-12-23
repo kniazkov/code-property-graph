@@ -34,7 +34,7 @@ final class MacroSubstitution {
             final var frame = frames.peek();
             if (frame.parameter == frame.call.arguments().size()) {
                 final var result = GeneratedOperatorRescan.expand(
-                    substitute(frame, raw, macros, traces), frame.call.range(), macros, traces);
+                    substitute(frame, raw), frame.call.range(), macros, traces);
                 if (result == null) {
                     return null;
                 }
@@ -73,12 +73,14 @@ final class MacroSubstitution {
                 frame.cursor = nestedCall.next();
                 frames.push(new Frame(nestedCall, frame.trace, traces));
             } else if (nested != null && !nested.functionLike()) {
-                final var argument = frame.argument();
-                final int start = argument.size();
-                CppPreprocessor.rescan(nested, new Emission(frame.trace,
+                final var initial = new Emission(frame.trace,
                     new MacroToken(token.spelling(), token.separated(), token.fragment(), true),
-                    frame.parameter, false, frame.call), token.fragment(), macros, Set.of(), traces, argument, frame.trace);
-                inheritGap(argument, start, token.separated());
+                    frame.parameter, false, frame.call);
+                final var expanded = GeneratedOperatorRescan.expandArgument(initial, token.fragment(), macros, traces);
+                if (expanded == null) {
+                    return null;
+                }
+                frame.argument().addAll(expanded);
             } else {
                 frame.argument().add(new Emission(frame.trace,
                     new MacroToken(token.spelling(), token.separated(), token.fragment(), identifier),
@@ -88,12 +90,10 @@ final class MacroSubstitution {
         throw new IllegalStateException("Missing root rescan frame");
     }
 
-    private static List<Emission> substitute(final Frame frame, final List<PreprocessingLexer.Token> raw,
-                                             final Map<String, MacroDefinition> macros,
-                                             final List<Trace> traces) {
+    private static List<Emission> substitute(final Frame frame, final List<PreprocessingLexer.Token> raw) {
         final var definition = frame.call.definition();
         if (TokenPaste.present(definition)) {
-            return paste(frame, raw, macros, traces);
+            return paste(frame, raw);
         }
         final List<Emission> emissions = new ArrayList<>();
         for (int index = 0; index < definition.tokens().size(); index++) {
@@ -106,15 +106,7 @@ final class MacroSubstitution {
             }
             final var parameter = replacement.identifier() ? frame.parameters.get(replacement.spelling()) : null;
             if (parameter == null) {
-                final var nested = replacement.identifier() ? macros.get(replacement.spelling()) : null;
-                if (nested != null && !nested.functionLike()) {
-                    final int start = emissions.size();
-                    CppPreprocessor.rescan(nested, new Emission(frame.trace, replacement, -1, true, null),
-                        frame.call.range(), macros, Set.of(definition.name()), traces, emissions, frame.trace);
-                    inheritGap(emissions, start, replacement.separated());
-                } else {
-                    emissions.add(new Emission(frame.trace, replacement, -1, true, null));
-                }
+                emissions.add(new Emission(frame.trace, replacement, -1, true, null));
             } else {
                 final var argument = frame.expanded.getOrDefault(parameter, List.of());
                 if (!argument.isEmpty()) {
@@ -128,8 +120,7 @@ final class MacroSubstitution {
         return emissions.stream().map(token -> token.suppress(definition.name())).toList();
     }
 
-    private static List<Emission> paste(final Frame frame, final List<PreprocessingLexer.Token> raw,
-                                        final Map<String, MacroDefinition> macros, final List<Trace> traces) {
+    private static List<Emission> paste(final Frame frame, final List<PreprocessingLexer.Token> raw) {
         final var definition = frame.call.definition();
         final List<TokenPaste.Piece> pieces = new ArrayList<>();
         for (int index = 0; index < definition.tokens().size(); index++) {
@@ -167,20 +158,7 @@ final class MacroSubstitution {
                 }
             }
         }
-        final List<Emission> output = new ArrayList<>();
-        for (final var token : TokenPaste.reduce(pieces)) {
-            final var nested = token.identifier() ? macros.get(token.spelling()) : null;
-            if (!token.unavailable() && nested != null && !nested.functionLike() && nested != definition) {
-                final List<Emission> replacement = new ArrayList<>();
-                CppPreprocessor.rescan(nested, token, frame.call.range(), macros, Set.of(definition.name()), traces,
-                    replacement, token.trace());
-                inheritGap(replacement, 0, token.separated());
-                replacement.forEach(piece -> output.add(piece.carryInputs(token.inputs())));
-            } else {
-                output.add(token.suppress(definition.name()));
-            }
-        }
-        return output;
+        return TokenPaste.reduce(pieces).stream().map(token -> token.suppress(definition.name())).toList();
     }
 
     /** A suspended argument prescan, separate from the expansion's provenance ancestry. */

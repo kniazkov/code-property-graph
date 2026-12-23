@@ -25,7 +25,6 @@ import java.util.Locale;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.Comparator;
 import java.util.List;
 import java.util.LinkedHashMap;
@@ -234,12 +233,18 @@ public final class CppPreprocessor {
                                 expansions.add(rescanned.expansion());
                                 next = rescanned.next();
                             }
-                        } catch (final TokenPaste.InvalidPaste invalid) {
+                        } catch (final TokenPaste.InvalidPaste | GeneratedOperatorRescan.InvalidCall invalid) {
                             final int end = next == index + 1 ? hash.fragment().end().offset()
                                 : tokens.get(next - 1).fragment().end().offset();
                             final var range = source.fragment(hash.fragment().begin().offset(), end);
+                            final String code = invalid instanceof TokenPaste.InvalidPaste ? "invalidTokenPaste" : invalid.getMessage();
+                            if (invalid instanceof GeneratedOperatorRescan.InvalidCall call) {
+                                // Generated input has no physical argument ranges to publish as recovered syntax.
+                                reports.add(new Report(null, report(range, Diagnostic.Severity.ERROR,
+                                    "preprocessing." + code, call.parameters())));
+                            }
                             expansions.add(new Expansion(range, List.of(new CppToken(CppToken.Kind.MACRO_ERROR,
-                                "invalidTokenPaste", range)), List.of(new Trace(range, definition, -1)), List.of()));
+                                code, range)), List.of(new Trace(range, definition, -1)), List.of()));
                         }
                         // Only original tokens consumed by the collector advance the physical scan.
                         index = next - 1;
@@ -913,10 +918,12 @@ public final class CppPreprocessor {
     static Expansion expand(final PreprocessingLexer.Token root, final Map<String, MacroDefinition> macros) {
         final var definition = macros.get(root.spelling());
         final List<Trace> traces = new ArrayList<>();
-        final List<Emission> emissions = new ArrayList<>();
-        rescan(definition, new Emission(-1, new MacroToken(root.spelling(), root.separated(), root.fragment(), true),
-            -1, false, null), root.fragment(), macros, Set.of(), traces, emissions, -1);
-        return materialize(root.fragment(), traces, emissions);
+        final var trigger = new Emission(-1, new MacroToken(root.spelling(), root.separated(), root.fragment(), true),
+            -1, false, null);
+        final var emissions = GeneratedOperatorRescan.expand(List.of(trigger), root.fragment(), macros, traces);
+        return emissions == null ? new Expansion(root.fragment(),
+            List.of(new CppToken(CppToken.Kind.MACRO_PENDING, definition.name(), root.fragment())), List.of(), List.of())
+            : materialize(root.fragment(), traces, emissions);
     }
 
     private static final class MacroTable extends LinkedHashMap<String, MacroDefinition> {
@@ -1006,47 +1013,18 @@ public final class CppPreprocessor {
         }
     }
 
-    static void rescan(final MacroDefinition definition, final Emission trigger, final Fragment use,
-                       final Map<String, MacroDefinition> macros, final Set<String> disabled,
-                       final List<Trace> traces, final List<Emission> emissions, final int parent) {
-        final var stack = new ArrayDeque<Rescan>();
-        final Set<String> active = new HashSet<>(disabled);
-        active.add(definition.name());
+    static List<Emission> objectReplacement(final MacroDefinition definition, final Emission trigger,
+                                            final Fragment use, final Map<String, MacroDefinition> macros,
+                                            final List<Trace> traces) {
         final int trace = traces.size();
-        traces.add(new Trace(definition.builtIn() ? use : trigger.written().range(), definition, parent));
+        traces.add(new Trace(definition.builtIn() ? use : trigger.written().range(), definition, trigger.trace()));
         if (definition.builtIn()) {
-            emissions.add(predefined(definition, trigger, use, macros, trace));
-            return;
+            return List.of(predefined(definition, trigger, use, macros, trace));
         }
-        stack.push(new Rescan(definition.name(), TokenPaste.object(definition, trace).iterator(), trace, List.of()));
-        while (!stack.isEmpty()) {
-            final Rescan current = stack.peek();
-            if (!current.tokens().hasNext()) {
-                active.remove(stack.pop().name());
-                continue;
-            }
-            final Emission piece = current.tokens().next();
-            final MacroToken token = piece.written();
-            final var nested = piece.identifier() ? macros.get(piece.spelling()) : null;
-            // The disable set is scoped to the current rescan chain, not later invocations.
-            if (nested != null && !nested.functionLike() && !active.contains(piece.spelling())) {
-                final int child = traces.size();
-                traces.add(new Trace(nested.builtIn() ? use : token.range(), nested, current.trace()));
-                if (nested.builtIn()) {
-                    final var origin = new Emission(current.trace(), token, trigger.argument(), true, trigger.call(),
-                        false, piece.generated(), piece.separated(), piece.inputs(), piece.generatedIdentifier());
-                    emissions.add(predefined(nested, origin.carryInputs(current.inputs()), use, macros, child));
-                } else {
-                    active.add(piece.spelling());
-                    stack.push(new Rescan(piece.spelling(), TokenPaste.object(nested, child).iterator(), child,
-                        piece.inputs().isEmpty() ? current.inputs() : piece.inputs()));
-                }
-            } else {
-                emissions.add(new Emission(current.trace(), token, trigger.argument(), true, trigger.call(),
-                    nested != null && active.contains(piece.spelling()), piece.generated(), piece.separated(),
-                    piece.inputs(), piece.generatedIdentifier()).carryInputs(current.inputs()));
-            }
-        }
+        return TokenPaste.object(definition, trace).stream().map(piece ->
+            new Emission(trace, piece.written(), trigger.argument(), true, trigger.call(), piece.unavailable(),
+                piece.generated(), piece.separated(), piece.inputs(), piece.generatedIdentifier()).carryInputs(trigger.inputs()))
+            .toList();
     }
 
     private static Emission predefined(final MacroDefinition definition, final Emission trigger, final Fragment use,
@@ -1065,9 +1043,6 @@ public final class CppPreprocessor {
             return CppLexer.replacementToken(emission.spelling(), emission.identifier(), projected);
         }).toList();
         return new Expansion(invocation, tokens, traces, emissions);
-    }
-
-    private record Rescan(String name, Iterator<Emission> tokens, int trace, List<Emission> inputs) {
     }
 
     /** A nested rescan records the written replacement token that triggered it. */
