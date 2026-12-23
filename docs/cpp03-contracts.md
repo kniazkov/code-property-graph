@@ -425,3 +425,79 @@ type/name has no `HAS_TYPE` result; a later independently typed expression
 still acquires its correct type. Pointer qualification, additional integer
 ranks, concrete bool/double layout, and general cross-unit type equivalence
 for declarations not yet resolved by the graph belong to later tasks.
+
+## Explicit signed and unsigned integer profile (#312)
+
+`CppIntegralType` is an ordinary-language semantic profile, independent of
+syntax descriptors and computed-type interning. The four signed types and
+their distinct unsigned counterparts have ranks 1–4 (relative to each other):
+
+| Rank | Signed | Unsigned | ILP32 bits | LP64 bits |
+| --- | --- | --- | ---: | ---: |
+| 1 | signed char | unsigned char | 8 | 8 |
+| 2 | short int | unsigned short int | 16 | 16 |
+| 3 | int | unsigned int | 32 | 32 |
+| 4 | long int | unsigned long int | 32 | 64 |
+
+The rank is independent of width, even when `int` and `long` have the same
+size. `counterpart()` gives the opposite-signed type with the same rank and
+width, not an alias. The profile selects binary values and two's-complement
+signed ranges: for width *w*, signed is [−2^(w−1), 2^(w−1)−1], unsigned is
+[0, 2^w−1]. Bounds are exact `BigInteger` values, including the unsigned
+64-bit maximum 18446744073709551615. This is the project's profile choice,
+not a restriction imposed by C++03 on all implementations. Alignment and
+other object-representation rules are not provided by the width model.
+
+`bool`, plain `char`, `wchar_t`, and the eight explicit integer types are
+integral categories; enumerations are not integral types. Plain char is
+distinct from the two explicit char types. No layout is invented for bool,
+plain char, wchar_t or an enumeration in this step; their specific rules
+remain dependent work (#313 and later grammar/type tasks).
+
+```cpp
+int f() { return 12; }
+```
+
+```java
+var options = TranslationUnitOptions.DEFAULT.withCppDataModel(CppTargetDataModel.ILP32);
+var config = ParserConfiguration.builder(Language.CPP03)
+    .translationUnit(options).analysis(AnalysisResult.HAS_TYPE).build();
+try (var parser = new Parser(config)) {
+    var graph = parser.parse(new StringSource("IntegralProfile.cpp", "int f() { return 12; }\n"));
+    var literal = graph.treeNodes().stream().filter(IntegerLiteral.class::isInstance)
+        .findFirst().orElseThrow();
+    var layout = CppIntegralType.layoutForNode(graph, literal).orElseThrow();
+    // layout.type() == CppIntegralType.INT; layout.bits() == 32.
+    // layout.minimum() == -2147483648; layout.maximum() == 2147483647.
+    var restored = GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(graph));
+    // The equivalent query on its own literal returns the same layout.
+}
+```
+
+The query uses the actual `HAS_TYPE` edge and the owning unit's target model;
+it does not infer a type merely from spelling, missing or conflicting edges,
+or detached semantic objects. Today the public computed kinds mapped here
+are INT and BOOL, and BOOL has no layout yet. Syntax-only parsing therefore
+does not yield a computed integer layout, even though target metadata is
+available. No numeric bounds are duplicated in JSON: the exact source range,
+type edge and model metadata survive the round trip, and together reconstruct
+the same bounds. Historical JSON with no model keys retains the fixed LP64
+default. A custom 16-bit int profile demonstrates that the result is not
+hard-coded to Java's int width.
+
+The packaged CLI accepts the same named profiles:
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 IntegralProfile.cpp --cpp-data-model ilp32 --json integral.json
+```
+
+The three corpus groups 3.9.1/2, /3 and /7 remain PARTIAL: tests assert
+the model's ranks, sizes, pairings, range boundaries, categories, and basic
+public int/bool results. Written multi-specifier combinations, sizeof
+expression semantics, alignment, object/value representations and further
+character/enumeration grammar remain explicitly unverified. Follow-up
+checks belong with #313 (character profile), #339 (specifier sequence),
+#356 and #370 (sizeof/type-name grammar), #422 and #426 (enumerations).
+The ABI alignment and object/value representation gaps must also be
+resolved before the final acceptance in #508. Existing preprocessing
+arithmetic is unchanged.
