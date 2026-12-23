@@ -87,9 +87,4 @@ final class IntegerLiteralAnalysis {
         return new Selection(model, null, candidates);
     }
 
-    static boolean definiteInt(final Graph graph, final IntegerLiteral literal) {
-        // Existing CONSTANT_VALUE is an Integer. Do not narrow a valid wider target int,
-        // nor evaluate unsigned/long arithmetic as signed int before its own analysis exists.
-        return literal.property(Properties.VALUE).isPresent() && inspect(graph, literal).selected() == CppIntegralType.INT;
-    }
 }

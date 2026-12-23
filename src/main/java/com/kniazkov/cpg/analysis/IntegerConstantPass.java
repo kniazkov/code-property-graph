@@ -18,18 +18,19 @@ import com.kniazkov.cpg.tree.Negation;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Subtraction;
+import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Computes constants for the parser's signed 32-bit int literals and pure arithmetic. */
+/** Computes literal-only signed int and same-type unsigned integer arithmetic. */
 public final class IntegerConstantPass implements Pass {
 
     @Override
     public void run(final Graph graph, final Writer writer) {
-        final Map<Expression, Integer> values = new IdentityHashMap<>();
+        final Map<Expression, Value> values = new IdentityHashMap<>();
         final var pending = new ArrayDeque<Visit>();
         pending.push(new Visit(graph.root(), false));
         while (!pending.isEmpty()) {
@@ -37,10 +38,14 @@ public final class IntegerConstantPass implements Pass {
             final Node node = visit.node();
             if (visit.childrenReady()) {
                 if (node instanceof Expression expression) {
-                    final Integer value = fold(graph, expression, values);
+                    final Value value = fold(graph, expression, values);
                     if (value != null) {
                         values.put(expression, value);
-                        writer.addProperty(expression, Properties.CONSTANT_VALUE, value);
+                        if (value.unsigned()) {
+                            writer.addProperty(expression, Properties.UNSIGNED_CONSTANT_VALUE, value.number());
+                        } else {
+                            writer.addProperty(expression, Properties.CONSTANT_VALUE, value.number().intValueExact());
+                        }
                     }
                 }
                 continue;
@@ -59,39 +64,63 @@ public final class IntegerConstantPass implements Pass {
         }
     }
 
-    private static Integer fold(final Graph graph, final Expression expression, final Map<Expression, Integer> values) {
-        try {
-            return switch (expression) {
-                // No signed-int constant or enclosing fold for an unsupported magnitude.
-                case IntegerLiteral literal -> IntegerLiteralAnalysis.definiteInt(graph, literal) ? literal.value() : null;
-                case Grouping group -> values.get(group.expression());
-                case Negation negation -> {
-                    final Integer operand = values.get(negation.operand());
-                    yield operand == null ? null : Math.negateExact(operand);
-                }
-                case Addition addition -> binary(addition, values);
-                case Subtraction subtraction -> binary(subtraction, values);
-                case Multiplication multiplication -> binary(multiplication, values);
-                default -> null; // Never evaluate a call, mutation, variable read, or error node.
-            };
-        } catch (final ArithmeticException overflow) {
-            // Signed overflow at any intermediate node invalidates the enclosing fold.
-            return null;
-        }
+    private static Value fold(final Graph graph, final Expression expression, final Map<Expression, Value> values) {
+        return switch (expression) {
+            case IntegerLiteral literal -> literal(graph, literal);
+            case Grouping group -> values.get(group.expression());
+            case Negation negation -> {
+                final Value operand = values.get(negation.operand());
+                yield operand == null ? null : operand.withNumber(operand.number().negate());
+            }
+            case Addition addition -> binary(addition, values);
+            case Subtraction subtraction -> binary(subtraction, values);
+            case Multiplication multiplication -> binary(multiplication, values);
+            default -> null; // Never evaluate a call, mutation, variable read, or error node.
+        };
     }
 
-    private static Integer binary(final BinaryOperator operator, final Map<Expression, Integer> values) {
-        final Integer left = values.get(operator.left());
-        final Integer right = values.get(operator.right());
-        if (left == null || right == null) {
+    private static Value literal(final Graph graph, final IntegerLiteral literal) {
+        final var selection = IntegerLiteralAnalysis.inspect(graph, literal);
+        final var type = selection.selected();
+        if (type == CppIntegralType.INT && literal.property(Properties.VALUE).isPresent()
+            || type == CppIntegralType.UNSIGNED_INT || type == CppIntegralType.UNSIGNED_LONG) {
+            return new Value(type, type.layout(selection.model()).orElseThrow().bits(), literal.exactValue());
+        }
+        // A signed long or an unrepresentable/unknown literal is not a signed-int constant.
+        return null;
+    }
+
+    private static Value binary(final BinaryOperator operator, final Map<Expression, Value> values) {
+        final Value left = values.get(operator.left());
+        final Value right = values.get(operator.right());
+        if (left == null || right == null || left.type() != right.type() || left.bits() != right.bits()) {
             return null;
         }
-        return switch (operator) {
-            case Addition ignored -> Math.addExact(left, right);
-            case Subtraction ignored -> Math.subtractExact(left, right);
-            case Multiplication ignored -> Math.multiplyExact(left, right);
+        final BigInteger result = switch (operator) {
+            case Addition ignored -> left.number().add(right.number());
+            case Subtraction ignored -> left.number().subtract(right.number());
+            case Multiplication ignored -> left.number().multiply(right.number());
             default -> throw new IllegalArgumentException("Unsupported constant operator");
         };
+        return left.withNumber(result);
+    }
+
+    private record Value(CppIntegralType type, int bits, BigInteger number) {
+        boolean unsigned() {
+            return type.signedness().orElseThrow() == CppIntegralType.Signedness.UNSIGNED;
+        }
+
+        Value withNumber(final BigInteger result) {
+            if (unsigned()) {
+                // Use the ordinary language target width, not the host or preprocessor width.
+                final BigInteger reduced = result.signum() >= 0 && result.bitLength() <= bits
+                    ? result : result.mod(BigInteger.ONE.shiftLeft(bits));
+                return new Value(type, bits, reduced);
+            }
+            // Signed overflow at any intermediate node invalidates the enclosing fold. Preserve
+            // the legacy Java Integer representation even when the configured target int is wider.
+            return result.bitLength() < Math.min(bits, Integer.SIZE) ? new Value(type, bits, result) : null;
+        }
     }
 
     private record Visit(Node node, boolean childrenReady) {

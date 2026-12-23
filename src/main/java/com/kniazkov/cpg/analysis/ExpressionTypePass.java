@@ -215,9 +215,9 @@ public final class ExpressionTypePass implements Pass {
                 return null;
             }
             return switch (binary) {
-                case Addition ignored -> arithmetic(left, right, binary);
-                case Subtraction ignored -> arithmetic(left, right, binary);
-                case Multiplication ignored -> arithmetic(left, right, binary);
+                case Addition ignored -> integerArithmetic(left, right, binary);
+                case Subtraction ignored -> integerArithmetic(left, right, binary);
+                case Multiplication ignored -> integerArithmetic(left, right, binary);
                 case EqualTo ignored -> comparable(left, right) ? builtin(Kind.BOOL, binary) : null;
                 case LessThan ignored -> comparable(left, right) ? builtin(Kind.BOOL, binary) : null;
                 case LessThanOrEqual ignored -> comparable(left, right) ? builtin(Kind.BOOL, binary) : null;
@@ -240,7 +240,13 @@ public final class ExpressionTypePass implements Pass {
         }
 
         private ComputedType promoted(final ComputedType type, final Expression anchor) {
-            return !numeric(type) ? null : type.kind() == Kind.DOUBLE ? type : builtin(Kind.INT, anchor);
+            return unsigned(type) ? type : !numeric(type) ? null : type.kind() == Kind.DOUBLE ? type : builtin(Kind.INT, anchor);
+        }
+
+        private ComputedType integerArithmetic(final ComputedType left, final ComputedType right, final Expression anchor) {
+            // The two supported unsigned ranks need no promotion when the operand types match.
+            // Mixed ranks and signed/unsigned conversions belong to the later conversion analysis.
+            return left == right && unsigned(left) ? left : arithmetic(left, right, anchor);
         }
 
         private ComputedType arithmetic(final ComputedType left, final ComputedType right, final Expression anchor) {
@@ -258,6 +264,10 @@ public final class ExpressionTypePass implements Pass {
             final var matches = graph.edges(node).stream().filter(edge -> edge.relation() == relation).toList();
             return matches.size() == 1 ? matches.getFirst().node() : null;
         }
+    }
+
+    private static boolean unsigned(final ComputedType type) {
+        return type != null && (type.kind() == Kind.UNSIGNED_INT || type.kind() == Kind.UNSIGNED_LONG);
     }
 
     private static boolean numeric(final ComputedType type) {

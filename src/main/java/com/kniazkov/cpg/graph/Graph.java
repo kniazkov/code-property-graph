@@ -10,6 +10,7 @@ import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.Property;
+import java.math.BigInteger;
 import java.util.AbstractSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -370,7 +371,7 @@ public final class Graph {
         /**
          * Attaches a pass result to a node. Results can be written concurrently.
          * Repeating an equal value is allowed; a different value never replaces it.
-         * Values must be immutable scalars: String, Boolean, Integer or Long.
+         * Values must be immutable scalars: String, Boolean, Integer, Long or BigInteger.
          *
          * @param node the node
          * @param key the property key
@@ -390,7 +391,7 @@ public final class Graph {
             }
             if (!key.valueType().equals(value.getClass())
                 || !(value instanceof String || value instanceof Boolean
-                    || value instanceof Integer || value instanceof Long)) {
+                    || value instanceof Integer || value instanceof Long || value instanceof BigInteger)) {
                 throw new IllegalArgumentException("unsupported property value: " + key.name());
             }
             PropertyRegistry.instance().register(key);
