@@ -169,3 +169,103 @@ The latter group remains PARTIAL: alphabetic alternative operator
 spellings are separated as preprocessing names but ordinary operator
 categorization belongs to task #323. That task must close the explicitly
 recorded missing requirement before the stage is accepted.
+
+## Research: universal-character names in the original C++03 literal slice (#319)
+
+The published [2.2/2 Universal Character Names corpus](../specifications/cpp/03/statements/2.2-2.md)
+marks T1 (`"\u00E9"`) well-formed and T2–T4 (`"\u0041"`, `"\u001F"`,
+`"\u007F"`) ill-formed. The latter designate, respectively, a basic source
+letter, a low control character and the first character of the excluded
+0x7F–0x9F control range. This research PR freezes the explanation and
+observations, without changing the corpus or the CPG decoder.
+
+### Which language revision?
+
+The primary WG21 paper [N2170, Universal Character Names in Literals
+(2007-02-02)](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2007/n2170.html)
+describes the earlier C++ prohibition of these control and basic source
+characters and proposes removing it **inside character and string literals**.
+It also proposes excluding surrogate code points everywhere. The
+[CWG 558 record](https://cplusplus.github.io/CWG/issues/558.html) identifies
+the adoption of N2170 in October 2007. Thus the later literal exception
+is a real revision difference relevant to this experiment. A modern
+compiler's `-std=c++03` switch is not, by itself, proof that it exactly
+reproduces the originally published C++03 text without later resolutions.
+For this project's deliberately frozen original slice, retain the three
+negative corpus expectations and the existing CPG rejection. Any decision
+to apply later defect resolutions or update the public corpus is separate.
+This conclusion is based on the historical rule and paper chronology,
+not a majority vote of compilers.
+
+### Reproducible observations
+
+Run the experiment from the repository root:
+
+```sh
+python3 -B .github/scripts/probe_cpp03_ucn.py --output /tmp/cpg-ucn-probe.json
+python3 -B -m unittest discover -s .github/scripts
+```
+
+The script reads each unchanged corpus source and the eight checked-in
+[minimal direct/macro fixtures](../src/test/resources/fixtures/cpp/03/lexical/ucn/).
+For example, the requested minimal input is:
+
+```cpp
+int f() { "\u0041"; return 0; }
+```
+
+Both compilers were actually invoked on Foundry19 (x86-64 Linux) with
+`LC_ALL=C`, `-std=c++03 -pedantic -fsyntax-only -fdiagnostics-color=never`,
+then separately with `-pedantic-errors` in place of `-pedantic`. There are
+no external headers, linking or execution in any probe. The complete
+[archived experiment](cpp03-ucn-research.json) contains the full compiler
+version/target strings, each relative source path and SHA-256, invocation
+flags, raw stdout/stderr, exit status and derived classification. Forty-eight
+invocations cover both compilers, both flag sets and all 12 inputs.
+
+| Case | Expected in original C++03 corpus | GCC 14.2.0 Debian 14.2.0-19 | Clang 19.1.7 Debian 3+b1 | CPG decision |
+| --- | --- | --- | --- | --- |
+| U+00E9 (T1) | well-formed | 0, accepted | 0, accepted | decoded U+00E9 |
+| U+0041 (T2) | ill-formed | 0, accepted without diagnostic | 1, basic-character UCN diagnostic | reject |
+| U+001F (T3) | ill-formed | 0, accepted without diagnostic | 1, control-character UCN diagnostic | reject |
+| U+007F (T4) | ill-formed | 0, accepted without diagnostic | 1, control-character UCN diagnostic | reject |
+
+Results are the same under both flag sets and both direct/macro forms for
+acceptance/rejection. GCC accepted all 24 invocations with no output.
+Clang rejected all 18 negative invocations with a UCN-specific error.
+It accepted all six positive invocations; the two direct expression
+fixtures emitted an unrelated unused-expression warning, while the corpus
+and macro fixtures emitted no output. The warning is not a failed UCN.
+The script distinguishes accepted cleanly, accepted with output, rejected
+with a UCN diagnostic and inconclusive other/environment failures; it
+does not convert compiler invocation failures into negative semantic
+evidence. The Python tests verify the **archived** outcomes and fixture
+hashes, not arbitrary future compiler versions. GCC's result is consistent
+with the later exception; we do not infer the exact reason behind its
+implementation or claim every version behaves identically.
+
+### Observable CPG behavior
+
+For all four spellings the direct phase-three and ordinary token views
+retain the whole string-literal token with no lexical token-boundary error.
+The macro fixture `#define VALUE "\u0041"` followed by
+`int f() { VALUE; return 0; }` emits the same literal category and spelling
+at the `VALUE` invocation, with the original definition token linked by
+`MACRO_TOKEN_ORIGIN`. Under the current strict CPG decoder the three
+negatives produce `ErrorExpression` and precisely one
+`SYNTAX/ERROR syntax.invalidStringLiteral` on the whole literal or macro
+invocation. This is the existing decoder/recovery diagnostic, not a
+lexer token-classification failure. The positive produces a StringLiteral
+with value U+00E9. In either case the following return 0 and computed INT
+type remain available, and the observed string/error-expression has no
+guessed computed type. Graph JSON retains diagnostic phase, code,
+parameters (empty list for this legacy decoder), physical range and
+macro origin. The packaged CLI returns 0 for the two positive minimal
+forms, 1 for the six negative forms, writes the partial graph, and
+prints the physical location at column 11 (line 1 direct, line 2 macro).
+
+This research does not claim FULL coverage for §2.2/2: the dedicated
+statement group, shared four/eight-digit UCN decoding, precise error
+locations, boundary cases and adjacent-token behavior are the next task
+#320. The historical corpus files and strict CPG decoder remain unchanged,
+as does current statement coverage.

@@ -1,0 +1,904 @@
+{
+  "schema": 1,
+  "locale": "C",
+  "compilers": [
+    {
+      "command": "g++",
+      "version": {
+        "exitStatus": 0,
+        "stdout": "g++ (Debian 14.2.0-19) 14.2.0\nCopyright (C) 2024 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+        "stderr": "",
+        "executionError": null
+      },
+      "target": {
+        "exitStatus": 0,
+        "stdout": "x86_64-linux-gnu\n",
+        "stderr": "",
+        "executionError": null
+      },
+      "observations": [
+        {
+          "codePoint": "U+00E9",
+          "kind": "corpus",
+          "source": "specifications/cpp/03/tests/2.2-2/t_2_2_2_001.cpp",
+          "sourceSha256": "ca683baf71f74a8684bddb0ef2196d5f40ed1e962c0183e2764909fe4601615c",
+          "corpusExpectation": "well_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+00E9",
+          "kind": "corpus",
+          "source": "specifications/cpp/03/tests/2.2-2/t_2_2_2_001.cpp",
+          "sourceSha256": "ca683baf71f74a8684bddb0ef2196d5f40ed1e962c0183e2764909fe4601615c",
+          "corpusExpectation": "well_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+00E9",
+          "kind": "direct",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U00E9-direct.cpp",
+          "sourceSha256": "e91ae9d3a46630b0f6df9d763284da953752199b6d049c655290ae507ca95dc9",
+          "corpusExpectation": "well_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+00E9",
+          "kind": "direct",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U00E9-direct.cpp",
+          "sourceSha256": "e91ae9d3a46630b0f6df9d763284da953752199b6d049c655290ae507ca95dc9",
+          "corpusExpectation": "well_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+00E9",
+          "kind": "macro",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U00E9-macro.cpp",
+          "sourceSha256": "4217eb94b31a90128eca3b312f0b88a47f8e5ca691b571c96e02149c34ab8f48",
+          "corpusExpectation": "well_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+00E9",
+          "kind": "macro",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U00E9-macro.cpp",
+          "sourceSha256": "4217eb94b31a90128eca3b312f0b88a47f8e5ca691b571c96e02149c34ab8f48",
+          "corpusExpectation": "well_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+0041",
+          "kind": "corpus",
+          "source": "specifications/cpp/03/tests/2.2-2/t_2_2_2_002.fail.cpp",
+          "sourceSha256": "24b60b7409c474585c3fe9fb9d583d2ed6215cb26bebe70000de16fdf7703094",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+0041",
+          "kind": "corpus",
+          "source": "specifications/cpp/03/tests/2.2-2/t_2_2_2_002.fail.cpp",
+          "sourceSha256": "24b60b7409c474585c3fe9fb9d583d2ed6215cb26bebe70000de16fdf7703094",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+0041",
+          "kind": "direct",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U0041-direct.cpp",
+          "sourceSha256": "5f319a4ac53e15d00e792e3b61bf4762cf409e464016a509cbd6f5f41325ae6a",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+0041",
+          "kind": "direct",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U0041-direct.cpp",
+          "sourceSha256": "5f319a4ac53e15d00e792e3b61bf4762cf409e464016a509cbd6f5f41325ae6a",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+0041",
+          "kind": "macro",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U0041-macro.cpp",
+          "sourceSha256": "e0e653756f96bdda16722381c463c2c75b1c4620a2e572d2e5f621e271135af8",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+0041",
+          "kind": "macro",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U0041-macro.cpp",
+          "sourceSha256": "e0e653756f96bdda16722381c463c2c75b1c4620a2e572d2e5f621e271135af8",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+001F",
+          "kind": "corpus",
+          "source": "specifications/cpp/03/tests/2.2-2/t_2_2_2_003.fail.cpp",
+          "sourceSha256": "434d2a52122911aaf624f63fbe9dbaea774aa93fcc0ff569d921047cf4a6a88b",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+001F",
+          "kind": "corpus",
+          "source": "specifications/cpp/03/tests/2.2-2/t_2_2_2_003.fail.cpp",
+          "sourceSha256": "434d2a52122911aaf624f63fbe9dbaea774aa93fcc0ff569d921047cf4a6a88b",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+001F",
+          "kind": "direct",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U001F-direct.cpp",
+          "sourceSha256": "54f0a067316621bdbbb3997dfcc26a5771f6b41ab35a2b857cedede696241e88",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+001F",
+          "kind": "direct",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U001F-direct.cpp",
+          "sourceSha256": "54f0a067316621bdbbb3997dfcc26a5771f6b41ab35a2b857cedede696241e88",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+001F",
+          "kind": "macro",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U001F-macro.cpp",
+          "sourceSha256": "d0a66eb3bb3819d6a2bf5befb4a1cbc14a83c0f2280bef13ddbfd74587e75061",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+001F",
+          "kind": "macro",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U001F-macro.cpp",
+          "sourceSha256": "d0a66eb3bb3819d6a2bf5befb4a1cbc14a83c0f2280bef13ddbfd74587e75061",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+007F",
+          "kind": "corpus",
+          "source": "specifications/cpp/03/tests/2.2-2/t_2_2_2_004.fail.cpp",
+          "sourceSha256": "00d314711d9cf9cb2a557335b1c1d6b431754542daef3f283b6f3b08659124c7",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+007F",
+          "kind": "corpus",
+          "source": "specifications/cpp/03/tests/2.2-2/t_2_2_2_004.fail.cpp",
+          "sourceSha256": "00d314711d9cf9cb2a557335b1c1d6b431754542daef3f283b6f3b08659124c7",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+007F",
+          "kind": "direct",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U007F-direct.cpp",
+          "sourceSha256": "27dbb830f256308117355236a9decb5930c8cd3b9ceedefdc0d35df79df25063",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+007F",
+          "kind": "direct",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U007F-direct.cpp",
+          "sourceSha256": "27dbb830f256308117355236a9decb5930c8cd3b9ceedefdc0d35df79df25063",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+007F",
+          "kind": "macro",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U007F-macro.cpp",
+          "sourceSha256": "3b080c4347c00f7f79752099a58b3f3c89d73abcc3306376e3255f93d27359f9",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+007F",
+          "kind": "macro",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U007F-macro.cpp",
+          "sourceSha256": "3b080c4347c00f7f79752099a58b3f3c89d73abcc3306376e3255f93d27359f9",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        }
+      ]
+    },
+    {
+      "command": "clang++",
+      "version": {
+        "exitStatus": 0,
+        "stdout": "Debian clang version 19.1.7 (3+b1)\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/lib/llvm-19/bin\n",
+        "stderr": "",
+        "executionError": null
+      },
+      "target": {
+        "exitStatus": 0,
+        "stdout": "x86_64-pc-linux-gnu\n",
+        "stderr": "",
+        "executionError": null
+      },
+      "observations": [
+        {
+          "codePoint": "U+00E9",
+          "kind": "corpus",
+          "source": "specifications/cpp/03/tests/2.2-2/t_2_2_2_001.cpp",
+          "sourceSha256": "ca683baf71f74a8684bddb0ef2196d5f40ed1e962c0183e2764909fe4601615c",
+          "corpusExpectation": "well_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+00E9",
+          "kind": "corpus",
+          "source": "specifications/cpp/03/tests/2.2-2/t_2_2_2_001.cpp",
+          "sourceSha256": "ca683baf71f74a8684bddb0ef2196d5f40ed1e962c0183e2764909fe4601615c",
+          "corpusExpectation": "well_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+00E9",
+          "kind": "direct",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U00E9-direct.cpp",
+          "sourceSha256": "e91ae9d3a46630b0f6df9d763284da953752199b6d049c655290ae507ca95dc9",
+          "corpusExpectation": "well_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/lexical/ucn/U00E9-direct.cpp:1:11: warning: expression result unused [-Wunused-value]\n    1 | int f() { \"\\u00E9\"; return 0; }\n      |           ^~~~~~~~\n1 warning generated.\n",
+          "executionError": null,
+          "classification": "accepted_with_output"
+        },
+        {
+          "codePoint": "U+00E9",
+          "kind": "direct",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U00E9-direct.cpp",
+          "sourceSha256": "e91ae9d3a46630b0f6df9d763284da953752199b6d049c655290ae507ca95dc9",
+          "corpusExpectation": "well_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/lexical/ucn/U00E9-direct.cpp:1:11: warning: expression result unused [-Wunused-value]\n    1 | int f() { \"\\u00E9\"; return 0; }\n      |           ^~~~~~~~\n1 warning generated.\n",
+          "executionError": null,
+          "classification": "accepted_with_output"
+        },
+        {
+          "codePoint": "U+00E9",
+          "kind": "macro",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U00E9-macro.cpp",
+          "sourceSha256": "4217eb94b31a90128eca3b312f0b88a47f8e5ca691b571c96e02149c34ab8f48",
+          "corpusExpectation": "well_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+00E9",
+          "kind": "macro",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U00E9-macro.cpp",
+          "sourceSha256": "4217eb94b31a90128eca3b312f0b88a47f8e5ca691b571c96e02149c34ab8f48",
+          "corpusExpectation": "well_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null,
+          "classification": "accepted_without_output"
+        },
+        {
+          "codePoint": "U+0041",
+          "kind": "corpus",
+          "source": "specifications/cpp/03/tests/2.2-2/t_2_2_2_002.fail.cpp",
+          "sourceSha256": "24b60b7409c474585c3fe9fb9d583d2ed6215cb26bebe70000de16fdf7703094",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "specifications/cpp/03/tests/2.2-2/t_2_2_2_002.fail.cpp:2:25: error: character 'A' cannot be specified by a universal character name\n    2 |     const char* text = \"\\u0041\";\n      |                         ^~~~~~\n1 error generated.\n",
+          "executionError": null,
+          "classification": "rejected_with_ucn_diagnostic"
+        },
+        {
+          "codePoint": "U+0041",
+          "kind": "corpus",
+          "source": "specifications/cpp/03/tests/2.2-2/t_2_2_2_002.fail.cpp",
+          "sourceSha256": "24b60b7409c474585c3fe9fb9d583d2ed6215cb26bebe70000de16fdf7703094",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "specifications/cpp/03/tests/2.2-2/t_2_2_2_002.fail.cpp:2:25: error: character 'A' cannot be specified by a universal character name\n    2 |     const char* text = \"\\u0041\";\n      |                         ^~~~~~\n1 error generated.\n",
+          "executionError": null,
+          "classification": "rejected_with_ucn_diagnostic"
+        },
+        {
+          "codePoint": "U+0041",
+          "kind": "direct",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U0041-direct.cpp",
+          "sourceSha256": "5f319a4ac53e15d00e792e3b61bf4762cf409e464016a509cbd6f5f41325ae6a",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/lexical/ucn/U0041-direct.cpp:1:12: error: character 'A' cannot be specified by a universal character name\n    1 | int f() { \"\\u0041\"; return 0; }\n      |            ^~~~~~\n1 error generated.\n",
+          "executionError": null,
+          "classification": "rejected_with_ucn_diagnostic"
+        },
+        {
+          "codePoint": "U+0041",
+          "kind": "direct",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U0041-direct.cpp",
+          "sourceSha256": "5f319a4ac53e15d00e792e3b61bf4762cf409e464016a509cbd6f5f41325ae6a",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/lexical/ucn/U0041-direct.cpp:1:12: error: character 'A' cannot be specified by a universal character name\n    1 | int f() { \"\\u0041\"; return 0; }\n      |            ^~~~~~\n1 error generated.\n",
+          "executionError": null,
+          "classification": "rejected_with_ucn_diagnostic"
+        },
+        {
+          "codePoint": "U+0041",
+          "kind": "macro",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U0041-macro.cpp",
+          "sourceSha256": "e0e653756f96bdda16722381c463c2c75b1c4620a2e572d2e5f621e271135af8",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/lexical/ucn/U0041-macro.cpp:2:11: error: character 'A' cannot be specified by a universal character name\n    2 | int f() { VALUE; return 0; }\n      |           ^~~~~\nsrc/test/resources/fixtures/cpp/03/lexical/ucn/U0041-macro.cpp:1:16: note: expanded from macro 'VALUE'\n    1 | #define VALUE \"\\u0041\"\n      |                ^~~~~~\n1 error generated.\n",
+          "executionError": null,
+          "classification": "rejected_with_ucn_diagnostic"
+        },
+        {
+          "codePoint": "U+0041",
+          "kind": "macro",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U0041-macro.cpp",
+          "sourceSha256": "e0e653756f96bdda16722381c463c2c75b1c4620a2e572d2e5f621e271135af8",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/lexical/ucn/U0041-macro.cpp:2:11: error: character 'A' cannot be specified by a universal character name\n    2 | int f() { VALUE; return 0; }\n      |           ^~~~~\nsrc/test/resources/fixtures/cpp/03/lexical/ucn/U0041-macro.cpp:1:16: note: expanded from macro 'VALUE'\n    1 | #define VALUE \"\\u0041\"\n      |                ^~~~~~\n1 error generated.\n",
+          "executionError": null,
+          "classification": "rejected_with_ucn_diagnostic"
+        },
+        {
+          "codePoint": "U+001F",
+          "kind": "corpus",
+          "source": "specifications/cpp/03/tests/2.2-2/t_2_2_2_003.fail.cpp",
+          "sourceSha256": "434d2a52122911aaf624f63fbe9dbaea774aa93fcc0ff569d921047cf4a6a88b",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "specifications/cpp/03/tests/2.2-2/t_2_2_2_003.fail.cpp:2:25: error: universal character name refers to a control character\n    2 |     const char* text = \"\\u001F\";\n      |                         ^~~~~~\n1 error generated.\n",
+          "executionError": null,
+          "classification": "rejected_with_ucn_diagnostic"
+        },
+        {
+          "codePoint": "U+001F",
+          "kind": "corpus",
+          "source": "specifications/cpp/03/tests/2.2-2/t_2_2_2_003.fail.cpp",
+          "sourceSha256": "434d2a52122911aaf624f63fbe9dbaea774aa93fcc0ff569d921047cf4a6a88b",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "specifications/cpp/03/tests/2.2-2/t_2_2_2_003.fail.cpp:2:25: error: universal character name refers to a control character\n    2 |     const char* text = \"\\u001F\";\n      |                         ^~~~~~\n1 error generated.\n",
+          "executionError": null,
+          "classification": "rejected_with_ucn_diagnostic"
+        },
+        {
+          "codePoint": "U+001F",
+          "kind": "direct",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U001F-direct.cpp",
+          "sourceSha256": "54f0a067316621bdbbb3997dfcc26a5771f6b41ab35a2b857cedede696241e88",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/lexical/ucn/U001F-direct.cpp:1:12: error: universal character name refers to a control character\n    1 | int f() { \"\\u001F\"; return 0; }\n      |            ^~~~~~\n1 error generated.\n",
+          "executionError": null,
+          "classification": "rejected_with_ucn_diagnostic"
+        },
+        {
+          "codePoint": "U+001F",
+          "kind": "direct",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U001F-direct.cpp",
+          "sourceSha256": "54f0a067316621bdbbb3997dfcc26a5771f6b41ab35a2b857cedede696241e88",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/lexical/ucn/U001F-direct.cpp:1:12: error: universal character name refers to a control character\n    1 | int f() { \"\\u001F\"; return 0; }\n      |            ^~~~~~\n1 error generated.\n",
+          "executionError": null,
+          "classification": "rejected_with_ucn_diagnostic"
+        },
+        {
+          "codePoint": "U+001F",
+          "kind": "macro",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U001F-macro.cpp",
+          "sourceSha256": "d0a66eb3bb3819d6a2bf5befb4a1cbc14a83c0f2280bef13ddbfd74587e75061",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/lexical/ucn/U001F-macro.cpp:2:11: error: universal character name refers to a control character\n    2 | int f() { VALUE; return 0; }\n      |           ^~~~~\nsrc/test/resources/fixtures/cpp/03/lexical/ucn/U001F-macro.cpp:1:16: note: expanded from macro 'VALUE'\n    1 | #define VALUE \"\\u001F\"\n      |                ^~~~~~\n1 error generated.\n",
+          "executionError": null,
+          "classification": "rejected_with_ucn_diagnostic"
+        },
+        {
+          "codePoint": "U+001F",
+          "kind": "macro",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U001F-macro.cpp",
+          "sourceSha256": "d0a66eb3bb3819d6a2bf5befb4a1cbc14a83c0f2280bef13ddbfd74587e75061",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/lexical/ucn/U001F-macro.cpp:2:11: error: universal character name refers to a control character\n    2 | int f() { VALUE; return 0; }\n      |           ^~~~~\nsrc/test/resources/fixtures/cpp/03/lexical/ucn/U001F-macro.cpp:1:16: note: expanded from macro 'VALUE'\n    1 | #define VALUE \"\\u001F\"\n      |                ^~~~~~\n1 error generated.\n",
+          "executionError": null,
+          "classification": "rejected_with_ucn_diagnostic"
+        },
+        {
+          "codePoint": "U+007F",
+          "kind": "corpus",
+          "source": "specifications/cpp/03/tests/2.2-2/t_2_2_2_004.fail.cpp",
+          "sourceSha256": "00d314711d9cf9cb2a557335b1c1d6b431754542daef3f283b6f3b08659124c7",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "specifications/cpp/03/tests/2.2-2/t_2_2_2_004.fail.cpp:2:25: error: universal character name refers to a control character\n    2 |     const char* text = \"\\u007F\";\n      |                         ^~~~~~\n1 error generated.\n",
+          "executionError": null,
+          "classification": "rejected_with_ucn_diagnostic"
+        },
+        {
+          "codePoint": "U+007F",
+          "kind": "corpus",
+          "source": "specifications/cpp/03/tests/2.2-2/t_2_2_2_004.fail.cpp",
+          "sourceSha256": "00d314711d9cf9cb2a557335b1c1d6b431754542daef3f283b6f3b08659124c7",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "specifications/cpp/03/tests/2.2-2/t_2_2_2_004.fail.cpp:2:25: error: universal character name refers to a control character\n    2 |     const char* text = \"\\u007F\";\n      |                         ^~~~~~\n1 error generated.\n",
+          "executionError": null,
+          "classification": "rejected_with_ucn_diagnostic"
+        },
+        {
+          "codePoint": "U+007F",
+          "kind": "direct",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U007F-direct.cpp",
+          "sourceSha256": "27dbb830f256308117355236a9decb5930c8cd3b9ceedefdc0d35df79df25063",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/lexical/ucn/U007F-direct.cpp:1:12: error: universal character name refers to a control character\n    1 | int f() { \"\\u007F\"; return 0; }\n      |            ^~~~~~\n1 error generated.\n",
+          "executionError": null,
+          "classification": "rejected_with_ucn_diagnostic"
+        },
+        {
+          "codePoint": "U+007F",
+          "kind": "direct",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U007F-direct.cpp",
+          "sourceSha256": "27dbb830f256308117355236a9decb5930c8cd3b9ceedefdc0d35df79df25063",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/lexical/ucn/U007F-direct.cpp:1:12: error: universal character name refers to a control character\n    1 | int f() { \"\\u007F\"; return 0; }\n      |            ^~~~~~\n1 error generated.\n",
+          "executionError": null,
+          "classification": "rejected_with_ucn_diagnostic"
+        },
+        {
+          "codePoint": "U+007F",
+          "kind": "macro",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U007F-macro.cpp",
+          "sourceSha256": "3b080c4347c00f7f79752099a58b3f3c89d73abcc3306376e3255f93d27359f9",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/lexical/ucn/U007F-macro.cpp:2:11: error: universal character name refers to a control character\n    2 | int f() { VALUE; return 0; }\n      |           ^~~~~\nsrc/test/resources/fixtures/cpp/03/lexical/ucn/U007F-macro.cpp:1:16: note: expanded from macro 'VALUE'\n    1 | #define VALUE \"\\u007F\"\n      |                ^~~~~~\n1 error generated.\n",
+          "executionError": null,
+          "classification": "rejected_with_ucn_diagnostic"
+        },
+        {
+          "codePoint": "U+007F",
+          "kind": "macro",
+          "source": "src/test/resources/fixtures/cpp/03/lexical/ucn/U007F-macro.cpp",
+          "sourceSha256": "3b080c4347c00f7f79752099a58b3f3c89d73abcc3306376e3255f93d27359f9",
+          "corpusExpectation": "ill_formed",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/lexical/ucn/U007F-macro.cpp:2:11: error: universal character name refers to a control character\n    2 | int f() { VALUE; return 0; }\n      |           ^~~~~\nsrc/test/resources/fixtures/cpp/03/lexical/ucn/U007F-macro.cpp:1:16: note: expanded from macro 'VALUE'\n    1 | #define VALUE \"\\u007F\"\n      |                ^~~~~~\n1 error generated.\n",
+          "executionError": null,
+          "classification": "rejected_with_ucn_diagnostic"
+        }
+      ]
+    }
+  ]
+}
