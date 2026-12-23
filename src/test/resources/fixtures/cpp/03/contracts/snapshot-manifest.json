@@ -1,0 +1,31 @@
+{
+  "commit": "7e734cf0ab2725e723cc002ce3d0beeab952e3b8",
+  "tree": "5567d41f02a059f02137353833d00a68e2c09df6",
+  "jarSha256": "54669ca1e2a113b6cb7ac085cc85b0a0ced7baa93ba59451a6d8351a181b4fe0",
+  "sourceSha256": {
+    "Counter.cpp": "37f89c25c4579f44ad93073bb91fe2875ab4a384a3dee3f70b6401d6ae9c20ff",
+    "Macro.cpp": "f98693d616480efc983da5734c178dc1c21929265c82f81ba3c9169a1464e981",
+    "Recovery.cpp": "5285d809aa434cab68ec985c9cf73f7e22f0425ad5342c3d51c981dea787facb",
+    "Twice.cpp": "4344215ca953a6bdfa6df28f10c0869bc655f3c72926aa9f99a3a2e68b7dc2fe"
+  },
+  "snapshotSha256": {
+    "Counter.full.json": "807f0a6d10cc8898e17d3408273e94b93ff7f3718cd2cd6101b93c4b08762ce7",
+    "Counter.selected.json": "df781afd852185e2c0f6a20c317aeacb1d6b0aae26cc9e518c9b866eeb2603a7",
+    "Counter.syntax.json": "278db152a1fa1ba4b370cf9a5dc72ddb4faf6c3eb351cc5fffa0edbbdc5f394d",
+    "Macro.full.json": "ef946486cc5f910d130a500cdbc6703031decb6534380e16fa74313eac6bcf9c",
+    "Macro.selected.json": "56a1f2a7926dcf8a8b06ee73f054eabe0020f88d9b4e20426c3fb1e0c4b2757c",
+    "Macro.syntax.json": "05a80de7139266e30b851041e1c625fdda1e2815cefa3db0374183c5d22b14d9",
+    "Recovery.full.json": "4b14bf3b59170d27dc75ae2d0ed04ec7b84ab0defd1cbc5a73604afcc9f03901",
+    "Recovery.selected.json": "66866a55940db46ffb28d85917781eb452c36e74912c1d4063695d3637cd9c6a",
+    "Recovery.syntax.json": "be9630a39243fe282b2ac312dd690d1ee0ffef300a67e3de43f2e7bd0cda61d0",
+    "Twice.full.json": "896b4ca4956e510abadc0b26f7902d230f02722c47296d2ef1ede3a2445cc03e",
+    "Twice.selected.json": "cea729d23307e81b7adad338c114d5b211b1bfcbd18f3c9140cc76c57a586643",
+    "Twice.syntax.json": "862366f9cd3be32c8d99e5ef9df3b34e12979eb66630e61d58b1755f260b7478"
+  },
+  "cliExitCodes": {
+    "Counter": 0,
+    "Twice": 0,
+    "Macro": 0,
+    "Recovery": 1
+  }
+}

@@ -1,0 +1,381 @@
+{
+  "root": {
+    "id": 0,
+    "type": "translationUnit",
+    "fragment": {
+      "source": "Twice.cpp",
+      "begin": {
+        "line": 1,
+        "column": 1,
+        "offset": 0
+      },
+      "end": {
+        "line": 2,
+        "column": 1,
+        "offset": 35
+      }
+    },
+    "properties": {},
+    "children": {
+      "function": [
+        {
+          "id": 1,
+          "type": "function",
+          "fragment": {
+            "begin": {
+              "line": 1,
+              "column": 1,
+              "offset": 0
+            },
+            "end": {
+              "line": 1,
+              "column": 35,
+              "offset": 34
+            }
+          },
+          "properties": {
+            "name": "twice",
+            "returnType": "int"
+          },
+          "children": {
+            "parameter": [
+              {
+                "id": 2,
+                "type": "parameter",
+                "fragment": {
+                  "begin": {
+                    "line": 1,
+                    "column": 11,
+                    "offset": 10
+                  },
+                  "end": {
+                    "line": 1,
+                    "column": 16,
+                    "offset": 15
+                  }
+                },
+                "properties": {
+                  "name": "x",
+                  "type": "int"
+                },
+                "children": {}
+              }
+            ],
+            "body": [
+              {
+                "id": 3,
+                "type": "block",
+                "fragment": {
+                  "begin": {
+                    "line": 1,
+                    "column": 18,
+                    "offset": 17
+                  },
+                  "end": {
+                    "line": 1,
+                    "column": 35,
+                    "offset": 34
+                  }
+                },
+                "properties": {},
+                "children": {
+                  "statement": [
+                    {
+                      "id": 4,
+                      "type": "return",
+                      "fragment": {
+                        "begin": {
+                          "line": 1,
+                          "column": 20,
+                          "offset": 19
+                        },
+                        "end": {
+                          "line": 1,
+                          "column": 33,
+                          "offset": 32
+                        }
+                      },
+                      "properties": {},
+                      "children": {
+                        "expression": [
+                          {
+                            "id": 5,
+                            "type": "addition",
+                            "fragment": {
+                              "begin": {
+                                "line": 1,
+                                "column": 27,
+                                "offset": 26
+                              },
+                              "end": {
+                                "line": 1,
+                                "column": 32,
+                                "offset": 31
+                              }
+                            },
+                            "properties": {},
+                            "children": {
+                              "left": [
+                                {
+                                  "id": 6,
+                                  "type": "variable",
+                                  "fragment": {
+                                    "begin": {
+                                      "line": 1,
+                                      "column": 27,
+                                      "offset": 26
+                                    },
+                                    "end": {
+                                      "line": 1,
+                                      "column": 28,
+                                      "offset": 27
+                                    }
+                                  },
+                                  "properties": {"name": "x"},
+                                  "children": {}
+                                }
+                              ],
+                              "right": [
+                                {
+                                  "id": 7,
+                                  "type": "variable",
+                                  "fragment": {
+                                    "begin": {
+                                      "line": 1,
+                                      "column": 31,
+                                      "offset": 30
+                                    },
+                                    "end": {
+                                      "line": 1,
+                                      "column": 32,
+                                      "offset": 31
+                                    }
+                                  },
+                                  "properties": {"name": "x"},
+                                  "children": {}
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "edges": [
+    {
+      "source": 0,
+      "target": 8,
+      "relation": "HAS_SCOPE"
+    },
+    {
+      "source": 1,
+      "target": 9,
+      "relation": "HAS_SCOPE"
+    },
+    {
+      "source": 1,
+      "target": 11,
+      "relation": "HAS_ENTRY"
+    },
+    {
+      "source": 1,
+      "target": 12,
+      "relation": "HAS_EXIT"
+    },
+    {
+      "source": 1,
+      "target": 14,
+      "relation": "HAS_TYPE"
+    },
+    {
+      "source": 2,
+      "target": 6,
+      "relation": "DFG_READ"
+    },
+    {
+      "source": 2,
+      "target": 7,
+      "relation": "DFG_READ"
+    },
+    {
+      "source": 2,
+      "target": 14,
+      "relation": "HAS_TYPE"
+    },
+    {
+      "source": 3,
+      "target": 10,
+      "relation": "HAS_SCOPE"
+    },
+    {
+      "source": 4,
+      "target": 12,
+      "relation": "CFG_NEXT"
+    },
+    {
+      "source": 5,
+      "target": 4,
+      "relation": "CFG_NEXT"
+    },
+    {
+      "source": 5,
+      "target": 14,
+      "relation": "HAS_TYPE"
+    },
+    {
+      "source": 6,
+      "target": 2,
+      "relation": "REFERS_TO"
+    },
+    {
+      "source": 6,
+      "target": 14,
+      "relation": "HAS_TYPE"
+    },
+    {
+      "source": 7,
+      "target": 2,
+      "relation": "REFERS_TO"
+    },
+    {
+      "source": 7,
+      "target": 14,
+      "relation": "HAS_TYPE"
+    },
+    {
+      "source": 8,
+      "target": 1,
+      "relation": "DECLARES"
+    },
+    {
+      "source": 9,
+      "target": 2,
+      "relation": "DECLARES"
+    },
+    {
+      "source": 9,
+      "target": 8,
+      "relation": "PARENT_SCOPE"
+    },
+    {
+      "source": 10,
+      "target": 9,
+      "relation": "PARENT_SCOPE"
+    },
+    {
+      "source": 11,
+      "target": 13,
+      "relation": "CFG_NEXT"
+    },
+    {
+      "source": 13,
+      "target": 5,
+      "relation": "CFG_NEXT"
+    },
+    {
+      "source": 13,
+      "target": 6,
+      "relation": "CFG_EVALUATES"
+    },
+    {
+      "source": 13,
+      "target": 7,
+      "relation": "CFG_EVALUATES"
+    }
+  ],
+  "properties": {
+    "1": {"declarationOffset": 16},
+    "2": {"declarationOffset": 15}
+  },
+  "detached": [
+    {
+      "id": 8,
+      "type": "scope",
+      "fragment": {
+        "source": "Twice.cpp",
+        "begin": {
+          "line": 1,
+          "column": 1,
+          "offset": 0
+        },
+        "end": {
+          "line": 2,
+          "column": 1,
+          "offset": 35
+        }
+      },
+      "properties": {},
+      "children": {}
+    },
+    {
+      "id": 9,
+      "type": "scope",
+      "fragment": {
+        "source": "Twice.cpp",
+        "begin": {
+          "line": 1,
+          "column": 1,
+          "offset": 0
+        },
+        "end": {
+          "line": 1,
+          "column": 35,
+          "offset": 34
+        }
+      },
+      "properties": {},
+      "children": {}
+    },
+    {
+      "id": 10,
+      "type": "scope",
+      "fragment": {
+        "source": "Twice.cpp",
+        "begin": {
+          "line": 1,
+          "column": 18,
+          "offset": 17
+        },
+        "end": {
+          "line": 1,
+          "column": 35,
+          "offset": 34
+        }
+      },
+      "properties": {},
+      "children": {}
+    },
+    {
+      "id": 11,
+      "type": "functionEntry",
+      "properties": {},
+      "children": {}
+    },
+    {
+      "id": 12,
+      "type": "functionExit",
+      "properties": {},
+      "children": {}
+    },
+    {
+      "id": 13,
+      "type": "unorderedEvaluation",
+      "properties": {},
+      "children": {}
+    },
+    {
+      "id": 14,
+      "type": "computedType",
+      "properties": {"typeKind": "INT"},
+      "children": {}
+    }
+  ]
+}
