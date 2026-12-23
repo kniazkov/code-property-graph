@@ -68,14 +68,17 @@ final class GeneratedOperatorRescan {
                 scan.output.add(trigger);
                 continue;
             }
+            // Ineligibility belongs to this token occurrence, not just an invocation.
+            // A bare function-like name encountered during its own replacement may acquire
+            // an opener only after substitution or physical suffix rescan. Do not revive it then.
+            if (next.active() != null && next.active().contains(definition.name())) {
+                scan.output.add(trigger.suppress(definition.name()));
+                continue;
+            }
             if (!definition.functionLike()) {
-                if (next.active() != null && next.active().contains(definition.name())) {
-                    scan.output.add(trigger.suppress(definition.name()));
-                } else {
-                    final var active = new Active(definition.name(), next.active());
-                    push(scan, CppPreprocessor.objectReplacement(definition, trigger, range, macros, traces), active,
-                        trigger.separated());
-                }
+                final var active = new Active(definition.name(), next.active());
+                push(scan, CppPreprocessor.objectReplacement(definition, trigger, range, macros, traces), active,
+                    trigger.separated());
                 continue;
             }
             // Only the root of this scan may read its supplied physical continuation.
@@ -83,10 +86,6 @@ final class GeneratedOperatorRescan {
             final var following = scan == root ? tail : null;
             if (scan.pending.isEmpty() || !scan.pending.peekFirst().token().spelling().equals("(")) {
                 scan.output.add(trigger);
-                continue;
-            }
-            if (next.active() != null && next.active().contains(definition.name())) {
-                scan.output.add(trigger.suppress(definition.name()));
                 continue;
             }
             final var collected = collect(scan.pending, definition, following);

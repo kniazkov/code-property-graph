@@ -352,6 +352,52 @@ class MacroBindingVectorsIT extends CliTestSupport {
         assertEquals(42, assertInstanceOf(IntegerLiteral.class, addition.right()).value());
     }
 
+    @Test
+    void packagedCliPreservesUnavailableNameAcrossGeneratedTransferAndRescan() throws Exception {
+        Files.writeString(temp.resolve("suppression.cpp"), """
+            int recur(int x);
+            int F(int x);
+            #define recur(x) recur(x)
+            #define USE recur(7)
+            #define F(x) x
+            #define ALIAS F(F)
+            #define PASS(x) x
+            #define TRANSFER PASS(ALIAS)
+            #define ALL PASS(F(F))(4)
+            #define BARE PASS(F)
+            int first() { return USE; }
+            int second() { return recur(8); }
+            int third() { return ALIAS(2); }
+            int fourth() { return TRANSFER(3); }
+            int fifth() { return ALL; }
+            int sixth() { return BARE(5); }
+            int seventh() { return ALIAS(6) + F(9); }
+            int eighth() { return F(10); }
+            """);
+        final var result = run("--language", "cpp03", "suppression.cpp", "--json", "suppression.json");
+        assertEquals(0, result.status(), result.error());
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("suppression.json")));
+        assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+        final var functions = ((TranslationUnit) graph.root()).functions();
+        for (int index = 2; index <= 6; index++) {
+            final var call = assertInstanceOf(com.kniazkov.cpg.tree.NamedCall.class, returned(functions.get(index)));
+            assertEquals(index <= 3 ? "recur" : "F", call.name());
+            assertEquals(List.of(7, 8, 2, 3, 4).get(index - 2).intValue(),
+                assertInstanceOf(IntegerLiteral.class, call.arguments().getFirst()).value());
+            assertTrue(graph.edges(call).stream().anyMatch(edge -> edge.relation() == Relation.CALLS
+                && edge.node() == functions.get(call.name().equals("recur") ? 0 : 1)));
+        }
+        assertEquals(5, assertInstanceOf(IntegerLiteral.class, returned(functions.get(7))).value());
+        final var adjacent = assertInstanceOf(Addition.class, returned(functions.get(8)));
+        assertEquals("F", assertInstanceOf(com.kniazkov.cpg.tree.NamedCall.class, adjacent.left()).name());
+        assertEquals(9, assertInstanceOf(IntegerLiteral.class, adjacent.right()).value());
+        assertEquals(10, assertInstanceOf(IntegerLiteral.class, returned(functions.get(9))).value());
+        final var expansions = graph.nodes().stream().filter(com.kniazkov.cpg.tree.cpp.MacroOrigin.MacroExpansion.class::isInstance).toList();
+        assertEquals(19, expansions.size());
+        assertEquals(7, expansions.stream().filter(node -> graph.property(node, Properties.NAME).orElseThrow().equals("F")).count());
+        assertEquals(2, expansions.stream().filter(node -> graph.property(node, Properties.NAME).orElseThrow().equals("recur")).count());
+    }
+
     private static Expression returned(final Function function) {
         return assertInstanceOf(Return.class, function.body().statements().getFirst()).expression().orElseThrow();
     }
