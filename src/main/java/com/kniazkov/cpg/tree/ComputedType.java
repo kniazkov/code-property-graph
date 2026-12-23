@@ -20,7 +20,7 @@ public final class ComputedType implements Node {
 
     /** Stable serialized type kinds. Related types and declarations are graph edges. */
     public enum Kind {
-        INT, BOOL, VOID, DOUBLE, POINTER, CLASS
+        INT, BOOL, VOID, DOUBLE, POINTER, CLASS, UNSIGNED_INT, LONG, UNSIGNED_LONG
     }
 
     private final Kind kind;

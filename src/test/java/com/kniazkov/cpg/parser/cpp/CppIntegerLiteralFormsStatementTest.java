@@ -115,7 +115,12 @@ class CppIntegerLiteralFormsStatementTest {
                         assertInt(graph, node);
                         assertEquals(12, graph.property(node, Properties.CONSTANT_VALUE).orElseThrow());
                     } else {
-                        assertUnproved(graph, node);
+                        assertSelectedWithoutConstant(graph, node, switch (CppIntegerLiteralForm.parse(node.spelling()).suffix()) {
+                            case UNSIGNED -> ComputedType.Kind.UNSIGNED_INT;
+                            case LONG -> ComputedType.Kind.LONG;
+                            case UNSIGNED_LONG -> ComputedType.Kind.UNSIGNED_LONG;
+                            default -> throw new AssertionError("Expected suffixed literal");
+                        });
                     }
                 }
             }
@@ -175,7 +180,7 @@ class CppIntegerLiteralFormsStatementTest {
                 assertEquals(0, graph.property(zero, Properties.CONSTANT_VALUE).orElseThrow());
                 final var unknown = DirectiveLifecycleChecks.value(graph, "unknownZero");
                 assertEquals(BigInteger.ZERO, unknown.exactValue());
-                assertUnproved(graph, unknown);
+                assertSelectedWithoutConstant(graph, unknown, ComputedType.Kind.UNSIGNED_INT);
                 for (final var name : List.of("wide", "largeHex", "huge")) {
                     final var literal = DirectiveLifecycleChecks.value(graph, name);
                     assertEquals(switch (name) {
@@ -186,7 +191,12 @@ class CppIntegerLiteralFormsStatementTest {
                     assertTrue(literal.property(Properties.VALUE).isEmpty());
                     assertThrows(ArithmeticException.class, literal::value);
                     assertTrue(literal.property(IntegerLiteral.SPELLING).isPresent());
-                    assertUnproved(graph, literal);
+                    if (name.equals("huge")) {
+                        assertUnproved(graph, literal);
+                    } else {
+                        assertSelectedWithoutConstant(graph, literal,
+                            name.equals("wide") ? ComputedType.Kind.LONG : ComputedType.Kind.UNSIGNED_LONG);
+                    }
                 }
                 assertEquals(3, DirectiveLifecycleChecks.value(graph, "tail").value());
             }
@@ -210,12 +220,12 @@ class CppIntegerLiteralFormsStatementTest {
                     assertEquals(CppIntegerLiteralForm.Suffix.LONG, CppIntegerLiteralForm.parse(version.spelling()).suffix());
                     final var expansion = CppFunctionMacroExpansionStatementTest.only(graph, version, Relation.HAS_MACRO_EXPANSION);
                     assertEquals("__cplusplus", DirectiveLifecycleChecks.name(graph, expansion));
-                    assertUnproved(graph, version);
+                    assertSelectedWithoutConstant(graph, version, ComputedType.Kind.LONG);
                     assertInt(graph, DirectiveLifecycleChecks.value(graph, "small"));
                     final var next = DirectiveLifecycleChecks.value(graph, "next");
                     assertEquals(32768, next.value());
                     if (options.cppDataModel().intBits() == 16) {
-                        assertUnproved(graph, next);
+                        assertSelectedWithoutConstant(graph, next, ComputedType.Kind.UNSIGNED_INT);
                     } else {
                         assertInt(graph, next);
                         assertEquals(32768, graph.property(next, Properties.CONSTANT_VALUE).orElseThrow());
@@ -228,6 +238,12 @@ class CppIntegerLiteralFormsStatementTest {
     static void assertInt(final Graph graph, final IntegerLiteral literal) {
         assertEquals(ComputedType.Kind.INT, assertInstanceOf(ComputedType.class,
             CppFunctionMacroExpansionStatementTest.only(graph, literal, Relation.HAS_TYPE)).kind());
+    }
+
+    static void assertSelectedWithoutConstant(final Graph graph, final IntegerLiteral literal, final ComputedType.Kind kind) {
+        assertEquals(kind, assertInstanceOf(ComputedType.class,
+            CppFunctionMacroExpansionStatementTest.only(graph, literal, Relation.HAS_TYPE)).kind());
+        assertTrue(graph.property(literal, Properties.CONSTANT_VALUE).isEmpty());
     }
 
     static void assertUnproved(final Graph graph, final IntegerLiteral literal) {

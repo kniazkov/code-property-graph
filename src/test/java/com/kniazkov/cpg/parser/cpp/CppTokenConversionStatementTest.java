@@ -119,7 +119,7 @@ class CppTokenConversionStatementTest {
                         CppIntegerLiteralFormsStatementTest.assertInt(graph, literal);
                         assertEquals(12, graph.property(literal, Properties.CONSTANT_VALUE).orElseThrow());
                     } else {
-                        CppIntegerLiteralFormsStatementTest.assertUnproved(graph, literal);
+                        CppIntegerLiteralFormsStatementTest.assertSelectedWithoutConstant(graph, literal, ComputedType.Kind.UNSIGNED_LONG);
                     }
                     if (i % 2 == 1) {
                         final var expansion = CppFunctionMacroExpansionStatementTest.only(graph, literal, Relation.HAS_MACRO_EXPANSION);
