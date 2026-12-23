@@ -209,3 +209,43 @@ under a preprocessing error keeps that primary error. No preprocessing evaluatio
 rules are changed.
 
 Coverage: 2.13.1/3 is FULL for the project profile.
+
+## Modular unsigned arithmetic (#330)
+
+The fixture `src/test/resources/fixtures/cpp/03/literals/unsigned-arithmetic.cpp`
+contains `int f() { log(0xffffffffU + 1U); return 0; }`. Run:
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 --cpp-data-model ilp32 src/test/resources/fixtures/cpp/03/literals/unsigned-arithmetic.cpp --json unsigned.json
+```
+
+The argument remains an Addition with two IntegerLiteral children. Its
+HAS_TYPE edge targets UNSIGNED_INT; the new graph property
+`Properties.UNSIGNED_CONSTANT_VALUE` (`unsignedConstantValue` in JSON) is
+the exact nonnegative BigInteger zero. An absent property means the
+value was not established; zero is present. The existing signed-int
+`CONSTANT_VALUE` (Integer) is not written for unsigned expressions.
+The original literal magnitudes, source spans and macro origins remain
+independent of these derived properties.
+
+For matching unsigned int or unsigned long types, addition, subtraction,
+multiplication and unary negation reduce each established result modulo
+2^n, where n is the ordinary-language type width in the owning translation
+unit. Grouping retains the type and value. Thus 0U - 1U is 4294967295 for
+a 32-bit int, and 0UL - 1UL is 18446744073709551615 for a 64-bit long.
+The #if evaluator is unchanged. Full analysis publishes both the type
+and constant; constants-only independently computes the value without
+introducing type edges, and syntax-only emits neither. The new registered
+graph property uses exact integer JSON numbers; historical graphs without it
+remain readable.
+
+Signed overflow yields no constant, including overflow of any supported
+intermediate expression in the configured signed-int width. The signed
+constant representation still cannot encode values outside Java Integer
+range. Unknown operands, mixed-rank or mixed-sign arithmetic and unsupported
+operators do not acquire guessed constants. The later conversion and operator
+tasks will handle those forms; this pass does not implement variable-value
+propagation, declaration conversions or the corpus illustration's bitwise
+complement. The 3.9.1/4 vectors T1 and T2 are tested as equivalent literal-only
+max-plus-one and subtraction-underflow expressions, including 32- and 64-bit
+boundaries, multiplication and additional configured widths.

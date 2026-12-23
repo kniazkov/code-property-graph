@@ -81,6 +81,9 @@ public final class Properties {
 
     /** A signed 32-bit constant computed by analysis, separate from a literal's written value. */
     public static final Property<Integer> CONSTANT_VALUE = new Property<>(Identifiers.CONSTANT_VALUE, Integer.class);
+    /** Exact nonnegative value of a proven unsigned integer expression. */
+    public static final Property<BigInteger> UNSIGNED_CONSTANT_VALUE =
+        new Property<>(Identifiers.UNSIGNED_CONSTANT_VALUE, BigInteger.class);
 
     /** The ordinary C++ target widths and plain-char sign, stored on a translation unit. */
     public static final Property<Integer> CPP_CHAR_BITS = new Property<>(Identifiers.CPP_CHAR_BITS, Integer.class);

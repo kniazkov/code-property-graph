@@ -24,6 +24,7 @@ public final class Identifiers {
     public static final String COMPUTED_TYPE = "computedType";
     public static final String TYPE_KIND = "typeKind";
     public static final String CONSTANT_VALUE = "constantValue";
+    public static final String UNSIGNED_CONSTANT_VALUE = "unsignedConstantValue";
     public static final String CPP_CHAR_BITS = "cppCharBits";
     public static final String CPP_SHORT_BITS = "cppShortBits";
     public static final String CPP_INT_BITS = "cppIntBits";

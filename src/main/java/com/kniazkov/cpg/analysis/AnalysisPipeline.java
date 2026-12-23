@@ -53,7 +53,7 @@ public final class AnalysisPipeline {
         new AnalysisProduct("call-targets", Set.of(Relation.CALLS), Set.of());
 
     private static final AnalysisProduct CONSTANTS =
-        new AnalysisProduct("integer-constants", Set.of(), Set.of(Properties.CONSTANT_VALUE));
+        new AnalysisProduct("integer-constants", Set.of(), Set.of(Properties.CONSTANT_VALUE, Properties.UNSIGNED_CONSTANT_VALUE));
 
     private static final AnalysisProduct CONTROL_FLOW = new AnalysisProduct("control-flow",
         Set.of(Relation.HAS_ENTRY, Relation.HAS_EXIT, Relation.CFG_NEXT, Relation.CFG_EVALUATES,
@@ -173,7 +173,7 @@ public final class AnalysisPipeline {
         contracts.add(new PassContract("convert-initializers", List.of(expressionTypes), List.of(conversions),
             new InitializerConversionPass()));
         final var constants = new ScopedResult(CONSTANTS, graph.root());
-        // Supported literal-only forms already imply int; no other pass is needed.
+        // Supported literal-only forms determine their own integer types; no other pass is needed.
         contracts.add(new PassContract("fold-integer-constants", List.of(), List.of(constants),
             new IntegerConstantPass()));
         final var flow = new ScopedResult(CONTROL_FLOW, graph.root());
