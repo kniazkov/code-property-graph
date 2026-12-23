@@ -507,6 +507,9 @@ The next C++03 declarations/types/name-lookup stage starts from the
 [graph contracts and target profile (English)](docs/cpp03-contracts.md) and
 [контракты графа и профиль цели (русский)](docs/cpp03-contracts.ru.md),
 with archived baseline graphs and the historical 332-statement inventory.
+See also [source text and tokens (English)](docs/cpp03-lexical.md) and
+[исходный текст и токены (русский)](docs/cpp03-lexical.ru.md) for the
+basic character set, initial translation phases, and physical source ranges.
 
 ## In-memory parser inputs
 
