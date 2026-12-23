@@ -9,8 +9,10 @@ package com.kniazkov.cpg.parser;
 import com.kniazkov.cpg.analysis.AnalysisPipeline;
 import com.kniazkov.cpg.analysis.CppAlternativeResolver;
 import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.CppTargetModels;
 import com.kniazkov.cpg.graph.PresumedLocations;
 import com.kniazkov.cpg.parser.cpp.CppPreprocessor;
+import com.kniazkov.cpg.parser.cpp.CppTargetDataModel;
 import com.kniazkov.cpg.parser.cpp.MacroProvenance;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Node;
@@ -163,7 +165,7 @@ public final class Parser implements AutoCloseable {
 
     private Graph parse(final ParseContext context, final LoadedInput input) {
         final SyntaxUnit unit = awaitSyntax(context.workers().submit(() -> syntax(context, input)));
-        return attachPreprocessing(analyze(context, unit.tree()), List.of(unit), context.configuration().diagnosticLevel());
+        return attachPreprocessing(analyze(context, unit.tree(), List.of(unit)), List.of(unit), context.configuration().diagnosticLevel());
     }
 
     private <T> Graph project(final ParseContext context, final List<T> inputs, final SourceLoader<T> loader) {
@@ -180,11 +182,11 @@ public final class Parser implements AutoCloseable {
         for (final Future<SyntaxUnit> future : pending) {
             units.add(awaitSyntax(future));
         }
-        return attachPreprocessing(analyze(context, new Project(null, units.stream().map(SyntaxUnit::tree).toList())), units,
+        return attachPreprocessing(analyze(context, new Project(null, units.stream().map(SyntaxUnit::tree).toList()), units), units,
             context.configuration().diagnosticLevel());
     }
 
-    private record SyntaxUnit(TranslationUnit tree, CppPreprocessor.Result preprocessing) {
+    private record SyntaxUnit(TranslationUnit tree, CppPreprocessor.Result preprocessing, CppTargetDataModel dataModel) {
     }
 
     private static SyntaxUnit syntax(final ParseContext context, final LoadedInput input) {
@@ -194,7 +196,7 @@ public final class Parser implements AutoCloseable {
                 final var translation = CppPreprocessor.parseTranslation(snapshot, input.options(),
                     context.configuration().sourceProvider(), context::preprocessingTokens, context::tokens,
                     input.entryPath(), context.configuration().translationClock());
-                yield new SyntaxUnit(translation.tree(), translation.preprocessing());
+                yield new SyntaxUnit(translation.tree(), translation.preprocessing(), input.options().cppDataModel());
             }
         };
     }
@@ -280,7 +282,7 @@ public final class Parser implements AutoCloseable {
         return origins.create();
     }
 
-    private Graph analyze(final ParseContext context, final Node root) {
+    private Graph analyze(final ParseContext context, final Node root, final List<SyntaxUnit> units) {
         final Graph syntax = Graph.builder().setRoot(root).create();
         try {
             final var configuration = context.configuration();
@@ -291,11 +293,27 @@ public final class Parser implements AutoCloseable {
                         yield CppAlternativeResolver.resolve(syntax);
                     }
                 };
-            return analysis.run(input, configuration, context.workers());
+            // Attach after syntax replacement, before the semantic passes run. Each final
+            // unit is matched to its own input options, even for repeated source occurrences.
+            final Graph configured = withTargetModels(input, units);
+            return analysis.run(configured, configuration, context.workers());
         } catch (final InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Parsing interrupted", exception);
         }
+    }
+
+    private static Graph withTargetModels(final Graph graph, final List<SyntaxUnit> units) {
+        if (units.stream().allMatch(unit -> CppTargetDataModel.DEFAULT.equals(unit.dataModel()))) {
+            return graph;
+        }
+        final List<TranslationUnit> roots = graph.root() instanceof Project project
+            ? project.translationUnits() : List.of((TranslationUnit) graph.root());
+        final var builder = graph.edit();
+        for (int index = 0; index < units.size(); index++) {
+            CppTargetModels.attach(builder, roots.get(index), units.get(index).dataModel());
+        }
+        return builder.create();
     }
 
     private static SyntaxUnit awaitSyntax(final Future<SyntaxUnit> future) {

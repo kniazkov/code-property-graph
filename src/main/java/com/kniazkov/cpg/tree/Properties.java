@@ -72,6 +72,14 @@ public final class Properties {
     /** A signed 32-bit constant computed by analysis, separate from a literal's written value. */
     public static final Property<Integer> CONSTANT_VALUE = new Property<>(Identifiers.CONSTANT_VALUE, Integer.class);
 
+    /** The ordinary C++ target widths and plain-char sign, stored on a translation unit. */
+    public static final Property<Integer> CPP_CHAR_BITS = new Property<>(Identifiers.CPP_CHAR_BITS, Integer.class);
+    public static final Property<Integer> CPP_SHORT_BITS = new Property<>(Identifiers.CPP_SHORT_BITS, Integer.class);
+    public static final Property<Integer> CPP_INT_BITS = new Property<>(Identifiers.CPP_INT_BITS, Integer.class);
+    public static final Property<Integer> CPP_LONG_BITS = new Property<>(Identifiers.CPP_LONG_BITS, Integer.class);
+    public static final Property<Integer> CPP_POINTER_BITS = new Property<>(Identifiers.CPP_POINTER_BITS, Integer.class);
+    public static final Property<Boolean> CPP_PLAIN_CHAR_SIGNED = new Property<>(Identifiers.CPP_PLAIN_CHAR_SIGNED, Boolean.class);
+
     private Properties() {
     }
 }

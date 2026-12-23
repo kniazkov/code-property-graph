@@ -24,6 +24,12 @@ public final class Identifiers {
     public static final String COMPUTED_TYPE = "computedType";
     public static final String TYPE_KIND = "typeKind";
     public static final String CONSTANT_VALUE = "constantValue";
+    public static final String CPP_CHAR_BITS = "cppCharBits";
+    public static final String CPP_SHORT_BITS = "cppShortBits";
+    public static final String CPP_INT_BITS = "cppIntBits";
+    public static final String CPP_LONG_BITS = "cppLongBits";
+    public static final String CPP_POINTER_BITS = "cppPointerBits";
+    public static final String CPP_PLAIN_CHAR_SIGNED = "cppPlainCharSigned";
     public static final String CONDITIONAL = "conditional";
     public static final String CONST = "const";
     public static final String CONSTRUCTOR = "constructor";

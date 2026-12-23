@@ -66,8 +66,8 @@ runs the available analysis. A second immutable configuration requests
 declarations and name bindings without CFG/DFG. With `syntaxOnly()`, the
 tree and structural parent index remain but semantic passes do not run.
 Preprocessing provenance still belongs to the parsed input, including in
-syntax-only mode. Configuration and pass-completion state are not stored in
-graph JSON.
+syntax-only mode. At the baseline, configuration and pass-completion state
+were not stored in graph JSON; task #310 below adds only target model metadata.
 
 ```cpp
 int twice(int x) { return x + x; }
@@ -161,7 +161,71 @@ IDs. Existing Counter regressions, the new public tests and packaged CLI
 tests check the observed contracts, without claiming native execution or
 complete C++03 types and name lookup at this starting point.
 
-### Name occurrence order after preprocessing (#314)
+## Ordinary C++ target data model (#310)
+
+The immutable `CppTargetDataModel` is part of `TranslationUnitOptions`.
+Widths are in bits (each represents an integral number of target bytes);
+plain-char sign is explicit and independent of signed/unsigned types.
+
+| Profile | char | short | int | long | pointer | plain char |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| ILP32 | 8 | 16 | 32 | 32 | 32 | signed |
+| LP64 (default) | 8 | 16 | 32 | 64 | 64 | signed |
+
+The default is fixed, not inferred from the JVM/host. A custom model must
+respect minimum integer widths, nondecreasing char/short/int/long widths
+and divisibility by char width; pointer width is positive, in whole target
+bytes, and independent of the integer ranks. Contradictory widths fail during
+model creation, before parsing. A different plain-char sign can be specified
+explicitly. Wide character encoding, ranks/ranges, computed long/pointer
+type inference and type-pool identity are later tasks, not claimed here.
+
+```cpp
+int f(int x) { return x; }
+```
+
+```java
+var options = TranslationUnitOptions.DEFAULT.withCppDataModel(CppTargetDataModel.ILP32);
+var config = ParserConfiguration.builder(Language.CPP03)
+    .translationUnit(options).analysis(AnalysisResult.HAS_TYPE).build();
+try (var parser = new Parser(config)) {
+    var source = new StringSource("TargetModel.cpp", "int f(int x) { return x; }\n");
+    var graph = parser.parse(source);
+    var unit = (TranslationUnit) graph.root();
+    var model = CppTargetModels.forUnit(graph, unit);
+    // model.intBits() == 32, model.longBits() == 32, model.pointerBits() == 32
+    var other = parser.parse(source, options.withCppDataModel(CppTargetDataModel.LP64));
+    // The second graph uses 64-bit long/pointer; the first is unchanged.
+}
+```
+
+Use `CppTargetModels.forNode(graph, syntaxNode)` for the enclosing unit's
+model; detached nodes have no unique unit. Model metadata is available before
+semantic passes start, survives syntax-only parsing and stays associated with
+each unit in a mixed-profile project, even when units share the same source.
+It records no pass requests or completion states. A non-default model is
+stored in graph JSON on the translation unit using the six typed scalar keys
+`cppCharBits`, `cppShortBits`, `cppIntBits`, `cppLongBits`,
+`cppPointerBits`, `cppPlainCharSigned`. A complete absent set means the fixed
+default, so historical or explicit-default graphs require no additional fields;
+incomplete metadata is rejected by the typed lookup. The basic int graph
+keeps its existing syntax ranges, parameter binding and computed INT kind.
+Selected HAS_TYPE does not request CFG/DFG; syntax-only keeps no semantic
+types. The previous historical JSON remains unchanged.
+
+The packaged CLI supports the two named profiles:
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 TargetModel.cpp --cpp-data-model ilp32 --json model.json
+```
+
+An invalid profile name exits 2 before reading the source or writing output.
+The ordinary model does **not** change the existing preprocessing profile:
+`#if (0xffffffffUL + 1) == 0x100000000UL` still selects true with ILP32 and
+LP64 under the established 64-bit preprocessing arithmetic. This separation
+keeps all 48 previously accepted preprocessing statements covered.
+
+## Name occurrence order after preprocessing (#314)
 
 The token stream of each translation unit has its own zero-based order,
 including tokens contributed by entered headers and expansions. A syntactic
