@@ -477,3 +477,47 @@ declaration/subscript semantics (#352/#357) have separate residual
 acceptance. An unsupported primary token and its alternative both give
 a later syntax error, not a lexical error; no operator node or evaluated
 result is invented by the normalizer.
+
+### Maximal preprocessing-number boundaries (#324)
+
+Both direct syntax lexing and preprocessing now share the C++03 numeric
+boundary scanner. A pp-number starts with a digit or a dot followed by a
+digit, continues through digits, identifier characters, written universal
+names and dots, and absorbs a contiguous sign only after `e` or `E`.
+The C++03 profile does not absorb a sign after `p` or `P`.
+Thus `x+++y` is `x ++ + y`, `x+++++y` is `x ++ ++ + y`, and
+`1e+2`, `1e+` and `1Ex` are each a single pp-number, unlike `1 + 2`.
+The longer lexical match takes precedence over any later grammar success.
+A splice within a token changes its logical spelling, not its physical
+range. Macro replacement retains the token boundary, and token pasting
+checks that its result is exactly one preprocessing token.
+
+The exact fixture
+`src/test/resources/fixtures/cpp/03/lexical/numbers/maximal-example.cpp`
+contains:
+
+```cpp
+#define STR(x) #x
+int f() { log(STR(1Ex)); return 3; }
+```
+
+Run the packaged CLI with `--language cpp03`, the fixture path and
+`--json result.json`. The string literal value is `1Ex`, its origin is
+the single written macro argument token, and the following integer return
+is 3. There is no numeric conversion diagnostic. Directly using `1Ex`
+as an expression produces the existing `invalidInteger` syntax finding.
+Using `1e+` directly or through a macro or `##` produces one
+`syntax.unconvertedNumber` finding on the whole written token or macro
+invocation; the next valid statement/function remains accessible.
+JSON retains the ranges, stringization origin and diagnostic parameters.
+
+`DECIMAL_INTEGER` remains the legacy digit-and-identifier candidate kind,
+not a promise that its spelling is a valid decimal literal.
+`PP_NUMBER` retains other numeric candidates that have no supported
+conversion yet (for example `.5`, `1.5e2` and `1e+2`). This is a
+deliberate intermediate token kind, not a claim that a valid floating
+literal is malformed. Full phase-seven conversion is still #326, integer
+bases and suffixes #327, and floating literal syntax #333. Coverage for
+2.4/3 concerns maximal boundaries, not post-increment grammar or semantic
+validity. The lexical examples for 2.9/1 are checked, but the statement
+remains PARTIAL until the remaining literal conversions are demonstrated.

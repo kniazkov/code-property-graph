@@ -18,7 +18,7 @@ import java.util.Map;
 
 /**
  * Lexes the C++03 prototype subset: identifiers, the frozen word inventory,
- * decimal digit sequences, comments and punctuators. It does not execute
+ * preprocessing-number boundaries, comments and punctuators. It does not execute
  * preprocessor directives, expand macros, or implement other literal forms.
  */
 public final class CppLexer extends BaseLexer<CppToken> {
@@ -64,6 +64,11 @@ public final class CppLexer extends BaseLexer<CppToken> {
         } else if (!spelling.isEmpty() && isDigit(spelling.charAt(0))
             && spelling.chars().allMatch(CppLexer::isIntegerCandidateCharacter)) {
             kind = Kind.DECIMAL_INTEGER;
+        } else if (!spelling.isEmpty() && CppPreprocessingNumber.starts(spelling.charAt(0),
+            spelling.length() > 1 ? spelling.charAt(1) : EOF)) {
+            // Retain the complete pp-number for later conversion; do not split an invalid suffix
+            // or mistake a potentially valid floating literal for an unknown punctuator.
+            kind = Kind.PP_NUMBER;
         } else {
             // No re-lexing or token pasting: a replacement token keeps its original token boundary.
             kind = PUNCTUATORS.getOrDefault(spelling, Kind.INVALID);
@@ -152,9 +157,9 @@ public final class CppLexer extends BaseLexer<CppToken> {
         if (isIdentifierStart(unit) || universalPrefix()) {
             return identifierToken(start);
         }
-        if (isDigit(unit)) {
-            // Keep a bad suffix attached so the same parser validates written and expanded tokens.
-            final String spelling = readWhile(CppLexer::isIntegerCandidateCharacter);
+        if (CppPreprocessingNumber.starts(unit, peek(1))) {
+            // Direct and generated numbers follow the same phase-three boundary rule.
+            final String spelling = CppPreprocessingNumber.read(this::peek, this::advance);
             return replacementToken(spelling, false, fragmentFrom(start));
         }
 
