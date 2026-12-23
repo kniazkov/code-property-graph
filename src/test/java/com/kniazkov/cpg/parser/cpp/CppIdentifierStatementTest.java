@@ -14,6 +14,8 @@ import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.Language;
 import com.kniazkov.cpg.parser.Parser;
+import com.kniazkov.cpg.parser.TranslationUnitOptions;
+import com.kniazkov.cpg.parser.TranslationUnitOptions.MacroOperation;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Diagnostic;
@@ -21,18 +23,19 @@ import com.kniazkov.cpg.tree.ExpressionStatement;
 import com.kniazkov.cpg.tree.IntegerLiteral;
 import com.kniazkov.cpg.tree.MemberAccess;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Return;
 import com.kniazkov.cpg.tree.StringSource;
+import com.kniazkov.cpg.tree.StringLiteral;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.Variable;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "2.10/1", title = "Identifiers", missing = {
-    "Equivalent UCN macro and parameter names in phase-four lookup/rescan"
-})
+@Statement(corpus = "cpp/03", id = "2.10/1", title = "Identifiers")
 class CppIdentifierStatementTest {
     @Test
     void exactIssueFixtureAndMacroReplacementResolveSameParameter() throws Exception {
@@ -227,6 +230,219 @@ class CppIdentifierStatementTest {
                 assertEquals(2, assertInstanceOf(IntegerLiteral.class,
                     assertInstanceOf(Return.class, f.body().statements().getLast()).expression().orElseThrow()).value());
             }
+        }
+    }
+
+    @Test
+    void exactMacroKeyFixtureAndRawParameterSubstitution() throws Exception {
+        final String text = Files.readString(CppUcnResearchTest.FIXTURES.resolve("macro-key-example.cpp"));
+        assertEquals("#define \\u00E9 7\n#define F(\\u00E9) #\\U000000E9\n"
+            + "int n = \\U000000E9;\nconst char *s = F(abc);\n", text);
+        final var scanned = CppPreprocessor.scan(new StringSource("example.cpp", text));
+        assertTrue(scanned.reports().isEmpty());
+        assertEquals("\\u00E9", scanned.macros().get("é").name());
+        assertEquals("\\u00E9", scanned.macros().get("F").parameters().getFirst().spelling());
+        assertEquals(List.of("7", "\"abc\""), scanned.expansions().stream()
+            .map(expansion -> expansion.tokens().getFirst().spelling()).toList());
+
+        final var source = new StringSource("expanded.cpp",
+            "#define \\u00E9 7\n#define \\u00C9 8\n#define F(\\u00E9) #\\U000000E9\n"
+            + "#define ID(\\u00E9) \\U000000e9\n#define CAT(\\u00E9) p ## \\U000000E9\n"
+            + "#define FN F\n#define WRAP F(abc)\n#define WRAPCAT CAT(\\u00C9)\n"
+            + "int f() { F(\\U000000E9); FN(abc); CAT(\\u00C9); WRAP; WRAPCAT; return ID(\\U000000E9); }\n");
+        final var scan = CppPreprocessor.scan(source);
+        assertTrue(scan.reports().isEmpty());
+        assertEquals(List.of("\"\\U000000E9\"", "\"abc\"", "p\\u00C9", "\"abc\"", "p\\u00C9", "7"), scan.expansions().stream()
+            .map(expansion -> expansion.tokens().getFirst().spelling()).toList());
+        assertEquals("pÉ", scan.expansions().get(2).tokens().getFirst().nameSpelling());
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse(source);
+            for (final var result : List.of(graph, DirectiveLifecycleChecks.roundTrip(graph))) {
+                final var f = assertInstanceOf(TranslationUnit.class, result.root()).functions().getFirst();
+                final var statements = f.body().statements();
+                final var first = assertInstanceOf(StringLiteral.class,
+                    assertInstanceOf(ExpressionStatement.class, statements.get(0)).expression().orElseThrow());
+                assertEquals("é", first.value());
+                final var trace = only(result, first, Relation.HAS_MACRO_EXPANSION);
+                final var token = only(result, trace, Relation.HAS_MACRO_TOKEN);
+                assertEquals("\"\\U000000E9\"", DirectiveLifecycleChecks.name(result, token));
+                final int start = source.text().indexOf("F(\\U000000E9)");
+                assertEquals(source.positionAt(start), first.fragment().orElseThrow().begin());
+                assertEquals(source.positionAt(start + "F(\\U000000E9)".length()), first.fragment().orElseThrow().end());
+                assertEquals("abc", assertInstanceOf(StringLiteral.class,
+                    assertInstanceOf(ExpressionStatement.class, statements.get(1)).expression().orElseThrow()).value());
+                assertEquals("pÉ", assertInstanceOf(Variable.class,
+                    assertInstanceOf(ExpressionStatement.class, statements.get(2)).expression().orElseThrow()).name());
+                assertEquals("abc", assertInstanceOf(StringLiteral.class,
+                    assertInstanceOf(ExpressionStatement.class, statements.get(3)).expression().orElseThrow()).value());
+                assertEquals("pÉ", assertInstanceOf(Variable.class,
+                    assertInstanceOf(ExpressionStatement.class, statements.get(4)).expression().orElseThrow()).name());
+                assertEquals(7, assertInstanceOf(IntegerLiteral.class,
+                    assertInstanceOf(Return.class, statements.getLast()).expression().orElseThrow()).value());
+            }
+        }
+    }
+
+    @Test
+    void macroKeyDirectiveMembershipRedefinitionAndConfiguredOperations() throws Exception {
+        final var source = new StringSource("directive.cpp",
+            "#define \\u00E9 7\n#define \\U000000e9 7\n#define \\u00C9 8\n"
+            + "#ifdef \\U000000E9\nint f() { return \\u00e9; }\n#endif\n"
+            + "#if defined(\\u00E9) && \\U000000C9 == 8\nint g() { return \\U000000C9; }\n#endif\n"
+            + "#undef \\U000000e9\n#ifndef \\u00E9\nint h() { return 9; }\n#endif\n");
+        final var scan = CppPreprocessor.scan(source);
+        assertTrue(scan.reports().isEmpty());
+        assertFalse(scan.macros().containsKey("é"));
+        assertEquals("\\u00C9", scan.macros().get("É").name());
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse(source);
+            for (final var result : List.of(graph, DirectiveLifecycleChecks.roundTrip(graph))) {
+                final var functions = assertInstanceOf(TranslationUnit.class, result.root()).functions();
+                assertEquals(List.of("f", "g", "h"), functions.stream().map(function -> function.name()).toList());
+                for (int index = 0; index < functions.size(); index++) {
+                    assertEquals(7 + index, assertInstanceOf(IntegerLiteral.class, assertInstanceOf(Return.class,
+                        functions.get(index).body().statements().getFirst()).expression().orElseThrow()).value());
+                }
+                assertTrue(DiagnosticCollector.collect(result).isEmpty());
+            }
+            final var configured = new StringSource("configured.cpp",
+                "#ifdef \\U000000E9\nint f() { return \\U000000e9; }\n#endif\n"
+                + "#ifndef \\u00C9\nint g() { return 2; }\n#endif\n");
+            final var options = new TranslationUnitOptions(Path.of(""), List.of(), List.of(
+                MacroOperation.define("\\u00E9=7"), MacroOperation.define("\\u00C9=8"),
+                MacroOperation.undefine("\\U000000C9")));
+            final var result = parser.parse(configured, options);
+            final var functions = assertInstanceOf(TranslationUnit.class, result.root()).functions();
+            assertEquals(List.of("f", "g"), functions.stream().map(function -> function.name()).toList());
+            assertEquals(7, assertInstanceOf(IntegerLiteral.class, assertInstanceOf(Return.class,
+                functions.getFirst().body().statements().getFirst()).expression().orElseThrow()).value());
+            assertTrue(DiagnosticCollector.collect(result).isEmpty());
+        }
+        final var conflict = CppPreprocessor.scan(new StringSource(
+            "#define \\u00E9 7\n#define \\U000000E9 8\n"
+            + "#define G(\\u00E9) \\u00E9\n#define G(\\U000000E9) \\U000000E9\n"));
+        assertEquals(List.of("preprocessing.macroRedefinition", "preprocessing.macroRedefinition"),
+            conflict.reports().stream().map(report -> report.diagnostic().code()).toList());
+        assertEquals("8", conflict.macros().get("é").tokens().getFirst().spelling());
+    }
+
+    @Test
+    void invalidMacroNamesParametersAndDefinedOperandsAreRejected() throws Exception {
+        final var source = new StringSource("invalid-keys.cpp",
+            "#define \\u00D7 7\n#define F(\\u0041) 8\n#define DUP(\\u00E9, \\U000000E9) 9\n"
+            + "#ifdef \\u00D7\nint wrong() { return 0; }\n#endif\n"
+            + "#ifndef \\u0041\nint wrong2() { return 0; }\n#endif\n"
+            + "#if defined(\\u00D7)\nint wrong3() { return 0; }\n#endif\n"
+            + "#undef \\u0041\nint f() { return 2; }\n");
+        final var scan = CppPreprocessor.scan(source);
+        assertTrue(scan.macros().isEmpty());
+        assertEquals(7, scan.reports().size());
+        assertEquals(List.of("preprocessing.invalidMacroDirective", "preprocessing.invalidMacroDirective",
+            "preprocessing.invalidMacroDirective", "preprocessing.invalidCondition", "preprocessing.invalidCondition",
+            "preprocessing.invalidCondition", "preprocessing.invalidMacroDirective"), scan.reports().stream().map(report -> report.diagnostic().code()).toList());
+        assertEquals("\\u00D7", source.text(scan.reports().get(0).diagnostic().fragment().orElseThrow()));
+        assertEquals("\\u0041", source.text(scan.reports().get(1).diagnostic().fragment().orElseThrow()));
+        assertEquals("\\u00D7", source.text(scan.reports().get(3).diagnostic().fragment().orElseThrow()));
+        assertEquals("\\u0041", source.text(scan.reports().get(4).diagnostic().fragment().orElseThrow()));
+        assertEquals("\\u00D7", source.text(scan.reports().get(5).diagnostic().fragment().orElseThrow()));
+        assertEquals("\\u0041", source.text(scan.reports().get(6).diagnostic().fragment().orElseThrow()));
+        final var boundarySource = new StringSource("bounded.cpp", "#define\n\\u00D7;\n");
+        final var boundary = CppPreprocessor.scan(boundarySource);
+        assertEquals(1, boundary.reports().size());
+        assertEquals("#define", boundarySource.text(boundary.reports().getFirst().diagnostic().fragment().orElseThrow()));
+        for (final String bad : List.of("\\u00D7", "\\u0041", "\\u00", "1name")) {
+            assertThrows(IllegalArgumentException.class, () -> MacroOperation.define(bad + "=1"));
+            assertThrows(IllegalArgumentException.class, () -> MacroOperation.undefine(bad));
+        }
+        assertTrue(CppIdentifier.validWrittenName("a".repeat(10000) + "\\u00E9"));
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse(source);
+            for (final var result : List.of(graph, DirectiveLifecycleChecks.roundTrip(graph))) {
+                assertEquals(7, DiagnosticCollector.collect(result).size());
+                final var functions = assertInstanceOf(TranslationUnit.class, result.root()).functions();
+                assertEquals(List.of("f"), functions.stream().map(function -> function.name()).toList());
+                assertEquals(2, assertInstanceOf(IntegerLiteral.class, assertInstanceOf(Return.class,
+                    functions.getFirst().body().statements().getFirst()).expression().orElseThrow()).value());
+            }
+        }
+    }
+
+    @Test
+    void suppressionAndGeneratedRescanUseCanonicalKeyWithoutRewritingSpelling() {
+        final var source = new StringSource("recursive.cpp",
+            "#define \\u00E9 \\U000000E9\n"
+            + "#define \\u00C9(x) \\U000000C9(x)\n"
+            + "#define CALL \\u00C9\nint f() { \\u00e9; CALL(2); return 3; }\n");
+        final var scan = CppPreprocessor.scan(source);
+        assertTrue(scan.reports().isEmpty());
+        final var expansions = scan.expansions();
+        assertEquals(2, expansions.size());
+        assertEquals("\\U000000E9", expansions.getFirst().tokens().getFirst().spelling());
+        assertTrue(expansions.getFirst().emissions().getFirst().unavailable());
+        assertEquals(1, expansions.getFirst().traces().size());
+        assertEquals("\\U000000C9", expansions.getLast().tokens().getFirst().spelling());
+        assertTrue(expansions.getLast().emissions().getFirst().unavailable());
+        assertEquals(2, expansions.getLast().traces().size());
+    }
+
+    @Test
+    void aliasOperatorSpellingAndDefinitionNameSurviveJsonIndependently() throws Exception {
+        final var source = new StringSource("aliases.cpp",
+            "#define \\u00E9 7\n#define \\u00C9(x) x\n#define ALIAS \\U000000c9\n"
+            + "int f() { \\U000000e9; return \\U000000c9(2); }\n"
+            + "int g() { return ALIAS(3); }\n");
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse(source);
+            for (final var result : List.of(graph, DirectiveLifecycleChecks.roundTrip(graph))) {
+                final var f = assertInstanceOf(TranslationUnit.class, result.root()).functions().getFirst();
+                final var statements = f.body().statements();
+                final var first = assertInstanceOf(ExpressionStatement.class, statements.getFirst()).expression().orElseThrow();
+                final var second = assertInstanceOf(Return.class, statements.getLast()).expression().orElseThrow();
+                for (int index = 0; index < 2; index++) {
+                    final Node expression = index == 0 ? first : second;
+                    final String raw = index == 0 ? "\\U000000e9" : "\\U000000c9";
+                    final String defined = index == 0 ? "\\u00E9" : "\\u00C9";
+                    final var expansion = only(result, expression, Relation.HAS_MACRO_EXPANSION);
+                    assertEquals(defined, expansion.properties().get(Properties.NAME));
+                    assertEquals(raw, expansion.properties().get(Properties.RAW_SPELLING));
+                    final var definition = only(result, expansion, Relation.HAS_MACRO_DEFINITION);
+                    assertEquals(defined, definition.properties().get(Properties.NAME));
+                    final int defStart = source.text().indexOf("#define " + defined);
+                    assertEquals(source.positionAt(defStart), definition.fragment().orElseThrow().begin());
+                    assertEquals(source.positionAt(source.text().indexOf('\n', defStart)),
+                        definition.fragment().orElseThrow().end());
+                    final int start = source.text().lastIndexOf(raw);
+                    assertEquals(source.positionAt(start), expansion.fragment().orElseThrow().begin());
+                    final String invocationText = index == 0 ? raw : raw + "(2)";
+                    assertEquals(source.positionAt(start + invocationText.length()), expansion.fragment().orElseThrow().end());
+                    if (index == 1) {
+                        final var call = only(result, expansion, Relation.HAS_MACRO_INVOCATION);
+                        assertEquals(defined, call.properties().get(Properties.NAME));
+                        assertEquals(raw, call.properties().get(Properties.RAW_SPELLING));
+                        assertEquals(expansion.fragment().orElseThrow().begin(), call.fragment().orElseThrow().begin());
+                        assertEquals(expansion.fragment().orElseThrow().end(), call.fragment().orElseThrow().end());
+                        assertEquals(expansion.fragment().orElseThrow().source().name(), call.fragment().orElseThrow().source().name());
+                    }
+                }
+                final var g = assertInstanceOf(TranslationUnit.class, result.root()).functions().getLast();
+                final var value = assertInstanceOf(Return.class, g.body().statements().getFirst()).expression().orElseThrow();
+                final var outer = only(result, value, Relation.HAS_MACRO_EXPANSION);
+                final var nested = only(result, outer, Relation.NESTED_MACRO_EXPANSION);
+                assertEquals("\\u00C9", nested.properties().get(Properties.NAME));
+                assertEquals("\\U000000c9", nested.properties().get(Properties.RAW_SPELLING));
+                final var call = only(result, nested, Relation.HAS_MACRO_INVOCATION);
+                assertEquals("\\U000000c9", call.properties().get(Properties.RAW_SPELLING));
+                assertEquals(3, assertInstanceOf(IntegerLiteral.class, value).value());
+            }
+            final var ascii = parser.parse(new StringSource("ascii.cpp",
+                "#define F(x) x\nint f() { return F(2); }\n"));
+            final var restored = DirectiveLifecycleChecks.roundTrip(ascii);
+            final var f = assertInstanceOf(TranslationUnit.class, restored.root()).functions().getFirst();
+            final var value = assertInstanceOf(Return.class, f.body().statements().getFirst()).expression().orElseThrow();
+            final var expansion = only(restored, value, Relation.HAS_MACRO_EXPANSION);
+            assertFalse(expansion.properties().containsKey(Properties.RAW_SPELLING));
+            assertFalse(only(restored, expansion, Relation.HAS_MACRO_INVOCATION).properties()
+                .containsKey(Properties.RAW_SPELLING));
         }
     }
 

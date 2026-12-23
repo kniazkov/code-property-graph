@@ -214,7 +214,7 @@ public final class CppPreprocessor {
             }
             if (!MacroArguments.directive(hash)) {
                 if (groups.active() && hash.kind() == PreprocessingLexer.Kind.IDENTIFIER) {
-                    final var definition = macros.get(hash.spelling());
+                    final var definition = CppPreprocessor.lookup(macros, hash.spelling());
                     if (definition != null) {
                         Expansion expansion = null;
                         int next = index + 1;
@@ -251,7 +251,7 @@ public final class CppPreprocessor {
                                     "preprocessing." + code, call.parameters())));
                             }
                             expansions.add(new Expansion(range, List.of(new CppToken(CppToken.Kind.MACRO_ERROR,
-                                code, range)), List.of(new Trace(range, definition, -1)), List.of()));
+                                code, range)), List.of(new Trace(range, definition, -1, null, hash.spelling())), List.of()));
                         }
                         // Only original tokens consumed by the collector advance the physical scan.
                         index = next - 1;
@@ -308,12 +308,17 @@ public final class CppPreprocessor {
                 final boolean definedness = name.equals("ifdef") || name.equals("ifndef");
                 final var operands = operandTokens(tokens, index + 2, hash.logicalLine());
                 final boolean validOperand = operands.size() == 1
-                    && tokens.get(index + 2).kind() == PreprocessingLexer.Kind.IDENTIFIER;
+                    && tokens.get(index + 2).kind() == PreprocessingLexer.Kind.IDENTIFIER
+                    && CppIdentifier.key(tokens.get(index + 2).spelling()) != null;
                 final boolean expression = name.equals("if") || name.equals("elif");
                 final var prepared = expression && inspectWhitespace
                     ? ConditionalTokens.prepare(source, input, index + 2, hash.logicalLine(), macros, range) : null;
                 ConditionSyntax.Expression parsed = null;
                 Fragment conditionFault = prepared == null ? null : prepared.invalid();
+                if (inspectWhitespace && definedness && operands.size() == 1
+                    && tokens.get(index + 2).kind() == PreprocessingLexer.Kind.IDENTIFIER && !validOperand) {
+                    conditionFault = tokens.get(index + 2).fragment();
+                }
                 if (prepared != null && conditionFault == null) {
                     try {
                         parsed = ConditionSyntax.parse(prepared.tokens());
@@ -378,11 +383,15 @@ public final class CppPreprocessor {
             } else if (name.equals("define") || name.equals("undef")) {
                 final var operand = tokens.get(index + 2);
                 final boolean validName = operand.logicalLine() == hash.logicalLine()
-                    && operand.kind() == PreprocessingLexer.Kind.IDENTIFIER;
+                    && operand.kind() == PreprocessingLexer.Kind.IDENTIFIER
+                    && CppIdentifier.key(operand.spelling()) != null;
                 final var rest = validName ? replacementTokens(tokens, index + 3, hash.logicalLine()) : List.<MacroToken>of();
                 if (!validName || name.equals("undef") && !rest.isEmpty()) {
                     outcome = Outcome.INVALID_MACRO_DIRECTIVE;
-                    diagnostic = report(range, Diagnostic.Severity.ERROR, "preprocessing.invalidMacroDirective", List.of(name));
+                    diagnostic = report(operand.logicalLine() == hash.logicalLine()
+                        && operand.kind() == PreprocessingLexer.Kind.IDENTIFIER
+                        && CppIdentifier.key(operand.spelling()) == null ? operand.fragment() : range,
+                        Diagnostic.Severity.ERROR, "preprocessing.invalidMacroDirective", List.of(name));
                 } else {
                     macroName = operand.spelling();
                     final var rejected = MacroTable.rejectMutation(macroName, "#" + name, range, 0);
@@ -390,7 +399,7 @@ public final class CppPreprocessor {
                         outcome = Outcome.INVALID_MACRO_DIRECTIVE;
                         diagnostic = rejected;
                     } else if (name.equals("undef")) {
-                        outcome = macros.remove(macroName) == null ? Outcome.NO_EFFECT : Outcome.MACRO_UNDEFINED;
+                        outcome = macros.remove(CppIdentifier.key(macroName)) == null ? Outcome.NO_EFFECT : Outcome.MACRO_UNDEFINED;
                         headerEffects.write(macroName, stack);
                     } else {
                         final boolean adjacent = !rest.isEmpty() && !tokens.get(index + 3).separated();
@@ -398,10 +407,11 @@ public final class CppPreprocessor {
                             : parseDefinition(macroName, range, operand.fragment(), adjacent, rest);
                         if (definition == null) {
                             outcome = Outcome.INVALID_MACRO_DIRECTIVE;
-                            diagnostic = report(range, Diagnostic.Severity.ERROR,
+                            final Fragment invalidParameter = adjacent ? invalidParameter(rest) : null;
+                            diagnostic = report(invalidParameter == null ? range : invalidParameter, Diagnostic.Severity.ERROR,
                                 "preprocessing.invalidMacroDirective", List.of(name));
                         } else {
-                            final var previous = macros.get(macroName);
+                            final var previous = macros.get(CppIdentifier.key(macroName));
                             outcome = Outcome.MACRO_DEFINED;
                             replacement = replacementSpelling(definition.tokens());
                             definitions.add(definition);
@@ -412,7 +422,7 @@ public final class CppPreprocessor {
                                     diagnostic = report(range, Diagnostic.Severity.WARNING,
                                         "preprocessing.macroRedefinition", List.of(macroName));
                                 }
-                                macros.put(macroName, definition);
+                                macros.put(CppIdentifier.key(macroName), definition);
                             }
                         }
                     }
@@ -631,18 +641,18 @@ public final class CppPreprocessor {
         }
 
         boolean affects(final String name) {
-            return missing && !fixed.contains(name);
+            return missing && !fixed.contains(CppIdentifier.key(name));
         }
 
         void invalidate(final String name) {
-            fixed.remove(name);
+            fixed.remove(CppIdentifier.key(name));
         }
 
         void write(final String name, final ArrayDeque<Frame> stack) {
             if (missing && stack.stream().allMatch(frame -> frame.groups.stableSelection())) {
-                fixed.add(name);
+                fixed.add(CppIdentifier.key(name));
             } else {
-                fixed.remove(name);
+                fixed.remove(CppIdentifier.key(name));
             }
         }
     }
@@ -769,6 +779,16 @@ public final class CppPreprocessor {
         }
     }
 
+    private static Fragment invalidParameter(final List<MacroToken> rest) {
+        for (int index = 1; index < rest.size() && !rest.get(index).spelling().equals(")"); index++) {
+            final var token = rest.get(index);
+            if (token.identifier() && token.key() == null) {
+                return token.range();
+            }
+        }
+        return null;
+    }
+
     private static MacroDefinition parseDefinition(final String name, final Fragment range, final Fragment nameRange,
                                                    final boolean functionLike, final List<MacroToken> rest) {
         if (!functionLike) {
@@ -780,7 +800,7 @@ public final class CppPreprocessor {
         if (index < rest.size() && !rest.get(index).spelling().equals(")")) {
             while (index < rest.size()) {
                 final var parameter = rest.get(index++);
-                if (!parameter.identifier() || !names.add(parameter.spelling())) {
+                if (!parameter.identifier() || parameter.key() == null || !names.add(parameter.key())) {
                     return null;
                 }
                 parameters.add(parameter);
@@ -804,7 +824,7 @@ public final class CppPreprocessor {
         for (int item = 0; item < replacement.size(); item++) {
             if (MacroSubstitution.hash(replacement.get(item).spelling())
                 && (item + 1 == replacement.size() || !replacement.get(item + 1).identifier()
-                    || !names.contains(replacement.get(item + 1).spelling()))) {
+                    || !names.contains(replacement.get(item + 1).key()))) {
                 return null;
             }
         }
@@ -842,7 +862,7 @@ public final class CppPreprocessor {
                 continue;
             }
             if (operation.replacement() == null) {
-                macros.remove(operation.name());
+                macros.remove(CppIdentifier.key(operation.name()));
                 continue;
             }
             // Give configured tokens their own source, not invented offsets in the user's file.
@@ -852,13 +872,18 @@ public final class CppPreprocessor {
             final var definition = new MacroDefinition(operation.name(), setting.fragment(0, setting.text().length()),
                 tokens.getFirst().fragment(), false, List.of(), replacementTokens(tokens, 1, 0));
             root.definitions.add(definition);
-            macros.put(operation.name(), definition);
+            macros.put(CppIdentifier.key(operation.name()), definition);
         }
+    }
+
+    static MacroDefinition lookup(final Map<String, MacroDefinition> macros, final String spelling) {
+        final String key = CppIdentifier.key(spelling);
+        return key == null ? null : macros.get(key);
     }
 
     // Shared membership operation for directive checks and the future defined operator.
     static boolean isDefined(final Map<String, MacroDefinition> macros, final String name) {
-        return macros.containsKey(name);
+        return lookup(macros, name) != null;
     }
 
     private static List<MacroToken> replacementTokens(final List<PreprocessingLexer.Token> tokens,
@@ -955,7 +980,7 @@ public final class CppPreprocessor {
 
     static Expansion expand(final PreprocessingLexer.Token root, final Map<String, MacroDefinition> macros,
                                     final GeneratedOperatorRescan.PhysicalTail tail) {
-        final var definition = macros.get(root.spelling());
+        final var definition = CppPreprocessor.lookup(macros, root.spelling());
         final List<Trace> traces = new ArrayList<>();
         final var trigger = new Emission(-1, new MacroToken(root.spelling(), root.separated(), root.fragment(), true),
             -1, false, null);
@@ -1056,7 +1081,7 @@ public final class CppPreprocessor {
                                             final Fragment use, final Map<String, MacroDefinition> macros,
                                             final List<Trace> traces) {
         final int trace = traces.size();
-        traces.add(new Trace(definition.builtIn() ? use : trigger.written().range(), definition, trigger.trace()));
+        traces.add(new Trace(definition.builtIn() ? use : trigger.written().range(), definition, trigger.trace(), null, trigger.spelling()));
         if (definition.builtIn()) {
             return List.of(predefined(definition, trigger, use, macros, trace));
         }
@@ -1085,7 +1110,13 @@ public final class CppPreprocessor {
     }
 
     /** A nested rescan records the written replacement token that triggered it. */
-    public record Trace(Fragment invocation, MacroDefinition definition, int parent, MacroArguments.Call call) {
+    public record Trace(Fragment invocation, MacroDefinition definition, int parent, MacroArguments.Call call,
+                        String operatorSpelling) {
+        public Trace(final Fragment invocation, final MacroDefinition definition, final int parent,
+                     final MacroArguments.Call call) {
+            this(invocation, definition, parent, call, call == null ? definition.name() : call.operatorSpelling());
+        }
+
         Trace(final Fragment invocation, final MacroDefinition definition, final int parent) {
             this(invocation, definition, parent, null);
         }
@@ -1137,7 +1168,7 @@ public final class CppPreprocessor {
         }
 
         Emission suppress(final String name) {
-            return !unavailable && identifier() && spelling().equals(name)
+            return !unavailable && identifier() && name.equals(CppIdentifier.key(spelling()))
                 ? new Emission(trace, written, argument, definitionToken, call, true, generated, separated, inputs, generatedIdentifier) : this;
         }
     }
@@ -1153,6 +1184,9 @@ public final class CppPreprocessor {
 
     /** A replacement token retains original coordinates and whether an internal gap preceded it. */
     public record MacroToken(String spelling, boolean separated, Fragment range, boolean identifier) {
+        String key() {
+            return identifier ? CppIdentifier.key(spelling) : null;
+        }
     }
 
     /** A macro's defining range, ordered parameters and replacement tokens. */
@@ -1160,6 +1194,10 @@ public final class CppPreprocessor {
                                   List<MacroToken> parameters, List<MacroToken> tokens) {
         boolean builtIn() {
             return range == null;
+        }
+
+        String key() {
+            return CppIdentifier.key(name);
         }
 
         public MacroDefinition {

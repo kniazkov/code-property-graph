@@ -35,7 +35,7 @@ final class DirectiveOperandExpansion {
         final List<CppPreprocessor.Expansion> expansions = new ArrayList<>();
         for (int i = 0; i < limit; i++) {
             final var token = bounded.get(i);
-            final var definition = token.kind() == PreprocessingLexer.Kind.IDENTIFIER ? macros.get(token.spelling()) : null;
+            final var definition = token.kind() == PreprocessingLexer.Kind.IDENTIFIER ? CppPreprocessor.lookup(macros, token.spelling()) : null;
             if (definition == null || definition.functionLike() && !bounded.get(i + 1).spelling().equals("(")) {
                 output.add(new Piece(token.spelling(), token.separated(), token.kind() == PreprocessingLexer.Kind.LITERAL));
                 continue;

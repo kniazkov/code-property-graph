@@ -39,7 +39,7 @@ final class MacroSuffixRescan {
         var range = first.invocation();
         while (!output.isEmpty() && input.tokens().get(next).spelling().equals("(")) {
             final var trigger = output.getLast();
-            final var definition = trigger.identifier() ? macros.get(trigger.spelling()) : null;
+            final var definition = trigger.identifier() ? CppPreprocessor.lookup(macros, trigger.spelling()) : null;
             if (trigger.unavailable() || definition == null || !definition.functionLike()) {
                 break;
             }
@@ -48,7 +48,7 @@ final class MacroSuffixRescan {
             final var collected = MacroArguments.collect(source, input, next - 1, definition);
             range = source.fragment(start, collected.range().end().offset());
             final var call = new MacroArguments.Call(range, definition, collected.arguments(),
-                collected.closing(), collected.next(), collected.issue());
+                collected.closing(), collected.next(), collected.issue(), List.of(), trigger.spelling());
             calls.add(call);
             // The fully physical invocation still has its original collection and prescan.
             // Only its root replacement may demand further tokens from the physical tail.
@@ -73,7 +73,7 @@ final class MacroSuffixRescan {
             for (final Trace trace : child.traces()) {
                 // Keep the written replacement token as the trigger and the collected source range as its call.
                 traces.add(trace.parent() < 0 ? new Trace(trigger.written().range(), trace.definition(), trigger.trace(), call)
-                    : new Trace(trace.invocation(), trace.definition(), trace.parent() + offset, trace.call()));
+                    : new Trace(trace.invocation(), trace.definition(), trace.parent() + offset, trace.call(), trace.operatorSpelling()));
             }
             for (final Emission emission : child.emissions()) {
                 output.add(new Emission(emission.trace() + offset, emission.written(), emission.argument(),

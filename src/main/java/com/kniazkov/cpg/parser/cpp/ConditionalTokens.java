@@ -54,12 +54,15 @@ final class ConditionalTokens {
                 || grouped && !following(raw, operand).equals(")")) {
                 return Result.failure(token.fragment());
             }
+            if (CppIdentifier.key(raw.get(operand).spelling()) == null) {
+                return Result.failure(raw.get(operand).fragment());
+            }
             dependencies.add(raw.get(operand).spelling());
             index = operand + (grouped ? 1 : 0);
             // Consume the written operand first, so a macro spelling in that position is never expanded.
             final var range = CppParser.span(token.fragment(), raw.get(index).fragment());
             normalized.add(new PreprocessingLexer.Token(PreprocessingLexer.Kind.NUMBER,
-                macros.containsKey(raw.get(operand).spelling()) ? "1" : "0", token.separated(), false, line, range));
+                macros.containsKey(CppIdentifier.key(raw.get(operand).spelling())) ? "1" : "0", token.separated(), false, line, range));
         }
 
         final int end = directive.end().offset();
@@ -76,7 +79,10 @@ final class ConditionalTokens {
             if (token.kind() == PreprocessingLexer.Kind.IDENTIFIER && macroName(token.spelling())) {
                 dependencies.add(token.spelling());
             }
-            final var macro = token.kind() == PreprocessingLexer.Kind.IDENTIFIER ? macros.get(token.spelling()) : null;
+            if (token.kind() == PreprocessingLexer.Kind.IDENTIFIER && CppIdentifier.key(token.spelling()) == null) {
+                return Result.failure(token.fragment());
+            }
+            final var macro = token.kind() == PreprocessingLexer.Kind.IDENTIFIER ? CppPreprocessor.lookup(macros, token.spelling()) : null;
             if (macro == null || macro.functionLike() && !following(normalized, index).equals("(")) {
                 remaining.add(new OperandToken(token.kind(), token.spelling(), token.fragment()));
                 continue;
@@ -126,7 +132,8 @@ final class ConditionalTokens {
         for (int index = 0; index < remaining.size(); index++) {
             final var token = remaining.get(index);
             // Inspect the actual expanded cast shape before ordinary names become zero.
-            if (namedCast(remaining, index) || !add(result, operands, token.kind(), token.spelling(), token.range())) {
+            if (token.kind() == PreprocessingLexer.Kind.IDENTIFIER && CppIdentifier.key(token.spelling()) == null
+                || namedCast(remaining, index) || !add(result, operands, token.kind(), token.spelling(), token.range())) {
                 return Result.failure(token.range());
             }
         }
