@@ -361,3 +361,67 @@ java -jar target/cpg-0.0.1.jar --language cpp03 DiagnosticDereference.cpp --json
 
 The packaged CLI returns 1, writes the partial graph, and prints exactly
 `DiagnosticDereference.cpp:1:18: ERROR type.invalidDereference INT`.
+
+## Semantic type identity and target compatibility (#311)
+
+The descriptor of a syntax node describes its syntax, not its data type.
+The detached `ComputedType` vertices connected through `HAS_TYPE` represent
+semantic identities. One analysis run owns its concurrent type pool; no
+static cache or parser-wide mutable pool shares vertices across runs.
+
+For example, parse the checked fixture `TypeIdentity.cpp`:
+
+```cpp
+int f(int x, int y) { return x; }
+```
+
+```java
+try (var parser = new Parser(Language.CPP03)) {
+    var graph = parser.parse(new StringSource("TypeIdentity.cpp",
+        "int f(int x, int y) { return x; }"));
+    var function = ((TranslationUnit) graph.root()).functions().getFirst();
+    var resultType = graph.edges(function).stream()
+        .filter(edge -> edge.relation() == Relation.HAS_TYPE).findFirst().orElseThrow().node();
+    // The two parameter declarations and the use of x point to this exact INT vertex.
+}
+```
+
+The return type, both parameters and the reference to x share one INT vertex.
+The parameters and reference remain distinct syntax occurrences with their
+original ranges; the reference still points to x through `REFERS_TO`. With
+`HAS_TYPE` selected the same type facts are available without CFG/DFG;
+syntax-only parsing produces no semantic types. JSON preserves the same
+identity through converging edges, not by treating equal serialized kind
+strings as identical. Historical graphs remain readable; no new wire
+property or changed default is required.
+
+Within a project snapshot the identities reflect these supported keys:
+
+| Type | Semantic identity |
+| --- | --- |
+| INT | Kind, char width (target byte), int width |
+| BOOL, DOUBLE | Kind and char width; no bool or double storage size is inferred |
+| VOID | Kind, representation-independent |
+| POINTER | Exact canonical element identity, char width and pointer width |
+| CLASS | Defining class occurrence and its target data model |
+
+Thus conventional ILP32 and LP64 share their compatible INT within one run,
+but not an int pointer. A model with a different int width has a distinct
+INT, including for literals and arithmetic. Two classes with identical
+spelling in independently parsed translation units have distinct types,
+including their pointers. Plain-char signedness and long width do not split
+an otherwise equivalent INT. The declaration and expression passes select
+the same model through the owning translation unit, not the source name or
+the worker thread. Standalone graph passes without a translation unit use
+the historical default. When expression typing starts on a prepared graph,
+it adopts existing builtin vertices only from consistent, profile-compatible
+syntax type facts; detached vertices alone do not identify a profile.
+An unambiguous acyclic pointer element chain also supplies a builtin when
+there is no direct declaration of that builtin.
+
+The pool neither identifies unrelated class definitions by spelling nor
+infers types from unresolved declarations or references. An unresolved
+type/name has no `HAS_TYPE` result; a later independently typed expression
+still acquires its correct type. Pointer qualification, additional integer
+ranks, concrete bool/double layout, and general cross-unit type equivalence
+for declarations not yet resolved by the graph belong to later tasks.

@@ -10,6 +10,7 @@ import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.cpp.CppLexer;
 import com.kniazkov.cpg.parser.cpp.CppToken;
+import com.kniazkov.cpg.parser.cpp.CppTargetDataModel;
 import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.ComputedType.Kind;
@@ -56,7 +57,7 @@ public final class DeclarationTypePass implements Pass {
                 case Declarator declarator -> declaratorType(graph, writer, types, declarator);
                 case Parameter parameter -> written(graph, writer, types, parameter, parameter.typeSpelling());
                 case Function function -> written(graph, writer, types, function, function.returnTypeName());
-                case CppClass clazz -> classType(writer, types, clazz);
+                case CppClass clazz -> classType(graph, writer, types, clazz);
                 default -> null;
             };
             if (type != null) {
@@ -80,8 +81,9 @@ public final class DeclarationTypePass implements Pass {
             || declaration.isConst() || declarator.pointers().stream().anyMatch(PointerSpecifier::isConst)) {
             return null;
         }
-        return lift(writer, types, base(graph, writer, types, declaration, declaration.typeName()),
-            declarator.pointers().size());
+        final var model = TypePool.model(graph, declaration);
+        return lift(writer, types, base(graph, writer, types, declaration, declaration.typeName(), model),
+            declarator.pointers().size(), model);
     }
 
     private static ComputedType written(final Graph graph, final Writer writer, final TypePool types,
@@ -96,14 +98,15 @@ public final class DeclarationTypePass implements Pass {
             }
             pointers++;
         }
-        return lift(writer, types, base(graph, writer, types, anchor, first.spelling()), pointers);
+        final var model = TypePool.model(graph, anchor);
+        return lift(writer, types, base(graph, writer, types, anchor, first.spelling(), model), pointers, model);
     }
 
     private static ComputedType lift(final Writer writer, final TypePool types,
-                                     final ComputedType base, final int levels) {
+                                     final ComputedType base, final int levels, final CppTargetDataModel model) {
         ComputedType type = base;
         for (int level = 0; type != null && level < levels; level++) {
-            final ComputedType pointer = types.pointer(type);
+            final ComputedType pointer = types.pointer(type, model);
             writer.addEdge(pointer, type, Relation.TYPE_ELEMENT);
             type = pointer;
         }
@@ -111,21 +114,22 @@ public final class DeclarationTypePass implements Pass {
     }
 
     private static ComputedType base(final Graph graph, final Writer writer, final TypePool types,
-                                     final Node anchor, final String name) {
+                                     final Node anchor, final String name, final CppTargetDataModel model) {
         return switch (name) {
-            case "int" -> types.builtin(Kind.INT);
-            case "bool" -> types.builtin(Kind.BOOL);
-            case "void" -> types.builtin(Kind.VOID);
-            case "double" -> types.builtin(Kind.DOUBLE);
+            case "int" -> types.builtin(Kind.INT, model);
+            case "bool" -> types.builtin(Kind.BOOL, model);
+            case "void" -> types.builtin(Kind.VOID, model);
+            case "double" -> types.builtin(Kind.DOUBLE, model);
             default -> {
                 final CppClass clazz = lookupClass(graph, anchor, name);
-                yield clazz == null ? null : classType(writer, types, clazz);
+                yield clazz == null ? null : classType(graph, writer, types, clazz);
             }
         };
     }
 
-    private static ComputedType classType(final Writer writer, final TypePool types, final CppClass clazz) {
-        final ComputedType type = types.clazz(clazz);
+    private static ComputedType classType(final Graph graph, final Writer writer, final TypePool types,
+                                          final CppClass clazz) {
+        final ComputedType type = types.clazz(clazz, TypePool.model(graph, clazz));
         writer.addEdge(type, clazz, Relation.TYPE_DECLARATION);
         return type;
     }
