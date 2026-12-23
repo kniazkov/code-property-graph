@@ -254,6 +254,104 @@ class MacroBindingVectorsIT extends CliTestSupport {
         assertEquals(11, assertInstanceOf(IntegerLiteral.class, returned(tail)).value());
     }
 
+    @Test
+    void packagedCliRescansMixedLogicalDirectiveOperands() throws Exception {
+        Files.writeString(temp.resolve("foo.h"), "int header() { return 7; }");
+        Files.writeString(temp.resolve("directives.cpp"), """
+            #define ADD(x,y) x+y
+            #define PREFIX ADD(4,
+            #define START(x) ADD(x,
+            #define ALIAS START
+            #define FLAG 99
+            #define ARG 4
+            #define pARG 16
+            #define p4 99
+            #define MIX(x,y) x+y+p ## y
+            #define OPEN MIX(1,
+            #if PREFIX 6) == 10 && defined(FLAG)
+            int conditional() { return 1; }
+            #else
+            int conditional() { return 2; }
+            #endif
+            #if ALIAS(4) 7) == 10
+            int falseBranch() { return 1; }
+            #elif PREFIX 7) == 11 && defined FLAG
+            int falseBranch() { return 2; }
+            #endif
+            #if OPEN ARG) == 21
+            int operators() { return 3; }
+            #endif
+            #if 0
+            #if PREFIX
+            #error inactive
+            #endif
+            #include PREFIX
+            #line PREFIX
+            #endif
+            #define STR(x) #x
+            #define HEADER STR(foo
+            #include HEADER.h)
+            #define CAT(x,y) x ## y
+            #define LINE_ARGS CAT(4,
+            #line LINE_ARGS 2) "mapped.cpp"
+            int line() { return __LINE__; }
+            """);
+        final var result = run("--language", "cpp03", "directives.cpp", "--json", "directives.json");
+        assertEquals(0, result.status(), result.error());
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("directives.json")));
+        assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+        final var functions = ((TranslationUnit) graph.root()).functions();
+        assertEquals(List.of("conditional", "falseBranch", "operators", "header", "line"),
+            functions.stream().map(Function::name).toList());
+        assertEquals(List.of(1, 2, 3, 7, 42), functions.stream().map(function ->
+            assertInstanceOf(IntegerLiteral.class, returned(function)).value()).toList());
+        final var line = functions.getLast();
+        assertEquals(37, line.fragment().orElseThrow().begin().line());
+        final var presumed = com.kniazkov.cpg.graph.PresumedLocations.fragment(graph, line).orElseThrow();
+        assertEquals("mapped.cpp", presumed.source().name());
+        assertEquals(42, presumed.begin().line());
+        final var include = graph.nodes().stream().filter(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.class::isInstance)
+            .map(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.class::cast).filter(node -> node.name().equals("include")
+                && node.range().begin().line() == 33).findFirst().orElseThrow();
+        assertEquals("foo.h", graph.property(include,
+            com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.RESOLVED_INCLUDE_NAME).orElseThrow());
+        assertTrue(graph.edges(include).stream().anyMatch(edge -> edge.relation() == Relation.HAS_MACRO_EXPANSION));
+    }
+
+    @Test
+    void packagedCliRecoversThreeIncompleteDirectiveOperandsAtLogicalLineEnd() throws Exception {
+        Files.writeString(temp.resolve("foo.h"), "int header() { return 7; }");
+        Files.writeString(temp.resolve("broken-directives.cpp"), """
+            #define ADD(x,y) x+y
+            #define PREFIX ADD(4,
+            #define STR(x) #x
+            #define HEADER STR(foo
+            #define CAT(x,y) x ## y
+            #define LINE_ARGS CAT(4,
+            #if PREFIX 6
+            #endif
+            #include HEADER.h
+            #line LINE_ARGS 2
+            #define AFTER 9
+            #include HEADER.h)
+            #line LINE_ARGS 2)
+            int tail() { return AFTER + __LINE__; }
+            """);
+        final var result = run("--language", "cpp03", "broken-directives.cpp", "--json", "broken-directives.json");
+        assertEquals(1, result.status());
+        final var graph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("broken-directives.json")));
+        final var diagnostics = DiagnosticCollector.collect(graph);
+        assertEquals(List.of("preprocessing.invalidCondition", "preprocessing.invalidInclude",
+            "preprocessing.invalidLineNumber"), diagnostics.stream().map(diagnostic -> diagnostic.code()).toList());
+        assertEquals(List.of(7, 9, 10), diagnostics.stream().map(diagnostic ->
+            diagnostic.fragment().orElseThrow().begin().line()).toList());
+        final var functions = ((TranslationUnit) graph.root()).functions();
+        assertEquals(List.of("header", "tail"), functions.stream().map(Function::name).toList());
+        final var addition = assertInstanceOf(Addition.class, returned(functions.getLast()));
+        assertEquals(9, assertInstanceOf(IntegerLiteral.class, addition.left()).value());
+        assertEquals(42, assertInstanceOf(IntegerLiteral.class, addition.right()).value());
+    }
+
     private static Expression returned(final Function function) {
         return assertInstanceOf(Return.class, function.body().statements().getFirst()).expression().orElseThrow();
     }

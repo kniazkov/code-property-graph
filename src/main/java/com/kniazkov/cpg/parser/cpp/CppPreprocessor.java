@@ -925,7 +925,7 @@ public final class CppPreprocessor {
         return expand(root, macros, null);
     }
 
-    private static Expansion expand(final PreprocessingLexer.Token root, final Map<String, MacroDefinition> macros,
+    static Expansion expand(final PreprocessingLexer.Token root, final Map<String, MacroDefinition> macros,
                                     final GeneratedOperatorRescan.PhysicalTail tail) {
         final var definition = macros.get(root.spelling());
         final List<Trace> traces = new ArrayList<>();

@@ -84,20 +84,24 @@ final class ConditionalTokens {
             try {
                 final CppPreprocessor.Expansion initial;
                 int next = index + 1;
+                // Continuation sees only the normalized logical operand and its EOF sentinel.
+                // In particular, a written defined(...) that we already consumed stays a number.
+                final var tail = new GeneratedOperatorRescan.PhysicalTail(bounded, next);
                 if (macro.functionLike()) {
                     final var call = MacroArguments.collectBounded(normalized, index, normalized.size() - 1, macro);
                     if (call == null || call.issue() != null) {
                         return Result.failure(token.fragment());
                     }
-                    initial = MacroSubstitution.expand(call, normalized.subList(index + 2, call.next() - 1), macros);
-                    next = call.next();
+                    tail.reset(call.next());
+                    initial = MacroSubstitution.expand(call, normalized.subList(index + 2, call.next() - 1), macros, tail);
                 } else {
-                    initial = CppPreprocessor.expand(token, macros);
+                    initial = CppPreprocessor.expand(token, macros, tail);
                 }
                 if (initial == null) {
                     return Result.failure(token.fragment());
                 }
-                final var rescanned = MacroSuffixRescan.join(source, bounded, macros, initial, next, new ArrayList<>());
+                next = tail.next();
+                final var rescanned = MacroSuffixRescan.join(source, bounded, macros, initial, next, new ArrayList<>(), tail);
                 index = rescanned.next() - 1;
                 final var expansion = rescanned.expansion();
                 expansions.add(expansion);

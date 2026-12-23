@@ -43,20 +43,24 @@ final class DirectiveOperandExpansion {
             try {
                 final CppPreprocessor.Expansion first;
                 int next = i + 1;
+                // The same collector used for ordinary source can never pass this local EOF.
+                final var tail = new GeneratedOperatorRescan.PhysicalTail(scan, next);
                 if (definition.functionLike()) {
                     final var call = MacroArguments.collectBounded(bounded, i, limit, definition);
                     if (call == null || call.issue() != null) {
                         return new Result(null, expansions);
                     }
                     next = call.next();
-                    first = MacroSubstitution.expand(call, bounded.subList(i + 2, next - 1), macros);
+                    tail.reset(next);
+                    first = MacroSubstitution.expand(call, bounded.subList(i + 2, next - 1), macros, tail);
                 } else {
-                    first = CppPreprocessor.expand(token, macros);
+                    first = CppPreprocessor.expand(token, macros, tail);
                 }
                 if (first == null) {
                     return new Result(null, expansions);
                 }
-                final var rescan = MacroSuffixRescan.join(source, scan, macros, first, next, new ArrayList<>());
+                next = tail.next();
+                final var rescan = MacroSuffixRescan.join(source, scan, macros, first, next, new ArrayList<>(), tail);
                 i = rescan.next() - 1;
                 final var expansion = rescan.expansion();
                 // The directive reports the final failure once; do not attach a failed rescan as a second diagnostic.

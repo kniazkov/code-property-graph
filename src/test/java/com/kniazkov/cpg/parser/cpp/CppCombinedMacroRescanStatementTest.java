@@ -29,9 +29,7 @@ import com.kniazkov.cpg.tree.Return;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "16.3.4/1", title = "Rescanning After Substitution", missing = {
-    "Check mixed physical and generated calls within a directive operand."
-})
+@Statement(corpus = "cpp/03", id = "16.3.4/1", title = "Rescanning After Substitution")
 class CppCombinedMacroRescanStatementTest {
     @Test
     void aliasConsumesPhysicalArgumentAndRetainsBothActivationsAfterJson() throws Exception {
@@ -498,6 +496,270 @@ class CppCombinedMacroRescanStatementTest {
                 .map(com.kniazkov.cpg.tree.StringLiteral.class::cast)
                 .map(com.kniazkov.cpg.tree.StringLiteral::value).toList());
         }
+    }
+
+    @Test
+    void directsMixedOperandsToConditionalIncludeAndLineConsumersAfterJson() throws Exception {
+        final String source = """
+            #define ADD(x,y) x+y
+            #define PREFIX ADD(4,
+            #define START(x) ADD(x,
+            #define ALIAS START
+            #define FLAG 99
+            #define ARG 4
+            #define pARG 16
+            #define p4 99
+            #define MIX(x,y) x+y+p ## y
+            #define OPEN MIX(1,
+            #if PREFIX 6) == 10 && defined(FLAG)
+            int conditional() { return 1; }
+            #else
+            int conditional() { return 2; }
+            #endif
+            #if ALIAS(4) 7) == 10
+            int falseBranch() { return 1; }
+            #elif PREFIX 7) == 11 && defined FLAG
+            int falseBranch() { return 2; }
+            #endif
+            #if OPEN ARG) == 21
+            int operators() { return 3; }
+            #endif
+            #if 0
+            #if PREFIX
+            #error inactive
+            #endif
+            #include PREFIX
+            #line PREFIX
+            #endif
+            #define STR(x) #x
+            #define HEADER STR(foo
+            #include HEADER.h)
+            #define CAT(x,y) x ## y
+            #define LINE_ARGS CAT(4,
+            #line LINE_ARGS 2) "mapped.cpp"
+            int line() { return __LINE__; }
+            """;
+        final var requests = new java.util.ArrayList<String>();
+        final var provider = com.kniazkov.cpg.parser.SourceProvider.inMemory(
+            java.util.Map.of("foo.h", "int header() { return 7; }"));
+        try (var parser = new Parser(com.kniazkov.cpg.parser.ParserConfiguration.builder(Language.CPP03)
+            .sourceProvider(path -> {
+                requests.add(path);
+                return provider.read(path);
+            }).build())) {
+            final var before = parser.parse(new StringSource("main.cpp", source));
+            assertEquals(List.of("foo.h"), requests);
+            for (final var graph : List.of(before, GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(before)))) {
+                assertEquals(List.of(), DiagnosticCollector.collect(graph));
+                final var functions = ((TranslationUnit) graph.root()).functions();
+                assertEquals(List.of("conditional", "falseBranch", "operators", "header", "line"),
+                    functions.stream().map(function -> function.name()).toList());
+                assertEquals(List.of(1, 2, 3, 7, 42), functions.stream().map(function ->
+                    assertInstanceOf(IntegerLiteral.class, assertInstanceOf(Return.class,
+                        function.body().statements().getFirst()).expression().orElseThrow()).value()).toList());
+                final var actual = functions.getLast().fragment().orElseThrow();
+                final var presumed = com.kniazkov.cpg.graph.PresumedLocations.fragment(graph, functions.getLast()).orElseThrow();
+                assertEquals("main.cpp", actual.source().name());
+                assertEquals(37, actual.begin().line());
+                assertEquals("mapped.cpp", presumed.source().name());
+                assertEquals(42, presumed.begin().line());
+                assertEquals("foo.h", functions.get(3).fragment().orElseThrow().source().name());
+                final var include = graph.nodes().stream()
+                    .filter(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.class::isInstance)
+                    .map(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.class::cast)
+                    .filter(directive -> directive.name().equals("include")
+                        && directive.range().begin().line() == 33).findFirst().orElseThrow();
+                assertEquals("foo.h", graph.property(include,
+                    com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.RESOLVED_INCLUDE_NAME).orElseThrow());
+                assertTrue(graph.edges(functions.get(3)).stream().anyMatch(edge -> edge.relation() == Relation.FROM_INCLUDE
+                    && edge.node() == include));
+                final var firstIf = graph.nodes().stream().filter(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.class::isInstance)
+                    .map(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.class::cast)
+                    .filter(directive -> directive.name().equals("if") && directive.range().begin().line() == 11)
+                    .findFirst().orElseThrow();
+                final var prefix = only(graph, firstIf, Relation.HAS_MACRO_EXPANSION);
+                final var add = only(graph, prefix, Relation.NESTED_MACRO_EXPANSION);
+                assertEquals("PREFIX", graph.property(prefix, Properties.NAME).orElseThrow());
+                assertEquals("ADD", graph.property(add, Properties.NAME).orElseThrow());
+                final var addCall = only(graph, add, Relation.HAS_MACRO_INVOCATION);
+                final var six = graph.edges(addCall).stream().filter(e -> e.relation() == Relation.HAS_MACRO_ARGUMENT)
+                    .map(e -> e.node()).filter(node -> graph.property(node, Properties.NAME).orElseThrow().equals("6"))
+                    .findFirst().orElseThrow();
+                assertEquals("6", text(source, six));
+                assertWrittenOrigin(graph, only(graph, six, Relation.HAS_MACRO_TOKEN));
+                final var header = only(graph, include, Relation.HAS_MACRO_EXPANSION);
+                final var str = only(graph, header, Relation.NESTED_MACRO_EXPANSION);
+                final var call = only(graph, str, Relation.HAS_MACRO_INVOCATION);
+                final var raw = only(graph, call, Relation.HAS_MACRO_ARGUMENT);
+                assertTrue(raw.fragment().isEmpty());
+                assertEquals("foo.h", graph.property(raw, Properties.NAME).orElseThrow());
+                final var pieces = graph.edges(raw).stream().filter(e -> e.relation() == Relation.HAS_MACRO_TOKEN)
+                    .map(e -> e.node()).sorted(java.util.Comparator.comparingInt(node -> graph.property(node,
+                        com.kniazkov.cpg.tree.cpp.MacroOrigin.TOKEN_INDEX).orElseThrow())).toList();
+                assertEquals(List.of("foo", ".", "h"), pieces.stream().map(piece -> text(source, piece)).toList());
+                assertEquals(List.of(32, 33, 33), pieces.stream().map(piece -> piece.fragment().orElseThrow().begin().line()).toList());
+                for (final var piece : pieces) {
+                    assertWrittenOrigin(graph, piece);
+                }
+                final var lineDirective = graph.nodes().stream().filter(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.class::isInstance)
+                    .map(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.class::cast)
+                    .filter(directive -> directive.name().equals("line") && directive.range().begin().line() == 36)
+                    .findFirst().orElseThrow();
+                final var cat = only(graph, only(graph, lineDirective, Relation.HAS_MACRO_EXPANSION), Relation.NESTED_MACRO_EXPANSION);
+                final var catCall = only(graph, cat, Relation.HAS_MACRO_INVOCATION);
+                final var args = graph.edges(catCall).stream().filter(e -> e.relation() == Relation.HAS_MACRO_ARGUMENT)
+                    .map(e -> e.node()).sorted(java.util.Comparator.comparingInt(node -> graph.property(node,
+                        com.kniazkov.cpg.tree.cpp.MacroOrigin.TOKEN_INDEX).orElseThrow())).toList();
+                assertEquals(List.of("4", "2"), args.stream().map(node -> graph.property(node, Properties.NAME).orElseThrow()).toList());
+                assertTrue(args.getFirst().fragment().isEmpty());
+                assertEquals("2", text(source, args.getLast()));
+                assertEquals(36, args.getLast().fragment().orElseThrow().begin().line());
+                final var second = only(graph, args.getLast(), Relation.HAS_MACRO_TOKEN);
+                assertWrittenOrigin(graph, second);
+            }
+        }
+    }
+
+    @Test
+    void incompleteDirectiveCallsRecoverAtLogicalLineWithOneDiagnosticEach() throws Exception {
+        final String source = """
+            #define ADD(x,y) x+y
+            #define PREFIX ADD(4,
+            #define STR(x) #x
+            #define HEADER STR(foo
+            #define CAT(x,y) x ## y
+            #define LINE_ARGS CAT(4,
+            #define BAD CAT(+,
+            #if PREFIX 6
+            #endif
+            #if PREFIX 6,7)
+            #endif
+            #include HEADER.h
+            #include HEADER.h,other)
+            #line LINE_ARGS 2
+            #line BAD *)
+            #if 0
+            #if PREFIX
+            #endif
+            #include HEADER
+            #line LINE_ARGS
+            #endif
+            #define AFTER 9
+            #include HEADER.h)
+            #line LINE_ARGS 2)
+            int tail() { return AFTER + __LINE__; }
+            """;
+        final var requests = new java.util.ArrayList<String>();
+        final var provider = com.kniazkov.cpg.parser.SourceProvider.inMemory(
+            java.util.Map.of("foo.h", "int header() { return 7; }"));
+        try (var parser = new Parser(com.kniazkov.cpg.parser.ParserConfiguration.builder(Language.CPP03)
+            .sourceProvider(path -> {
+                requests.add(path);
+                return provider.read(path);
+            }).build())) {
+            final var before = parser.parse(new StringSource("main.cpp", source));
+            assertEquals(List.of("foo.h"), requests);
+            for (final var graph : List.of(before, GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(before)))) {
+                final var diagnostics = DiagnosticCollector.collect(graph);
+                assertEquals(List.of("preprocessing.invalidCondition", "preprocessing.invalidCondition",
+                    "preprocessing.invalidInclude", "preprocessing.invalidInclude",
+                    "preprocessing.invalidLineNumber", "preprocessing.invalidLineNumber"),
+                    diagnostics.stream().map(d -> d.code()).toList());
+                assertEquals(List.of(8, 10, 12, 13, 14, 15), diagnostics.stream()
+                    .map(d -> d.fragment().orElseThrow().begin().line()).toList());
+                assertEquals(List.of("header", "tail"), ((TranslationUnit) graph.root()).functions().stream()
+                    .map(function -> function.name()).toList());
+                assertEquals(List.of(7, 9, 42), graph.treeNodes().stream().filter(IntegerLiteral.class::isInstance)
+                    .map(IntegerLiteral.class::cast).map(IntegerLiteral::value).sorted().toList());
+            }
+        }
+    }
+
+    @Test
+    void mixedConditionRetainsDependenciesFromTheConsumedTailAndDefinedOperand() throws Exception {
+        final String source = """
+            #include "unavailable.h"
+            #define ADD(x,y) x+y
+            #define PREFIX ADD(4,
+            #if PREFIX UNKNOWN) == 4
+            int first();
+            #endif
+            #if PREFIX 6) == 10 && !defined FLAG
+            int second();
+            #endif
+            #if PREFIX 6) == 10
+            int stable();
+            #endif
+            """;
+        try (var parser = new Parser(com.kniazkov.cpg.parser.ParserConfiguration.builder(Language.CPP03)
+            .sourceProvider(com.kniazkov.cpg.parser.SourceProvider.inMemory(java.util.Map.of())).build())) {
+            final var before = parser.parse(new StringSource("main.cpp", source));
+            for (final var graph : List.of(before, GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(before)))) {
+                final var functions = ((TranslationUnit) graph.root()).functions();
+                assertEquals(List.of("first", "second", "stable"), functions.stream().map(function -> function.name()).toList());
+                assertEquals(List.of(true, true, false), functions.stream()
+                    .map(function -> graph.property(function, Properties.MAY_BE_ABSENT).orElse(false)).toList());
+                final var conditions = graph.nodes().stream().filter(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.class::isInstance)
+                    .map(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.class::cast).filter(d -> d.name().equals("if"))
+                    .sorted(java.util.Comparator.comparingInt(d -> d.range().begin().line())).toList();
+                assertEquals(List.of(true, true, false), conditions.stream().map(d -> graph.property(d,
+                    com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.BRANCH_MAY_CHANGE).orElse(false)).toList());
+            }
+        }
+    }
+
+    @Test
+    void directFunctionReplacementContinuesAcrossPhysicalSpliceWithinLogicalDirective() throws Exception {
+        final String source = """
+            #define ADD(x,y) x+y
+            #define START(x) ADD(x,
+            #define STR(x) #x
+            #define HEAD(x) STR(x
+            #define CAT(x,y) x ## y
+            #define LINE(x) CAT(x,
+            #if START(4) \\
+            6) == 10
+            int chosen() { return 1; }
+            #endif
+            #include HEAD(foo)\\
+            .h)
+            #line LINE(4) \\
+            2) "spliced.cpp"
+            int tail() { return __LINE__; }
+            """;
+        try (var parser = new Parser(com.kniazkov.cpg.parser.ParserConfiguration.builder(Language.CPP03)
+            .sourceProvider(com.kniazkov.cpg.parser.SourceProvider.inMemory(
+                java.util.Map.of("foo.h", "int header() { return 7; }"))).build())) {
+            final var before = parser.parse(new StringSource("main.cpp", source));
+            for (final var graph : List.of(before, GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(before)))) {
+                assertEquals(List.of(), DiagnosticCollector.collect(graph));
+                final var functions = ((TranslationUnit) graph.root()).functions();
+                assertEquals(List.of("chosen", "header", "tail"), functions.stream().map(function -> function.name()).toList());
+                assertEquals(List.of(1, 7, 42), functions.stream().map(function ->
+                    assertInstanceOf(IntegerLiteral.class, assertInstanceOf(Return.class,
+                        function.body().statements().getFirst()).expression().orElseThrow()).value()).toList());
+                final var presumed = com.kniazkov.cpg.graph.PresumedLocations.fragment(graph, functions.getLast()).orElseThrow();
+                assertEquals(42, presumed.begin().line());
+                assertEquals("spliced.cpp", presumed.source().name());
+                final var add = graph.nodes().stream().filter(com.kniazkov.cpg.tree.cpp.MacroInvocation.class::isInstance)
+                    .map(com.kniazkov.cpg.tree.cpp.MacroInvocation.class::cast).filter(call -> call.name().equals("ADD"))
+                    .findFirst().orElseThrow();
+                final var second = graph.edges(add).stream().filter(e -> e.relation() == Relation.HAS_MACRO_ARGUMENT)
+                    .map(e -> e.node()).filter(node -> graph.property(node, Properties.NAME).orElseThrow().equals("6"))
+                    .findFirst().orElseThrow();
+                assertEquals(8, second.fragment().orElseThrow().begin().line());
+                assertEquals("6", text(source, only(graph, second, Relation.HAS_MACRO_TOKEN)));
+            }
+        }
+    }
+
+    private static void assertWrittenOrigin(final Graph graph, final Node piece) {
+        final var range = piece.fragment().orElseThrow();
+        final var origin = only(graph, piece, Relation.MACRO_TOKEN_ORIGIN).fragment().orElseThrow();
+        // JSON reconstructs source metadata; compare the physical coordinates, not Java object identity.
+        assertEquals(range.source().name(), origin.source().name());
+        assertEquals(range.begin(), origin.begin());
+        assertEquals(range.end(), origin.end());
     }
 
     private static Node only(final Graph graph, final Node node, final Relation relation) {
