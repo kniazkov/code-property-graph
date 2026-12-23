@@ -143,12 +143,13 @@ public final class CppPreprocessor {
         final var unit = run(snapshot, options, provider, defaultEvaluator(), snapshots, entryPath, clock);
         final var result = unit.aggregate();
         final TranslationUnit tree;
+        final boolean physicalCommentReports = result.reports().stream().anyMatch(Report::unterminatedComment);
         if (unit.frames().size() == 1) {
             final var input = result.occurrences().isEmpty() && result.expansions().isEmpty() && !result.hasInvocations()
                 ? ordinaryTokens.apply(snapshot.source()) : result.lexRemaining(snapshot.source());
-            tree = CppParser.parseRecovering(input, result.recoveredArguments());
+            tree = CppParser.parseSyntaxInput(CppSyntaxInput.fromLexer(input, result.recoveredArguments()), physicalCommentReports);
         } else {
-            tree = CppParser.parseSyntaxInput(unit.syntaxInput());
+            tree = CppParser.parseSyntaxInput(unit.syntaxInput(), physicalCommentReports);
         }
         return new Translation(tree, result);
     }
@@ -564,8 +565,12 @@ public final class CppPreprocessor {
             }
         }
         for (final var opener : groups.finish()) {
-            reports.add(new Report(opener, report(opener.range(), Diagnostic.Severity.ERROR,
-                "preprocessing.unclosedConditional", List.of(opener.name()))));
+            // The physical comment already explains why the remainder, including a
+            // possible closing directive, never became tokens.
+            if (input.unterminatedBlockComment().isEmpty()) {
+                reports.add(new Report(opener, report(opener.range(), Diagnostic.Severity.ERROR,
+                    "preprocessing.unclosedConditional", List.of(opener.name()))));
+            }
         }
         return null;
     }
@@ -688,12 +693,16 @@ public final class CppPreprocessor {
                 input = new PreprocessingLexer.Scan(cached.tokens().stream().map(token ->
                     new PreprocessingLexer.Token(token.kind(), token.spelling(), token.separated(), token.lineStart(),
                         token.logicalLine(), locate(token.fragment()))).toList(), cached.lineEnds(),
-                    cached.forbiddenWhitespace().stream().map(this::locate).toList());
+                    cached.forbiddenWhitespace().stream().map(this::locate).toList(),
+                    cached.unterminatedBlockComment().map(this::locate));
             } else {
                 source = original;
                 input = snapshot.input;
             }
             groups = new ConditionalGroups(source);
+            input.unterminatedBlockComment().ifPresent(range -> reports.add(new Report(null, new Diagnostic(
+                range, Diagnostic.Phase.LEXICAL, Diagnostic.Severity.ERROR, "lexicalError",
+                List.of(CppLexer.ErrorKind.UNTERMINATED_BLOCK_COMMENT.name())))));
         }
 
         private Fragment locate(final Fragment range) {
@@ -914,10 +923,29 @@ public final class CppPreprocessor {
         return new Diagnostic(range, Diagnostic.Phase.PREPROCESSING, severity, code, args);
     }
 
-    /** A directive diagnostic, or a rangeless setting report for the unit if the occurrence is null. */
+    /** A directive diagnostic, or a physical/setting report for the unit if the occurrence is null. */
     public record Report(DirectiveOccurrence occurrence, Diagnostic diagnostic, String failureKind, String candidate) {
         public Report(final DirectiveOccurrence occurrence, final Diagnostic diagnostic) {
             this(occurrence, diagnostic, null, null);
+        }
+
+        /** A phase-three comment error, also represented by a recovery marker when appropriate. */
+        public boolean unterminatedComment() {
+            return diagnostic.phase() == Diagnostic.Phase.LEXICAL && diagnostic.code().equals("lexicalError")
+                && diagnostic.parameters().equals(List.of(CppLexer.ErrorKind.UNTERMINATED_BLOCK_COMMENT.name()));
+        }
+
+        /** Matches an exact committed recovery occurrence, not a same-named source's range. */
+        public boolean representedBy(final com.kniazkov.cpg.tree.SyntaxError error) {
+            if (!unterminatedComment() || !diagnostic.code().equals(error.code())
+                || !diagnostic.parameters().equals(error.parameters()) || error.fragment().isEmpty()) {
+                return false;
+            }
+            final var written = diagnostic.fragment().orElseThrow();
+            final var range = error.fragment().orElseThrow();
+            final var source = range.source() instanceof CppSyntaxInput.Occurrence occurrence
+                ? occurrence.physical() : range.source();
+            return source == written.source() && range.begin().equals(written.begin()) && range.end().equals(written.end());
         }
     }
 
@@ -1274,8 +1302,15 @@ public final class CppPreprocessor {
             edits.forEach(item -> skipped.add(item.invocation()));
             skipped.sort(Comparator.comparingInt(item -> item.begin().offset()));
             final var ordinary = CppLexer.lex(source, skipped);
+            final var diagnostics = new ArrayList<>(ordinary.diagnostics());
+            // A directive or inactive region can be skipped by the second lexer; keep
+            // the phase-three physical failure as one recovery marker before that source's EOF.
+            reports.stream().filter(Report::unterminatedComment).map(Report::diagnostic)
+                .flatMap(item -> item.fragment().stream()).filter(range -> range.source() == source)
+                .map(range -> new CppLexer.Diagnostic(CppLexer.ErrorKind.UNTERMINATED_BLOCK_COMMENT, range))
+                .filter(item -> !diagnostics.contains(item)).forEach(diagnostics::add);
             if (edits.isEmpty()) {
-                return ordinary;
+                return new CppLexer.Result(ordinary.tokens(), diagnostics);
             }
             final List<CppToken> combined = new ArrayList<>();
             int next = 0;
@@ -1286,7 +1321,7 @@ public final class CppPreprocessor {
                 }
                 combined.add(token);
             }
-            return new CppLexer.Result(combined, ordinary.diagnostics());
+            return new CppLexer.Result(combined, diagnostics);
         }
     }
 }

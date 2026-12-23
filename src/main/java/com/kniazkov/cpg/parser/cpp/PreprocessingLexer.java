@@ -12,6 +12,7 @@ import com.kniazkov.cpg.tree.StringSource;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /** Reads the phase-three token view without applying directives or expanding macros. */
@@ -21,6 +22,7 @@ final class PreprocessingLexer extends BaseLexer<PreprocessingLexer.Token> {
     private final SplicedSource input;
     private final List<Integer> lineEnds = new ArrayList<>();
     private final List<Fragment> forbiddenWhitespace = new ArrayList<>();
+    private Fragment unterminatedBlockComment;
     private boolean separated;
     private boolean lineStart = true;
     private Directive directive = Directive.NONE;
@@ -37,7 +39,7 @@ final class PreprocessingLexer extends BaseLexer<PreprocessingLexer.Token> {
     static Scan scan(final StringSource source) {
         final var lexer = new PreprocessingLexer(new SplicedSource(source));
         final var tokens = lexer.scanTokens();
-        return new Scan(tokens, lexer.lineEnds, lexer.forbiddenWhitespace);
+        return new Scan(tokens, lexer.lineEnds, lexer.forbiddenWhitespace, Optional.ofNullable(lexer.unterminatedBlockComment));
     }
 
     @Override
@@ -53,6 +55,7 @@ final class PreprocessingLexer extends BaseLexer<PreprocessingLexer.Token> {
                 skipWhile(next -> !isNewline(next));
             } else if (unit == '/' && peek(1) == '*') {
                 separated = true;
+                final var start = mark();
                 advance();
                 advance();
                 while (peek() != EOF && !(peek() == '*' && peek(1) == '/')) {
@@ -62,6 +65,11 @@ final class PreprocessingLexer extends BaseLexer<PreprocessingLexer.Token> {
                 if (peek() != EOF) {
                     advance();
                     advance();
+                } else {
+                    // Phase three observes this physical failure even if a later directive
+                    // excludes the whole remaining source range from ordinary lexing.
+                    input.skipSplices();
+                    unterminatedBlockComment = fragmentFrom(start);
                 }
             } else {
                 return;
@@ -247,7 +255,13 @@ final class PreprocessingLexer extends BaseLexer<PreprocessingLexer.Token> {
     record Token(Kind kind, String spelling, boolean separated, boolean lineStart, int logicalLine, Fragment fragment) {
     }
 
-    record Scan(List<Token> tokens, List<Integer> lineEnds, List<Fragment> forbiddenWhitespace) {
+    record Scan(List<Token> tokens, List<Integer> lineEnds, List<Fragment> forbiddenWhitespace,
+                Optional<Fragment> unterminatedBlockComment) {
+        // A bounded directive operand is not an independent physical source scan.
+        Scan(final List<Token> tokens, final List<Integer> lineEnds, final List<Fragment> forbiddenWhitespace) {
+            this(tokens, lineEnds, forbiddenWhitespace, Optional.empty());
+        }
+
         Scan {
             tokens = List.copyOf(tokens);
             lineEnds = List.copyOf(lineEnds);

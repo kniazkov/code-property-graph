@@ -88,3 +88,84 @@ array indexing or other later grammar are inspected at their relevant
 lexical phase, not treated as unsupported-source errors. This does not
 claim the later character literal/array grammar, arbitrary physical encoding
 mapping, universal character names, or full Unicode identifier support.
+
+## Comment replacement and token boundaries (#318)
+
+The logical source is produced before comments are recognized. Both a line
+comment's continuation and either delimiter of a block comment may therefore
+cross a physical splice. Block comments are non-nesting: the first `*/`
+closes the block even if there is a nested-looking `/*` in the text.
+Inside a line comment neither `/*` nor `*/` changes its interpretation;
+inside a block comment neither `//` nor a second `/*` starts another comment.
+The same characters inside a string literal are spelling, not trivia.
+
+A comment separates adjacent tokens as one space, without becoming a syntax
+node. A retained logical newline ends a line comment; an erased physical
+newline does not. The following fixture demonstrates these rules:
+
+```cpp
+int/**/f() { // skip\
+still skipped
+return 1/**/+2; }
+```
+
+The public parser produces one function `f`, returning an addition of 1 and
+2, with the INT computed type and physical expression range spanning the
+written comment. The `return` token is on physical line 3, logical line
+index 1; the preceding two physical lines form one logical line.
+The direct spelling and a macro-generated token retain equal logical kind
+and spelling while the latter carries the physical range of its invocation
+and links to its definition. A comment between `F` and `(` in a macro
+definition gives an object-like, not function-like, definition. In
+particular `#define TWO 1/**/6` keeps two replacement tokens, not 16.
+
+If vertical tab or form feed occurs in a line comment, the standard requires
+only white space to follow before its terminating newline, with no diagnostic
+required for a violation. CPG deliberately consumes the rest of such a
+comment, including nonwhite text, rather than inventing a token or error.
+An EOF-terminated line comment is accepted for recovery without adding
+physical characters.
+
+An **unterminated block comment** at physical EOF is instead one primary
+`LEXICAL/ERROR`, code `lexicalError`, parameter
+`UNTERMINATED_BLOCK_COMMENT`, on the range from its opening delimiter through
+real physical EOF (including a trailing splice). Phase three records that
+failure before inactive text or directive ranges are discarded. The
+ordinary lexer and recovering parser reuse that same failure; a complete
+earlier function stays in the graph, and an open function can retain its
+earlier statements. A recovery node, if needed inside a statement, has the
+exact primary comment range; a trailing top-level comment needs no fictitious
+AST node. The comment can obscure a closing conditional directive, so the
+secondary unclosed-conditional EOF report is suppressed in that case.
+The primary diagnostic is retained even with syntax-only or OFF, like other
+mandatory physical failures. It has one attached diagnostic node, including
+after JSON round trip. An entered header with an unterminated comment after
+completed declarations retains its own physical diagnostic and does not consume
+the including file's tail. General recovery of an incomplete construct spanning
+an include boundary is outside this task.
+The low-level parser without the physical report channel still rejects an
+unfinished top-level declaration; the public Parser can omit it while retaining
+completed declarations. A historical JSON graph that stored the physical
+comment error as SYNTAX retains that report rather than generating a duplicate
+LEXICAL report on read.
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 Comments.cpp --json comments.json
+java -jar target/cpg-0.0.1.jar --language cpp03 UnterminatedComment.cpp --json broken.json
+```
+
+The first command exits 0; the second exits 1 with
+`UnterminatedComment.cpp:2:1: ERROR lexicalError UNTERMINATED_BLOCK_COMMENT`,
+and still writes the partial graph. Both are verified with LF, CRLF and CR.
+
+The `2.7/1 Comments` group covers T1–T4, non-nesting, the line-comment
+control-character restriction and the selected recovery policy. The
+`2.6/1 Token Kinds and White Space` group tests its corpus vectors, all
+five ordinary token categories on supported examples, token separation,
+logical splicing, and direct versus macro-emitted kinds and ranges.
+Adjacent spellings can form valid larger tokens (e.g. `intvalue`) or
+preprocessing-number candidates rather than necessarily a lexical error.
+The latter group remains PARTIAL: alphabetic alternative operator
+spellings are separated as preprocessing names but ordinary operator
+categorization belongs to task #323. That task must close the explicitly
+recorded missing requirement before the stage is accepted.
