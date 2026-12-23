@@ -44,7 +44,7 @@ class FunctionTreeTest {
         assertSame(zero, ((Return) main.body().statements().getFirst()).expression().orElseThrow());
         assertTrue(((Return) bare.body().statements().getFirst()).expression().isEmpty());
 
-        assertRole(TranslationUnit.TYPE, "function", Function.TYPE, Cardinality.LIST);
+        assertRole(TranslationUnit.TYPE, "declaration", DeclarationOccurrenceType.INSTANCE, Cardinality.LIST);
         assertRole(Function.TYPE, "body", Block.TYPE, Cardinality.OPTIONAL);
         assertRole(Function.TYPE, "parameter", Parameter.TYPE, Cardinality.LIST);
         assertRole(Block.TYPE, "statement", StatementType.INSTANCE, Cardinality.LIST);

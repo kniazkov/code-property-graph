@@ -16,6 +16,10 @@ public final class Properties {
     public static final Property<Boolean> MAY_BE_ABSENT = new Property<>("mayBeAbsent", Boolean.class);
 
     public static final Property<String> NAME = new Property<>(Identifiers.NAME, String.class);
+    /** False if a migrated translation unit has only deterministic legacy bucket order. */
+    public static final Property<Boolean> DECLARATION_SEQUENCE_KNOWN =
+        new Property<>(Identifiers.DECLARATION_SEQUENCE_KNOWN, Boolean.class);
+
     /** The type name written in a declaration. */
     public static final Property<String> TYPE_NAME = new Property<>(Identifiers.TYPE, String.class);
     /** The return type name as written, not the result of analysis. */

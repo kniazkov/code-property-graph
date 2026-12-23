@@ -130,7 +130,7 @@ public final class Function implements Node {
 
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
             .list(Parameter.TYPE, Identifiers.PARAMETER).optional(Block.TYPE, Identifiers.BODY).create();
-        private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
+        private static final Set<AbstractType> PARENTS = Set.of(DeclarationOccurrenceType.INSTANCE);
         private static final Set<Property<?>> PROPERTIES = Set.of(
             Properties.NAME, Properties.RETURN_TYPE_NAME, Properties.METHOD_CONST,
             Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER);
