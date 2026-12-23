@@ -182,11 +182,12 @@ public final class CppLexer extends BaseLexer<CppToken> {
     }
 
     static boolean isWhitespace(final int unit) {
-        return unit == ' ' || (unit >= '\t' && unit <= '\r');
+        // CR is a physical newline spelling, not a member of the basic source set.
+        return CppSourceCharacters.isBasicWhitespace(unit) || unit == '\r';
     }
 
     static boolean isIdentifierStart(final int unit) {
-        return unit == '_' || (unit >= 'a' && unit <= 'z') || (unit >= 'A' && unit <= 'Z');
+        return CppSourceCharacters.isIdentifierStart(unit);
     }
 
     private static boolean isIntegerCandidateCharacter(final int unit) {
@@ -194,7 +195,7 @@ public final class CppLexer extends BaseLexer<CppToken> {
     }
 
     static boolean isDigit(final int unit) {
-        return unit >= '0' && unit <= '9';
+        return CppSourceCharacters.isDigit(unit);
     }
 
     private static Map<String, Kind> fixedKinds(final boolean keywords) {
