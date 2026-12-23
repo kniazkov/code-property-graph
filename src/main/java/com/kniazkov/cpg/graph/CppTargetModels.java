@@ -1,0 +1,72 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.graph;
+
+import com.kniazkov.cpg.parser.cpp.CppTargetDataModel;
+import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Properties;
+import com.kniazkov.cpg.tree.Property;
+import com.kniazkov.cpg.tree.TranslationUnit;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/** Reads and writes ordinary-language target metadata on translation unit occurrences. */
+public final class CppTargetModels {
+
+    private static final List<Property<?>> KEYS = List.of(Properties.CPP_CHAR_BITS, Properties.CPP_SHORT_BITS,
+        Properties.CPP_INT_BITS, Properties.CPP_LONG_BITS, Properties.CPP_POINTER_BITS, Properties.CPP_PLAIN_CHAR_SIGNED);
+
+    private CppTargetModels() { }
+
+    /** Writes a non-default model; absent metadata retains the historical default. */
+    public static void attach(final Graph.Builder builder, final TranslationUnit unit, final CppTargetDataModel model) {
+        Objects.requireNonNull(builder, "builder");
+        Objects.requireNonNull(unit, "unit");
+        if (!CppTargetDataModel.DEFAULT.equals(Objects.requireNonNull(model, "model"))) {
+            builder.addProperty(unit, Properties.CPP_CHAR_BITS, model.charBits());
+            builder.addProperty(unit, Properties.CPP_SHORT_BITS, model.shortBits());
+            builder.addProperty(unit, Properties.CPP_INT_BITS, model.intBits());
+            builder.addProperty(unit, Properties.CPP_LONG_BITS, model.longBits());
+            builder.addProperty(unit, Properties.CPP_POINTER_BITS, model.pointerBits());
+            builder.addProperty(unit, Properties.CPP_PLAIN_CHAR_SIGNED, model.plainCharSigned());
+        }
+    }
+
+    /** Reads the model of an actual unit in this graph; historical JSON uses the default. */
+    public static CppTargetDataModel forUnit(final Graph graph, final TranslationUnit unit) {
+        if (!graph.treeNodes().contains(Objects.requireNonNull(unit, "unit"))) {
+            throw new IllegalArgumentException("Translation unit does not belong to this graph");
+        }
+        if (KEYS.stream().noneMatch(key -> graph.property(unit, key).isPresent())) {
+            return CppTargetDataModel.DEFAULT;
+        }
+        // Do not silently combine partial metadata with defaults. A supplied profile is a whole value.
+        return new CppTargetDataModel(required(graph, unit, Properties.CPP_CHAR_BITS),
+            required(graph, unit, Properties.CPP_SHORT_BITS), required(graph, unit, Properties.CPP_INT_BITS),
+            required(graph, unit, Properties.CPP_LONG_BITS), required(graph, unit, Properties.CPP_POINTER_BITS),
+            required(graph, unit, Properties.CPP_PLAIN_CHAR_SIGNED));
+    }
+
+    /** Resolves a syntax occurrence's unit by structural ownership, not source-file name. */
+    public static Optional<CppTargetDataModel> forNode(final Graph graph, final Node node) {
+        if (!graph.treeNodes().contains(Objects.requireNonNull(node, "node"))) {
+            return Optional.empty();
+        }
+        for (Node current = node; current != null; current = graph.parent(current).orElse(null)) {
+            if (current instanceof TranslationUnit unit) {
+                return Optional.of(forUnit(graph, unit));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static <T> T required(final Graph graph, final TranslationUnit unit, final Property<T> key) {
+        return graph.property(unit, key).orElseThrow(() ->
+            new IllegalArgumentException("Incomplete C++ target metadata: " + key.name()));
+    }
+}
