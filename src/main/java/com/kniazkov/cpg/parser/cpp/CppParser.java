@@ -134,7 +134,8 @@ public final class CppParser {
         if (!input.diagnostics().isEmpty()) {
             final CppLexer.Diagnostic diagnostic = input.diagnostics().getFirst();
             throw new SyntaxException("Lexical error: " + diagnostic.kind(), diagnostic.fragment(),
-                LEXICAL_ERROR, List.of(diagnostic.kind().name()));
+                diagnostic.kind() == CppLexer.ErrorKind.INVALID_IDENTIFIER ? "lexical.invalidIdentifier" : LEXICAL_ERROR,
+                diagnostic.parameters());
         }
     }
 
@@ -214,18 +215,18 @@ public final class CppParser {
                 final CppToken colon = require(Kind.COLON);
                 members.add(new AccessLabel(span(keyword.fragment(), colon.fragment()), visibility));
             } else {
-                members.add(classMember(name.spelling()));
+                members.add(classMember(name.nameSpelling()));
             }
         }
         require(Kind.RIGHT_BRACE);
         final CppToken end = require(Kind.SEMICOLON);
-        return new CppClass(span(start.fragment(), end.fragment()), name.spelling(), members, new NameOrder(ordinal, boundary));
+        return new CppClass(span(start.fragment(), end.fragment()), name.nameSpelling(), members, new NameOrder(ordinal, boundary));
     }
 
     private Node classMember(final String className) {
         final CppToken first = tokens.peek();
         // Only a return-type-less name matching the current class starts this constructor form.
-        if (first.kind() == Kind.IDENTIFIER && className.equals(first.spelling())
+        if (first.kind() == Kind.IDENTIFIER && className.equals(first.nameSpelling())
             && tokens.peek(1).kind() == Kind.LEFT_PAREN) {
             return constructor();
         }
@@ -266,7 +267,7 @@ public final class CppParser {
     private Identifier identifier() {
         final int ordinal = tokens.position();
         final CppToken token = require(Kind.IDENTIFIER);
-        return new Identifier(token.fragment(), token.spelling(), new NameOrder(ordinal, null));
+        return new Identifier(token.fragment(), token.nameSpelling(), new NameOrder(ordinal, null));
     }
 
     private Function function(final boolean member) {
@@ -304,7 +305,7 @@ public final class CppParser {
         final CppToken close = require(Kind.RIGHT_PAREN);
         final boolean methodConst = member && tokens.peek().kind() == Kind.CONST;
         final Fragment end = methodConst ? tokens.advance().fragment() : close.fragment();
-        return new ParsedHeader(new FunctionHeader(span(start, end), name.spelling(), result.spelling(),
+        return new ParsedHeader(new FunctionHeader(span(start, end), name.nameSpelling(), result.spelling(),
             parameters, methodConst), ordinal);
     }
 
@@ -330,7 +331,7 @@ public final class CppParser {
         final int ordinal = tokens.position();
         final CppToken name = tokens.peek().kind() == Kind.IDENTIFIER ? tokens.advance() : null;
         final Fragment range = name == null ? type.fragment() : span(type.fragment(), name.fragment());
-        return new Parameter(range, type.name(), type.spelling(), name == null ? null : name.spelling(),
+        return new Parameter(range, type.name(), type.spelling(), name == null ? null : name.nameSpelling(),
             name == null ? NameOrder.ABSENT : new NameOrder(ordinal, tokens.position()));
     }
 
@@ -358,7 +359,7 @@ public final class CppParser {
         }
         final Fragment range = span(first.fragment(), last.fragment());
         // Keep the original type spelling, but never include the function's trailing const.
-        return new WrittenType(base.spelling(), spell(range, firstIndex), range);
+        return new WrittenType(base.nameSpelling(), spell(range, firstIndex), range);
     }
 
     /** The immutable written header, before binding names or interpreting types. */
@@ -450,7 +451,7 @@ public final class CppParser {
             : span(first.fragment(), tokens.tokenAt(tokens.position() - 1).fragment());
         // Keep a comment's primary range exact, even if recovery discarded a prefix
         // (for instance, a partial return expression before the comment).
-        return new ErrorStatement(commentFailure(failure) ? failure.fragment : range, failure.code, failure.parameters);
+        return new ErrorStatement(commentFailure(failure) || failure.code.equals("lexical.invalidIdentifier") ? failure.fragment : range, failure.code, failure.parameters);
     }
 
     private static boolean commentMarker(final CppToken token) {
@@ -611,7 +612,7 @@ public final class CppParser {
             declarators.add(declarator());
         }
         final CppToken end = require(Kind.SEMICOLON);
-        return new Declaration(span(first.fragment(), end.fragment()), name.spelling(), spelling,
+        return new Declaration(span(first.fragment(), end.fragment()), name.nameSpelling(), spelling,
             leadingConst || trailingConst, typedef, declarators);
     }
 
@@ -637,7 +638,7 @@ public final class CppParser {
             initializer = null;
         }
         final Fragment end = initializer == null ? name.fragment() : coordinates.last(initializer);
-        return new Declarator(span(start.fragment(), end), name.spelling(), pointers, initializer,
+        return new Declarator(span(start.fragment(), end), name.nameSpelling(), pointers, initializer,
             new NameOrder(ordinal, boundary));
     }
 
@@ -675,7 +676,7 @@ public final class CppParser {
                     final var access = kind == Kind.DOT ? MemberAccessKind.DOT : MemberAccessKind.ARROW;
                     final var receiver = operand;
                     operand = coordinates.finish(start, member.fragment(),
-                        fragment -> new MemberAccess(fragment, receiver, member.spelling(), access, recoveringArgument ? NameOrder.ABSENT : new NameOrder(ordinal, null)));
+                        fragment -> new MemberAccess(fragment, receiver, member.nameSpelling(), access, recoveringArgument ? NameOrder.ABSENT : new NameOrder(ordinal, null)));
                 }
                 case INCREMENT -> {
                     if (!recoveringArgument) {
@@ -743,7 +744,7 @@ public final class CppParser {
                 final int ordinal = tokens.position();
                 final CppToken identifier = tokens.advance();
                 // Recovered discarded macro arguments are not part of this token stream.
-                yield new Variable(identifier.fragment(), identifier.spelling(),
+                yield new Variable(identifier.fragment(), identifier.nameSpelling(),
                     recoveringArgument ? NameOrder.ABSENT : new NameOrder(ordinal, null));
             }
             case LEFT_PAREN -> {
@@ -884,6 +885,15 @@ public final class CppParser {
 
     private SyntaxException unexpected(final String expected) {
         final CppToken next = tokens.peek();
+        if (next.kind() == Kind.INVALID_IDENTIFIER) {
+            try {
+                CppIdentifier.canonical(next.spelling());
+            } catch (final UniversalCharacterName.Invalid error) {
+                return new SyntaxException("Invalid universal name in identifier",
+                    next.physicalSubrange(error.start(), error.end()), "lexical.invalidIdentifier",
+                    List.of(error.spelling(), error.reason()));
+            }
+        }
         if (next.kind() == Kind.INVALID) {
             final String kind = next.spelling().isEmpty() ? "UNTERMINATED_BLOCK_COMMENT" : "UNKNOWN_SYMBOL";
             return new SyntaxException("Lexical error: " + kind, next.fragment(), LEXICAL_ERROR, List.of(kind));

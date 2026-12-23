@@ -196,7 +196,7 @@ public final class DiagnosticCollector {
                 return legacy;
             }
         }
-        return new Diagnostic(error.fragment().orElse(null), comment ? Phase.LEXICAL :
+        return new Diagnostic(error.fragment().orElse(null), comment || error.code().equals("lexical.invalidIdentifier") ? Phase.LEXICAL :
             "preprocessing.invalidTokenPaste".equals(error.code()) || "preprocessing.invalidStringization".equals(error.code())
                 ? Phase.PREPROCESSING : Phase.SYNTAX, Severity.ERROR,
             error.code(), error.parameters());

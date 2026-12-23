@@ -7,13 +7,50 @@
 package com.kniazkov.cpg.parser.cpp;
 
 import com.kniazkov.cpg.tree.Fragment;
+import com.kniazkov.cpg.tree.StringSource;
 
 /** A token's logical spelling and its half-open range in the original source. */
 public record CppToken(Kind kind, String spelling, Fragment fragment) {
 
+    /** Returns the semantic name for an identifier, retaining ordinary keywords unchanged. */
+    public String nameSpelling() {
+        return kind == Kind.IDENTIFIER ? CppIdentifier.canonical(spelling) : spelling;
+    }
+
+    /** Map logical token units to the written range; a generated token retains the invocation. */
+    Fragment physicalSubrange(final int first, final int last) {
+        final Fragment range = fragment;
+        if (!(range.source() instanceof StringSource) && !(range.source() instanceof CppSyntaxInput.Occurrence)) {
+            return range;
+        }
+        final var input = new SplicedSource(new StringSource(range.source().text(range)));
+        int start = 0;
+        int end = 0;
+        for (int index = 0; index < spelling.length(); index++) {
+            final var mark = input.mark();
+            if (index == first) {
+                start = input.physicalOffset();
+            }
+            if (input.advance() != spelling.charAt(index)) {
+                return range;
+            }
+            if (index + 1 == last) {
+                end = input.fragmentFrom(mark).end().offset();
+            }
+        }
+        if (input.peek(0) != -1) {
+            return range;
+        }
+        final StringSource physical = range.source() instanceof StringSource original ? original
+            : ((CppSyntaxInput.Occurrence) range.source()).physical();
+        final int offset = range.begin().offset();
+        final Fragment mapped = physical.fragment(offset + start, offset + end);
+        return range.source() instanceof CppSyntaxInput.Occurrence occurrence ? occurrence.locate(mapped) : mapped;
+    }
+
     /** The token kinds recognized by the initial C++03 lexer. */
     public enum Kind {
-        IDENTIFIER, DECIMAL_INTEGER, STRING_LITERAL, WIDE_STRING_LITERAL, INVALID, MACRO_ERROR, MACRO_PENDING, EOF,
+        IDENTIFIER, INVALID_IDENTIFIER, DECIMAL_INTEGER, STRING_LITERAL, WIDE_STRING_LITERAL, INVALID, MACRO_ERROR, MACRO_PENDING, EOF,
         BOOL("bool"), BREAK("break"), CHAR("char"), CLASS("class"), CONST("const"),
         CONTINUE("continue"), DOUBLE("double"), ELSE("else"), FALSE("false"), FOR("for"), IF("if"),
         INT("int"), PRIVATE("private"), PROTECTED("protected"), PUBLIC("public"),

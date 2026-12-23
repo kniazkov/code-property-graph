@@ -55,7 +55,7 @@ public final class CppLexer extends BaseLexer<CppToken> {
     static CppToken replacementToken(final String spelling, final boolean identifier, final Fragment invocation) {
         final Kind kind;
         if (identifier) {
-            kind = KEYWORDS.getOrDefault(spelling, Kind.IDENTIFIER);
+            kind = identifierKind(spelling);
         } else if (!spelling.isEmpty() && spelling.charAt(0) == '"'
             || spelling.length() > 1 && spelling.charAt(0) == 'L' && spelling.charAt(1) == '"') {
             kind = spelling.charAt(0) == 'L' ? Kind.WIDE_STRING_LITERAL : Kind.STRING_LITERAL;
@@ -67,6 +67,15 @@ public final class CppLexer extends BaseLexer<CppToken> {
             kind = PUNCTUATORS.getOrDefault(spelling, Kind.INVALID);
         }
         return new CppToken(kind, spelling, invocation);
+    }
+
+    private static Kind identifierKind(final String spelling) {
+        try {
+            CppIdentifier.canonical(spelling);
+            return KEYWORDS.getOrDefault(spelling, Kind.IDENTIFIER);
+        } catch (final UniversalCharacterName.Invalid error) {
+            return Kind.INVALID_IDENTIFIER;
+        }
     }
 
     private Result scan() {
@@ -138,9 +147,8 @@ public final class CppLexer extends BaseLexer<CppToken> {
         if (unit == '"' || unit == 'L' && peek(1) == '"') {
             return stringToken(start, unit == 'L');
         }
-        if (isIdentifierStart(unit)) {
-            final String spelling = readWhile(next -> isIdentifierStart(next) || isDigit(next));
-            return new CppToken(KEYWORDS.getOrDefault(spelling, Kind.IDENTIFIER), spelling, fragmentFrom(start));
+        if (isIdentifierStart(unit) || universalPrefix()) {
+            return identifierToken(start);
         }
         if (isDigit(unit)) {
             // Keep a bad suffix attached so the same parser validates written and expanded tokens.
@@ -157,6 +165,38 @@ public final class CppLexer extends BaseLexer<CppToken> {
         final Fragment invalid = fragmentFrom(start);
         diagnostics.add(new Diagnostic(ErrorKind.UNKNOWN_SYMBOL, invalid));
         return new CppToken(Kind.INVALID, spelling, invalid);
+    }
+
+    private boolean universalPrefix() {
+        return peek() == '\\' && (peek(1) == 'u' || peek(1) == 'U');
+    }
+
+    private CppToken identifierToken(final SourceCursor.Mark start) {
+        final var name = new StringBuilder();
+        while (isIdentifierStart(peek()) || isDigit(peek()) || universalPrefix()) {
+            if (universalPrefix()) {
+                final int length = UniversalCharacterName.writtenLength(this::peek);
+                // An incomplete escape belongs to this candidate, but not its following punctuation.
+                final int count = length == 0 ? 2 : length;
+                for (int index = 0; index < count; index++) {
+                    name.append(readCharacter());
+                }
+            } else {
+                name.append(readCharacter());
+            }
+        }
+        final String spelling = name.toString();
+        final Kind kind = identifierKind(spelling);
+        final var token = new CppToken(kind, spelling, fragmentFrom(start));
+        if (kind == Kind.INVALID_IDENTIFIER) {
+            try {
+                CppIdentifier.canonical(spelling);
+            } catch (final UniversalCharacterName.Invalid error) {
+                diagnostics.add(new Diagnostic(ErrorKind.INVALID_IDENTIFIER,
+                    token.physicalSubrange(error.start(), error.end()), List.of(error.spelling(), error.reason())));
+            }
+        }
+        return token;
     }
 
     private CppToken stringToken(final SourceCursor.Mark start, final boolean wide) {
@@ -211,11 +251,18 @@ public final class CppLexer extends BaseLexer<CppToken> {
 
     /** The lexical errors recoverable by this lexer. */
     public enum ErrorKind {
-        UNKNOWN_SYMBOL, UNTERMINATED_BLOCK_COMMENT, UNTERMINATED_STRING_LITERAL
+        UNKNOWN_SYMBOL, UNTERMINATED_BLOCK_COMMENT, UNTERMINATED_STRING_LITERAL, INVALID_IDENTIFIER
     }
 
     /** A classified error in a physical source range. */
-    public record Diagnostic(ErrorKind kind, Fragment fragment) {
+    public record Diagnostic(ErrorKind kind, Fragment fragment, List<String> parameters) {
+        public Diagnostic(final ErrorKind kind, final Fragment fragment) {
+            this(kind, fragment, List.of(kind.name()));
+        }
+
+        public Diagnostic {
+            parameters = List.copyOf(parameters);
+        }
     }
 
     /** An immutable snapshot of a lexical run. */
