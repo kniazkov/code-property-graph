@@ -461,3 +461,29 @@ Direct string-literal subscripting with a proven in-range index exposes the
 raw `STRING_ELEMENT_CODE`, including the terminator, not an invented promoted
 integer, executed read or alias-storage fact. Static duration and general
 pointer conversions remain separate.
+
+### Explicit narrow UTF-8 string encoding
+
+Select `CppNarrowStringEncoding.UTF8` on the translation unit's immutable
+`CppTargetDataModel`, or pass `--cpp-narrow-string-encoding utf8` to the CLI.
+The default is `SINGLE_CODE` (CLI `single-code`), preserving earlier
+character mapping and historical JSON. The explicit UTF-8 profile requires
+eight-bit char storage. It maps direct source scalars, UCNs and simple
+escapes to exact UTF-8 bytes; it never silently substitutes unmapped or
+invalid source scalars. It does not select UTF-8 for character literals,
+wide strings, or preprocessing. The UTF-8 mapping supersedes the
+single-code narrow string fallback table only for these scalar mappings.
+
+For `sizeof("\u00E9") + sizeof("a\0" "b")`, UTF-8 produces [195,169,0]
+and [97,0,98,0], so the sizes are 3 and 4; the single-code Latin-1 profile
+produces [233,0] and the same second sequence, giving 2 and 4. The
+numeric escape `"\xFF"` is still [255,0], not a UTF-8 encoding of U+00FF.
+This independent setting changes the array bound, not the known LP64/ILP32
+size_t policy or the identity of equal CHAR/array shapes; other custom layouts
+remain under the previous conservative policy. Fitting raw-only codes that
+cannot be represented by the legacy Unicode projection are still deferred
+to #571. No storage duration or pointer lifetime is implied.
+
+Compiler controls: GCC 14.2.0, `-std=c++03 -pedantic-errors -fsyntax-only
+-fexec-charset=UTF-8` and `-fexec-charset=ISO-8859-1` with array-bound
+assertions for the literal sizes above.

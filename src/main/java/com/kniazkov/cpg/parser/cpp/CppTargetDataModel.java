@@ -16,7 +16,7 @@ import java.util.Objects;
  */
 public record CppTargetDataModel(int charBits, int shortBits, int intBits, int longBits,
                                  int pointerBits, boolean plainCharSigned, CppCharacterProfile characterProfile,
-                                 CppFloatingProfile floatingProfile) {
+                                 CppFloatingProfile floatingProfile, CppNarrowStringEncoding narrowStringEncoding) {
 
     /** Conventional 32-bit int, long and pointer profile with signed plain char. */
     public static final CppTargetDataModel ILP32 = new CppTargetDataModel(8, 16, 32, 32, 32, true);
@@ -40,6 +40,14 @@ public record CppTargetDataModel(int charBits, int shortBits, int intBits, int l
         this(charBits, shortBits, intBits, longBits, pointerBits, plainCharSigned, characterProfile, CppFloatingProfile.DEFAULT);
     }
 
+    /** Source-compatible constructor retains single-code strings. */
+    public CppTargetDataModel(final int charBits, final int shortBits, final int intBits, final int longBits,
+                              final int pointerBits, final boolean plainCharSigned, final CppCharacterProfile characterProfile,
+                              final CppFloatingProfile floatingProfile) {
+        this(charBits, shortBits, intBits, longBits, pointerBits, plainCharSigned, characterProfile, floatingProfile,
+            CppNarrowStringEncoding.SINGLE_CODE);
+    }
+
     public CppTargetDataModel {
         // Every width describes an integral number of target bytes. Integer ranks cannot
         // decrease in width; the pointer width is independent of integer ranks.
@@ -51,6 +59,10 @@ public record CppTargetDataModel(int charBits, int shortBits, int intBits, int l
         }
         Objects.requireNonNull(characterProfile, "characterProfile");
         Objects.requireNonNull(floatingProfile, "floatingProfile");
+        Objects.requireNonNull(narrowStringEncoding, "narrowStringEncoding");
+        if (narrowStringEncoding == CppNarrowStringEncoding.UTF8 && charBits != 8) {
+            throw new IllegalArgumentException("UTF-8 string encoding requires eight-bit char storage");
+        }
         final var underlying = characterProfile.wideUnderlying();
         final int wideBits = switch (underlying.rank().orElseThrow()) {
             case CHAR -> charBits;
@@ -75,16 +87,21 @@ public record CppTargetDataModel(int charBits, int shortBits, int intBits, int l
 
     /** Returns a target with a different ordinary-language character profile. */
     public CppTargetDataModel withCharacterProfile(final CppCharacterProfile profile) {
-        return new CppTargetDataModel(charBits, shortBits, intBits, longBits, pointerBits, plainCharSigned, profile, floatingProfile);
+        return new CppTargetDataModel(charBits, shortBits, intBits, longBits, pointerBits, plainCharSigned, profile, floatingProfile, narrowStringEncoding);
     }
 
     /** Returns a target with a different implementation-defined plain char signedness. */
     public CppTargetDataModel withPlainCharSigned(final boolean signed) {
-        return new CppTargetDataModel(charBits, shortBits, intBits, longBits, pointerBits, signed, characterProfile, floatingProfile);
+        return new CppTargetDataModel(charBits, shortBits, intBits, longBits, pointerBits, signed, characterProfile, floatingProfile, narrowStringEncoding);
     }
 
     public CppTargetDataModel withFloatingProfile(final CppFloatingProfile profile) {
-        return new CppTargetDataModel(charBits, shortBits, intBits, longBits, pointerBits, plainCharSigned, characterProfile, profile);
+        return new CppTargetDataModel(charBits, shortBits, intBits, longBits, pointerBits, plainCharSigned, characterProfile, profile, narrowStringEncoding);
+    }
+
+    public CppTargetDataModel withNarrowStringEncoding(final CppNarrowStringEncoding encoding) {
+        return new CppTargetDataModel(charBits, shortBits, intBits, longBits, pointerBits, plainCharSigned,
+            characterProfile, floatingProfile, encoding);
     }
 
     public boolean hasCustomFloatingProfile() {

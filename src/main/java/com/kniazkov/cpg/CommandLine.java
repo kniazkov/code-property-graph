@@ -15,6 +15,7 @@ import com.kniazkov.cpg.parser.cpp.CppFloatingFormat;
 import com.kniazkov.cpg.parser.cpp.CppFloatingProfile;
 import com.kniazkov.cpg.parser.cpp.CppExecutionEncoding;
 import com.kniazkov.cpg.parser.cpp.CppTargetDataModel;
+import com.kniazkov.cpg.parser.cpp.CppNarrowStringEncoding;
 import com.kniazkov.cpg.parser.TranslationUnitOptions.MacroOperation;
 import com.kniazkov.cpg.tree.AbstractType;
 import com.kniazkov.cpg.tree.TypeFactory;
@@ -37,7 +38,7 @@ import java.util.Set;
 record CommandLine(Language language, Path input, Path json, Path svg, ViewOptions view,
                    TranslationUnitOptions translationUnit) {
     private static final Set<String> OPTIONS = Set.of("--language", "--json", "--svg", "--svg-relations",
-        "--working-directory", "--cpp-data-model", "--cpp-character-profile", "--cpp-plain-char", "--cpp-char-fallback", "--cpp-wchar-fallback", "--cpp-float-format", "--cpp-double-format", "--cpp-long-double-format", "--translation-instant", "--max-include-depth", "--allow-missing-header", "--svg-template", "--svg-root-type", "--svg-root-property", "--svg-max-depth");
+        "--working-directory", "--cpp-data-model", "--cpp-character-profile", "--cpp-narrow-string-encoding", "--cpp-plain-char", "--cpp-char-fallback", "--cpp-wchar-fallback", "--cpp-float-format", "--cpp-double-format", "--cpp-long-double-format", "--translation-instant", "--max-include-depth", "--allow-missing-header", "--svg-template", "--svg-root-type", "--svg-root-property", "--svg-max-depth");
 
     static CommandLine parse(final String[] args) throws IOException {
         final Map<String, String> values = new LinkedHashMap<>();
@@ -145,6 +146,13 @@ record CommandLine(Language language, Path input, Path json, Path svg, ViewOptio
                 floatingFormat(values, "--cpp-float-format", defaults.floatFormat()),
                 floatingFormat(values, "--cpp-double-format", defaults.doubleFormat()),
                 floatingFormat(values, "--cpp-long-double-format", defaults.longDoubleFormat())));
+        }
+        if (values.containsKey("--cpp-narrow-string-encoding")) {
+            model = model.withNarrowStringEncoding(switch (values.get("--cpp-narrow-string-encoding")) {
+                case "single-code" -> CppNarrowStringEncoding.SINGLE_CODE;
+                case "utf8" -> CppNarrowStringEncoding.UTF8;
+                default -> throw new IllegalArgumentException("--cpp-narrow-string-encoding requires single-code or utf8");
+            });
         }
         options = options.withCppDataModel(model);
         final String instant = values.get("--translation-instant");
