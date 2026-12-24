@@ -7,6 +7,7 @@
 package com.kniazkov.cpg.analysis;
 
 import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.DeclarationKind;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.cpp.CppLexer;
 import com.kniazkov.cpg.parser.cpp.CppToken;
@@ -21,10 +22,14 @@ import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.StringSource;
+import com.kniazkov.cpg.tree.StorageClass;
+import com.kniazkov.cpg.tree.SyntaxError;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
+import java.util.Collections;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -36,9 +41,20 @@ public final class DeclarationPass implements Pass {
     public void run(final Graph input, final Writer writer) {
         final Map<StringSource, List<CppToken>> tokens = new IdentityHashMap<>();
         final var pending = new ArrayDeque<Node>();
+        final List<Node> occurrences = new ArrayList<>();
+        final Set<Node> damaged = Collections.newSetFromMap(new IdentityHashMap<>());
         pending.push(input.root());
         while (!pending.isEmpty()) {
             final Node node = pending.pop();
+            if (node instanceof SyntaxError) {
+                // Mark this path once. A damaged slot must not make its valid
+                // siblings lose their classification, but its enclosing body
+                // cannot be asserted to be a complete definition.
+                Node ancestor = node;
+                while (ancestor != null && damaged.add(ancestor)) {
+                    ancestor = input.parent(ancestor).orElse(null);
+                }
+            }
             // A recovered slot is not a declared entity. Only valid declarators
             // inherit the explicit specifiers from their single structural group.
             if (node instanceof Declarator) {
@@ -59,6 +75,7 @@ public final class DeclarationPass implements Pass {
             }
             final Optional<String> name = name(node);
             if (name.isPresent()) {
+                occurrences.add(node);
                 // A function and class declare their names in the enclosing scope, not their own.
                 input.parent(node).flatMap(input::scope).ifPresent(owner -> {
                     writer.addEdge(owner, node, Relation.DECLARES);
@@ -77,6 +94,59 @@ public final class DeclarationPass implements Pass {
                 }
             }
         }
+        // The traversal has now seen every recovery node in the active tree.
+        // Classification does not merge entities, even when their spellings coincide.
+        for (final Node occurrence : occurrences) {
+            final DeclarationKind kind = classify(input, occurrence, damaged);
+            if (kind != null) {
+                writer.addProperty(occurrence, Properties.DECLARATION_KIND, kind.name());
+            }
+        }
+    }
+
+    private static DeclarationKind classify(final Graph input, final Node node, final Set<Node> damaged) {
+        if (damaged.contains(node)) {
+            return null;
+        }
+        return switch (node) {
+            case Function function -> function.bodyOptional().isPresent()
+                ? DeclarationKind.DEFINITION : DeclarationKind.DECLARATION_ONLY;
+            case Constructor ignored -> DeclarationKind.DEFINITION;
+            case CppClass ignored -> DeclarationKind.TYPE_DEFINITION;
+            case Parameter ignored -> parameterKind(input.parent(node).orElse(null), damaged);
+            case Declarator declarator -> objectKind(input, declarator);
+            default -> null;
+        };
+    }
+
+    private static DeclarationKind parameterKind(final Node owner, final Set<Node> damaged) {
+        if (owner == null || damaged.contains(owner)) {
+            return null;
+        }
+        return switch (owner) {
+            case Function function -> function.bodyOptional().isPresent()
+                ? DeclarationKind.DEFINITION : DeclarationKind.DECLARATION_ONLY;
+            case Constructor ignored -> DeclarationKind.DEFINITION;
+            default -> null;
+        };
+    }
+
+    private static DeclarationKind objectKind(final Graph input, final Declarator node) {
+        final Node parent = input.parent(node).orElse(null);
+        if (!(parent instanceof Declaration group)) {
+            return null;
+        }
+        if (group.isTypedef()) {
+            return DeclarationKind.TYPE_ALIAS;
+        }
+        final StorageClass storage = group.storageClass().orElse(null);
+        // In-class static members are declarations even when an initializer is
+        // permitted. The external defining occurrence is a distinct later task.
+        if (storage == StorageClass.STATIC && input.parent(group).orElse(null) instanceof CppClass) {
+            return DeclarationKind.DECLARATION_ONLY;
+        }
+        return storage == StorageClass.EXTERN && node.initializer().isEmpty()
+            ? DeclarationKind.DECLARATION_ONLY : DeclarationKind.DEFINITION;
     }
 
     private static Optional<String> name(final Node node) {

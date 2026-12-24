@@ -252,6 +252,14 @@ public final class Graph {
     }
 
     /**
+     * Returns the classification computed for this named occurrence, if known.
+     * An absent result is not evidence that the occurrence is only a declaration.
+     */
+    public Optional<DeclarationKind> declarationKind(final Node node) {
+        return property(node, com.kniazkov.cpg.tree.Properties.DECLARATION_KIND).map(DeclarationKind::valueOf);
+    }
+
+    /**
      * Returns the union of a node's own properties and pass results.
      *
      * @param node the node
