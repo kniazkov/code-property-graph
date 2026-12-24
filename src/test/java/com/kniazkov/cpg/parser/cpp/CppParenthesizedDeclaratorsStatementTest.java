@@ -1,0 +1,27 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+package com.kniazkov.cpg.parser.cpp;
+
+import com.kniazkov.cpg.coverage.Statement;
+import org.junit.jupiter.api.Test;
+
+@Statement(corpus = "cpp/03", id = "8.3/6", title = "Parenthesized Declarators", missing = {
+    "T2 array/pointer/function binding differences under parentheses, including recursive suffixes (tasks #353, #372, #375)",
+    "Actual binding of reference-to-pointer and subsequent dereference in the example (tasks #448, #449)"
+})
+class CppParenthesizedDeclaratorsStatementTest {
+    @Test
+    void parenthesizedReferenceToPointerMatchesUngroupedType() throws Exception {
+        new CppReferenceDeclaratorTest().exactFixtureHasCanonicalReferenceAndReferenceToPointerWithGrouping();
+        new CppReferenceDeclaratorTest().independentReferenceAndPointerOperatorsApplyBaseAndCvAtCorrectLevel();
+    }
+
+    @Test
+    void plainObjectGroupingAndMalformedNameRetainExactSourceStructure() throws Exception {
+        new CppGroupedDeclaratorTest().exactFixtureHasDifferentGroupingButCanonicalPointerIdentity();
+        new CppReferenceDeclaratorTest().malformedGroupedNameRecoversAtFileAndBlockScopeAndStrictEntryRejects();
+    }
+}

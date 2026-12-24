@@ -58,17 +58,26 @@ final class TypePool {
         for (final Node anchor : graph.treeNodes()) {
             for (final var edge : graph.edges(anchor)) {
                 if (edge.relation() != Relation.HAS_TYPE || !(edge.node() instanceof ComputedType root)
-                    || root.kind() != Kind.POINTER) {
+                    || root.kind() != Kind.POINTER && root.kind() != Kind.REFERENCE) {
                     continue;
                 }
                 final var model = model(graph, anchor);
                 final Set<ComputedType> seen = Collections.newSetFromMap(new IdentityHashMap<>());
                 final Map<ComputedType, Key> chain = new IdentityHashMap<>();
                 ComputedType current = root;
-                while (current != null && current.kind() == Kind.POINTER && seen.add(current)) {
+                while (current != null && (current.kind() == Kind.POINTER || current.kind() == Kind.REFERENCE) && seen.add(current)) {
                     final ComputedType element = AddressCompatibility.related(graph, current, Relation.TYPE_ELEMENT);
+                    if (current.kind() == Kind.REFERENCE) {
+                        if (current.qualifiers() != CvQualifiers.NONE || element == null || element.kind() == Kind.REFERENCE
+                            || element.kind() == Kind.VOID) {
+                            current = null;
+                            break;
+                        }
+                        current = element;
+                        continue;
+                    }
                     final ComputedType base = AddressCompatibility.unqualified(graph, current);
-                    if (element == null || base == null || AddressCompatibility.related(graph, base, Relation.TYPE_ELEMENT) != element) {
+                    if (element == null || element.kind() == Kind.REFERENCE || base == null || AddressCompatibility.related(graph, base, Relation.TYPE_ELEMENT) != element) {
                         current = null;
                         break;
                     }
@@ -76,7 +85,7 @@ final class TypePool {
                     current = element;
                 }
                 // Incomplete, cyclic or ambiguous predecessor data is not type identity evidence.
-                if (current == null || current.kind() == Kind.POINTER) {
+                if (current == null || current.kind() == Kind.POINTER || current.kind() == Kind.REFERENCE) {
                     continue;
                 }
                 chain.forEach((type, key) -> {
@@ -98,6 +107,14 @@ final class TypePool {
                 keys.putIfAbsent(previous == null ? type : previous, key);
             }
         });
+    }
+
+    ComputedType reference(final ComputedType target) {
+        // A reference denotes its canonical referent. No size, alignment or pointer-like representation is inferred.
+        if (target.kind() == Kind.REFERENCE || target.kind() == Kind.VOID) {
+            throw new IllegalArgumentException("Invalid reference referent");
+        }
+        return intern(new Key(Kind.REFERENCE, new Identity(target), 0, 0, null, null, null));
     }
 
     ComputedType clazz(final CppClass declaration, final CppTargetDataModel model) {
@@ -163,15 +180,18 @@ final class TypePool {
      */
     private static ComputedType builtinElement(final Graph graph, final ComputedType root) {
         ComputedType current = root;
-        if (current.kind() == Kind.POINTER) {
+        if (current.kind() == Kind.POINTER || current.kind() == Kind.REFERENCE) {
             final Set<ComputedType> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-            while (current.kind() == Kind.POINTER) {
+            while (current.kind() == Kind.POINTER || current.kind() == Kind.REFERENCE) {
                 if (!seen.add(current)) {
                     return null;
                 }
                 final var elements = graph.edges(current).stream()
                     .filter(edge -> edge.relation() == Relation.TYPE_ELEMENT).toList();
                 if (elements.size() != 1 || !(elements.getFirst().node() instanceof ComputedType element)) {
+                    return null;
+                }
+                if (element.kind() == Kind.REFERENCE || current.kind() == Kind.REFERENCE && element.kind() == Kind.VOID) {
                     return null;
                 }
                 current = element;
@@ -215,7 +235,7 @@ final class TypePool {
             // No bool size or encoding is defined by this model. Do not infer one.
             case BOOL -> new Key(kind, null, model.charBits(), 0, null, null, null);
             case VOID -> new Key(kind, null, 0, 0, null, null, null);
-            case POINTER, CLASS -> throw new IllegalArgumentException("A related type or declaration is required");
+            case POINTER, CLASS, REFERENCE -> throw new IllegalArgumentException("A related type or declaration is required");
         };
     }
 

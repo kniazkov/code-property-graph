@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "3.9.3/2", title = "CV-Qualification of Compound Types", missing = {
     "Array qualification attaches to its elements, not the array itself (tasks #352, #354)",
-    "Other reference and function compound qualification forms (tasks #351, #372)"
+    "Function compound qualification forms (task #372)"
 })
 class CppCompoundCvQualificationStatementTest {
 
@@ -24,4 +24,10 @@ class CppCompoundCvQualificationStatementTest {
     void qualifiersStayOnSeparateInnerAndOuterPointerComponents() throws Exception {
         new CppPointerCvLayersTest().nestedPointerLayersKeepOrderAcrossCanonicalSpellingMacrosAndHeaderTypes();
     }
+    @Test
+    void referenceOperatorKeepsIndependentDeclaratorTypeAndReferredToCv() throws Exception {
+        new CppReferenceDeclaratorTest().exactFixtureHasCanonicalReferenceAndReferenceToPointerWithGrouping();
+        new CppReferenceDeclaratorTest().independentReferenceAndPointerOperatorsApplyBaseAndCvAtCorrectLevel();
+    }
+
 }

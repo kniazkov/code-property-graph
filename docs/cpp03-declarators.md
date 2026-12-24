@@ -71,16 +71,15 @@ and the declared alias has a pointer-to-char `HAS_TYPE` chain. An explicit
 `char *const p` and `const char *p` already have different qualified
 pointer/element chains. The `const Pc` parameter does not yet have a
 resolved computed type: #365/#366/#368 cover typedef lookup/composition.
-References themselves are not yet parsed (#351): even valid `const int&`
-currently yields a syntax recovery diagnostic at the `&`, as does the
-invalid direct form. The reference alias declaration likewise remains
-unsupported, and `const RI` can retain only unresolved syntax; no invented
-reference type or valid semantic diagnosis is asserted. The recovery tests
-verify the exact diagnostic range, code and following `tail` declaration,
-not the final validity of the source. See #351, #365, #366, #368 for the
-remaining reference syntax and alias analysis. These research observations
-leave all three statement coverage groups unchanged; future tests must
-assert valid typed results, not encode these temporary gaps as conformance.
+At the #348 research snapshot reference syntax was not parsed: even
+`const int&` failed at `&`. #351 advances this baseline to actual direct
+reference declaration types and rejects direct `int& const` at `const`.
+The declaration `typedef int& RI;` now has a reference type, but uses of
+`RI`, `const RI` and `const RI&` retain unresolved written syntax until
+alias lookup/composition (#365/#366/#367/#368). No later reference-collapse
+rule is inferred from compiler acceptance. See #351 below for declared
+types; actual binding and reference expression semantics remain #448/#449.
+The #348 research itself did not claim any additional coverage.
 
 ## Parenthesized direct declarators (#349)
 
@@ -189,3 +188,64 @@ is deliberately conservative, not a new points-to analysis. The exact
 selected entities remain available by `REFERS_TO`. Boolean-literal
 statement §2.13.5/0 is now Full; §8.3.1/3 covers its T1/T2 in the supported
 subset but remains Partial for the broader assignment/initialization rules.
+
+## Reference prefix operators and declared types (#351)
+
+```cpp
+int x; int &r = x; int *p; int *(&s) = p;
+```
+
+Use the public `Parser(Language.CPP03)` or packaged CLI
+`--language cpp03 --json reference.json reference.cpp`. A written `&` is a
+`ReferenceSpecifier` with its own physical fragment in the declarator.
+Pointer and reference prefixes are one ordered semantic projection from
+base to name: `Declarator.operators()` includes nested groups and
+`localOperators()` includes only the current level. `pointers()` remains
+its compatible pointer-only projection. Levels containing only pointer
+operators retain exactly the original structural `pointer` JSON role;
+levels containing a reference use the ordered `declaratorOperator` role.
+A level cannot contain both nonempty structural roles. Each occurrence can
+be visited exactly once, and NodeReplacer and JSON preserve grouping and
+order. A replacement converting the last reference to a pointer returns
+to the old all-pointer representation. Macro and alternative spelling
+references preserve physical provenance without changing the operator kind.
+
+The declared type of `r` is `REFERENCE` with a `TYPE_ELEMENT` edge to the
+canonical `int`; for `s`, that edge reaches the same `POINTER` type as `p`,
+and then `int`. `int *&t` has the same type as `int *(&s)`; parentheses have
+no separate semantic type. `const int&` is a reference to const int, and
+`int*const&` is a reference to a const pointer. The reference type itself
+cannot carry cv. Its identity is that of its canonical referent; no
+storage requirement, width, alignment or pointer representation is
+inferred. Equal int referents under ILP32/LP64 share the same reference
+type; references to different pointer representations remain distinct.
+Each name in a file/block init-declarator-list has its own ordered prefixes
+and independent type.
+
+Direct `int& const` fails at the written qualifier with
+`syntax.qualifiedReference`. The grammar retains `void&`, `int &*p`,
+`int &(*p)` and `int & &r` syntax, but type analysis rejects references to
+void, pointers to references and direct reference-to-reference combinations
+with one `type.invalidReferenceDeclarator` diagnostic at the offending
+operator and no computed type for the invalid name. A malformed grouped
+name recovers to the next independent declaration. Semantic diagnostics
+honor the configured diagnostic threshold; syntax diagnostics retain their
+existing recovery contract. The historical reference-to-reference rule for
+an alias in #348 is not the direct `& &` grammar; it is unresolved until
+#365/#366/#367/#368 and #547, not silently replaced by C++11 collapsing.
+
+This task establishes declared reference types, not actual binding or
+reference expression value categories. The initializer still has written
+syntax and normal `REFERS_TO` for names (`x` and `p` in the example). A use
+of `r` refers to its declaration but does not yet get a fabricated scalar
+expression type or an address of the referent; `&r` is therefore unresolved.
+A reference declaration is not tracked as independent scalar storage in
+DFG. The direct variable initializer selects potential alias storage;
+reaching-definition claims for that potential referent are withheld, and no
+scalar DFG initialization edge is created for the reference itself. Other
+unrelated scalar facts are preserved. Actual binding/initialization,
+value categories, dereference/address-of referent and alias-aware dataflow
+belong to #448/#449. The parameter and function-result recursive declarator
+forms are separate (#372/#375). Both §8.3.2/1 and §8.3/6 remain Partial for
+these and the other documented recursive forms; no claim of completed
+historical conformance is made.

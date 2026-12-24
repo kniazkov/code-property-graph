@@ -15,6 +15,10 @@ public final class DiagnosticCodes {
 
     public static final String INVALID_ADDRESS_CONVERSION = "type.invalidAddressConversion";
 
+    public static final String QUALIFIED_REFERENCE = "syntax.qualifiedReference";
+
+    public static final String INVALID_REFERENCE_DECLARATOR = "type.invalidReferenceDeclarator";
+
     public static final String UNREPRESENTABLE_INTEGER_LITERAL = "type.unrepresentableIntegerLiteral";
     public static final String UNREPRESENTABLE_FLOATING_LITERAL = "type.unrepresentableFloatingLiteral";
 

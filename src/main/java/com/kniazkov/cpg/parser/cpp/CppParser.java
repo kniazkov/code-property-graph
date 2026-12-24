@@ -17,6 +17,7 @@ import com.kniazkov.cpg.tree.Continue;
 import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
+import com.kniazkov.cpg.tree.DeclaratorOperator;
 import com.kniazkov.cpg.tree.ErrorExpression;
 import com.kniazkov.cpg.tree.ErrorDeclaration;
 import com.kniazkov.cpg.tree.ErrorDeclarator;
@@ -46,6 +47,7 @@ import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.PointerSpecifier;
 import com.kniazkov.cpg.tree.Position;
 import com.kniazkov.cpg.tree.Return;
+import com.kniazkov.cpg.tree.ReferenceSpecifier;
 import com.kniazkov.cpg.tree.Statement;
 import com.kniazkov.cpg.tree.StorageClass;
 import com.kniazkov.cpg.tree.TranslationUnit;
@@ -817,6 +819,7 @@ public final class CppParser {
         // (for instance, a partial return expression before the comment).
         if (failure.code.equals(com.kniazkov.cpg.analysis.DiagnosticCodes.INVALID_TYPE_SPECIFIERS)
             || failure.code.equals(com.kniazkov.cpg.analysis.DiagnosticCodes.INVALID_DECLARATION_SPECIFIERS)
+            || failure.code.equals(com.kniazkov.cpg.analysis.DiagnosticCodes.QUALIFIED_REFERENCE)
             || groupedDeclaration) {
             // As with recovered unit declarations, keep both the whole discarded
             // statement and the exact offending base-specifier sequence.
@@ -1049,13 +1052,13 @@ public final class CppParser {
 
     private Declarator declarator() {
         final CppToken start = tokens.peek();
-        final List<PointerSpecifier> outer = declaratorPointers();
+        final List<DeclaratorOperator> outer = declaratorOperators(false);
         final var levels = new ArrayList<DeclaratorLevel>();
         // Read the recursive direct-declarator chain iteratively, so deeply nested
         // source does not consume one Java stack frame per parenthesis.
         while (tokens.peek().kind() == Kind.LEFT_PAREN) {
             final CppToken open = tokens.advance();
-            levels.add(new DeclaratorLevel(open, declaratorPointers()));
+            levels.add(new DeclaratorLevel(open, declaratorOperators(true)));
         }
         final int ordinal = tokens.position();
         final CppToken name;
@@ -1083,7 +1086,7 @@ public final class CppParser {
                 }
                 throw failure;
             }
-            group = new ParenthesizedDeclarator(span(level.open().fragment(), close.fragment()), level.pointers(), group);
+            group = new ParenthesizedDeclarator(span(level.open().fragment(), close.fragment()), level.operators(), group);
         }
         final Fragment directEnd = lastTokenFragment();
         final Expression initializer;
@@ -1099,17 +1102,35 @@ public final class CppParser {
             new NameOrder(ordinal, boundary));
     }
 
-    private List<PointerSpecifier> declaratorPointers() {
-        final var pointers = new ArrayList<PointerSpecifier>();
-        while (tokens.peek().kind() == Kind.STAR) {
-            // Each star and its possibly empty qualifier set is one independent occurrence.
-            final WrittenPointer pointer = writtenPointer();
-            pointers.add(new PointerSpecifier(pointer.fragment(), pointer.qualifiers()));
+    private List<DeclaratorOperator> declaratorOperators(final boolean grouped) {
+        final var operators = new ArrayList<DeclaratorOperator>();
+        while (tokens.peek().kind() == Kind.STAR || tokens.peek().kind() == Kind.AMPERSAND) {
+            if (tokens.peek().kind() == Kind.STAR) {
+                // Each star and its possibly empty qualifier set is one independent occurrence.
+                final WrittenPointer pointer = writtenPointer();
+                operators.add(new PointerSpecifier(pointer.fragment(), pointer.qualifiers()));
+            } else {
+                final CppToken ampersand = tokens.advance();
+                operators.add(new ReferenceSpecifier(ampersand.fragment()));
+                if (isQualifier(tokens.peek().kind())) {
+                    final int start = tokens.position();
+                    final CppToken first = tokens.advance();
+                    while (isQualifier(tokens.peek().kind())) {
+                        tokens.advance();
+                    }
+                    final Fragment range = span(first.fragment(), lastTokenFragment());
+                    // Qualifiers of the referred-to type belong before the ampersand.
+                    // Consume only the written illegal qualifiers to avoid inventing another declaration.
+                    final var failure = new SyntaxException("Direct cv qualification of a reference", range == null ? first.fragment() : range,
+                        com.kniazkov.cpg.analysis.DiagnosticCodes.QUALIFIED_REFERENCE, List.of(spell(range, start)));
+                    throw grouped ? failure.inGrouping() : failure;
+                }
+            }
         }
-        return List.copyOf(pointers);
+        return List.copyOf(operators);
     }
 
-    private record DeclaratorLevel(CppToken open, List<PointerSpecifier> pointers) { }
+    private record DeclaratorLevel(CppToken open, List<DeclaratorOperator> operators) { }
 
     /** A strict trial neither consumes input nor produces competing diagnostics. */
     private boolean startsNextGroupedDeclaration() {

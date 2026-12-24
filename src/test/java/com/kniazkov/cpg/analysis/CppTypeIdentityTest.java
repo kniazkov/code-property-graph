@@ -192,6 +192,30 @@ class CppTypeIdentityTest {
     }
 
     @Test
+    void referenceIdentityFollowsReferentWithoutInventingPointerRepresentation() throws Exception {
+        final var source = new StringSource("references.cpp", "int x; int&r=x; int*p; int*(&s)=p;");
+        final var models = List.of(CppTargetDataModel.ILP32, CppTargetDataModel.LP64, CppTargetDataModel.ILP32);
+        try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03).analysis(AnalysisResult.HAS_TYPE)
+            .maxWorkers(2).build())) {
+            final var original = parser.parseProjectUnits(models.stream().map(model -> new Parser.ProjectInput(source, options(model))).toList());
+            for (final var graph : List.of(original, snapshot(original))) {
+                final var scalarRefs = new java.util.ArrayList<ComputedType>();
+                final var pointerRefs = new java.util.ArrayList<ComputedType>();
+                for (final var unit : ((Project) graph.root()).translationUnits()) {
+                    final var r = assertInstanceOf(Declaration.class, unit.declarations().get(1)).declarators().getFirst();
+                    final var s = assertInstanceOf(Declaration.class, unit.declarations().get(3)).declarators().getFirst();
+                    scalarRefs.add(type(graph, r, Kind.REFERENCE));
+                    pointerRefs.add(type(graph, s, Kind.REFERENCE));
+                }
+                assertSame(scalarRefs.get(0), scalarRefs.get(1));
+                assertSame(scalarRefs.get(0), scalarRefs.get(2));
+                assertSame(pointerRefs.get(0), pointerRefs.get(2));
+                assertNotSame(pointerRefs.get(0), pointerRefs.get(1));
+            }
+        }
+    }
+
+    @Test
     void simultaneousIndependentRunsDoNotShareNodesOrMutateEarlierGraphs() throws Exception {
         final var input = new StringSource("same.cpp", COMPLEX);
         try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03)

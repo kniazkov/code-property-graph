@@ -21,7 +21,7 @@ public final class ComputedType implements Node {
     /** Stable serialized type kinds. Related types and declarations are graph edges. */
     public enum Kind {
         INT, BOOL, VOID, DOUBLE, POINTER, CLASS, UNSIGNED_INT, LONG, UNSIGNED_LONG, CHAR, WCHAR_T, FLOAT, LONG_DOUBLE,
-        SIGNED_CHAR, UNSIGNED_CHAR, SHORT, UNSIGNED_SHORT
+        SIGNED_CHAR, UNSIGNED_CHAR, SHORT, UNSIGNED_SHORT, REFERENCE
     }
 
     private final Kind kind;
@@ -37,6 +37,9 @@ public final class ComputedType implements Node {
     public ComputedType(final Kind kind, final CvQualifiers qualifiers) {
         this.kind = Objects.requireNonNull(kind, "kind");
         this.qualifiers = Objects.requireNonNull(qualifiers, "qualifiers");
+        if (kind == Kind.REFERENCE && qualifiers != CvQualifiers.NONE) {
+            throw new IllegalArgumentException("A reference has no direct cv qualification");
+        }
         // Historical unqualified types retain exactly their original serialized properties.
         this.properties = switch (qualifiers) {
             case NONE -> Map.of(Properties.TYPE_KIND, kind.name());
@@ -141,7 +144,7 @@ public final class ComputedType implements Node {
 
                 @Override
                 public boolean valid() {
-                    return kind != null;
+                    return kind != null && (kind != Kind.REFERENCE || !constQualified && !volatileQualified);
                 }
 
                 @Override

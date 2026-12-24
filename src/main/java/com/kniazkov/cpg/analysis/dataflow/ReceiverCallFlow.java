@@ -153,7 +153,7 @@ public final class ReceiverCallFlow {
             final var callee = new Binding(graph, target, receiver);
             final var solved = LocalReachingDefinitions.solve(callee, fields, null);
             final var exit = solved.inputAt(exits.getFirst());
-            if (!exit.reachable() || solved.inputs().keySet().stream().anyMatch(point -> point instanceof Call || point instanceof AddressOf)) {
+            if (!exit.reachable() || solved.inputs().keySet().stream().anyMatch(point -> point instanceof Call || point instanceof AddressOf || LocalReachingDefinitions.referenceDeclarator(point))) {
                 return Optional.empty();
             }
             final var writes = new HashMap<Field, Write>();

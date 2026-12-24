@@ -77,8 +77,12 @@ public final class ComputedDataFlowPass implements Pass {
         });
         for (final Node point : reachable) {
             switch (point) {
-                case Declarator decl -> decl.initializer().ifPresent(value -> syntax(facts, value, decl,
-                    Relation.DFG_INITIALIZES));
+                case Declarator decl -> {
+                    // Binding a reference is not copying a scalar value into a new local slot.
+                    if (!LocalReachingDefinitions.referenceDeclarator(decl)) {
+                        decl.initializer().ifPresent(value -> syntax(facts, value, decl, Relation.DFG_INITIALIZES));
+                    }
+                }
                 case Assignment assign -> syntax(facts, assign.right(), assign, Relation.DFG_WRITE);
                 case AdditionAssignment assign -> {
                     syntax(facts, assign.left(), assign, Relation.DFG_WRITE);

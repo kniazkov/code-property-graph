@@ -47,7 +47,7 @@ class CvTypePoolTest {
         assertNotSame(pool.qualify(lpLong, CvQualifiers.CONST).type(), pool.qualify(ilLong, CvQualifiers.CONST).type());
 
         for (final var kind : ComputedType.Kind.values()) {
-            if (kind == ComputedType.Kind.POINTER || kind == ComputedType.Kind.CLASS) {
+            if (kind == ComputedType.Kind.POINTER || kind == ComputedType.Kind.CLASS || kind == ComputedType.Kind.REFERENCE) {
                 continue;
             }
             final var base = pool.builtin(kind, CppTargetDataModel.LP64);
@@ -67,6 +67,18 @@ class CvTypePoolTest {
         assertNotSame(pool.pointer(intType, CppTargetDataModel.LP64), pointer);
         assertNotSame(qualifiedPointer.type(), pool.qualify(pool.pointer(constType, CppTargetDataModel.ILP32),
             CvQualifiers.CONST_VOLATILE).type());
+
+        // References are not builtin or directly cv-qualified object types. Qualifying
+        // their referred-to object changes its identity, not the reference's own cv set.
+        final var reference = pool.reference(constType);
+        assertEquals(CvQualifiers.NONE, reference.qualifiers());
+        assertSame(reference, pool.reference(constType));
+        assertNotSame(reference, pool.reference(intType));
+        assertSame(reference, pool.qualify(reference, CvQualifiers.NONE).type());
+        assertSame(constType, pool.qualify(reference, CvQualifiers.NONE).related());
+        assertThrows(IllegalArgumentException.class, () -> pool.qualify(reference, CvQualifiers.CONST));
+        assertThrows(IllegalArgumentException.class, () -> pool.reference(reference));
+        assertThrows(IllegalArgumentException.class, () -> pool.reference(pool.builtin(ComputedType.Kind.VOID, CppTargetDataModel.LP64)));
     }
 
     @Test

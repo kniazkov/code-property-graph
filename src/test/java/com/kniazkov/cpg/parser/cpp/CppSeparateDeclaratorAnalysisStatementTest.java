@@ -10,7 +10,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8/3", title = "Separate Analysis of Declarators", missing = {
-    "Independent analysis of reference, array, function and mixed init-declarator forms (tasks #351, #352, #372, #375, #551)"
+    "Independent analysis of array, function and mixed init-declarator forms (tasks #352, #372, #375, #551); actual reference binding and initializer semantics (tasks #448, #449)"
 })
 class CppSeparateDeclaratorAnalysisStatementTest {
     @Test
@@ -27,6 +27,12 @@ class CppSeparateDeclaratorAnalysisStatementTest {
     void groupedDeclaratorsPreserveEachNameAndItsRecursiveType() throws Exception {
         new CppGroupedDeclaratorTest().exactFixtureHasDifferentGroupingButCanonicalPointerIdentity();
         new CppGroupedDeclaratorTest().nestedGroupsKeepIndependentCvLevelsAndSharedSpecifiersAtFileAndBlockScope();
+    }
+
+    @Test
+    void referenceOperatorKeepsIndependentDeclaratorTypeAndReferredToCv() throws Exception {
+        new CppReferenceDeclaratorTest().exactFixtureHasCanonicalReferenceAndReferenceToPointerWithGrouping();
+        new CppReferenceDeclaratorTest().independentReferenceAndPointerOperatorsApplyBaseAndCvAtCorrectLevel();
     }
 
 }
