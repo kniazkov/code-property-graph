@@ -122,6 +122,7 @@ public final class Identifiers {
     public static final String NODE = "node";
     public static final String OPERAND = "operand";
     public static final String PARAMETER = "parameter";
+    public static final String PARAMETER_DECLARATOR = "parameterDeclarator";
     public static final String POINTER = "pointer";
     public static final String PRE_INCREMENT = "preIncrement";
     public static final String PROJECT = "project";

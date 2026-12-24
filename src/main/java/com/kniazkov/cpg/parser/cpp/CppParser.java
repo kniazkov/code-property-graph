@@ -45,6 +45,7 @@ import com.kniazkov.cpg.tree.NamedCall;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.NameOrder;
 import com.kniazkov.cpg.tree.Parameter;
+import com.kniazkov.cpg.tree.ParameterDeclarator;
 import com.kniazkov.cpg.tree.PointerSpecifier;
 import com.kniazkov.cpg.tree.Position;
 import com.kniazkov.cpg.tree.Return;
@@ -462,11 +463,52 @@ public final class CppParser {
         if (type.base().typedef()) {
             throw invalidDeclarationSpecifiers(type.base().fragment(), type.base().declSpecifierSpelling(), "typedefParameter");
         }
-        final int ordinal = tokens.position();
-        final CppToken name = tokens.peek().kind() == Kind.IDENTIFIER ? tokens.advance() : null;
-        final Fragment range = name == null ? type.fragment() : span(type.fragment(), name.fragment());
-        return new Parameter(range, type.name(), type.spelling(), name == null ? null : name.nameSpelling(),
-            name == null ? NameOrder.ABSENT : new NameOrder(ordinal, tokens.position()), type.normalized(), type.base().storage(), type.base().metadataSpelling());
+        // The ordinary writtenType path already consumed legacy stars.
+        // The grouped direct part is parsed by the same grammar as object declarators.
+        final List<PointerSpecifier> outer = type.pointers();
+        final DirectDeclarator direct = directDeclarator(true);
+        final CppToken name = direct.name();
+        final boolean structural = direct.group() != null || !direct.arrays().isEmpty();
+        if (!structural) {
+            final Fragment range = name == null ? type.fragment() : span(type.fragment(), name.fragment());
+            // Keep historical simple parameter metadata and JSON exactly as before.
+            return new Parameter(range, type.name(), type.spelling(), name == null ? null : name.nameSpelling(),
+                name == null ? NameOrder.ABSENT : new NameOrder(direct.ordinal(), tokens.position()), type.normalized(),
+                type.base().storage(), type.base().metadataSpelling());
+        }
+        final Fragment end = lastTokenFragment();
+        final Fragment range = span(type.fragment(), end);
+        final Fragment shapeRange = span(tokens.tokenAt(type.afterBase()).fragment(), end);
+        final var shape = new ParameterDeclarator(shapeRange, outer, direct.group(), direct.arrays());
+        // With an embedded name there is no contiguous type-only source slice.
+        // Preserve the ordered preprocessed tokens excluding exactly that token;
+        // the Parameter and its children retain the physical source coordinates.
+        final var written = new java.util.StringJoiner(" ");
+        final var normalized = new java.util.StringJoiner(" ");
+        normalized.add(type.base().name());
+        if (type.base().constQualified()) {
+            normalized.add("const");
+        }
+        if (type.base().volatileQualified()) {
+            normalized.add("volatile");
+        }
+        for (int index = type.firstIndex(); index < tokens.position(); index++) {
+            if (name != null && index == direct.ordinal()) {
+                continue;
+            }
+            final CppToken token = tokens.tokenAt(index);
+            if (index < type.afterBase() && isDeclarationSpecifier(token.kind())) {
+                continue;
+            }
+            written.add(token.spelling());
+            if (index >= type.afterBase()) {
+                normalized.add(token.nameSpelling());
+            }
+        }
+        return new Parameter(range, type.name(), written.toString(), name == null ? null : name.nameSpelling(),
+            name == null ? NameOrder.ABSENT : new NameOrder(direct.ordinal(), tokens.position()), normalized.toString(),
+            type.base().storage(), type.base().metadataSpelling(), shape,
+            CvQualifiers.of(type.base().constQualified(), type.base().volatileQualified()));
     }
 
     /** Parses one shared base sequence in local declarations, function results and parameters. */
@@ -573,8 +615,10 @@ public final class CppParser {
         if (base.volatileQualified()) {
             normalized.append(" volatile");
         }
+        final var pointers = new ArrayList<PointerSpecifier>();
         while (tokens.peek().kind() == Kind.STAR) {
             final WrittenPointer pointer = writtenPointer();
+            pointers.add(new PointerSpecifier(pointer.fragment(), pointer.qualifiers()));
             normalized.append(" *");
             if (pointer.qualifiers().isConst()) {
                 normalized.append(" const");
@@ -591,15 +635,15 @@ public final class CppParser {
         } else if (afterBase == tokens.position()) {
             written = base.spelling();
         } else {
-            final Fragment pointers = span(tokens.tokenAt(afterBase).fragment(), lastTokenFragment());
+            final Fragment pointerRange = span(tokens.tokenAt(afterBase).fragment(), lastTokenFragment());
             // A single macro can supply both storage and a pointer operator.
             // In that case the raw invocation cannot truthfully spell only the pointer.
             final Fragment shared = base.fragment();
-            final boolean overlap = pointers != null && shared != null && pointers.source() == shared.source()
-                && pointers.begin().offset() < shared.end().offset() && shared.begin().offset() < pointers.end().offset();
-            written = base.spelling() + " " + spell(overlap ? null : pointers, afterBase);
+            final boolean overlap = pointerRange != null && shared != null && pointerRange.source() == shared.source()
+                && pointerRange.begin().offset() < shared.end().offset() && shared.begin().offset() < pointerRange.end().offset();
+            written = base.spelling() + " " + spell(overlap ? null : pointerRange, afterBase);
         }
-        return new WrittenType(base.name(), written, normalized.toString(), range, base);
+        return new WrittenType(base.name(), written, normalized.toString(), range, base, firstIndex, afterBase, List.copyOf(pointers));
     }
 
     private record WrittenPointer(Fragment fragment, CvQualifiers qualifiers) {
@@ -666,7 +710,8 @@ public final class CppParser {
         }
     }
 
-    private record WrittenType(String name, String spelling, String normalized, Fragment fragment, BaseType base) {
+    private record WrittenType(String name, String spelling, String normalized, Fragment fragment, BaseType base,
+                               int firstIndex, int afterBase, List<PointerSpecifier> pointers) {
     }
 
     private Block block() {
@@ -1054,6 +1099,22 @@ public final class CppParser {
     private Declarator declarator() {
         final CppToken start = tokens.peek();
         final List<DeclaratorOperator> outer = declaratorOperators(false);
+        final DirectDeclarator direct = directDeclarator(false);
+        final Fragment directEnd = lastTokenFragment();
+        final Expression initializer;
+        if (tokens.peek().kind() == Kind.ASSIGN) {
+            // This '=' introduces a child, not an assignment expression targeting the declarator.
+            tokens.advance();
+            initializer = expression();
+        } else {
+            initializer = null;
+        }
+        final Fragment end = initializer == null ? directEnd : coordinates.last(initializer);
+        return new Declarator(span(start.fragment(), end), direct.name().nameSpelling(), outer, direct.group(), direct.arrays(),
+            initializer, new NameOrder(direct.ordinal(), direct.boundary()));
+    }
+
+    private DirectDeclarator directDeclarator(final boolean optionalName) {
         final var levels = new ArrayList<DeclaratorLevel>();
         // Read the recursive direct-declarator chain iteratively, so deeply nested
         // source does not consume one Java stack frame per parenthesis.
@@ -1064,7 +1125,7 @@ public final class CppParser {
         final int ordinal = tokens.position();
         final CppToken name;
         try {
-            name = require(Kind.IDENTIFIER);
+            name = optionalName && tokens.peek().kind() != Kind.IDENTIFIER ? null : require(Kind.IDENTIFIER);
         } catch (final SyntaxException failure) {
             if (!levels.isEmpty() && failure.code.equals("expectedToken")) {
                 // An incomplete group may lack the declarator-id as well as ')'.
@@ -1076,6 +1137,12 @@ public final class CppParser {
         ParenthesizedDeclarator group = null;
         List<ArraySpecifier> arrays = declaratorArrays();
         boolean hasArray = !arrays.isEmpty();
+        if (optionalName && name == null && !levels.isEmpty() && arrays.isEmpty()
+            && levels.getLast().operators().isEmpty()) {
+            // An empty pair is a function suffix, not grouping of an empty
+            // abstract declarator. Function suffix grammar belongs to a later task.
+            throw unexpected("abstract declarator").inGrouping();
+        }
         for (int index = levels.size() - 1; index >= 0; index--) {
             final DeclaratorLevel level = levels.get(index);
             final CppToken close;
@@ -1096,19 +1163,11 @@ public final class CppParser {
         // A dimension expression precedes the point of declaration of this name.
         // Keep the historical boundary for existing non-array declarators.
         final int boundary = hasArray ? tokens.position() : nameBoundary;
-        final Fragment directEnd = lastTokenFragment();
-        final Expression initializer;
-        if (tokens.peek().kind() == Kind.ASSIGN) {
-            // This '=' introduces a child, not an assignment expression targeting the declarator.
-            tokens.advance();
-            initializer = expression();
-        } else {
-            initializer = null;
-        }
-        final Fragment end = initializer == null ? directEnd : coordinates.last(initializer);
-        return new Declarator(span(start.fragment(), end), name.nameSpelling(), outer, group, arrays, initializer,
-            new NameOrder(ordinal, boundary));
+        return new DirectDeclarator(name, ordinal, boundary, group, arrays);
     }
+
+    private record DirectDeclarator(CppToken name, int ordinal, int boundary, ParenthesizedDeclarator group,
+                                    List<ArraySpecifier> arrays) { }
 
     private List<ArraySpecifier> declaratorArrays() {
         final var arrays = new ArrayList<ArraySpecifier>();
