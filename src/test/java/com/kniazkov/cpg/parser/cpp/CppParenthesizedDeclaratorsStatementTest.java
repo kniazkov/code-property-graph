@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3/6", title = "Parenthesized Declarators", missing = {
-    "T2 array/pointer/function binding differences under parentheses, including recursive suffixes (tasks #353, #372, #375)",
+    "T2 function declarator binding differences under parentheses, including recursive suffixes (tasks #372, #375)",
     "Actual binding of reference-to-pointer and subsequent dereference in the example (tasks #448, #449)"
 })
 class CppParenthesizedDeclaratorsStatementTest {
@@ -23,5 +23,9 @@ class CppParenthesizedDeclaratorsStatementTest {
     void plainObjectGroupingAndMalformedNameRetainExactSourceStructure() throws Exception {
         new CppGroupedDeclaratorTest().exactFixtureHasDifferentGroupingButCanonicalPointerIdentity();
         new CppReferenceDeclaratorTest().malformedGroupedNameRecoversAtFileAndBlockScopeAndStrictEntryRejects();
+    }
+    @Test
+    void arrayPointerAndReferenceBindingChangeOnlyByGrouping() throws Exception {
+        new CppRecursiveArrayDeclaratorTest().exactFixtureDistinguishesArrayPointerAndReferenceBeforeAndAfterAnalysis();
     }
 }
