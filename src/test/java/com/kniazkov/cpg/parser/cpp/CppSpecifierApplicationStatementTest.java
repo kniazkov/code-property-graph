@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3/2", title = "Specifier Application to Declarator-Ids", missing = {
     "Friend and function-specifier application, including mixed declarator lists (tasks #432, #462, #551)",
-    "Other recursive declarator forms (tasks #349, #351, #352, #372, #375)"
+    "Reference, array and function declarator forms (tasks #351, #352, #372, #375)"
 })
 class CppSpecifierApplicationStatementTest {
     @Test
@@ -32,6 +32,12 @@ class CppSpecifierApplicationStatementTest {
     @Test
     void aBaseQualifierIsNotAnOuterPointerQualifier() throws Exception {
         new CppDeclarationSpecifierTest().writtenOrderAndCanonicalBaseRemainIndependentAcrossMacrosFunctionsAndParameters();
+    }
+
+    @Test
+    void groupedDeclaratorsPreserveEachNameAndItsRecursiveType() throws Exception {
+        new CppGroupedDeclaratorTest().exactFixtureHasDifferentGroupingButCanonicalPointerIdentity();
+        new CppGroupedDeclaratorTest().nestedGroupsKeepIndependentCvLevelsAndSharedSpecifiersAtFileAndBlockScope();
     }
 
 }

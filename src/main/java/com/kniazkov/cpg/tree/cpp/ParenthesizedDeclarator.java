@@ -1,0 +1,110 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.tree.cpp;
+
+import com.kniazkov.cpg.tree.AbstractType;
+import com.kniazkov.cpg.tree.Builder;
+import com.kniazkov.cpg.tree.ChildDescriptor;
+import com.kniazkov.cpg.tree.Fragment;
+import com.kniazkov.cpg.tree.Identifiers;
+import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.NodeType;
+import com.kniazkov.cpg.tree.PointerSpecifier;
+import com.kniazkov.cpg.tree.Property;
+import com.kniazkov.cpg.tree.Type;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+/** One explicit grouping of a direct declarator, not a separate declared entity. */
+public final class ParenthesizedDeclarator implements Node {
+    public static final Type TYPE = new Descriptor();
+
+    private final Fragment fragment;
+    private final List<PointerSpecifier> pointers;
+    private final List<Node> pointerNodes;
+    private final List<Node> groupNodes;
+
+    public ParenthesizedDeclarator(final Fragment fragment, final List<PointerSpecifier> pointers,
+                                   final ParenthesizedDeclarator group) {
+        this.fragment = fragment;
+        this.pointers = List.copyOf(pointers);
+        this.pointerNodes = List.copyOf(this.pointers);
+        this.groupNodes = group == null ? List.of() : List.of(group);
+    }
+
+    /** Pointer occurrences directly inside this pair of parentheses. */
+    public List<PointerSpecifier> pointers() { return pointers; }
+
+    /** The next grouping towards the single declarator-id, if any. */
+    public Optional<ParenthesizedDeclarator> group() {
+        return groupNodes.isEmpty() ? Optional.empty() : Optional.of((ParenthesizedDeclarator) groupNodes.getFirst());
+    }
+
+    @Override public Type type() { return TYPE; }
+    @Override public Optional<Fragment> fragment() { return Optional.ofNullable(fragment); }
+    @Override public Map<Property<?>, Object> properties() { return Map.of(); }
+    @Override public List<Node> children(final String tag) {
+        return switch (tag) {
+            case Identifiers.POINTER -> pointerNodes;
+            case Identifiers.CPP_PARENTHESIZED_DECLARATOR -> groupNodes;
+            default -> List.of();
+        };
+    }
+
+    private static final class Descriptor implements Type {
+        private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
+        // Use this descriptor, not the still-initializing static TYPE, for recursion.
+        private final Set<ChildDescriptor> children = ChildDescriptor.builder()
+            .list(PointerSpecifier.TYPE, Identifiers.POINTER)
+            .optional(this, Identifiers.CPP_PARENTHESIZED_DECLARATOR).create();
+
+        @Override public String name() { return Identifiers.CPP_PARENTHESIZED_DECLARATOR; }
+        @Override public Set<AbstractType> parents() { return PARENTS; }
+        @Override public Set<ChildDescriptor> children() { return children; }
+        @Override public Builder builder() {
+            return new Builder() {
+                private Fragment fragment;
+                private List<PointerSpecifier> pointers = List.of();
+                private ParenthesizedDeclarator group;
+
+                @Override public void setFragment(final Fragment value) { fragment = Objects.requireNonNull(value); }
+                @Override public <T> boolean setProperty(final Property<T> key, final T value) { return false; }
+                @Override public boolean setChildren(final String tag, final List<Node> nodes) {
+                    if (Identifiers.POINTER.equals(tag)) {
+                        final var parsed = new ArrayList<PointerSpecifier>(nodes.size());
+                        for (final Node node : nodes) {
+                            if (!(node instanceof PointerSpecifier pointer)) {
+                                return false;
+                            }
+                            parsed.add(pointer);
+                        }
+                        pointers = List.copyOf(parsed);
+                        return true;
+                    }
+                    if (!Identifiers.CPP_PARENTHESIZED_DECLARATOR.equals(tag)) {
+                        return false;
+                    }
+                    if (nodes.isEmpty()) {
+                        group = null;
+                        return true;
+                    }
+                    if (nodes.size() != 1 || !(nodes.getFirst() instanceof ParenthesizedDeclarator nested)) {
+                        return false;
+                    }
+                    group = nested;
+                    return true;
+                }
+                @Override public boolean valid() { return true; }
+                @Override public Node create() { return new ParenthesizedDeclarator(fragment, pointers, group); }
+            };
+        }
+    }
+}

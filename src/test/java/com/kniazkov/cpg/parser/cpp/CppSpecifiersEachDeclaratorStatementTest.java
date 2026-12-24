@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8/6", title = "Specifiers Apply to Each Declarator", missing = {
     "Friend and function-specifier application, including mixed declarator lists (tasks #432, #462, #551)",
-    "Other recursive declarator forms (tasks #349, #351, #352, #372, #375)"
+    "Reference, array and function declarator forms (tasks #351, #352, #372, #375)"
 })
 class CppSpecifiersEachDeclaratorStatementTest {
     @Test
@@ -32,6 +32,12 @@ class CppSpecifiersEachDeclaratorStatementTest {
     @Test
     void oneStructuralListWithIndependentInitializerAndRecoveredSlot() throws Exception {
         new CppDeclarationSpecifierTest().conflictsHaveOnePrimaryDiagnosticAndRecoveredSlotsNeverInheritStorage();
+    }
+
+    @Test
+    void groupedDeclaratorsPreserveEachNameAndItsRecursiveType() throws Exception {
+        new CppGroupedDeclaratorTest().exactFixtureHasDifferentGroupingButCanonicalPointerIdentity();
+        new CppGroupedDeclaratorTest().nestedGroupsKeepIndependentCvLevelsAndSharedSpecifiersAtFileAndBlockScope();
     }
 
 }

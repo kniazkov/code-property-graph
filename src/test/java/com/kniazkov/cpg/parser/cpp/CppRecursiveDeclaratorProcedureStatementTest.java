@@ -10,7 +10,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3/3", title = "Declaration Form and Recursive Procedure", missing = {
-    "Grouped recursive type construction, reference, array and function declarators (tasks #349, #351, #352, #372, #375)"
+    "Recursive type construction for reference, array and function declarators (tasks #351, #352, #372, #375)"
 })
 class CppRecursiveDeclaratorProcedureStatementTest {
     @Test
@@ -26,6 +26,12 @@ class CppRecursiveDeclaratorProcedureStatementTest {
     @Test
     void recursiveConstructionWorksInParametersAndIndependentLocalDeclarators() throws Exception {
         new CppIndependentDeclaratorTypesTest().localAndParameterTypesReuseSameCanonicalNodesDespitePermutationAndSeparateDeclarations();
+    }
+
+    @Test
+    void groupedDeclaratorsPreserveEachNameAndItsRecursiveType() throws Exception {
+        new CppGroupedDeclaratorTest().exactFixtureHasDifferentGroupingButCanonicalPointerIdentity();
+        new CppGroupedDeclaratorTest().nestedGroupsKeepIndependentCvLevelsAndSharedSpecifiersAtFileAndBlockScope();
     }
 
 }
