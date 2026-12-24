@@ -496,3 +496,33 @@ a claim about an unavailable edition or compiler behavior.
 ```sh
 java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/reference-alias.cpp --json reference.json
 ```
+
+### External name evidence for statement alternatives (#592)
+
+`typedef int T; int f() { T * x; return 0; }` has two independent
+syntax alternatives. Analysis uses the actual ordered declarations of
+that translation unit, including preceding expanded headers. A proven
+typedef/class category selects the declaration, a proven value category
+selects multiplication. The subsequent name/type passes establish actual
+identity, not merely the spelling or category. Repeated same-category
+names do not imply equivalent types or a single target; a conflicting
+category in the first matching scope stops resolution.
+
+Later declarations and another translation unit cannot select an earlier
+statement. Missing headers are not guessed. Parameters, local blocks
+and the supported complete-class value lookup retain their own precedence;
+a later member typedef whose binding is not yet supported blocks guessing.
+An unresolved statement retains both alternatives without declaration,
+type or diagnostic facts for either speculative branch. Its possible
+declarator also conservatively hides an outer same-name use after that
+occurrence (but not an earlier use or an unrelated name). The resolver
+does not invent global order for legacy units with unknown interleaving.
+Condition alternatives are separate (#593). GCC 14.2 and Clang 19
+with `-std=c++03 -pedantic-errors -fsyntax-only` accept the issue
+fixture, global value, parameter shadow and class controls and reject
+the later-only typedef. The class control may be valid C++03 even
+when a later member alias remains unresolved in CPG (#391/#417).
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/external-alternative.cpp --json external.json
+```

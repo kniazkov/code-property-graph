@@ -27,10 +27,12 @@ final class TypeNameLookup {
     private TypeNameLookup() { }
 
     static Optional<Node> target(final Graph graph, final Identifier use,
-                                 final Function<List<Declarator>, Optional<Declarator>> equivalentAliases) {
+                                 final Function<List<Declarator>, Optional<Declarator>> equivalentAliases,
+                                 final UnresolvedNameShadows shadows) {
         final var seen = Collections.newSetFromMap(new IdentityHashMap<Scope, Boolean>());
         for (Scope scope = graph.scope(use).orElse(null); scope != null && seen.add(scope);
             scope = enclosing(graph, scope)) {
+            if (shadows.blocks(scope, use.name(), use)) return Optional.empty();
             final var found = new ArrayList<Node>();
             for (final var edge : graph.edges(scope)) {
                 final Node candidate = edge.node();

@@ -20,8 +20,12 @@ import com.kniazkov.cpg.tree.DefaultLabel;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.Statement;
+import com.kniazkov.cpg.tree.TranslationUnit;
+import com.kniazkov.cpg.tree.cpp.CppClass;
 import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,17 +51,77 @@ public final class CppAlternativeResolver {
 
     private void visitBodies(final Node node) {
         switch (node) {
-            case Function function -> function.bodyOptional().ifPresent(body -> body(body, function.parameters()));
-            case Constructor ctor -> body(ctor.body(), ctor.parameters());
+            case TranslationUnit unit -> unit(unit);
+            case Function function -> body(function, new Scope(null));
+            case Constructor ctor -> body(ctor.body(), ctor.parameters(), new Scope(null));
+            case CppClass clazz -> classBodies(clazz, new Scope(null));
             case Statement statement -> visit(statement, new Scope(null));
             default -> node.type().children().forEach(role -> node.children(role.tag()).forEach(this::visitBodies));
         }
     }
 
-    private void body(final Block body, final List<Parameter> parameters) {
-        final var scope = new Scope(null);
-        parameters.forEach(parameter -> parameter.name().ifPresent(name -> scope.names.put(name, NameKind.VALUE)));
-        visit(body, scope);
+    private void unit(final TranslationUnit unit) {
+        final var global = new Scope(null);
+        // The parser retains the actual preprocessed interleaving, including
+        // declarations emitted by an include. Never compare physical offsets
+        // or seed from a different translation unit.
+        for (final Node occurrence : unit.declarations()) {
+            final Scope visible = unit.declarationSequenceKnown() ? global : new Scope(null);
+            switch (occurrence) {
+                case Declaration declaration -> declare(declaration, visible, declaration.isTypedef()
+                    ? NameKind.TYPE : NameKind.VALUE);
+                case Function function -> {
+                    visible.declare(function.name(), NameKind.VALUE);
+                    body(function, visible);
+                }
+                case CppClass clazz -> {
+                    visible.declare(clazz.name(), NameKind.TYPE);
+                    classBodies(clazz, visible);
+                }
+                default -> { }
+            }
+        }
+    }
+
+    private void classBodies(final CppClass clazz, final Scope enclosing) {
+        final var scope = new Scope(enclosing);
+        // Existing value lookup supports complete-class member visibility.
+        // For a later type alias, that lookup is not yet established: stop
+        // rather than guessing an outer meaning before the alias is reached.
+        for (final Node member : clazz.members()) {
+            switch (member) {
+                case Declaration declaration -> {
+                    if (declaration.isTypedef()) {
+                        declaration.declarators().forEach(d -> scope.pendingTypes.add(d.name()));
+                    } else {
+                        declare(declaration, scope, NameKind.VALUE);
+                    }
+                }
+                case Function method -> scope.declare(method.name(), NameKind.VALUE);
+                case Constructor ctor -> scope.declare(ctor.name(), NameKind.UNKNOWN);
+                default -> { }
+            }
+        }
+        for (final Node member : clazz.members()) {
+            switch (member) {
+                case Declaration declaration when declaration.isTypedef() -> declare(declaration, scope, NameKind.TYPE);
+                case Function method -> body(method, scope);
+                case Constructor ctor -> body(ctor.body(), ctor.parameters(), scope);
+                default -> { }
+            }
+        }
+    }
+
+    private void body(final Function function, final Scope enclosing) {
+        function.bodyOptional().ifPresent(body -> body(body, function.parameters(), enclosing));
+    }
+
+    private void body(final Block body, final List<Parameter> parameters, final Scope enclosing) {
+        final var scope = new Scope(enclosing);
+        parameters.forEach(parameter -> parameter.name().ifPresent(name -> scope.declare(name, NameKind.VALUE)));
+        // The outermost function body cannot legally redeclare a parameter.
+        // They share the category inventory; an inner block still shadows it.
+        body.statements().forEach(statement -> visit(statement, scope));
     }
 
     private void visit(final Statement statement, final Scope scope) {
@@ -119,7 +183,7 @@ public final class CppAlternativeResolver {
     }
 
     private static void declare(final Declaration declaration, final Scope scope, final NameKind kind) {
-        declaration.declarators().forEach(declarator -> scope.names.put(declarator.name(), kind));
+        declaration.declarators().forEach(declarator -> scope.declare(declarator.name(), kind));
     }
 
     private enum NameKind {
@@ -130,14 +194,24 @@ public final class CppAlternativeResolver {
 
         private final Scope parent;
         private final Map<String, NameKind> names = new HashMap<>();
+        private final Set<String> pendingTypes = new HashSet<>();
 
         Scope(final Scope parent) {
             this.parent = parent;
         }
 
+        void declare(final String name, final NameKind kind) {
+            // Repeated names of one known syntactic category prove only the
+            // category, never a unique binding or equivalent computed type.
+            names.merge(name, kind, (old, next) -> old == next ? old : NameKind.UNKNOWN);
+        }
+
         NameKind lookup(final String name) {
             for (Scope current = this; current != null; current = current.parent) {
                 final NameKind kind = current.names.get(name);
+                if (current.pendingTypes.contains(name) && kind != NameKind.TYPE) {
+                    return NameKind.UNKNOWN;
+                }
                 if (kind != null) {
                     return kind;
                 }
