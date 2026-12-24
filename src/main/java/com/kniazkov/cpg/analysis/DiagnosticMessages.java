@@ -61,7 +61,12 @@ public final class DiagnosticMessages {
         final String arrayBound = russian ? "Недопустимая граница массива ({0})" : "Invalid array bound ({0})";
         final String arrayElement = russian ? "Недопустимый элемент массива ({0})" : "Invalid array element ({0})";
         final String incomplete = russian ? "В определении массива {0} отсутствует граница" : "Array definition {0} has no bound";
+        final String duplicateParameter = russian ? "Повторное имя параметра {0}" : "Duplicate parameter name {0}";
+        final String parameterRedeclaration = russian ? "Параметр {0} повторно объявлен во внешнем блоке тела"
+            : "Parameter {0} redeclared in the outermost body block";
         return new DiagnosticMessages(locale, Map.ofEntries(
+            Map.entry(DiagnosticCodes.DUPLICATE_PARAMETER_NAME, duplicateParameter),
+            Map.entry(DiagnosticCodes.PARAMETER_REDECLARATION, parameterRedeclaration),
             Map.entry(DiagnosticCodes.INVALID_DECLARATION_SPECIFIERS, declaration),
             Map.entry(DiagnosticCodes.INVALID_DEREFERENCE, dereference),
             Map.entry(DiagnosticCodes.UNREPRESENTABLE_INTEGER_LITERAL, integer),

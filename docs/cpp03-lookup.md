@@ -131,3 +131,47 @@ control uses the real header.
 ```sh
 java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/global-visibility.cpp --json global.json
 ```
+
+## Function parameter scopes
+
+Fixture: `src/test/resources/fixtures/cpp/03/lookup/parameter-scope.cpp`
+
+```cpp
+int x; int f(int x); int g() { return x; } int f(int y) { return y; }
+```
+
+Each function occurrence owns its parameter declarations, independently of
+other declarations of the same function. The prototype's parameter does
+not enter the global scope, so `g` sees the global object, and the
+definition's return sees its own `y`. A parameter without a name has a
+type but introduces no declaration name. A preceding named parameter is
+available in the next written parameter's bound expression, for example
+`int f(int n, int a[sizeof(n)]);`; the prototype name never escapes.
+
+The immediate outermost body must not redeclare a parameter. Duplicate
+names within a single parameter list emit `scope.duplicateParameterName`;
+an outermost-body declarator conflicting with a parameter emits
+`scope.parameterRedeclaration`. Both are error-level semantic reports
+anchored at the actual conflicting parameter/declarator span. Both
+written declarations are preserved; a use of an illegally redeclared
+name after the conflict gets no guessed `REFERS_TO`. Earlier unambiguous
+parameter reads and unrelated names remain visible. A nested block,
+in contrast, may legally shadow a parameter; the original parameter is
+visible again after the nested block. Diagnostic OFF suppresses the
+reports, not the conservative name resolution. Function definitions
+and constructors use the same structural rule.
+
+The public Parser and packaged CLI retain the scopes, exact ranges,
+types, bindings and diagnostics across JSON:
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/parameter-scope.cpp --json params.json
+```
+
+GCC 14.2.0 with `-std=c++03 -pedantic-errors -fsyntax-only` accepts the
+positive corpus examples and rejects the outermost redeclaration and
+escaped prototype-name examples. CPG retains the escaped name as
+unresolved when context is incomplete; complete-context diagnostics are
+#439. Function-try-block handlers (#431) and nested function declarator
+parameter scopes (#372, #375) remain separate; no general parameter
+adjustment or declaration/definition matching is inferred by this pass.

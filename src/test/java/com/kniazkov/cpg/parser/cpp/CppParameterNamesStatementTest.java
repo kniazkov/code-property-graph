@@ -16,7 +16,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3.5/8", title = "Parameter Names", missing = {
-    "Check visibility of declared parameter names within definitions and after a declarator ends."
+    "Parameter names of nested function declarators and their end of visibility (tasks #372, #375)"
 })
 class CppParameterNamesStatementTest {
 
@@ -28,5 +28,13 @@ class CppParameterNamesStatementTest {
             assertEquals(List.of(Optional.empty(), Optional.of("p"), Optional.of("x")),
                 unit.functions().stream().map(function -> function.parameters().getFirst().name()).toList());
         }
+    }
+    @Test
+    void visibilityWithinDefinitionAndAfterPrototype() throws Exception {
+        final var evidence = new CppParameterScopeTest();
+        evidence.exactFixtureAndUnnamedParameterHaveIndependentFunctionScopes();
+        evidence.exactCorpusParameterScopeExamples();
+        evidence.nestedShadowIsLegalAndPrototypeNameDoesNotEscape();
+        evidence.prototypeBoundSeesEarlierParameterAndNameDoesNotEscape();
     }
 }
