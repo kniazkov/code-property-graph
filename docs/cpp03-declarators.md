@@ -363,3 +363,39 @@ empty pair of parentheses as an empty abstract declarator. Unadjusted direct
 array parameters and reference-parameter semantics are not guessed; functional
 suffixes and parameter adjustment belong to later tasks. Malformed recursive
 headers retain the diagnostic range and recover later declarations.
+
+### Unevaluated sizeof and target sizes (#356)
+
+```cpp
+int f(int x) { return sizeof(int*) + sizeof(++x); }
+```
+
+The expression tree contains two `cpp.sizeof` nodes, each with exactly one
+operand: a `cpp.typeId` (using the same name-free declarator structure), or an
+ordinary expression. Both operands are unevaluated. A name in an expression
+operand can still be resolved and its type checked, but no executed CFG/DFG
+edges, call relation or address-taken effect are produced inside that operand.
+The sizeof result itself remains an expression. Grouped and ungrouped operands
+follow ordinary unary binding power; only an unambiguous builtin/cv type prefix
+selects the type-id form. Dependent typedef/class-name ambiguity is deferred.
+
+The project explicitly defines the result's `size_t` representation for the
+standard ILP32 profile as unsigned int, and for LP64 as unsigned long. This is
+not a universal C++03 implementation assumption. Unmatched custom profiles
+do not receive an invented size_t or value. Integer, character and pointer
+sizes are measured in target char bytes, not host bytes. A complete array
+size multiplies its exact bound by the recursively proven element size, with
+no array-to-pointer conversion. The proof checks divisibility and size_t
+representability and does not allocate an arbitrarily large product.
+For the fixture, both sizeof operands have the same unsigned type; on ILP32
+their values are 4 and 4, and on LP64 they are 8 and 4. The sum is 8 or 12,
+respectively. The value is exposed through `UNSIGNED_CONSTANT_VALUE`.
+
+A void type or an incomplete array is diagnosed at the operand; an
+unrepresentable size is rejected before any narrowing. Unsupported
+bool/floating/class layout, reference sizes and dependent type lookup stay
+unknown (no guessed byte count), with broader representation work deferred.
+Array-bound expression proof and parameter adjustment remain separate.
+For a graph containing sizeof, selected constant analysis obtains the
+necessary operand type evidence; literal-only programs retain their previous
+independent constant-pass contract.

@@ -32,6 +32,7 @@ import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.tree.cpp.CppClass;
+import com.kniazkov.cpg.tree.cpp.CppTypeId;
 import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -72,6 +73,7 @@ public final class DeclarationTypePass implements Pass {
             final ComputedType type = switch (node) {
                 case Declarator declarator -> declaratorType(graph, writer, types, declarator, reportErrors);
                 case Parameter parameter -> parameterType(graph, writer, types, parameter, reportErrors);
+                case CppTypeId typeId -> typeIdType(graph, writer, types, typeId, reportErrors);
                 case Function function -> written(graph, writer, types, function, function.normalizedReturnType());
                 case CppClass clazz -> classType(graph, writer, types, clazz);
                 default -> null;
@@ -89,6 +91,16 @@ public final class DeclarationTypePass implements Pass {
                 }
             }
         }
+    }
+
+    private static ComputedType typeIdType(final Graph graph, final Writer writer, final TypePool types,
+                                          final CppTypeId typeId, final boolean reportErrors) {
+        final var model = TypePool.model(graph, typeId);
+        final ComputedType base = qualify(writer, types, base(graph, writer, types, typeId, typeId.typeName(), model),
+            typeId.baseQualifiers());
+        // Unlike a parameter, the abstract type-id is not subject to parameter adjustment.
+        return liftModifiers(graph, writer, types, base,
+            typeId.declarator().map(com.kniazkov.cpg.tree.ParameterDeclarator::modifiers).orElse(List.of()), model, reportErrors);
     }
 
     private static ComputedType parameterType(final Graph graph, final Writer writer, final TypePool types,

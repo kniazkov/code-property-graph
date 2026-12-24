@@ -45,7 +45,7 @@ final class CppOperators {
     private static final int RELATIONAL = 6;
     private static final int ADDITIVE = 10;
     private static final int MULTIPLICATIVE = 20;
-    private static final int UNARY = 30;
+    static final int UNARY = 30;
 
     // A token can have independent prefix and infix meanings; its position chooses the table.
     final Map<Kind, Prefix<CppToken, Expression>> prefixes = Map.of(

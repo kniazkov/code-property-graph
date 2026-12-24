@@ -174,9 +174,11 @@ public final class AnalysisPipeline {
         contracts.add(new PassContract("convert-initializers", List.of(expressionTypes), List.of(conversions),
             new InitializerConversionPass()));
         final var constants = new ScopedResult(CONSTANTS, graph.root());
-        // Supported literal-only forms determine their own integer types; no other pass is needed.
-        contracts.add(new PassContract("fold-integer-constants", List.of(), List.of(constants),
-            new IntegerConstantPass()));
+        // Literal-only forms retain their old independent contract. sizeof
+        // needs the type of its unevaluated operand, including resolved declarations.
+        final boolean hasSizeof = graph.treeNodes().stream().anyMatch(com.kniazkov.cpg.tree.cpp.Sizeof.class::isInstance);
+        contracts.add(new PassContract("fold-integer-constants", hasSizeof ? List.of(expressionTypes) : List.of(),
+            List.of(constants), new IntegerConstantPass()));
         final var flow = new ScopedResult(CONTROL_FLOW, graph.root());
         contracts.add(new PassContract("build-straight-line-cfg", List.of(), List.of(flow), new StraightLineCfgPass()));
         final var data = new ScopedResult(DATA_FLOW, graph.root());

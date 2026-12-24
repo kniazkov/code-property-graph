@@ -13,7 +13,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
-/** Written recursive parameter declarator. The optional entity name belongs only to its Parameter. */
+/** Name-free recursive declarator structure shared by parameters and type-ids. A name belongs only to its enclosing parameter. */
 public final class ParameterDeclarator implements Node {
     public static final Type TYPE = new Descriptor();
     private final Fragment fragment;

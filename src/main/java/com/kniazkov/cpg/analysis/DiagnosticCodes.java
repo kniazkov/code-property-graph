@@ -21,6 +21,8 @@ public final class DiagnosticCodes {
 
     public static final String INVALID_ARRAY_BOUND = "type.invalidArrayBound";
 
+    public static final String INVALID_SIZEOF = "type.invalidSizeof";
+
     public static final String INVALID_ARRAY_ELEMENT = "type.invalidArrayElement";
 
     public static final String INCOMPLETE_ARRAY_DEFINITION = "type.incompleteArrayDefinition";

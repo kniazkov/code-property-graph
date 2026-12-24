@@ -53,6 +53,7 @@ public final class DiagnosticMessages {
         final String declaration = russian
             ? "Недопустимая последовательность спецификаторов объявления {0} ({1})"
             : "Invalid declaration specifier sequence {0} ({1})";
+        final String sizeof = russian ? "Недопустимый операнд sizeof ({0})" : "Invalid sizeof operand ({0})";
         final String arrayBound = russian ? "Недопустимая граница массива ({0})" : "Invalid array bound ({0})";
         final String arrayElement = russian ? "Недопустимый элемент массива ({0})" : "Invalid array element ({0})";
         final String incomplete = russian ? "В определении массива {0} отсутствует граница" : "Array definition {0} has no bound";
@@ -67,6 +68,7 @@ public final class DiagnosticMessages {
             Map.entry(DiagnosticCodes.QUALIFIED_REFERENCE, qualifiedReference),
             Map.entry(DiagnosticCodes.INVALID_REFERENCE_DECLARATOR, referenceDeclarator),
             Map.entry(DiagnosticCodes.INVALID_ARRAY_BOUND, arrayBound),
+            Map.entry(DiagnosticCodes.INVALID_SIZEOF, sizeof),
             Map.entry(DiagnosticCodes.INVALID_ARRAY_ELEMENT, arrayElement),
             Map.entry(DiagnosticCodes.INCOMPLETE_ARRAY_DEFINITION, incomplete)));
     }

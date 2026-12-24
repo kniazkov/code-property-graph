@@ -20,6 +20,7 @@ import com.kniazkov.cpg.tree.Negation;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Subtraction;
+import com.kniazkov.cpg.tree.cpp.Sizeof;
 import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -78,6 +79,7 @@ public final class IntegerConstantPass implements Pass {
     private static Value fold(final Graph graph, final Expression expression, final Map<Expression, Value> values) {
         return switch (expression) {
             case IntegerLiteral literal -> literal(graph, literal);
+            case Sizeof size -> sizeof(graph, size);
             case Grouping group -> values.get(group.expression());
             case Negation negation -> {
                 final Value operand = values.get(negation.operand());
@@ -88,6 +90,15 @@ public final class IntegerConstantPass implements Pass {
             case Multiplication multiplication -> binary(multiplication, values);
             default -> null; // Never evaluate a call, mutation, variable read, or error node.
         };
+    }
+
+    private static Value sizeof(final Graph graph, final Sizeof expression) {
+        final var proof = SizeofProof.inspect(graph, expression, operand -> SizeofProof.nodeType(graph, operand));
+        if (proof.resultType() == null || proof.size() == null) {
+            return null;
+        }
+        return new Value(proof.resultType(), proof.resultType().layout(TypePool.model(graph, expression)).orElseThrow().bits(),
+            proof.size());
     }
 
     private static Value literal(final Graph graph, final IntegerLiteral literal) {

@@ -152,6 +152,10 @@ public final class LocalReachingDefinitions {
                 if (node != callable && (node instanceof Function || node instanceof Constructor || node instanceof CppClass)) {
                     continue;
                 }
+                if (node instanceof com.kniazkov.cpg.tree.cpp.Sizeof) {
+                    // An address in an unevaluated operand cannot introduce aliasing.
+                    continue;
+                }
                 final Expression selected = node instanceof AddressOf address ? address.operand()
                     : referenceDeclarator(node) ? ((Declarator) node).initializer().orElse(null) : null;
                 if (selected != null) {
