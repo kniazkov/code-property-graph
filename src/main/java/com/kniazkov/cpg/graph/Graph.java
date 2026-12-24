@@ -252,6 +252,14 @@ public final class Graph {
     }
 
     /**
+     * Returns the known spelling-based implementation reservation in this declaration context.
+     * Absence means no observation; NOT_RESERVED_BY_SPELLING does not rule out library reservations.
+     */
+    public Optional<IdentifierReservation> identifierReservation(final Node node) {
+        return property(node, com.kniazkov.cpg.tree.Properties.IDENTIFIER_RESERVATION).map(IdentifierReservation::valueOf);
+    }
+
+    /**
      * Returns the classification computed for this named occurrence, if known.
      * An absent result is not evidence that the occurrence is only a declaration.
      */

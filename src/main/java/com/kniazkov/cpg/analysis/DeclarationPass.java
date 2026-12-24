@@ -8,6 +8,7 @@ package com.kniazkov.cpg.analysis;
 
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.DeclarationKind;
+import com.kniazkov.cpg.graph.IdentifierReservation;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.cpp.CppLexer;
 import com.kniazkov.cpg.parser.cpp.CppToken;
@@ -24,6 +25,7 @@ import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.tree.StorageClass;
 import com.kniazkov.cpg.tree.SyntaxError;
+import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -76,6 +78,12 @@ public final class DeclarationPass implements Pass {
             final Optional<String> name = name(node);
             if (name.isPresent()) {
                 occurrences.add(node);
+                final IdentifierReservation reservation = reservation(name.orElseThrow(), declarationContext(input, node));
+                if (reservation != null) {
+                    // Observation only: C++03 does not require a diagnostic.
+                    // Reserved implementation names remain ordinary identifier tokens.
+                    writer.addProperty(node, Properties.IDENTIFIER_RESERVATION, reservation.name());
+                }
                 // A function and class declare their names in the enclosing scope, not their own.
                 input.parent(node).flatMap(input::scope).ifPresent(owner -> {
                     writer.addEdge(owner, node, Relation.DECLARES);
@@ -102,6 +110,34 @@ public final class DeclarationPass implements Pass {
                 writer.addProperty(occurrence, Properties.DECLARATION_KIND, kind.name());
             }
         }
+    }
+
+    private static Node declarationContext(final Graph input, final Node node) {
+        final Node parent = input.parent(node).orElse(null);
+        // An object name belongs to the enclosing declaration's context, not to
+        // the grouping node. The current grammar has global, class and block scopes.
+        return node instanceof Declarator && parent instanceof Declaration
+            ? input.parent(parent).orElse(null) : parent;
+    }
+
+    private static IdentifierReservation reservation(final String name, final Node context) {
+        // Use the canonical identifier, not the written macro/UCN spelling.
+        // Uppercase here is the fixed basic-source-character range, not a host
+        // Unicode or locale-dependent notion of uppercase.
+        if (name.contains("__") || name.length() > 1 && name.charAt(0) == '_'
+            && name.charAt(1) >= 'A' && name.charAt(1) <= 'Z') {
+            return IdentifierReservation.RESERVED_FOR_ANY_USE;
+        }
+        if (name.startsWith("_")) {
+            if (context == null) {
+                // A detached subtree may not prove which namespace owns it.
+                return null;
+            }
+            if (context instanceof TranslationUnit) {
+                return IdentifierReservation.RESERVED_IN_GLOBAL_NAMESPACE;
+            }
+        }
+        return IdentifierReservation.NOT_RESERVED_BY_SPELLING;
     }
 
     private static DeclarationKind classify(final Graph input, final Node node, final Set<Node> damaged) {

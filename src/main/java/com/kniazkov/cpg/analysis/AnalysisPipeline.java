@@ -35,7 +35,7 @@ public final class AnalysisPipeline {
         new AnalysisProduct("scopes", Set.of(Relation.HAS_SCOPE, Relation.PARENT_SCOPE), Set.of());
 
     private static final AnalysisProduct DECLARATIONS = new AnalysisProduct(
-        "declarations", Set.of(Relation.DECLARES), Set.of(Properties.DECLARATION_OFFSET, Properties.DECLARATION_KIND, Properties.STORAGE_CLASS, Properties.TYPEDEF, Properties.BASE_CONST, Properties.BASE_VOLATILE));
+        "declarations", Set.of(Relation.DECLARES), Set.of(Properties.DECLARATION_OFFSET, Properties.DECLARATION_KIND, Properties.IDENTIFIER_RESERVATION, Properties.STORAGE_CLASS, Properties.TYPEDEF, Properties.BASE_CONST, Properties.BASE_VOLATILE));
 
     private static final AnalysisProduct REFERENCES =
         new AnalysisProduct("name-references", Set.of(Relation.REFERS_TO), Set.of());
