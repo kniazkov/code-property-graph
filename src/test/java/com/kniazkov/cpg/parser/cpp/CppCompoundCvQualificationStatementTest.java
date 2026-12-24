@@ -10,7 +10,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "3.9.3/2", title = "CV-Qualification of Compound Types", missing = {
-    "Qualification of repeated array aliases and historical reference aliases (tasks #366, #367)",
+    "Historical reference-alias qualification (task #367)",
     "Function compound qualification forms (task #372)"
 })
 class CppCompoundCvQualificationStatementTest {
@@ -43,5 +43,9 @@ class CppCompoundCvQualificationStatementTest {
     @Test
     void arrayTypedefBaseHasCanonicalEffectiveElementQualification() throws Exception {
         new CppTypedefAliasTest().arrayAliasCvVariantsPreserveBoundsElementsAndCanonicalUnqualifiedIdentity();
+    }
+    @Test
+    void repeatedTypedefsUseCanonicalQualifiedCompoundIdentity() throws Exception {
+        new CppRepeatedTypedefTest().cvPointerArrayAndPlainReferenceAliasesCompareByExactCanonicalType();
     }
 }

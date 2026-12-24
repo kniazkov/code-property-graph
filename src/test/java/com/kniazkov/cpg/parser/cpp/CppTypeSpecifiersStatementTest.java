@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "7.1.5/1", title = "Type Specifiers", missing = {
     "Class/enum/elaborated/typename specifier contexts and their combination restrictions (tasks #389, #391, #422, #547)",
-    "Redundant cv across repeated typedef/reference-alias and template uses (tasks #366, #367, #547)"
+    "Redundant cv across historical reference-alias and template uses (tasks #367, #547)"
 })
 class CppTypeSpecifiersStatementTest {
     @Test
@@ -55,5 +55,9 @@ class CppTypeSpecifiersStatementTest {
     @Test
     void actualTypedefBasePreservesAliasSemantics() throws Exception {
         new CppTypedefAliasTest().referencePointerAndArrayAliasesHaveExactCanonicalCvWithoutLaterReferencePolicy();
+    }
+    @Test
+    void repeatedTypedefsUseCanonicalQualifiedCompoundIdentity() throws Exception {
+        new CppRepeatedTypedefTest().cvPointerArrayAndPlainReferenceAliasesCompareByExactCanonicalType();
     }
 }

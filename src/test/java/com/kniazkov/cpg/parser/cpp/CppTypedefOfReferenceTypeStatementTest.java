@@ -9,8 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "7.1.3/7", title = "Typedef of a Reference Type", missing = {
-    "Historical union-cv reference-alias composition and distinction from later CWG540 (task #367)",
-    "Canonical equivalence of qualified and repeated typedef references (task #366)"
+    "Historical union-cv reference-alias composition and distinction from later CWG540 (task #367)"
 })
 class CppTypedefOfReferenceTypeStatementTest {
     @Test
@@ -19,5 +18,9 @@ class CppTypedefOfReferenceTypeStatementTest {
         evidence.referencePointerAndArrayAliasesHaveExactCanonicalCvWithoutLaterReferencePolicy();
         evidence.exactCorpusAndInvalidTypedefDefinitionRecoverWithNoInventedType();
         evidence.referenceAndArrayAliasTypesDoNotBecomeIndependentScalarStorage();
+    }
+    @Test
+    void repeatedTypedefsUseCanonicalQualifiedCompoundIdentity() throws Exception {
+        new CppRepeatedTypedefTest().cvPointerArrayAndPlainReferenceAliasesCompareByExactCanonicalType();
     }
 }

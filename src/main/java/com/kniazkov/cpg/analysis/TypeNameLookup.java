@@ -15,6 +15,9 @@ import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.util.Collections;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
 import java.util.IdentityHashMap;
 import java.util.Optional;
 
@@ -23,11 +26,12 @@ final class TypeNameLookup {
 
     private TypeNameLookup() { }
 
-    static Optional<Node> target(final Graph graph, final Identifier use) {
+    static Optional<Node> target(final Graph graph, final Identifier use,
+                                 final Function<List<Declarator>, Optional<Declarator>> equivalentAliases) {
         final var seen = Collections.newSetFromMap(new IdentityHashMap<Scope, Boolean>());
         for (Scope scope = graph.scope(use).orElse(null); scope != null && seen.add(scope);
             scope = enclosing(graph, scope)) {
-            Node found = null;
+            final var found = new ArrayList<Node>();
             for (final var edge : graph.edges(scope)) {
                 final Node candidate = edge.node();
                 if (edge.relation() != Relation.DECLARES
@@ -37,14 +41,20 @@ final class TypeNameLookup {
                 final var visibility = DeclarationVisibility.at(graph, candidate, use, false);
                 if (visibility == DeclarationVisibility.UNKNOWN) return Optional.empty();
                 if (visibility == DeclarationVisibility.LATER) continue;
-                // A second occurrence may be an equivalent redeclaration, but
-                // that reconciliation is a separate task, not a reason to guess.
-                if (found != null) return Optional.empty();
-                found = candidate;
+                found.add(candidate);
             }
-            if (found != null) {
+            if (!found.isEmpty()) {
                 // The first matching scope wins even if the name denotes a value.
-                return found instanceof CppClass || isAlias(graph, found) ? Optional.of(found) : Optional.empty();
+                if (found.size() == 1) {
+                    final Node only = found.getFirst();
+                    return only instanceof CppClass || isAlias(graph, only) ? Optional.of(only) : Optional.empty();
+                }
+                // Repeated typedef names are permitted outside class scope only
+                // when their actual canonical types are proved equivalent.
+                if (!classScope(graph, scope) && found.stream().allMatch(candidate -> isAlias(graph, candidate))) {
+                    return equivalentAliases.apply(found.stream().map(Declarator.class::cast).toList()).map(node -> (Node) node);
+                }
+                return Optional.empty();
             }
         }
         return Optional.empty();
@@ -53,6 +63,10 @@ final class TypeNameLookup {
     static boolean isAlias(final Graph graph, final Node node) {
         return node instanceof Declarator && graph.parent(node).orElse(null) instanceof Declaration declaration
             && declaration.isTypedef();
+    }
+
+    static boolean classScope(final Graph graph, final Scope scope) {
+        return graph.incoming(scope, Relation.HAS_SCOPE).stream().anyMatch(CppClass.class::isInstance);
     }
 
     private static Scope enclosing(final Graph graph, final Scope scope) {

@@ -372,3 +372,58 @@ across a write through the reference. An array alias similarly does not
 create a scalar initialization. Unrelated proven scalar objects retain
 their normal flow facts. This does not implement reference binding or
 array initialization semantics.
+
+### Repeated typedef names in non-class scopes
+
+Fixture: `src/test/resources/fixtures/cpp/03/lookup/repeated-typedef.cpp`
+
+```cpp
+typedef int I; typedef I J; typedef int I; typedef double I; J value;
+```
+
+The three written declarations of `I` remain distinct syntax nodes.
+The first and third denote the same canonical int. `J` refers to the
+first declaration of `I` visible at its base-name token, and
+`value` retains that type; the later invalid double typedef does not
+retroactively change either binding.
+
+Outside class scope, repeated visible typedef declarations in the
+first matching scope are accepted as equivalent only when every
+candidate's exact computed type is known and equal by canonical
+identity. Equal representation width is insufficient (e.g. int and
+long in ILP32). An equivalent repeated set uses its earliest proven
+translation-order declaration as the deterministic `REFERS_TO` target.
+If any visible candidate is incompatible, unknown or a non-typedef,
+no arbitrary name is selected. Distinct nested scopes and translation
+units are independent, and physical include offsets cannot determine
+which declaration is earliest.
+
+A later provably incompatible typedef yields one semantic error
+`type.conflictingTypedef` at its written declarator, retaining its
+own computed type and all declarations. Diagnostic OFF suppresses
+the error report, not the conservative lookup rule. The alias
+memo computes declarations in translation order in the unit; the
+REFERS_TO-only analysis reuses that resolver privately when it must
+compare repeated aliases, without emitting type or diagnostic edges.
+
+Scalar, pointer (including qualifier levels), array (including
+incomplete bounds and qualified elements), and plain reference alias
+identities are compared canonically. This is not historical
+reference-qualification composition (#367), class-scope typedef
+redefinition or class-name conflict (#391), enumeration-name conflict
+(#422), named namespaces (#395), or function typedef grammar (#377).
+
+Both GCC 14.2.0 and Clang 19.1.7 strict C++03 syntax checks accept the
+positive corpus 7.1.3/2 and equivalent scalar, CV-pointer, array and
+plain reference typedef controls, and reject the conflicting 7.1.3/4
+example, the task fixture, int/long mismatch and differing pointer
+qualification. CPG preserves the earlier valid aliases in the graph
+even for the ill-formed source:
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/repeated-typedef.cpp --json repeat.json
+```
+
+The separate compiler ILP32 control uses `-m32` and a positive
+compile-time test of `sizeof(int) == sizeof(long)`; both compilers
+still reject redefining an int typedef as long.
