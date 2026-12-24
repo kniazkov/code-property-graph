@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "3.9.3/5", title = "CV Notation and Arrays", missing = {
     "Apply cv to an array type named through a written typedef alias (tasks #365, #366, #367)",
-    "Corpus const-element aggregate initializer and indexed result (tasks #477, #357)"
+    "Corpus const-element aggregate initializer and its stored result (task #477)"
 })
 class CppCvNotationAndArraysStatementTest {
     @Test
@@ -37,4 +37,9 @@ class CppCvNotationAndArraysStatementTest {
     void deepArrayAndInvalidVoidElementPreserveCanonicalShapeAndRecovery() throws Exception {
         new CppArrayCvTest().longArrayChainAndInvalidQualifiedVoidElementRemainBounded();
     }
+    @Test
+    void subscriptPreservesExactElementTypeAndWrittenContext() throws Exception {
+        new CppSubscriptTest().digraphConstAndPointerElementsRetainTypeButNoFabricatedIndexedWrite();
+    }
+
 }

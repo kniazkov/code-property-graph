@@ -23,6 +23,9 @@ import com.kniazkov.cpg.tree.MemberInitializer;
 import com.kniazkov.cpg.tree.NamedCall;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.PreIncrement;
+import com.kniazkov.cpg.tree.Expression;
+import com.kniazkov.cpg.tree.Grouping;
+import com.kniazkov.cpg.tree.Subscript;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -83,18 +86,27 @@ public final class ComputedDataFlowPass implements Pass {
                         decl.initializer().ifPresent(value -> syntax(facts, value, decl, Relation.DFG_INITIALIZES));
                     }
                 }
-                case Assignment assign -> syntax(facts, assign.right(), assign, Relation.DFG_WRITE);
-                case AdditionAssignment assign -> {
+                case Assignment assign when !indexedTarget(assign.left()) -> syntax(facts, assign.right(), assign, Relation.DFG_WRITE);
+                case AdditionAssignment assign when !indexedTarget(assign.left()) -> {
                     syntax(facts, assign.left(), assign, Relation.DFG_WRITE);
                     syntax(facts, assign.right(), assign, Relation.DFG_WRITE);
                 }
-                case PreIncrement inc -> syntax(facts, inc.operand(), inc, Relation.DFG_WRITE);
+                case PreIncrement inc when !indexedTarget(inc.operand()) -> syntax(facts, inc.operand(), inc, Relation.DFG_WRITE);
                 case NamedCall call when callable instanceof Function function ->
                     DirectCallFlow.detail(graph, function, call).ifPresent(detail -> direct(facts, call, detail));
                 default -> { }
             }
         }
         effects.forEach((call, detail) -> member(facts, call, detail, effects));
+    }
+
+    private static boolean indexedTarget(final Expression expression) {
+        Expression target = expression;
+        while (target instanceof Grouping group) {
+            target = group.expression();
+        }
+        // The type of an element is known, not its modifiable storage or alias set.
+        return target instanceof Subscript;
     }
 
     private static Endpoint fieldOrigin(final List<Fact> facts, final Node source, final StorageLocation.Field field,

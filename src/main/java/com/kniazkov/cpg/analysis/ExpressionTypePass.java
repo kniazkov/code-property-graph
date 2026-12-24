@@ -33,6 +33,7 @@ import com.kniazkov.cpg.tree.FloatingLiteral;
 import com.kniazkov.cpg.tree.GreaterThan;
 import com.kniazkov.cpg.tree.Grouping;
 import com.kniazkov.cpg.tree.IntegerLiteral;
+import com.kniazkov.cpg.tree.ImplicitConversion;
 import com.kniazkov.cpg.tree.LessThan;
 import com.kniazkov.cpg.tree.LessThanOrEqual;
 import com.kniazkov.cpg.tree.LogicalAnd;
@@ -44,6 +45,7 @@ import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.PreIncrement;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Subtraction;
+import com.kniazkov.cpg.tree.Subscript;
 import com.kniazkov.cpg.tree.SyntaxError;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.Variable;
@@ -149,6 +151,7 @@ public final class ExpressionTypePass implements Pass {
                     final ComputedType operand = resolved.get(increment.operand());
                     yield isInt(operand) && !operand.qualifiers().isConst() && place(increment.operand()) ? operand : null;
                 }
+                case Subscript subscript -> subscriptType(subscript);
                 case BinaryOperator binary -> binaryType(binary);
                 case Conditional choice -> conditional(choice);
                 case Sizeof size -> sizeofType(size);
@@ -253,7 +256,97 @@ public final class ExpressionTypePass implements Pass {
             }
             // Reference declarations have a structural referent type, not yet a resolved
             // expression or binding. Do not expose a reference as a scalar object value.
-            return onlyTarget(target, Relation.HAS_TYPE) instanceof ComputedType type && type.kind() != Kind.REFERENCE && type.kind() != Kind.ARRAY ? type : null;
+            if (!(onlyTarget(target, Relation.HAS_TYPE) instanceof ComputedType type) || type.kind() == Kind.REFERENCE) {
+                return null;
+            }
+            // Preserve the original array type at the actual subscript operand.
+            // Other value/decay contexts retain the deferred array contract.
+            return type.kind() != Kind.ARRAY || subscriptOperand(variable) ? type : null;
+        }
+
+        private boolean subscriptOperand(final Expression expression) {
+            Node operand = expression;
+            Node parent = graph.parent(operand).orElse(null);
+            while (parent instanceof Grouping) {
+                operand = parent;
+                parent = graph.parent(operand).orElse(null);
+            }
+            return parent instanceof Subscript subscript && (subscript.left() == operand || subscript.right() == operand);
+        }
+
+        private ComputedType subscriptType(final Subscript subscript) {
+            final ComputedType left = resolved.get(subscript.left());
+            final ComputedType right = resolved.get(subscript.right());
+            if (left == null || right == null || left.kind() == Kind.CLASS || right.kind() == Kind.CLASS) {
+                return null; // Unknown names, dependent types or possible overloaded operator[].
+            }
+            final boolean leftAddress = addressOperand(left);
+            final boolean rightAddress = addressOperand(right);
+            if (leftAddress == rightAddress) {
+                reportSubscript(subscript, subscript, leftAddress ? "TWO_ADDRESS_OPERANDS" : "NO_ARRAY_OR_POINTER", left, right);
+                return null;
+            }
+            final Expression address = leftAddress ? subscript.left() : subscript.right();
+            final Expression index = leftAddress ? subscript.right() : subscript.left();
+            final ComputedType addressType = leftAddress ? left : right;
+            final ComputedType indexType = leftAddress ? right : left;
+            if (!integralIndex(indexType)) {
+                reportSubscript(subscript, index, "NON_INTEGRAL_INDEX", left, right);
+                return null;
+            }
+            final ComputedType element = pointerElement(addressType);
+            if (element == null || element.kind() == Kind.CLASS || element.kind() == Kind.REFERENCE) {
+                // Class completeness and dependent element restrictions remain later work.
+                return null;
+            }
+            if (element.kind() == Kind.VOID) {
+                reportSubscript(subscript, address, "VOID_ELEMENT", left, right);
+                return null;
+            }
+            if (element.kind() == Kind.ARRAY && element.arrayBound().isEmpty()) {
+                reportSubscript(subscript, address, "INCOMPLETE_ELEMENT", left, right);
+                return null;
+            }
+            if (addressType.kind() == Kind.ARRAY) {
+                recordArrayDecay(subscript, address, element);
+            }
+            // Exactly one outer dimension is removed. A row is still an array
+            // until a subsequent consumer requires its own pointer conversion.
+            return element;
+        }
+
+        private void recordArrayDecay(final Subscript site, final Expression source, final ComputedType element) {
+            final var conversions = graph.edges(site).stream().filter(edge -> edge.relation() == Relation.HAS_CONVERSION)
+                .map(com.kniazkov.cpg.graph.Edge::node).toList();
+            if (conversions.stream().anyMatch(existing -> graph.edges(existing).stream()
+                .anyMatch(edge -> edge.relation() == Relation.CONVERSION_SOURCE && edge.node() == source))) {
+                return; // Reanalysis must not duplicate an existing occurrence conversion.
+            }
+            final ComputedType pointer = pool.pointer(element, TypePool.model(graph, site));
+            final var conversion = new ImplicitConversion(source.fragment().orElse(null));
+            writer.addEdge(pointer, element, Relation.TYPE_ELEMENT);
+            writer.addEdge(site, conversion, Relation.HAS_CONVERSION);
+            writer.addEdge(conversion, source, Relation.CONVERSION_SOURCE);
+            writer.addEdge(conversion, pointer, Relation.HAS_TYPE);
+        }
+
+        private void reportSubscript(final Subscript site, final Node location, final String reason,
+                                     final ComputedType left, final ComputedType right) {
+            if (reportErrors) {
+                DiagnosticCollector.publish(graph, writer, site, new Diagnostic(location.fragment().orElse(null),
+                    Phase.SEMANTIC, Severity.ERROR, DiagnosticCodes.INVALID_SUBSCRIPT, List.of(reason, left.kind().name(), right.kind().name())));
+            }
+        }
+
+        private static boolean addressOperand(final ComputedType type) {
+            return type.kind() == Kind.ARRAY || type.kind() == Kind.POINTER;
+        }
+
+        private static boolean integralIndex(final ComputedType type) {
+            return switch (type.kind()) {
+                case BOOL, CHAR, SIGNED_CHAR, UNSIGNED_CHAR, WCHAR_T, SHORT, UNSIGNED_SHORT, INT, UNSIGNED_INT, LONG, UNSIGNED_LONG -> true;
+                default -> false;
+            };
         }
 
         private ComputedType dereference(final Dereference node) {

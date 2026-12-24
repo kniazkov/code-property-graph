@@ -35,6 +35,7 @@ public final class TypeFactory {
 
     private TypeFactory() {
         register(Addition.TYPE);
+        register(Subscript.TYPE);
         register(Subtraction.TYPE);
         register(Multiplication.TYPE);
         register(Negation.TYPE);
