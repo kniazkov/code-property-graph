@@ -12,6 +12,7 @@ import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.For;
+import com.kniazkov.cpg.tree.If;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Scope;
@@ -32,7 +33,7 @@ public final class ScopePass implements Pass {
             final Visit visit = pending.pop();
             final Node node = visit.node();
             Scope enclosing = visit.enclosing();
-            if (opensScope(node)) {
+            if (opensScope(input, node)) {
                 final var own = new Scope(node.fragment().orElse(null));
                 writer.addEdge(node, own, Relation.HAS_SCOPE);
                 // The scope flows only into this subtree; it cannot leak to a sibling statement.
@@ -54,9 +55,11 @@ public final class ScopePass implements Pass {
         }
     }
 
-    private static boolean opensScope(final Node node) {
+    private static boolean opensScope(final Graph graph, final Node node) {
         return node instanceof TranslationUnit || node instanceof CppClass || node instanceof Function
-            || node instanceof Constructor || node instanceof Block || node instanceof For;
+            || node instanceof Constructor || node instanceof Block || node instanceof For
+            || node instanceof If branch && branch.conditionDeclaration().isPresent()
+            || ControlledScopeRules.controlledDeclaration(graph, node);
     }
 
     private record Visit(Node node, Scope enclosing) {

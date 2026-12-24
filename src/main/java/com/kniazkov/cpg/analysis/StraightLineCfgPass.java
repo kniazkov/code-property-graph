@@ -167,7 +167,8 @@ public final class StraightLineCfgPass implements Pass {
 
     private static List<Flow> branch(final Writer writer, final List<Flow> incoming,
                                      final If branch, final Node exit, final List<Flow> continues) {
-        if (!supported(branch.condition())) {
+        // An initialized declaration-condition is not yet a modeled test region.
+        if (branch.conditionDeclaration().isPresent() || !supported(branch.condition())) {
             return List.of();
         }
         final Test condition = test(writer, branch.condition());
@@ -182,7 +183,8 @@ public final class StraightLineCfgPass implements Pass {
     private static List<Flow> loop(final Writer writer, final List<Flow> incoming, final For loop, final Node exit) {
         final var initial = loop.initializer().map(init -> statement(writer, incoming, init, exit, null))
             .orElse(incoming);
-        if (initial.isEmpty() || loop.condition().filter(value -> !supported(value)).isPresent()) {
+        if (initial.isEmpty() || loop.conditionDeclaration().isPresent()
+            || loop.condition().filter(value -> !supported(value)).isPresent()) {
             return List.of();
         }
         // An omitted test has a real back-edge target but no false outcome (even for an empty body).

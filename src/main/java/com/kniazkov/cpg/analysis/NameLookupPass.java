@@ -97,8 +97,10 @@ public final class NameLookupPass implements Pass {
                         if (visibility == DeclarationVisibility.LATER) continue;
                     }
                     if (target != null || candidate instanceof Declarator declarator
-                        && ParameterScopeRules.redeclaresParameter(graph, declarator)) {
-                        // A diagnosed paired-scope redeclaration is not a valid shadow of its parameter.
+                        && (ParameterScopeRules.redeclaresParameter(graph, declarator)
+                        || ControlledScopeRules.redeclaresHeader(graph, declarator)
+                        || ControlledScopeRules.redeclaresInitializer(graph, declarator))) {
+                        // A diagnosed paired-scope redeclaration is not a valid shadow.
                         return Optional.empty();
                     }
                     target = candidate;

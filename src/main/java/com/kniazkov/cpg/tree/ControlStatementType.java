@@ -9,6 +9,7 @@ package com.kniazkov.cpg.tree;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /** Shared descriptor and builder for control statements with named fixed-arity children. */
 final class ControlStatementType implements Type {
@@ -19,9 +20,15 @@ final class ControlStatementType implements Type {
     private final Set<ChildDescriptor> children;
     private final Factory factory;
     private final List<Role> roles;
+    private final Predicate<Node[]> validShape;
 
     ControlStatementType(final String name, final Factory factory, final Role... roles) {
+        this(name, factory, nodes -> true, roles);
+    }
+
+    ControlStatementType(final String name, final Factory factory, final Predicate<Node[]> validShape, final Role... roles) {
         this.name = name;
+        this.validShape = validShape;
         this.factory = factory;
         this.roles = List.of(roles);
         final var builder = ChildDescriptor.builder();
@@ -94,7 +101,7 @@ final class ControlStatementType implements Type {
                         return false;
                     }
                 }
-                return true;
+                return validShape.test(nodes);
             }
 
             @Override
@@ -117,6 +124,10 @@ final class ControlStatementType implements Type {
 
         static Role expression(final String tag, final boolean optional) {
             return new Role(tag, ExpressionType.INSTANCE, Expression.class, optional);
+        }
+
+        static Role declaration(final String tag, final boolean optional) {
+            return new Role(tag, Declaration.TYPE, Declaration.class, optional);
         }
 
         static Role statement(final String tag, final boolean optional) {

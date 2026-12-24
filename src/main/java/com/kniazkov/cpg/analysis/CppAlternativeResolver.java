@@ -69,11 +69,14 @@ public final class CppAlternativeResolver {
             case For loop -> {
                 final var local = new Scope(scope);
                 loop.initializer().ifPresent(initializer -> visit(initializer, local));
+                loop.conditionDeclaration().ifPresent(declaration -> visit(declaration, local));
                 visit(loop.body(), new Scope(local));
             }
             case If branch -> {
-                visit(branch.thenBranch(), new Scope(scope));
-                branch.elseBranch().ifPresent(other -> visit(other, new Scope(scope)));
+                final var local = new Scope(scope);
+                branch.conditionDeclaration().ifPresent(declaration -> visit(declaration, local));
+                visit(branch.thenBranch(), new Scope(local));
+                branch.elseBranch().ifPresent(other -> visit(other, new Scope(local)));
             }
             default -> {
                 // No declarations escape other supported statements.
