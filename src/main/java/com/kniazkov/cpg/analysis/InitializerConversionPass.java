@@ -11,6 +11,7 @@ import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.ComputedType.Kind;
+import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.ImplicitConversion;
@@ -47,7 +48,10 @@ public final class InitializerConversionPass implements Pass {
                                final Expression source) {
         final ComputedType target = knownType(graph, site);
         final ComputedType original = knownType(graph, source);
-        if (target == null || original == null || target.kind() != Kind.DOUBLE || original.kind() != Kind.INT) {
+        if (target == null || original == null || target.kind() != Kind.DOUBLE || original.kind() != Kind.INT
+            || target.qualifiers() != CvQualifiers.NONE || original.qualifiers() != CvQualifiers.NONE) {
+            // Declaration qualifiers do not by themselves prove the value
+            // conversions involved in initializing a qualified object.
             return;
         }
         // Keep occurrence ownership and the native type on the original expression.

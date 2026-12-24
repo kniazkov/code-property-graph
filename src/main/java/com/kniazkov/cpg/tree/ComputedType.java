@@ -25,17 +25,35 @@ public final class ComputedType implements Node {
     }
 
     private final Kind kind;
+    private final CvQualifiers qualifiers;
     private final Map<Property<?>, Object> properties;
 
     /** Creates a type node. Use the analysis type pool to share canonical instances. */
     public ComputedType(final Kind kind) {
+        this(kind, CvQualifiers.NONE);
+    }
+
+    /** Creates a distinct cv version of the same type kind and representation. */
+    public ComputedType(final Kind kind, final CvQualifiers qualifiers) {
         this.kind = Objects.requireNonNull(kind, "kind");
-        this.properties = Map.of(Properties.TYPE_KIND, kind.name());
+        this.qualifiers = Objects.requireNonNull(qualifiers, "qualifiers");
+        // Historical unqualified types retain exactly their original serialized properties.
+        this.properties = switch (qualifiers) {
+            case NONE -> Map.of(Properties.TYPE_KIND, kind.name());
+            case CONST -> Map.of(Properties.TYPE_KIND, kind.name(), Properties.CONST, true);
+            case VOLATILE -> Map.of(Properties.TYPE_KIND, kind.name(), Properties.VOLATILE, true);
+            case CONST_VOLATILE -> Map.of(Properties.TYPE_KIND, kind.name(), Properties.CONST, true, Properties.VOLATILE, true);
+        };
     }
 
     /** Returns the computed type kind. */
     public Kind kind() {
         return kind;
+    }
+
+    /** Returns qualifiers of this level only, not of a pointer's element. */
+    public CvQualifiers qualifiers() {
+        return qualifiers;
     }
 
     @Override
@@ -61,7 +79,7 @@ public final class ComputedType implements Node {
     private static final class Descriptor implements Type {
 
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
-        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.TYPE_KIND);
+        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.TYPE_KIND, Properties.CONST, Properties.VOLATILE);
 
         @Override
         public String name() {
@@ -87,6 +105,8 @@ public final class ComputedType implements Node {
         public Builder builder() {
             return new Builder() {
                 private Kind kind;
+                private boolean constQualified;
+                private boolean volatileQualified;
 
                 @Override
                 public void setFragment(final Fragment fragment) {
@@ -103,6 +123,14 @@ public final class ComputedType implements Node {
                             return false;
                         }
                     }
+                    if (Properties.CONST.equals(key) && value instanceof Boolean qualifier) {
+                        constQualified = qualifier;
+                        return true;
+                    }
+                    if (Properties.VOLATILE.equals(key) && value instanceof Boolean qualifier) {
+                        volatileQualified = qualifier;
+                        return true;
+                    }
                     return false;
                 }
 
@@ -118,7 +146,7 @@ public final class ComputedType implements Node {
 
                 @Override
                 public Node create() {
-                    return new ComputedType(kind);
+                    return new ComputedType(kind, CvQualifiers.of(constQualified, volatileQualified));
                 }
             };
         }

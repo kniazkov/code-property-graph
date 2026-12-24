@@ -11,9 +11,14 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3/2", title = "Specifier Application to Declarator-Ids", missing = {
     "Friend and function-specifier application, including mixed declarator lists (tasks #432, #462, #551)",
-    "Qualified and other recursive declarator forms (tasks #345, #349, #351, #352, #372, #375)"
+    "Other recursive declarator forms (tasks #349, #351, #352, #372, #375)"
 })
 class CppSpecifierApplicationStatementTest {
+    @Test
+    void perLevelCvDefinesDistinctTypesWithoutSharingSyntax() throws Exception {
+        new CppCvQualifierTest().perStarQualifiersRetainRawOrderAndCanonicalPointerShapeAcrossGroupsAndHeaders();
+    }
+
     @Test
     void sharedSpecifiersDoNotBecomeIndividualPointerLayers() throws Exception {
         new CppIndependentDeclaratorTypesTest().storageAndBaseQualifiersDoNotBecomePointerLayerMetadataOrContaminateNeighbors();

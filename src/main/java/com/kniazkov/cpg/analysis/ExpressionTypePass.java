@@ -18,6 +18,7 @@ import com.kniazkov.cpg.tree.CharacterLiteral;
 import com.kniazkov.cpg.tree.BooleanLiteral;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.ComputedType.Kind;
+import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Conditional;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Dereference;
@@ -134,7 +135,7 @@ public final class ExpressionTypePass implements Pass {
                 case Negation negation -> promoted(resolved.get(negation.operand()), expression);
                 case PreIncrement increment -> {
                     final ComputedType operand = resolved.get(increment.operand());
-                    yield isInt(operand) && place(increment.operand()) ? operand : null;
+                    yield isInt(operand) && !operand.qualifiers().isConst() && place(increment.operand()) ? operand : null;
                 }
                 case BinaryOperator binary -> binaryType(binary);
                 case Conditional choice -> conditional(choice);
@@ -201,7 +202,10 @@ public final class ExpressionTypePass implements Pass {
                 return null;
             }
             writer.addEdge(call, target, Relation.CALLS);
-            return onlyTarget(target, Relation.HAS_TYPE) instanceof ComputedType type ? type : null;
+            final Node result = onlyTarget(target, Relation.HAS_TYPE);
+            // Qualified return syntax is known now; the value-level cv rules and
+            // function conversions are not yet established by declaration typing.
+            return result instanceof ComputedType type && type.qualifiers() == CvQualifiers.NONE ? type : null;
         }
 
         private ComputedType variableType(final Variable variable) {
@@ -245,8 +249,8 @@ public final class ExpressionTypePass implements Pass {
                 case GreaterThan ignored -> comparable(left, right) ? builtin(Kind.BOOL, binary) : null;
                 case LogicalAnd ignored -> scalar(left) && scalar(right) ? builtin(Kind.BOOL, binary) : null;
                 case LogicalOr ignored -> scalar(left) && scalar(right) ? builtin(Kind.BOOL, binary) : null;
-                case AdditionAssignment ignored -> isInt(left) && isInt(right) && place(binary.left()) ? left : null;
-                case Assignment ignored -> comparable(left, right) && place(binary.left()) ? left : null;
+                case AdditionAssignment ignored -> isInt(left) && isInt(right) && !left.qualifiers().isConst() && place(binary.left()) ? left : null;
+                case Assignment ignored -> comparable(left, right) && !left.qualifiers().isConst() && place(binary.left()) ? left : null;
                 default -> null;
             };
         }
@@ -261,13 +265,14 @@ public final class ExpressionTypePass implements Pass {
         }
 
         private ComputedType promoted(final ComputedType type, final Expression anchor) {
-            return unsigned(type) ? type : !numeric(type) ? null : type.kind() == Kind.DOUBLE ? type : builtin(Kind.INT, anchor);
+            return unsigned(type) ? builtin(type.kind(), anchor) : !numeric(type) ? null
+                : type.kind() == Kind.DOUBLE ? builtin(Kind.DOUBLE, anchor) : builtin(Kind.INT, anchor);
         }
 
         private ComputedType integerArithmetic(final ComputedType left, final ComputedType right, final Expression anchor) {
             // The two supported unsigned ranks need no promotion when the operand types match.
             // Mixed ranks and signed/unsigned conversions belong to the later conversion analysis.
-            return left == right && unsigned(left) ? left : arithmetic(left, right, anchor);
+            return left == right && unsigned(left) ? builtin(left.kind(), anchor) : arithmetic(left, right, anchor);
         }
 
         private ComputedType arithmetic(final ComputedType left, final ComputedType right, final Expression anchor) {

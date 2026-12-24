@@ -17,6 +17,7 @@ import com.kniazkov.cpg.parser.Language;
 import com.kniazkov.cpg.parser.Parser;
 import com.kniazkov.cpg.parser.ParserConfiguration;
 import com.kniazkov.cpg.tree.ComputedType;
+import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.ErrorDeclarator;
@@ -143,8 +144,14 @@ class CppIndependentDeclaratorTypesTest {
                     assertEquals("STATIC", graph.property(item, Properties.STORAGE_CLASS).orElseThrow());
                     assertEquals(Boolean.TRUE, graph.property(item, Properties.BASE_CONST).orElseThrow());
                     assertTrue(item.pointers().stream().noneMatch(PointerSpecifier::isConst));
-                    // The later qualified-type task will resolve these explicitly.
-                    assertTrue(DirectiveLifecycleChecks.targets(graph, item, Relation.HAS_TYPE).isEmpty());
+                    ComputedType base = type(graph, item);
+                    for (final var ignored : item.pointers()) {
+                        assertEquals(CvQualifiers.NONE, base.qualifiers());
+                        base = element(graph, base);
+                    }
+                    assertEquals(CvQualifiers.CONST, base.qualifiers());
+                    assertSame(type(graph, plain.declarators().getFirst()),
+                        CppFunctionMacroExpansionStatementTest.only(graph, base, Relation.TYPE_UNQUALIFIED));
                 }
                 final var mixed = CppGlobalDeclarationsTest.global(graph, 2);
                 final var qualified = mixed.declarators().getFirst();
@@ -153,7 +160,9 @@ class CppIndependentDeclaratorTypesTest {
                 assertFalse(unqualified.pointers().getFirst().isConst());
                 assertFalse(unqualified.pointers().getLast().isConst());
                 assertEquals(0, assertInstanceOf(IntegerLiteral.class, qualified.initializer().orElseThrow()).value());
-                assertTrue(DirectiveLifecycleChecks.targets(graph, qualified, Relation.HAS_TYPE).isEmpty());
+                assertEquals(CvQualifiers.CONST, type(graph, qualified).qualifiers());
+                assertSame(type(graph, plain.declarators().get(1)),
+                    CppFunctionMacroExpansionStatementTest.only(graph, type(graph, qualified), Relation.TYPE_UNQUALIFIED));
                 assertSame(type(graph, plain.declarators().getLast()), type(graph, unqualified));
                 final var initialized = CppGlobalDeclarationsTest.global(graph, 3).declarators().getFirst();
                 final var initializer = assertInstanceOf(Variable.class, initialized.initializer().orElseThrow());
