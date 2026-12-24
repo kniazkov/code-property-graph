@@ -62,6 +62,12 @@ public final class DiagnosticMessages {
             : "Invalid operator {0} after sizeof(type-id)";
         final String newAmbiguity = russian ? "Неоднозначная форма new с двумя группами пока не поддерживается"
             : "The ambiguous two-group new form is not supported yet";
+        final String placementNew = russian ? "Синтаксис placement new распознан, но пока не поддерживается"
+            : "Placement new syntax is recognized but not supported yet";
+        final String invalidNewInitializer = russian ? "Некорректный инициализатор new"
+            : "Invalid new initializer";
+        final String newPostfix = russian ? "Недопустимый postfix после new(type-id)"
+            : "Invalid postfix after new(type-id)";
         final String arrayBound = russian ? "Недопустимая граница массива ({0})" : "Invalid array bound ({0})";
         final String arrayElement = russian ? "Недопустимый элемент массива ({0})" : "Invalid array element ({0})";
         final String incomplete = russian ? "В определении массива {0} отсутствует граница" : "Array definition {0} has no bound";
@@ -95,6 +101,9 @@ public final class DiagnosticMessages {
             Map.entry(DiagnosticCodes.INVALID_SIZEOF, sizeof),
             Map.entry(DiagnosticCodes.SIZEOF_TYPE_POSTFIX, sizeofPostfix),
             Map.entry(DiagnosticCodes.UNSUPPORTED_NEW_AMBIGUITY, newAmbiguity),
+            Map.entry(DiagnosticCodes.UNSUPPORTED_PLACEMENT_NEW, placementNew),
+            Map.entry(DiagnosticCodes.INVALID_NEW_INITIALIZER, invalidNewInitializer),
+            Map.entry(DiagnosticCodes.NEW_TYPE_POSTFIX, newPostfix),
             Map.entry(DiagnosticCodes.INVALID_SUBSCRIPT, subscript),
             Map.entry(DiagnosticCodes.INVALID_STRING_LITERAL_WRITE, literalWrite),
             Map.entry(DiagnosticCodes.INVALID_ARRAY_ELEMENT, arrayElement),

@@ -106,6 +106,14 @@ public final class Identifiers {
     public static final String CPP_STATIC_CAST = "cpp.staticCast";
     public static final String CPP_NEW_EXPRESSION = "cpp.newExpression";
     public static final String CPP_NEW_INITIALIZER = "cpp.newInitializer";
+    public static final String CPP_AMBIGUOUS_NEW = "cpp.ambiguousNew";
+    public static final String CPP_PLACEMENT_NEW_CANDIDATE = "cpp.placementNewCandidate";
+    public static final String CPP_OPAQUE_PLACEMENT_NEW = "cpp.opaquePlacementNew";
+    public static final String CPP_PLACEMENT_GROUP = "cpp.placementGroup";
+    public static final String PLACEMENT_ALTERNATIVE = "placementAlternative";
+    public static final String PLACEMENT_OPERAND = "placementOperand";
+    public static final String PLACEMENT_GROUP = "placementGroup";
+    public static final String OPAQUE_ERROR = "opaqueError";
     public static final String CPP_TYPE_ID = "cpp.typeId";
     public static final String EXPRESSION_STATEMENT = "expressionStatement";
     public static final String FOR = "for";

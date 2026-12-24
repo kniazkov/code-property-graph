@@ -34,6 +34,8 @@ import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.Variable;
 import com.kniazkov.cpg.tree.cpp.NewExpression;
 import com.kniazkov.cpg.tree.cpp.NewInitializer;
+import com.kniazkov.cpg.tree.cpp.AmbiguousNew;
+import com.kniazkov.cpg.tree.cpp.OpaquePlacementNew;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -112,7 +114,7 @@ class CppNewTypeIdTest {
     }
 
     @Test
-    void potentialPlacementRemainsOpaqueWithoutTypeOrRuntimeFacts() throws Exception {
+    void potentialPlacementKeepsIndependentSyntaxOrProvedCategoryWithoutRuntimeFacts() throws Exception {
         final String source = """
             typedef int T; int x; void *p;
             void named(){new(T)(x); new(T[1])(x); return;}
@@ -125,32 +127,56 @@ class CppNewTypeIdTest {
             try (var parser = new Parser(configuration)) {
                 final var graph = DirectiveLifecycleChecks.roundTrip(parser.parse(source));
                 final var unit = (TranslationUnit) graph.root();
-                final var bad = unit.functions().subList(0, 3).stream().flatMap(f -> f.body().statements().stream())
+                final var nodes = unit.functions().subList(0, 3).stream().flatMap(f -> f.body().statements().stream())
                     .filter(ExpressionStatement.class::isInstance).map(CppNewTypeIdTest::expression).toList();
                 final var spellings = List.of(List.of("new", "(", "T", ")", "(", "x", ")"),
                     List.of("new", "(", "T", "[", "1", "]", ")", "(", "x", ")"),
                     List.of("new", "(", "p", ")", "(", "T", ")"),
                     List.of("new", "(", "U", ")", "(", "V", ")"));
-                assertEquals(4, bad.size());
-                for (int i = 0; i < bad.size(); i++) {
-                    final var error = assertInstanceOf(ErrorExpression.class, bad.get(i));
-                    assertEquals(DiagnosticCodes.UNSUPPORTED_NEW_AMBIGUITY, error.code());
-                    assertEquals(spellings.get(i), error.parameters());
-                    assertEquals(String.join("", spellings.get(i)), text(source, error));
-                    final var diagnostic = error.diagnosticFragment().orElseThrow();
-                    assertEquals("(", source.substring(diagnostic.begin().offset(), diagnostic.end().offset()));
-                    assertEquals(text(source, error).lastIndexOf('(') + error.fragment().orElseThrow().begin().offset(),
-                        diagnostic.begin().offset());
-                    assertTrue(error.children("recoveredArgument").isEmpty());
-                    assertTrue(DirectiveLifecycleChecks.targets(graph, error, Relation.REFERS_TO).isEmpty());
-                    assertNoRuntimeResult(graph, error);
+                assertEquals(4, nodes.size());
+                for (int i = 0; i < nodes.size(); i++) {
+                    final Node node = nodes.get(i);
+                    assertEquals(String.join("", spellings.get(i)), text(source, node));
+                    assertNoRuntimeResult(graph, node);
+                    if (configuration.analysisMode() == ParserConfiguration.AnalysisMode.SYNTAX_ONLY || i == 3) {
+                        final var choice = assertInstanceOf(AmbiguousNew.class, node);
+                        final var placement = choice.placementAlternative();
+                        final var real = assertInstanceOf(NewExpression.class, choice.typeAlternative());
+                        assertNotSame(real.target(), placement.target());
+                        assertSame(choice, graph.parent(real).orElseThrow());
+                        assertSame(choice, graph.parent(placement).orElseThrow());
+                        assertEquals(spellings.get(i), placement.opaqueError().parameters());
+                        assertTrue(DirectiveLifecycleChecks.targets(graph, real.target(), Relation.HAS_TYPE).isEmpty());
+                        assertTrue(DirectiveLifecycleChecks.targets(graph, placement.target(), Relation.HAS_TYPE).isEmpty());
+                        assertTrue(DirectiveLifecycleChecks.targets(graph, real.target().typeIdentifier().orElseThrow(), Relation.REFERS_TO).isEmpty());
+                    } else if (i == 2) {
+                        final var error = assertInstanceOf(ErrorExpression.class, node);
+                        assertEquals(DiagnosticCodes.UNSUPPORTED_PLACEMENT_NEW, error.code());
+                        assertEquals(spellings.get(i), error.parameters());
+                        final var location = error.diagnosticFragment().orElseThrow();
+                        assertEquals("p", source.substring(location.begin().offset(), location.end().offset()));
+                        final var opaque = assertInstanceOf(OpaquePlacementNew.class, error.children("recoveredArgument").getFirst());
+                        assertEquals("(p)", text(source, opaque.placementGroup()));
+                        assertEquals("(T)", text(source, opaque.targetGroup()));
+                        assertTrue(opaque.initializerGroup().isEmpty());
+                        assertTrue(DirectiveLifecycleChecks.targets(graph, opaque, Relation.HAS_TYPE).isEmpty());
+                    } else {
+                        final var owner = assertInstanceOf(NewExpression.class, node);
+                        final var alias = ((Declaration) unit.declarations().getFirst()).declarators().getFirst();
+                        assertEquals(List.of(alias), DirectiveLifecycleChecks.targets(graph,
+                            owner.target().typeIdentifier().orElseThrow(), Relation.REFERS_TO));
+                        final var x = ((Declaration) unit.declarations().get(1)).declarators().getFirst();
+                        assertEquals(List.of(x), DirectiveLifecycleChecks.targets(graph,
+                            owner.initializer().orElseThrow().arguments().getFirst(), Relation.REFERS_TO));
+                    }
                 }
                 for (final var f : unit.functions()) {
                     assertInstanceOf(Return.class, f.body().statements().getLast());
                 }
                 assertEquals(3, unit.functions().getLast().body().statements().stream()
                     .filter(ExpressionStatement.class::isInstance).map(CppNewTypeIdTest::allocation).count());
-                assertEquals(4, DiagnosticCollector.collect(graph).size());
+                assertEquals(configuration.analysisMode() == ParserConfiguration.AnalysisMode.SYNTAX_ONLY ? 0 : 1,
+                    DiagnosticCollector.collect(graph).size());
             }
         }
     }

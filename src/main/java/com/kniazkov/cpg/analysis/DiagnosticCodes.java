@@ -25,6 +25,12 @@ public final class DiagnosticCodes {
 
     public static final String UNSUPPORTED_NEW_AMBIGUITY = "syntax.unsupportedNewAmbiguity";
 
+    public static final String UNSUPPORTED_PLACEMENT_NEW = com.kniazkov.cpg.tree.cpp.PlacementNewCandidate.UNSUPPORTED_CODE;
+
+    public static final String INVALID_NEW_INITIALIZER = com.kniazkov.cpg.tree.cpp.AmbiguousNew.INVALID_INITIALIZER_CODE;
+
+    public static final String NEW_TYPE_POSTFIX = com.kniazkov.cpg.tree.cpp.AmbiguousNew.TYPE_POSTFIX_CODE;
+
     public static final String SIZEOF_TYPE_POSTFIX = com.kniazkov.cpg.tree.cpp.DivergentSizeof.POSTFIX_ERROR_CODE;
 
     public static final String INVALID_STRING_LITERAL_WRITE = "type.invalidStringLiteralWrite";
