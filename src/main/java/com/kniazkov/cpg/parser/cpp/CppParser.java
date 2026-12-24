@@ -69,6 +69,8 @@ import com.kniazkov.cpg.tree.cpp.CppClass;
 import com.kniazkov.cpg.tree.cpp.CppTypeId;
 import com.kniazkov.cpg.tree.cpp.Sizeof;
 import com.kniazkov.cpg.tree.cpp.AmbiguousSizeof;
+import com.kniazkov.cpg.tree.cpp.Typeid;
+import com.kniazkov.cpg.tree.cpp.AmbiguousTypeid;
 import com.kniazkov.cpg.tree.cpp.DivergentSizeof;
 import com.kniazkov.cpg.tree.cpp.StaticCast;
 import com.kniazkov.cpg.tree.cpp.NewExpression;
@@ -1542,6 +1544,60 @@ public final class CppParser {
         }
     }
 
+    private Expression typeid() {
+        try {
+            final int start = tokens.position();
+            final CppToken operator = require(Kind.TYPEID);
+            if (tokens.peek().kind() == Kind.LEFT_PAREN) {
+                final Kind first = tokens.peek(1).kind();
+                if (isBuiltinType(first) || isQualifier(first)) return typeidType(operator, start);
+                if (first == Kind.IDENTIFIER) {
+                    final Candidate<Typeid> typed = probe(parser -> parser.typeidType(operator, start));
+                    final Candidate<Typeid> evaluated = probe(parser -> parser.typeidExpression(operator, start));
+                    if (recoveringArgument) {
+                        // Trial nodes carry translation ordinals that do not
+                        // belong to discarded macro arguments. Parse only the
+                        // chosen written form in the original raw cursor.
+                        return typed != null && evaluated == null ? typeidType(operator, start) : typeidExpression(operator, start);
+                    }
+                    if (typed != null && evaluated != null) {
+                        // Unlike sizeof, both operands end at their own
+                        // closing parenthesis; the outer postfix is separate.
+                        if (typed.end() != evaluated.end()) throw unexpected("matching typeid operand");
+                        tokens.restore(typed.end());
+                        return coordinates.finish(operator.fragment(), lastTokenFragment(), envelope ->
+                            new AmbiguousTypeid(physicalGroupSpan(start, tokens.position()), typed.node(), evaluated.node()));
+                    }
+                    if (typed != null) {
+                        tokens.restore(typed.end());
+                        return coordinates.finish(operator.fragment(), lastTokenFragment(), envelope -> typed.node());
+                    }
+                    if (evaluated != null) {
+                        tokens.restore(evaluated.end());
+                        return coordinates.finish(operator.fragment(), lastTokenFragment(), envelope -> evaluated.node());
+                    }
+                }
+            }
+            return typeidExpression(operator, start);
+        } catch (final SyntaxException failure) {
+            throw failure.withPreciseLocation();
+        }
+    }
+
+    private Typeid typeidType(final CppToken operator, final int start) {
+        final CppTypeId target = parenthesizedTypeId();
+        return (Typeid) coordinates.finish(operator.fragment(), lastTokenFragment(), envelope ->
+            new Typeid(physicalGroupSpan(start, tokens.position()), null, target));
+    }
+
+    private Typeid typeidExpression(final CppToken operator, final int start) {
+        require(Kind.LEFT_PAREN);
+        final Expression operand = expression();
+        final CppToken close = require(Kind.RIGHT_PAREN);
+        return (Typeid) coordinates.finish(operator.fragment(), close.fragment(), envelope ->
+            new Typeid(physicalGroupSpan(start, tokens.position()), operand, null));
+    }
+
     private Expression newExpression() {
         try {
             final int start = tokens.position();
@@ -1832,6 +1888,7 @@ public final class CppParser {
             case DECIMAL_INTEGER -> integer();
             case FLOATING_LITERAL -> floatingLiteral();
             case STATIC_CAST -> staticCast();
+            case TYPEID -> typeid();
             case TRUE, FALSE -> {
                 final CppToken token = tokens.advance();
                 yield new BooleanLiteral(token.fragment(), token.kind() == Kind.TRUE);

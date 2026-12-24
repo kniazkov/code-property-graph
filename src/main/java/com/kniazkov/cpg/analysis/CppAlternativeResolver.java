@@ -33,6 +33,8 @@ import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
 import com.kniazkov.cpg.tree.cpp.AmbiguousSizeof;
+import com.kniazkov.cpg.tree.cpp.Typeid;
+import com.kniazkov.cpg.tree.cpp.AmbiguousTypeid;
 import com.kniazkov.cpg.tree.cpp.DivergentSizeof;
 import com.kniazkov.cpg.tree.cpp.AmbiguousNew;
 import com.kniazkov.cpg.tree.cpp.Sizeof;
@@ -226,6 +228,19 @@ public final class CppAlternativeResolver {
                     replacements.put(choice, rebuilt(choice.expressionAlternative()));
                 }
                 case UNKNOWN -> { }
+            }
+            return;
+        }
+        if (node instanceof AmbiguousTypeid choice) {
+            final NameKind kind = scope.lookup(choice.typeAlternative().typeId().orElseThrow().typeName());
+            final Typeid selected = switch (kind) {
+                case TYPE -> choice.typeAlternative();
+                case VALUE -> choice.expressionAlternative();
+                case UNKNOWN -> null;
+            };
+            if (selected != null) {
+                inspect(selected, scope);
+                replacements.put(choice, rebuilt(selected));
             }
             return;
         }

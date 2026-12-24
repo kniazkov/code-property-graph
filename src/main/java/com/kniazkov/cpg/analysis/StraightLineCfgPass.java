@@ -284,7 +284,9 @@ public final class StraightLineCfgPass implements Pass {
             || expression instanceof com.kniazkov.cpg.tree.cpp.DivergentSizeof
             || expression instanceof com.kniazkov.cpg.tree.cpp.NewExpression
             || expression instanceof com.kniazkov.cpg.tree.cpp.AmbiguousNew
-            || expression instanceof com.kniazkov.cpg.tree.cpp.OpaquePlacementNew)
+            || expression instanceof com.kniazkov.cpg.tree.cpp.OpaquePlacementNew
+            || expression instanceof com.kniazkov.cpg.tree.cpp.Typeid
+            || expression instanceof com.kniazkov.cpg.tree.cpp.AmbiguousTypeid)
             && children(expression).stream().allMatch(StraightLineCfgPass::supported);
     }
 

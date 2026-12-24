@@ -267,10 +267,12 @@ public final class ExpressionTypePass implements Pass {
             for (Node parent = graph.parent(child).orElse(null); parent != null; parent = graph.parent(child).orElse(null)) {
                 if (parent instanceof Sizeof || parent instanceof com.kniazkov.cpg.tree.cpp.CppTypeId
                     || parent instanceof com.kniazkov.cpg.tree.cpp.NewExpression
+                    || parent instanceof com.kniazkov.cpg.tree.cpp.Typeid
                     || parent instanceof CaseLabel label && label.expression() == child) {
                     // Unevaluated operands and case labels are not runtime call
-                    // sites. Allocation/initialization is instead an unmodeled
-                    // runtime context, not proof that its operands are unevaluated.
+                    // sites. Allocation/initialization and RTTI are instead
+                    // unmodeled runtime contexts; a polymorphic typeid operand
+                    // may be evaluated, so no unevaluated claim follows.
                     return true;
                 }
                 child = parent;

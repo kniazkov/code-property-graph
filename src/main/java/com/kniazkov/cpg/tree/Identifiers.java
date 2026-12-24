@@ -99,6 +99,8 @@ public final class Identifiers {
     public static final String EXPRESSION_CALL = "expressionCall";
     public static final String CPP_ASM_DECLARATION = "cpp.asmDeclaration";
     public static final String CPP_SIZEOF = "cpp.sizeof";
+    public static final String CPP_TYPEID = "cpp.typeid";
+    public static final String CPP_AMBIGUOUS_TYPEID = "cpp.ambiguousTypeid";
     public static final String CPP_AMBIGUOUS_SIZEOF = "cpp.ambiguousSizeof";
     public static final String CPP_DIVERGENT_SIZEOF = "cpp.divergentSizeof";
     public static final String TYPE_ALTERNATIVE = "typeAlternative";
