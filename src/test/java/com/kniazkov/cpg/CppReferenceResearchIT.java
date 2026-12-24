@@ -39,13 +39,25 @@ class CppReferenceResearchIT extends CliTestSupport {
             .filter(edge -> edge.relation() == Relation.TYPE_ELEMENT).findFirst().orElseThrow().node()).kind());
         assertTrue(graph.edges(parameter).stream().noneMatch(edge -> edge.relation() == Relation.HAS_TYPE));
         Files.copy(fixtures.resolve("direct.cpp"), temp.resolve("direct.cpp"));
-        final var unsupported = run("--language", "cpp03", "direct.cpp", "--json", "direct.json");
-        assertEquals(1, unsupported.status(), unsupported.error());
-        assertEquals("direct.cpp:1:17: ERROR expectedToken IDENTIFIER, AMPERSAND", unsupported.error().strip());
-        final var recovery = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("direct.json")));
+        final var direct = run("--language", "cpp03", "direct.cpp", "--json", "direct.json");
+        assertEquals(0, direct.status(), direct.error());
+        final var directGraph = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("direct.json")));
+        final var r = assertInstanceOf(Declaration.class, ((TranslationUnit) directGraph.root()).declarations().get(1))
+            .declarators().getFirst();
+        assertEquals("r", r.name());
+        final var reference = assertInstanceOf(ComputedType.class, directGraph.edges(r).stream()
+            .filter(edge -> edge.relation() == Relation.HAS_TYPE).findFirst().orElseThrow().node());
+        assertEquals(ComputedType.Kind.REFERENCE, reference.kind());
+        assertEquals(com.kniazkov.cpg.tree.CvQualifiers.CONST, assertInstanceOf(ComputedType.class, directGraph.edges(reference)
+            .stream().filter(edge -> edge.relation() == Relation.TYPE_ELEMENT).findFirst().orElseThrow().node()).qualifiers());
+        Files.copy(fixtures.resolve("direct_bad.cpp"), temp.resolve("direct_bad.cpp"));
+        final var invalid = run("--language", "cpp03", "direct_bad.cpp", "--json", "direct_bad.json");
+        assertEquals(1, invalid.status(), invalid.error());
+        assertEquals("direct_bad.cpp:1:13: ERROR syntax.qualifiedReference const", invalid.error().strip());
+        final var recovery = GraphDeserializer.deserializeOrThrow(Files.readString(temp.resolve("direct_bad.json")));
         final var declarations = ((TranslationUnit) recovery.root()).declarations();
         final var error = assertInstanceOf(ErrorDeclaration.class, declarations.get(1));
-        assertEquals(16, error.diagnosticFragment().orElseThrow().begin().offset());
+        assertEquals(12, error.diagnosticFragment().orElseThrow().begin().offset());
         assertEquals(17, error.diagnosticFragment().orElseThrow().end().offset());
         assertEquals(1, DiagnosticCollector.collect(recovery).size());
         assertEquals("tail", assertInstanceOf(Declaration.class, declarations.getLast()).declarators().getFirst().name());

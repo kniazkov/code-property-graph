@@ -117,53 +117,68 @@ class CppReferenceResearchTest {
     }
 
     @Test
-    void missingNameAndUnsupportedReferenceFormsRecoverAtExactPhysicalToken() throws Exception {
+    void missingNameAndDirectCvReferenceRecoverWhileHistoricalAliasesRemainUnresolved() throws Exception {
         try (var parser = new Parser(Language.CPP03)) {
-            checkRecovery(parser, "pc_missing", List.of(27), "SEMICOLON");
-            // These are research observations, not the final reference grammar (#351).
-            checkRecovery(parser, "direct", List.of(16), "AMPERSAND");
-            checkRecovery(parser, "direct_bad", List.of(10), "AMPERSAND");
-            checkRecovery(parser, "ri", List.of(11), "AMPERSAND");
-            checkRecovery(parser, "ri_const", List.of(11), "AMPERSAND");
-            checkRecovery(parser, "ri_ref", List.of(11, 26), "AMPERSAND");
-            checkRecovery(parser, "ri_const_ref", List.of(11, 32), "AMPERSAND");
-            final var original = parser.parse(fixture("ri_const"));
-            for (final var graph : List.of(original, DirectiveLifecycleChecks.roundTrip(original))) {
-                final var declaration = assertInstanceOf(Declaration.class,
-                    ((TranslationUnit) graph.root()).declarations().get(2));
-                assertEquals("RI", declaration.typeName());
-                assertTrue(declaration.isConst());
-                final var r = declaration.declarators().getFirst();
-                assertEquals("r", r.name());
-                assertTrue(DirectiveLifecycleChecks.targets(graph, r, Relation.HAS_TYPE).isEmpty());
+            final var missing = parser.parse(fixture("pc_missing"));
+            for (final var graph : List.of(missing, DirectiveLifecycleChecks.roundTrip(missing))) {
+                final var error = assertInstanceOf(ErrorDeclaration.class,
+                    ((TranslationUnit) graph.root()).declarations().get(1));
+                assertEquals("expectedToken", error.code());
+                assertEquals(List.of("IDENTIFIER", "SEMICOLON"), error.parameters());
+                assertEquals(27, error.diagnosticFragment().orElseThrow().begin().offset());
+                assertEquals(28, error.diagnosticFragment().orElseThrow().end().offset());
+                checkTail(graph);
+            }
+            final var direct = parser.parse(fixture("direct"));
+            for (final var graph : List.of(direct, DirectiveLifecycleChecks.roundTrip(direct))) {
+                final var r = assertInstanceOf(Declaration.class, ((TranslationUnit) graph.root()).declarations().get(1))
+                    .declarators().getFirst();
+                final var type = CppCvQualifierTest.type(graph, r);
+                assertEquals(ComputedType.Kind.REFERENCE, type.kind());
+                assertEquals(CvQualifiers.NONE, type.qualifiers());
+                assertEquals(CvQualifiers.CONST, CppCvQualifierTest.element(graph, type).qualifiers());
+                assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+                checkTail(graph);
+            }
+            final var bad = parser.parse(fixture("direct_bad"));
+            for (final var graph : List.of(bad, DirectiveLifecycleChecks.roundTrip(bad))) {
+                final var error = assertInstanceOf(ErrorDeclaration.class,
+                    ((TranslationUnit) graph.root()).declarations().get(1));
+                assertEquals("syntax.qualifiedReference", error.code());
+                assertEquals(List.of("const"), error.parameters());
+                assertEquals(12, error.diagnosticFragment().orElseThrow().begin().offset());
+                assertEquals(17, error.diagnosticFragment().orElseThrow().end().offset());
+                assertEquals(1, DiagnosticCollector.collect(graph).size());
+                checkTail(graph);
+            }
+            // #351 now parses the declaration of RI and its use with an extra '&'.
+            // Alias composition is still a research residual, not modern compiler semantics.
+            for (final String form : List.of("ri", "ri_const", "ri_ref", "ri_const_ref")) {
+                final var original = parser.parse(fixture(form));
+                for (final var graph : List.of(original, DirectiveLifecycleChecks.roundTrip(original))) {
+                    final var unit = (TranslationUnit) graph.root();
+                    final var alias = assertInstanceOf(Declaration.class, unit.declarations().getFirst());
+                    assertTrue(alias.isTypedef());
+                    assertEquals(ComputedType.Kind.REFERENCE, CppCvQualifierTest.type(graph, alias.declarators().getFirst()).kind());
+                    final var declaration = assertInstanceOf(Declaration.class, unit.declarations().get(2));
+                    assertEquals("RI", declaration.typeName());
+                    assertEquals(form.contains("const"), declaration.isConst());
+                    final var r = declaration.declarators().getFirst();
+                    assertEquals("r", r.name());
+                    assertEquals(form.endsWith("ref"), !r.operators().isEmpty());
+                    assertTrue(DirectiveLifecycleChecks.targets(graph, r, Relation.HAS_TYPE).isEmpty());
+                    assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+                    checkTail(graph);
+                }
             }
         }
     }
 
-    private static void checkRecovery(final Parser parser, final String name, final List<Integer> offsets,
-                                      final String token) throws Exception {
-        final String source = fixture(name);
-        final var original = parser.parse(source);
-        for (final Graph graph : List.of(original, DirectiveLifecycleChecks.roundTrip(original))) {
-            final var unit = (TranslationUnit) graph.root();
-            final var errors = unit.declarations().stream().filter(ErrorDeclaration.class::isInstance)
-                .map(ErrorDeclaration.class::cast).toList();
-            assertEquals(offsets.size(), errors.size(), name);
-            assertEquals(offsets.size(), DiagnosticCollector.collect(graph).size(), name);
-            for (int index = 0; index < errors.size(); index++) {
-                final var error = errors.get(index);
-                assertEquals("expectedToken", error.code());
-                assertEquals(List.of("IDENTIFIER", token), error.parameters());
-                final var location = error.diagnosticFragment().orElseThrow();
-                assertEquals(offsets.get(index).intValue(), location.begin().offset());
-                assertEquals(offsets.get(index) + 1, location.end().offset());
-                assertEquals(token.equals("AMPERSAND") ? "&" : ";", source.substring(location.begin().offset(), location.end().offset()));
-                assertTrue(DirectiveLifecycleChecks.targets(graph, error, Relation.HAS_TYPE).isEmpty());
-            }
-            final Node tail = assertInstanceOf(Declaration.class, unit.declarations().getLast()).declarators().getFirst();
-            assertEquals("tail", assertInstanceOf(com.kniazkov.cpg.tree.Declarator.class, tail).name());
-            assertEquals(ComputedType.Kind.INT, CppCvQualifierTest.type(graph, tail).kind());
-        }
+    private static void checkTail(final Graph graph) {
+        final Node tail = assertInstanceOf(Declaration.class, ((TranslationUnit) graph.root()).declarations().getLast())
+            .declarators().getFirst();
+        assertEquals("tail", assertInstanceOf(com.kniazkov.cpg.tree.Declarator.class, tail).name());
+        assertEquals(ComputedType.Kind.INT, CppCvQualifierTest.type(graph, tail).kind());
     }
 
     private static String fixture(final String name) throws Exception {

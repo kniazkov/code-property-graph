@@ -157,7 +157,7 @@ public final class AnalysisPipeline {
             final var result = new ScopedResult(DECLARATION_TYPES, unit);
             typed.add(result);
             contracts.add(new PassContract("type-declarations", List.of(declarations), List.of(result),
-                new DeclarationTypePass(pool, unit)));
+                new DeclarationTypePass(pool, unit, configuration.diagnosticLevel().accepts(Severity.ERROR))));
         }
         final var expressionTypes = new ScopedResult(EXPRESSION_TYPES, graph.root());
         // The declaration and reference products must be visible before inspecting expressions.

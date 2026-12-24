@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3/2", title = "Specifier Application to Declarator-Ids", missing = {
     "Friend and function-specifier application, including mixed declarator lists (tasks #432, #462, #551)",
-    "Reference, array and function declarator forms (tasks #351, #352, #372, #375)"
+    "Array and function declarator forms (tasks #352, #372, #375)"
 })
 class CppSpecifierApplicationStatementTest {
     @Test
@@ -38,6 +38,12 @@ class CppSpecifierApplicationStatementTest {
     void groupedDeclaratorsPreserveEachNameAndItsRecursiveType() throws Exception {
         new CppGroupedDeclaratorTest().exactFixtureHasDifferentGroupingButCanonicalPointerIdentity();
         new CppGroupedDeclaratorTest().nestedGroupsKeepIndependentCvLevelsAndSharedSpecifiersAtFileAndBlockScope();
+    }
+
+    @Test
+    void referenceOperatorKeepsIndependentDeclaratorTypeAndReferredToCv() throws Exception {
+        new CppReferenceDeclaratorTest().exactFixtureHasCanonicalReferenceAndReferenceToPointerWithGrouping();
+        new CppReferenceDeclaratorTest().independentReferenceAndPointerOperatorsApplyBaseAndCvAtCorrectLevel();
     }
 
 }

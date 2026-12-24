@@ -14,7 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /** One written pointer level, not a resolved pointer type. */
-public final class PointerSpecifier implements Node {
+public final class PointerSpecifier implements DeclaratorOperator {
 
     /** The shared syntax type of this node. */
     public static final Type TYPE = new PointerSpecifierType();
@@ -77,7 +77,7 @@ public final class PointerSpecifier implements Node {
 
     private static final class PointerSpecifierType implements Type {
 
-        private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
+        private static final Set<AbstractType> PARENTS = Set.of(DeclaratorOperatorType.INSTANCE);
         private static final Set<Property<?>> PROPERTIES = Set.of(Properties.CONST, Properties.VOLATILE);
 
         @Override

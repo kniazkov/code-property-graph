@@ -20,7 +20,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "7/4", title = "Init-Declarators and Declarator-Ids", missing = {
-    "Reference, array and function recursive declarator structures and type associations (tasks #351, #352, #372, #375)",
+    "Array and function recursive declarator structures and type associations (tasks #352, #372, #375)",
     "Qualified declarator-id and mixed function/object init-declarator lists (tasks #409, #551)"
 })
 class CppInitDeclaratorIdsStatementTest {
@@ -63,6 +63,12 @@ class CppInitDeclaratorIdsStatementTest {
     void groupedDeclaratorsPreserveEachNameAndItsRecursiveType() throws Exception {
         new CppGroupedDeclaratorTest().exactFixtureHasDifferentGroupingButCanonicalPointerIdentity();
         new CppGroupedDeclaratorTest().nestedGroupsKeepIndependentCvLevelsAndSharedSpecifiersAtFileAndBlockScope();
+    }
+
+    @Test
+    void referenceOperatorKeepsIndependentDeclaratorTypeAndReferredToCv() throws Exception {
+        new CppReferenceDeclaratorTest().exactFixtureHasCanonicalReferenceAndReferenceToPointerWithGrouping();
+        new CppReferenceDeclaratorTest().independentReferenceAndPointerOperatorsApplyBaseAndCvAtCorrectLevel();
     }
 
 }

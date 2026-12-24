@@ -28,8 +28,8 @@ public final class Declarator implements Node {
     private final Fragment fragment;
     private final String name;
     private final List<PointerSpecifier> pointers;
-    private final List<Node> pointerNodes;
-    private final List<PointerSpecifier> localPointers;
+    private final List<DeclaratorOperator> operators;
+    private final DeclaratorOperators local;
     private final List<Node> groupNodes;
     private final List<Node> initializerNode;
     private final Map<Property<?>, Object> properties;
@@ -57,22 +57,23 @@ public final class Declarator implements Node {
     }
 
     /** Creates a declarator with its recursive written grouping and single declared name. */
-    public Declarator(final Fragment fragment, final String name, final List<PointerSpecifier> pointers,
+    public Declarator(final Fragment fragment, final String name, final List<? extends DeclaratorOperator> operators,
                       final ParenthesizedDeclarator group, final Expression initializer, final NameOrder order) {
         this.fragment = fragment;
-        this.localPointers = List.copyOf(pointers);
-        this.pointerNodes = List.copyOf(localPointers);
+        this.local = new DeclaratorOperators(operators);
         this.groupNodes = group == null ? List.of() : List.of(group);
-        // Prefix pointer levels apply to the base before interpreting the nested form.
-        // The flat compatibility projection is not an additional structural child role.
+        // Each prefix applies to the incoming base before the nested form. Flatten only
+        // the public semantic projection, never the structural child roles.
         if (group == null) {
-            this.pointers = localPointers;
+            this.operators = local.operators();
+            this.pointers = local.pointers();
         } else {
-            final var levels = new ArrayList<>(localPointers);
+            final var levels = new ArrayList<DeclaratorOperator>(local.operators());
             for (ParenthesizedDeclarator current = group; current != null; current = current.group().orElse(null)) {
-                levels.addAll(current.pointers());
+                levels.addAll(current.operators());
             }
-            this.pointers = List.copyOf(levels);
+            this.operators = List.copyOf(levels);
+            this.pointers = this.operators.stream().filter(PointerSpecifier.class::isInstance).map(PointerSpecifier.class::cast).toList();
         }
         this.initializerNode = initializer == null ? Collections.emptyList() : List.of(initializer);
         this.name = Objects.requireNonNull(name, "name");
@@ -94,7 +95,13 @@ public final class Declarator implements Node {
     }
 
     /** Pointer occurrences outside all grouping parentheses. */
-    public List<PointerSpecifier> localPointers() { return localPointers; }
+    public List<PointerSpecifier> localPointers() { return local.pointers(); }
+
+    /** All prefix operators, in base-to-name order, including those inside groups. */
+    public List<DeclaratorOperator> operators() { return operators; }
+
+    /** Only operators at this level, outside any grouping. */
+    public List<DeclaratorOperator> localOperators() { return local.operators(); }
 
     /** The outer grouping of the direct declarator, if written. */
     public Optional<ParenthesizedDeclarator> group() {
@@ -123,8 +130,8 @@ public final class Declarator implements Node {
 
     @Override
     public List<Node> children(final String tag) {
-        if (Identifiers.POINTER.equals(tag)) {
-            return pointerNodes;
+        if (Identifiers.POINTER.equals(tag) || Identifiers.DECLARATOR_OPERATOR.equals(tag)) {
+            return local.children(tag);
         }
         if (Identifiers.CPP_PARENTHESIZED_DECLARATOR.equals(tag)) {
             return groupNodes;
@@ -142,6 +149,7 @@ public final class Declarator implements Node {
 
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
             .list(PointerSpecifier.TYPE, Identifiers.POINTER)
+            .list(DeclaratorOperatorType.INSTANCE, Identifiers.DECLARATOR_OPERATOR)
             .optional(ParenthesizedDeclarator.TYPE, Identifiers.CPP_PARENTHESIZED_DECLARATOR)
             .optional(ExpressionType.INSTANCE, Identifiers.INITIALIZER)
             .create();
@@ -182,7 +190,7 @@ public final class Declarator implements Node {
         private final NameOrder.Builder order = new NameOrder.Builder(true);
         private Fragment fragment;
         private String name;
-        private List<PointerSpecifier> pointers = Collections.emptyList();
+        private final DeclaratorOperators.Builder operators = new DeclaratorOperators.Builder();
         private Expression initializer;
         private ParenthesizedDeclarator group;
 
@@ -216,16 +224,8 @@ public final class Declarator implements Node {
 
         @Override
         public boolean setChildren(final String tag, final List<Node> nodes) {
-            if (Identifiers.POINTER.equals(tag)) {
-                final var parsed = new ArrayList<PointerSpecifier>(nodes.size());
-                for (final Node node : nodes) {
-                    if (!(node instanceof PointerSpecifier pointer)) {
-                        return false;
-                    }
-                    parsed.add(pointer);
-                }
-                pointers = List.copyOf(parsed);
-                return true;
+            if (Identifiers.POINTER.equals(tag) || Identifiers.DECLARATOR_OPERATOR.equals(tag)) {
+                return operators.setChildren(tag, nodes);
             }
             if (Identifiers.CPP_PARENTHESIZED_DECLARATOR.equals(tag)) {
                 if (nodes.isEmpty()) {
@@ -262,7 +262,7 @@ public final class Declarator implements Node {
             if (!valid()) {
                 throw new IllegalStateException("Declarator requires a name");
             }
-            return new Declarator(fragment, name, pointers, group, initializer, order.create());
+            return new Declarator(fragment, name, operators.create(), group, initializer, order.create());
         }
     }
 }

@@ -64,6 +64,7 @@ public final class TypeFactory {
         register(Variable.TYPE);
         register(PendingMacroExpression.TYPE);
         register(PointerSpecifier.TYPE);
+        register(ReferenceSpecifier.TYPE);
         register(Declarator.TYPE);
         register(com.kniazkov.cpg.tree.cpp.ParenthesizedDeclarator.TYPE);
         register(Declaration.TYPE);

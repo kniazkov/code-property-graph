@@ -27,6 +27,7 @@ import com.kniazkov.cpg.tree.MemberCall;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.PreIncrement;
+import com.kniazkov.cpg.tree.ReferenceSpecifier;
 import com.kniazkov.cpg.tree.UnorderedEvaluation;
 import com.kniazkov.cpg.tree.Variable;
 import com.kniazkov.cpg.tree.cpp.CppClass;
@@ -126,6 +127,10 @@ public final class LocalReachingDefinitions {
         return graph.edges(source).stream().filter(edge -> edge.relation() == relation).map(Edge::node).toList();
     }
 
+    static boolean referenceDeclarator(final Node node) {
+        return node instanceof Declarator declarator && declarator.operators().stream().anyMatch(ReferenceSpecifier.class::isInstance);
+    }
+
     record Binding(Graph graph, Node callable, Declarator receiver, Set<Node> addressTaken) {
 
         Binding(final Graph graph, final Node callable, final Declarator receiver) {
@@ -141,8 +146,12 @@ public final class LocalReachingDefinitions {
                 if (node != callable && (node instanceof Function || node instanceof Constructor || node instanceof CppClass)) {
                     continue;
                 }
-                if (node instanceof AddressOf address) {
-                    Expression operand = address.operand();
+                final Expression selected = node instanceof AddressOf address ? address.operand()
+                    : referenceDeclarator(node) ? ((Declarator) node).initializer().orElse(null) : null;
+                if (selected != null) {
+                    // A direct reference initializer may select alias storage; until binding is modeled,
+                    // withhold scalar reaching-definition claims for that potentially addressed entity.
+                    Expression operand = selected;
                     while (operand instanceof Grouping group) {
                         operand = group.expression();
                     }
@@ -184,7 +193,8 @@ public final class LocalReachingDefinitions {
                 addressed = enclosing;
                 enclosing = graph.parent(enclosing).orElse(null);
             }
-            if (enclosing instanceof AddressOf address && address.operand() == addressed) {
+            if (enclosing instanceof AddressOf address && address.operand() == addressed
+                || referenceDeclarator(enclosing) && ((Declarator) enclosing).initializer().orElse(null) == addressed) {
                 return false; // Selecting a place is not reading the stored scalar value.
             }
             return !(parent instanceof Assignment assign && assign.left() == expression)
@@ -263,7 +273,7 @@ public final class LocalReachingDefinitions {
             if (!(node instanceof Parameter || node instanceof Declarator)) {
                 return false;
             }
-            if (node instanceof Declarator && (!(graph.parent(node).orElse(null) instanceof Declaration group)
+            if (node instanceof Declarator && (referenceDeclarator(node) || !(graph.parent(node).orElse(null) instanceof Declaration group)
                 || group.isTypedef())) {
                 return false;
             }

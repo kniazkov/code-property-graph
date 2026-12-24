@@ -18,6 +18,9 @@ import com.kniazkov.cpg.tree.ComputedType.Kind;
 import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
+import com.kniazkov.cpg.tree.DeclaratorOperator;
+import com.kniazkov.cpg.tree.ReferenceSpecifier;
+import com.kniazkov.cpg.tree.Diagnostic;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
@@ -38,15 +41,21 @@ public final class DeclarationTypePass implements Pass {
 
     private final TypePool pool;
     private final Node subtree;
+    private final boolean reportErrors;
 
     /** Creates an isolated run over the entire input graph. */
     public DeclarationTypePass() {
-        this(null, null);
+        this(null, null, true);
     }
 
     DeclarationTypePass(final TypePool pool, final Node subtree) {
+        this(pool, subtree, true);
+    }
+
+    DeclarationTypePass(final TypePool pool, final Node subtree, final boolean reportErrors) {
         this.pool = pool;
         this.subtree = subtree;
+        this.reportErrors = reportErrors;
     }
 
     @Override
@@ -57,7 +66,7 @@ public final class DeclarationTypePass implements Pass {
         while (!pending.isEmpty()) {
             final Node node = pending.pop();
             final ComputedType type = switch (node) {
-                case Declarator declarator -> declaratorType(graph, writer, types, declarator);
+                case Declarator declarator -> declaratorType(graph, writer, types, declarator, reportErrors);
                 case Parameter parameter -> written(graph, writer, types, parameter, parameter.normalizedType());
                 case Function function -> written(graph, writer, types, function, function.normalizedReturnType());
                 case CppClass clazz -> classType(graph, writer, types, clazz);
@@ -79,7 +88,7 @@ public final class DeclarationTypePass implements Pass {
     }
 
     private static ComputedType declaratorType(final Graph graph, final Writer writer, final TypePool types,
-                                              final Declarator declarator) {
+                                              final Declarator declarator, final boolean reportErrors) {
         if (!(graph.parent(declarator).orElse(null) instanceof Declaration declaration)) {
             return null;
         }
@@ -87,7 +96,49 @@ public final class DeclarationTypePass implements Pass {
         final ComputedType qualifiedBase = qualify(writer, types,
             base(graph, writer, types, declaration, declaration.typeName(), model),
             CvQualifiers.of(declaration.isConst(), declaration.isVolatile()));
-        return lift(writer, types, qualifiedBase, declarator.pointers().stream().map(PointerSpecifier::qualifiers).toList(), model);
+        return liftOperators(graph, writer, types, qualifiedBase, declarator.operators(), model, reportErrors);
+    }
+
+    private static ComputedType liftOperators(final Graph graph, final Writer writer, final TypePool types,
+                                              final ComputedType base, final List<DeclaratorOperator> operators,
+                                              final CppTargetDataModel model, final boolean reportErrors) {
+        if (base == null) {
+            return null;
+        }
+        Kind current = base.kind();
+        for (final DeclaratorOperator operator : operators) {
+            // Validate the complete prefix sequence before publishing derived type nodes.
+            // The grammar can retain forbidden combinations without inventing their types.
+            // This is the direct operator sequence. Historical alias composition (#367)
+            // must establish its separate referent/cv rules before constructing a reference.
+            final String reason = switch (operator) {
+                case ReferenceSpecifier ignored -> current == Kind.VOID ? "REFERENCE_TO_VOID"
+                    : current == Kind.REFERENCE ? "REFERENCE_TO_REFERENCE" : null;
+                case PointerSpecifier ignored -> current == Kind.REFERENCE ? "POINTER_TO_REFERENCE" : null;
+            };
+            if (reason != null) {
+                if (reportErrors) {
+                    DiagnosticCollector.publish(graph, writer, operator, new Diagnostic(operator.fragment().orElse(null),
+                        Diagnostic.Phase.SEMANTIC, Diagnostic.Severity.ERROR, DiagnosticCodes.INVALID_REFERENCE_DECLARATOR,
+                        List.of(reason)));
+                }
+                return null;
+            }
+            current = operator instanceof ReferenceSpecifier ? Kind.REFERENCE : Kind.POINTER;
+        }
+        ComputedType type = base;
+        for (final DeclaratorOperator operator : operators) {
+            if (operator instanceof ReferenceSpecifier) {
+                final ComputedType reference = types.reference(type);
+                writer.addEdge(reference, type, Relation.TYPE_ELEMENT);
+                type = reference;
+            } else if (operator instanceof PointerSpecifier pointer) {
+                final ComputedType qualified = types.pointer(type, model);
+                writer.addEdge(qualified, type, Relation.TYPE_ELEMENT);
+                type = qualify(writer, types, qualified, pointer.qualifiers());
+            }
+        }
+        return type;
     }
 
     private static ComputedType written(final Graph graph, final Writer writer, final TypePool types,
