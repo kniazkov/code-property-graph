@@ -13,6 +13,8 @@ import com.kniazkov.cpg.tree.cpp.Sizeof;
 import com.kniazkov.cpg.tree.cpp.AmbiguousSizeof;
 import com.kniazkov.cpg.tree.cpp.DivergentSizeof;
 import com.kniazkov.cpg.tree.cpp.StaticCast;
+import com.kniazkov.cpg.tree.cpp.NewExpression;
+import com.kniazkov.cpg.tree.cpp.NewInitializer;
 import com.kniazkov.cpg.tree.cpp.CppTypeId;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.util.Collections;
@@ -95,6 +97,8 @@ public final class TypeFactory {
         register(AmbiguousSizeof.TYPE);
         register(DivergentSizeof.TYPE);
         register(StaticCast.TYPE);
+        register(NewExpression.TYPE);
+        register(NewInitializer.TYPE);
         register(CppTypeId.TYPE);
         register(ErrorExpression.TYPE);
         register(ErrorStatement.TYPE);

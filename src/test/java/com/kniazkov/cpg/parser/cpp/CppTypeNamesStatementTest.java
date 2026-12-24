@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.1/1", title = "Type Names", missing = {
-    "Type-id syntax in new and typeid (tasks #597, #598), and function abstract declarators (tasks #372, #375)"
+    "Context-dependent dual-group named new type-id versus placement syntax (task #601), typeid (task #598), and function abstract declarators (tasks #372, #375)"
 })
 class CppTypeNamesStatementTest {
     @Test
@@ -24,6 +24,16 @@ class CppTypeNamesStatementTest {
     void t2SizeofPointerTypeIdDoesNotExecuteAnOperand() throws Exception {
         new CppSizeofTest().exactFixtureDistinguishesTypeAndUnevaluatedExpressionWithTargetDependentValues();
     }
+    @Test
+    void explicitNewTypeIdAndInitializerPreserveSyntaxOnly() throws Exception {
+        final var evidence = new CppNewTypeIdTest();
+        evidence.explicitNewTargetsPreserveTypeIdAndInitializerShapeAcrossProducts();
+        evidence.potentialPlacementRemainsOpaqueWithoutTypeOrRuntimeFacts();
+        evidence.unmodeledInitializationDoesNotPublishAllocationOrCallFlow();
+        evidence.unknownMacroAndIncludedTypeIdKeepRealNameAndPhysicalRanges();
+        evidence.damagedExplicitFormsAndUnsupportedBareNewRecoverFollowingStatements();
+    }
+
     @Test
     void namedSizeofTypeIdUsesContextWithoutInventingAnOperand() throws Exception {
         final var evidence = new CppContextualSizeofTest();
