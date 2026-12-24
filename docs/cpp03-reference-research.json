@@ -1,0 +1,1944 @@
+{
+  "schema": 1,
+  "locale": "C",
+  "compilers": [
+    {
+      "command": "g++",
+      "version": {
+        "exitStatus": 0,
+        "stdout": "g++ (Debian 14.2.0-19) 14.2.0\nCopyright (C) 2024 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n",
+        "stderr": "",
+        "executionError": null
+      },
+      "target": {
+        "exitStatus": 0,
+        "stdout": "x86_64-linux-gnu\n",
+        "stderr": "",
+        "executionError": null
+      },
+      "observations": [
+        {
+          "source": "specifications/cpp/03/tests/7.1-2/t_7_1_2_001.cpp",
+          "sourceSha256": "3414b424de71cc0b30724a3e6f3727b62c3773cbcf3354f4acc9e00be62ee237",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/7.1-2/t_7_1_2_001.cpp",
+          "sourceSha256": "3414b424de71cc0b30724a3e6f3727b62c3773cbcf3354f4acc9e00be62ee237",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/7.1-2/t_7_1_2_001.cpp",
+          "sourceSha256": "3414b424de71cc0b30724a3e6f3727b62c3773cbcf3354f4acc9e00be62ee237",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/7.1-2/t_7_1_2_001.cpp",
+          "sourceSha256": "3414b424de71cc0b30724a3e6f3727b62c3773cbcf3354f4acc9e00be62ee237",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/7.1.3-7/t_7_1_3_7_001.cpp",
+          "sourceSha256": "0901390a007b81c54ab20cf8cf4a345315779e868c9ee513246e920275420a6c",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/7.1.3-7/t_7_1_3_7_001.cpp",
+          "sourceSha256": "0901390a007b81c54ab20cf8cf4a345315779e868c9ee513246e920275420a6c",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/7.1.3-7/t_7_1_3_7_001.cpp",
+          "sourceSha256": "0901390a007b81c54ab20cf8cf4a345315779e868c9ee513246e920275420a6c",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/7.1.3-7/t_7_1_3_7_001.cpp",
+          "sourceSha256": "0901390a007b81c54ab20cf8cf4a345315779e868c9ee513246e920275420a6c",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/8.3.2-1/t_8_3_2_1_001.cpp",
+          "sourceSha256": "b6fc69f197002996cf4ac6d580bb8b248ea2e63ce401384cec279fcf1187794e",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/8.3.2-1/t_8_3_2_1_001.cpp",
+          "sourceSha256": "b6fc69f197002996cf4ac6d580bb8b248ea2e63ce401384cec279fcf1187794e",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/8.3.2-1/t_8_3_2_1_001.cpp",
+          "sourceSha256": "b6fc69f197002996cf4ac6d580bb8b248ea2e63ce401384cec279fcf1187794e",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/8.3.2-1/t_8_3_2_1_001.cpp",
+          "sourceSha256": "b6fc69f197002996cf4ac6d580bb8b248ea2e63ce401384cec279fcf1187794e",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct.cpp",
+          "sourceSha256": "5c93c59a7c7a661d31b1f5bb833228a89f7f0364e1002b58bfcef1392a8671ae",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct.cpp",
+          "sourceSha256": "5c93c59a7c7a661d31b1f5bb833228a89f7f0364e1002b58bfcef1392a8671ae",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct.cpp",
+          "sourceSha256": "5c93c59a7c7a661d31b1f5bb833228a89f7f0364e1002b58bfcef1392a8671ae",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct.cpp",
+          "sourceSha256": "5c93c59a7c7a661d31b1f5bb833228a89f7f0364e1002b58bfcef1392a8671ae",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct_bad.cpp",
+          "sourceSha256": "b25ec5ff71dede64de0d4ebfbba021624b30ea085c430b113c9461dd72e26c58",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/direct_bad.cpp:1:19: error: 'const' qualifiers cannot be applied to 'int&'\n    1 | int i; int& const r=i; int tail;\n      |                   ^\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct_bad.cpp",
+          "sourceSha256": "b25ec5ff71dede64de0d4ebfbba021624b30ea085c430b113c9461dd72e26c58",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/direct_bad.cpp:1:19: error: 'const' qualifiers cannot be applied to 'int&'\n    1 | int i; int& const r=i; int tail;\n      |                   ^\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct_bad.cpp",
+          "sourceSha256": "b25ec5ff71dede64de0d4ebfbba021624b30ea085c430b113c9461dd72e26c58",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/direct_bad.cpp:1:19: error: 'const' qualifiers cannot be applied to 'int&'\n    1 | int i; int& const r=i; int tail;\n      |                   ^\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct_bad.cpp",
+          "sourceSha256": "b25ec5ff71dede64de0d4ebfbba021624b30ea085c430b113c9461dd72e26c58",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/direct_bad.cpp:1:19: error: 'const' qualifiers cannot be applied to 'int&'\n    1 | int i; int& const r=i; int tail;\n      |                   ^\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp",
+          "sourceSha256": "cfba94e409ad566d53dd85dd6c6f522c48e804ccf4e3930482264408230e6b3c",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp: In function 'void f()':\nsrc/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp:1:34: error: assignment of read-only reference 'r'\n    1 | int i; const int& r=i; void f(){r=2;}\n      |                                 ~^~\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp",
+          "sourceSha256": "cfba94e409ad566d53dd85dd6c6f522c48e804ccf4e3930482264408230e6b3c",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp: In function 'void f()':\nsrc/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp:1:34: error: assignment of read-only reference 'r'\n    1 | int i; const int& r=i; void f(){r=2;}\n      |                                 ~^~\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp",
+          "sourceSha256": "cfba94e409ad566d53dd85dd6c6f522c48e804ccf4e3930482264408230e6b3c",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp: In function 'void f()':\nsrc/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp:1:34: error: assignment of read-only reference 'r'\n    1 | int i; const int& r=i; void f(){r=2;}\n      |                                 ~^~\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp",
+          "sourceSha256": "cfba94e409ad566d53dd85dd6c6f522c48e804ccf4e3930482264408230e6b3c",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp: In function 'void f()':\nsrc/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp:1:34: error: assignment of read-only reference 'r'\n    1 | int i; const int& r=i; void f(){r=2;}\n      |                                 ~^~\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc.cpp",
+          "sourceSha256": "4da8dea1e67a55bf7ed45b2d100d1377a4bccf8a7409d95b9d5f05c660a0b95d",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc.cpp",
+          "sourceSha256": "4da8dea1e67a55bf7ed45b2d100d1377a4bccf8a7409d95b9d5f05c660a0b95d",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc.cpp",
+          "sourceSha256": "4da8dea1e67a55bf7ed45b2d100d1377a4bccf8a7409d95b9d5f05c660a0b95d",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc.cpp",
+          "sourceSha256": "4da8dea1e67a55bf7ed45b2d100d1377a4bccf8a7409d95b9d5f05c660a0b95d",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_group.cpp",
+          "sourceSha256": "a58d0ed08644b55448d9c2222739218733ca2b976ced94c09930da0108b940e6",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_group.cpp",
+          "sourceSha256": "a58d0ed08644b55448d9c2222739218733ca2b976ced94c09930da0108b940e6",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_group.cpp",
+          "sourceSha256": "a58d0ed08644b55448d9c2222739218733ca2b976ced94c09930da0108b940e6",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_group.cpp",
+          "sourceSha256": "a58d0ed08644b55448d9c2222739218733ca2b976ced94c09930da0108b940e6",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_missing.cpp",
+          "sourceSha256": "ebde62cf552dc38267a57b66f1f14f2ea1482e3789b1870f0f480c88fbc9eee6",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/pc_missing.cpp:1:26: error: declaration does not declare anything [-fpermissive]\n    1 | typedef char *Pc; static Pc; int tail;\n      |                          ^~\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_missing.cpp",
+          "sourceSha256": "ebde62cf552dc38267a57b66f1f14f2ea1482e3789b1870f0f480c88fbc9eee6",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/pc_missing.cpp:1:26: error: declaration does not declare anything [-fpermissive]\n    1 | typedef char *Pc; static Pc; int tail;\n      |                          ^~\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_missing.cpp",
+          "sourceSha256": "ebde62cf552dc38267a57b66f1f14f2ea1482e3789b1870f0f480c88fbc9eee6",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/pc_missing.cpp:1:26: error: declaration does not declare anything [-fpermissive]\n    1 | typedef char *Pc; static Pc; int tail;\n      |                          ^~\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_missing.cpp",
+          "sourceSha256": "ebde62cf552dc38267a57b66f1f14f2ea1482e3789b1870f0f480c88fbc9eee6",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/pc_missing.cpp:1:26: error: declaration does not declare anything [-fpermissive]\n    1 | typedef char *Pc; static Pc; int tail;\n      |                          ^~\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_name.cpp",
+          "sourceSha256": "8bcdbe068f20c066ef7cd2ebbbb7b154f3e68782a2b7e7987bd84c8bf9f0af12",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_name.cpp",
+          "sourceSha256": "8bcdbe068f20c066ef7cd2ebbbb7b154f3e68782a2b7e7987bd84c8bf9f0af12",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_name.cpp",
+          "sourceSha256": "8bcdbe068f20c066ef7cd2ebbbb7b154f3e68782a2b7e7987bd84c8bf9f0af12",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_name.cpp",
+          "sourceSha256": "8bcdbe068f20c066ef7cd2ebbbb7b154f3e68782a2b7e7987bd84c8bf9f0af12",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp",
+          "sourceSha256": "b46e1b8ee71732ecb1ed76bc1892dc6f7d43b22155da71b8464327e2d46b59cd",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp: In function 'void f(Pc)':\nsrc/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp:1:41: error: assignment of read-only parameter 'p'\n    1 | typedef char *Pc; void f(const Pc p) { p=0; }\n      |                                        ~^~\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp",
+          "sourceSha256": "b46e1b8ee71732ecb1ed76bc1892dc6f7d43b22155da71b8464327e2d46b59cd",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp: In function 'void f(Pc)':\nsrc/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp:1:41: error: assignment of read-only parameter 'p'\n    1 | typedef char *Pc; void f(const Pc p) { p=0; }\n      |                                        ~^~\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp",
+          "sourceSha256": "b46e1b8ee71732ecb1ed76bc1892dc6f7d43b22155da71b8464327e2d46b59cd",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp: In function 'void f(Pc)':\nsrc/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp:1:41: error: assignment of read-only parameter 'p'\n    1 | typedef char *Pc; void f(const Pc p) { p=0; }\n      |                                        ~^~\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp",
+          "sourceSha256": "b46e1b8ee71732ecb1ed76bc1892dc6f7d43b22155da71b8464327e2d46b59cd",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp: In function 'void f(Pc)':\nsrc/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp:1:41: error: assignment of read-only parameter 'p'\n    1 | typedef char *Pc; void f(const Pc p) { p=0; }\n      |                                        ~^~\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri.cpp",
+          "sourceSha256": "752d4a208e00b4e97f194a3054f99d62e8630997d2c08f23111a11b962663f01",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri.cpp",
+          "sourceSha256": "752d4a208e00b4e97f194a3054f99d62e8630997d2c08f23111a11b962663f01",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri.cpp",
+          "sourceSha256": "752d4a208e00b4e97f194a3054f99d62e8630997d2c08f23111a11b962663f01",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri.cpp",
+          "sourceSha256": "752d4a208e00b4e97f194a3054f99d62e8630997d2c08f23111a11b962663f01",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const.cpp",
+          "sourceSha256": "e3fac7121b767af7484c2f7d4299dd2de345d03eae531a42f8481e44c2af3cd1",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const.cpp",
+          "sourceSha256": "e3fac7121b767af7484c2f7d4299dd2de345d03eae531a42f8481e44c2af3cd1",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const.cpp",
+          "sourceSha256": "e3fac7121b767af7484c2f7d4299dd2de345d03eae531a42f8481e44c2af3cd1",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const.cpp",
+          "sourceSha256": "e3fac7121b767af7484c2f7d4299dd2de345d03eae531a42f8481e44c2af3cd1",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref.cpp",
+          "sourceSha256": "0a4b3460a390e06df6f295896a4e12fa081063e6eb0b6037b3faa9670fa0b9e9",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref.cpp:1:35: error: cannot declare reference to 'RI' {aka 'int&'}\n    1 | typedef int& RI; int i; const RI& r=i; int tail;\n      |                                   ^\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref.cpp",
+          "sourceSha256": "0a4b3460a390e06df6f295896a4e12fa081063e6eb0b6037b3faa9670fa0b9e9",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref.cpp:1:35: error: cannot declare reference to 'RI' {aka 'int&'}\n    1 | typedef int& RI; int i; const RI& r=i; int tail;\n      |                                   ^\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref.cpp",
+          "sourceSha256": "0a4b3460a390e06df6f295896a4e12fa081063e6eb0b6037b3faa9670fa0b9e9",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref.cpp",
+          "sourceSha256": "0a4b3460a390e06df6f295896a4e12fa081063e6eb0b6037b3faa9670fa0b9e9",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref_mutate.cpp",
+          "sourceSha256": "355e60cbba64e75c78956f789692b294b21023e0db01c4bcd841e81590a6fbfb",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref_mutate.cpp:1:35: error: cannot declare reference to 'RI' {aka 'int&'}\n    1 | typedef int& RI; int i; const RI& r=i; void f(){r=2;}\n      |                                   ^\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref_mutate.cpp",
+          "sourceSha256": "355e60cbba64e75c78956f789692b294b21023e0db01c4bcd841e81590a6fbfb",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref_mutate.cpp:1:35: error: cannot declare reference to 'RI' {aka 'int&'}\n    1 | typedef int& RI; int i; const RI& r=i; void f(){r=2;}\n      |                                   ^\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref_mutate.cpp",
+          "sourceSha256": "355e60cbba64e75c78956f789692b294b21023e0db01c4bcd841e81590a6fbfb",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref_mutate.cpp",
+          "sourceSha256": "355e60cbba64e75c78956f789692b294b21023e0db01c4bcd841e81590a6fbfb",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_mutate.cpp",
+          "sourceSha256": "e95c8d1f0250b174163f5ecbde13ff87a090090d1bf1a98196aaf6f61f1ad912",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_mutate.cpp",
+          "sourceSha256": "e95c8d1f0250b174163f5ecbde13ff87a090090d1bf1a98196aaf6f61f1ad912",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_mutate.cpp",
+          "sourceSha256": "e95c8d1f0250b174163f5ecbde13ff87a090090d1bf1a98196aaf6f61f1ad912",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_mutate.cpp",
+          "sourceSha256": "e95c8d1f0250b174163f5ecbde13ff87a090090d1bf1a98196aaf6f61f1ad912",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_ref.cpp",
+          "sourceSha256": "044ab8c1d6d09979be29dd07c7b60d5c8ba272c046642ea0406bb6f3f2c5ab70",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_ref.cpp:1:29: error: cannot declare reference to 'RI' {aka 'int&'}\n    1 | typedef int& RI; int i; RI& r=i; int tail;\n      |                             ^\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_ref.cpp",
+          "sourceSha256": "044ab8c1d6d09979be29dd07c7b60d5c8ba272c046642ea0406bb6f3f2c5ab70",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_ref.cpp:1:29: error: cannot declare reference to 'RI' {aka 'int&'}\n    1 | typedef int& RI; int i; RI& r=i; int tail;\n      |                             ^\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_ref.cpp",
+          "sourceSha256": "044ab8c1d6d09979be29dd07c7b60d5c8ba272c046642ea0406bb6f3f2c5ab70",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_ref.cpp",
+          "sourceSha256": "044ab8c1d6d09979be29dd07c7b60d5c8ba272c046642ea0406bb6f3f2c5ab70",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        }
+      ]
+    },
+    {
+      "command": "clang++",
+      "version": {
+        "exitStatus": 0,
+        "stdout": "Debian clang version 19.1.7 (3+b1)\nTarget: x86_64-pc-linux-gnu\nThread model: posix\nInstalledDir: /usr/lib/llvm-19/bin\n",
+        "stderr": "",
+        "executionError": null
+      },
+      "target": {
+        "exitStatus": 0,
+        "stdout": "x86_64-pc-linux-gnu\n",
+        "stderr": "",
+        "executionError": null
+      },
+      "observations": [
+        {
+          "source": "specifications/cpp/03/tests/7.1-2/t_7_1_2_001.cpp",
+          "sourceSha256": "3414b424de71cc0b30724a3e6f3727b62c3773cbcf3354f4acc9e00be62ee237",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/7.1-2/t_7_1_2_001.cpp",
+          "sourceSha256": "3414b424de71cc0b30724a3e6f3727b62c3773cbcf3354f4acc9e00be62ee237",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/7.1-2/t_7_1_2_001.cpp",
+          "sourceSha256": "3414b424de71cc0b30724a3e6f3727b62c3773cbcf3354f4acc9e00be62ee237",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/7.1-2/t_7_1_2_001.cpp",
+          "sourceSha256": "3414b424de71cc0b30724a3e6f3727b62c3773cbcf3354f4acc9e00be62ee237",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/7.1.3-7/t_7_1_3_7_001.cpp",
+          "sourceSha256": "0901390a007b81c54ab20cf8cf4a345315779e868c9ee513246e920275420a6c",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/7.1.3-7/t_7_1_3_7_001.cpp",
+          "sourceSha256": "0901390a007b81c54ab20cf8cf4a345315779e868c9ee513246e920275420a6c",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/7.1.3-7/t_7_1_3_7_001.cpp",
+          "sourceSha256": "0901390a007b81c54ab20cf8cf4a345315779e868c9ee513246e920275420a6c",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/7.1.3-7/t_7_1_3_7_001.cpp",
+          "sourceSha256": "0901390a007b81c54ab20cf8cf4a345315779e868c9ee513246e920275420a6c",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/8.3.2-1/t_8_3_2_1_001.cpp",
+          "sourceSha256": "b6fc69f197002996cf4ac6d580bb8b248ea2e63ce401384cec279fcf1187794e",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/8.3.2-1/t_8_3_2_1_001.cpp",
+          "sourceSha256": "b6fc69f197002996cf4ac6d580bb8b248ea2e63ce401384cec279fcf1187794e",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/8.3.2-1/t_8_3_2_1_001.cpp",
+          "sourceSha256": "b6fc69f197002996cf4ac6d580bb8b248ea2e63ce401384cec279fcf1187794e",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "specifications/cpp/03/tests/8.3.2-1/t_8_3_2_1_001.cpp",
+          "sourceSha256": "b6fc69f197002996cf4ac6d580bb8b248ea2e63ce401384cec279fcf1187794e",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct.cpp",
+          "sourceSha256": "5c93c59a7c7a661d31b1f5bb833228a89f7f0364e1002b58bfcef1392a8671ae",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct.cpp",
+          "sourceSha256": "5c93c59a7c7a661d31b1f5bb833228a89f7f0364e1002b58bfcef1392a8671ae",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct.cpp",
+          "sourceSha256": "5c93c59a7c7a661d31b1f5bb833228a89f7f0364e1002b58bfcef1392a8671ae",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct.cpp",
+          "sourceSha256": "5c93c59a7c7a661d31b1f5bb833228a89f7f0364e1002b58bfcef1392a8671ae",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct_bad.cpp",
+          "sourceSha256": "b25ec5ff71dede64de0d4ebfbba021624b30ea085c430b113c9461dd72e26c58",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/direct_bad.cpp:1:13: error: 'const' qualifier may not be applied to a reference\n    1 | int i; int& const r=i; int tail;\n      |             ^\n1 error generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct_bad.cpp",
+          "sourceSha256": "b25ec5ff71dede64de0d4ebfbba021624b30ea085c430b113c9461dd72e26c58",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/direct_bad.cpp:1:13: error: 'const' qualifier may not be applied to a reference\n    1 | int i; int& const r=i; int tail;\n      |             ^\n1 error generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct_bad.cpp",
+          "sourceSha256": "b25ec5ff71dede64de0d4ebfbba021624b30ea085c430b113c9461dd72e26c58",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/direct_bad.cpp:1:13: error: 'const' qualifier may not be applied to a reference\n    1 | int i; int& const r=i; int tail;\n      |             ^\n1 error generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct_bad.cpp",
+          "sourceSha256": "b25ec5ff71dede64de0d4ebfbba021624b30ea085c430b113c9461dd72e26c58",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/direct_bad.cpp:1:13: error: 'const' qualifier may not be applied to a reference\n    1 | int i; int& const r=i; int tail;\n      |             ^\n1 error generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp",
+          "sourceSha256": "cfba94e409ad566d53dd85dd6c6f522c48e804ccf4e3930482264408230e6b3c",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp:1:34: error: cannot assign to variable 'r' with const-qualified type 'const int &'\n    1 | int i; const int& r=i; void f(){r=2;}\n      |                                 ~^\nsrc/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp:1:19: note: variable 'r' declared const here\n    1 | int i; const int& r=i; void f(){r=2;}\n      |        ~~~~~~~~~~~^~~\n1 error generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp",
+          "sourceSha256": "cfba94e409ad566d53dd85dd6c6f522c48e804ccf4e3930482264408230e6b3c",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp:1:34: error: cannot assign to variable 'r' with const-qualified type 'const int &'\n    1 | int i; const int& r=i; void f(){r=2;}\n      |                                 ~^\nsrc/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp:1:19: note: variable 'r' declared const here\n    1 | int i; const int& r=i; void f(){r=2;}\n      |        ~~~~~~~~~~~^~~\n1 error generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp",
+          "sourceSha256": "cfba94e409ad566d53dd85dd6c6f522c48e804ccf4e3930482264408230e6b3c",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp:1:34: error: cannot assign to variable 'r' with const-qualified type 'const int &'\n    1 | int i; const int& r=i; void f(){r=2;}\n      |                                 ~^\nsrc/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp:1:19: note: variable 'r' declared const here\n    1 | int i; const int& r=i; void f(){r=2;}\n      |        ~~~~~~~~~~~^~~\n1 error generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp",
+          "sourceSha256": "cfba94e409ad566d53dd85dd6c6f522c48e804ccf4e3930482264408230e6b3c",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp:1:34: error: cannot assign to variable 'r' with const-qualified type 'const int &'\n    1 | int i; const int& r=i; void f(){r=2;}\n      |                                 ~^\nsrc/test/resources/fixtures/cpp/03/declarators/research/direct_mutate.cpp:1:19: note: variable 'r' declared const here\n    1 | int i; const int& r=i; void f(){r=2;}\n      |        ~~~~~~~~~~~^~~\n1 error generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc.cpp",
+          "sourceSha256": "4da8dea1e67a55bf7ed45b2d100d1377a4bccf8a7409d95b9d5f05c660a0b95d",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc.cpp",
+          "sourceSha256": "4da8dea1e67a55bf7ed45b2d100d1377a4bccf8a7409d95b9d5f05c660a0b95d",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc.cpp",
+          "sourceSha256": "4da8dea1e67a55bf7ed45b2d100d1377a4bccf8a7409d95b9d5f05c660a0b95d",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc.cpp",
+          "sourceSha256": "4da8dea1e67a55bf7ed45b2d100d1377a4bccf8a7409d95b9d5f05c660a0b95d",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_group.cpp",
+          "sourceSha256": "a58d0ed08644b55448d9c2222739218733ca2b976ced94c09930da0108b940e6",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_group.cpp",
+          "sourceSha256": "a58d0ed08644b55448d9c2222739218733ca2b976ced94c09930da0108b940e6",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_group.cpp",
+          "sourceSha256": "a58d0ed08644b55448d9c2222739218733ca2b976ced94c09930da0108b940e6",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_group.cpp",
+          "sourceSha256": "a58d0ed08644b55448d9c2222739218733ca2b976ced94c09930da0108b940e6",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_missing.cpp",
+          "sourceSha256": "ebde62cf552dc38267a57b66f1f14f2ea1482e3789b1870f0f480c88fbc9eee6",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/pc_missing.cpp:1:19: warning: declaration does not declare anything [-Wmissing-declarations]\n    1 | typedef char *Pc; static Pc; int tail;\n      |                   ^~~~~~~~~\n1 warning generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_missing.cpp",
+          "sourceSha256": "ebde62cf552dc38267a57b66f1f14f2ea1482e3789b1870f0f480c88fbc9eee6",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/pc_missing.cpp:1:19: error: declaration does not declare anything [-Werror,-Wmissing-declarations]\n    1 | typedef char *Pc; static Pc; int tail;\n      |                   ^~~~~~~~~\n1 error generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_missing.cpp",
+          "sourceSha256": "ebde62cf552dc38267a57b66f1f14f2ea1482e3789b1870f0f480c88fbc9eee6",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/pc_missing.cpp:1:19: warning: declaration does not declare anything [-Wmissing-declarations]\n    1 | typedef char *Pc; static Pc; int tail;\n      |                   ^~~~~~~~~\n1 warning generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_missing.cpp",
+          "sourceSha256": "ebde62cf552dc38267a57b66f1f14f2ea1482e3789b1870f0f480c88fbc9eee6",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/pc_missing.cpp:1:19: error: declaration does not declare anything [-Werror,-Wmissing-declarations]\n    1 | typedef char *Pc; static Pc; int tail;\n      |                   ^~~~~~~~~\n1 error generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_name.cpp",
+          "sourceSha256": "8bcdbe068f20c066ef7cd2ebbbb7b154f3e68782a2b7e7987bd84c8bf9f0af12",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_name.cpp",
+          "sourceSha256": "8bcdbe068f20c066ef7cd2ebbbb7b154f3e68782a2b7e7987bd84c8bf9f0af12",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_name.cpp",
+          "sourceSha256": "8bcdbe068f20c066ef7cd2ebbbb7b154f3e68782a2b7e7987bd84c8bf9f0af12",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_name.cpp",
+          "sourceSha256": "8bcdbe068f20c066ef7cd2ebbbb7b154f3e68782a2b7e7987bd84c8bf9f0af12",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp",
+          "sourceSha256": "b46e1b8ee71732ecb1ed76bc1892dc6f7d43b22155da71b8464327e2d46b59cd",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp:1:41: error: cannot assign to variable 'p' with const-qualified type 'const Pc' (aka 'char *const')\n    1 | typedef char *Pc; void f(const Pc p) { p=0; }\n      |                                        ~^\nsrc/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp:1:35: note: variable 'p' declared const here\n    1 | typedef char *Pc; void f(const Pc p) { p=0; }\n      |                          ~~~~~~~~~^\n1 error generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp",
+          "sourceSha256": "b46e1b8ee71732ecb1ed76bc1892dc6f7d43b22155da71b8464327e2d46b59cd",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp:1:41: error: cannot assign to variable 'p' with const-qualified type 'const Pc' (aka 'char *const')\n    1 | typedef char *Pc; void f(const Pc p) { p=0; }\n      |                                        ~^\nsrc/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp:1:35: note: variable 'p' declared const here\n    1 | typedef char *Pc; void f(const Pc p) { p=0; }\n      |                          ~~~~~~~~~^\n1 error generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp",
+          "sourceSha256": "b46e1b8ee71732ecb1ed76bc1892dc6f7d43b22155da71b8464327e2d46b59cd",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp:1:41: error: cannot assign to variable 'p' with const-qualified type 'const Pc' (aka 'char *const')\n    1 | typedef char *Pc; void f(const Pc p) { p=0; }\n      |                                        ~^\nsrc/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp:1:35: note: variable 'p' declared const here\n    1 | typedef char *Pc; void f(const Pc p) { p=0; }\n      |                          ~~~~~~~~~^\n1 error generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp",
+          "sourceSha256": "b46e1b8ee71732ecb1ed76bc1892dc6f7d43b22155da71b8464327e2d46b59cd",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 1,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp:1:41: error: cannot assign to variable 'p' with const-qualified type 'const Pc' (aka 'char *const')\n    1 | typedef char *Pc; void f(const Pc p) { p=0; }\n      |                                        ~^\nsrc/test/resources/fixtures/cpp/03/declarators/research/pc_reassign.cpp:1:35: note: variable 'p' declared const here\n    1 | typedef char *Pc; void f(const Pc p) { p=0; }\n      |                          ~~~~~~~~~^\n1 error generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri.cpp",
+          "sourceSha256": "752d4a208e00b4e97f194a3054f99d62e8630997d2c08f23111a11b962663f01",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri.cpp",
+          "sourceSha256": "752d4a208e00b4e97f194a3054f99d62e8630997d2c08f23111a11b962663f01",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri.cpp",
+          "sourceSha256": "752d4a208e00b4e97f194a3054f99d62e8630997d2c08f23111a11b962663f01",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri.cpp",
+          "sourceSha256": "752d4a208e00b4e97f194a3054f99d62e8630997d2c08f23111a11b962663f01",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const.cpp",
+          "sourceSha256": "e3fac7121b767af7484c2f7d4299dd2de345d03eae531a42f8481e44c2af3cd1",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const.cpp:1:25: warning: 'const' qualifier on reference type 'RI' (aka 'int &') has no effect [-Wignored-reference-qualifiers]\n    1 | typedef int& RI; int i; const RI r=i; int tail;\n      |                         ^~~~~\n1 warning generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const.cpp",
+          "sourceSha256": "e3fac7121b767af7484c2f7d4299dd2de345d03eae531a42f8481e44c2af3cd1",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const.cpp:1:25: warning: 'const' qualifier on reference type 'RI' (aka 'int &') has no effect [-Wignored-reference-qualifiers]\n    1 | typedef int& RI; int i; const RI r=i; int tail;\n      |                         ^~~~~\n1 warning generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const.cpp",
+          "sourceSha256": "e3fac7121b767af7484c2f7d4299dd2de345d03eae531a42f8481e44c2af3cd1",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const.cpp:1:25: warning: 'const' qualifier on reference type 'RI' (aka 'int &') has no effect [-Wignored-reference-qualifiers]\n    1 | typedef int& RI; int i; const RI r=i; int tail;\n      |                         ^~~~~\n1 warning generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const.cpp",
+          "sourceSha256": "e3fac7121b767af7484c2f7d4299dd2de345d03eae531a42f8481e44c2af3cd1",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const.cpp:1:25: warning: 'const' qualifier on reference type 'RI' (aka 'int &') has no effect [-Wignored-reference-qualifiers]\n    1 | typedef int& RI; int i; const RI r=i; int tail;\n      |                         ^~~~~\n1 warning generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref.cpp",
+          "sourceSha256": "0a4b3460a390e06df6f295896a4e12fa081063e6eb0b6037b3faa9670fa0b9e9",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref.cpp:1:25: warning: 'const' qualifier on reference type 'RI' (aka 'int &') has no effect [-Wignored-reference-qualifiers]\n    1 | typedef int& RI; int i; const RI& r=i; int tail;\n      |                         ^~~~~\n1 warning generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref.cpp",
+          "sourceSha256": "0a4b3460a390e06df6f295896a4e12fa081063e6eb0b6037b3faa9670fa0b9e9",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref.cpp:1:25: warning: 'const' qualifier on reference type 'RI' (aka 'int &') has no effect [-Wignored-reference-qualifiers]\n    1 | typedef int& RI; int i; const RI& r=i; int tail;\n      |                         ^~~~~\n1 warning generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref.cpp",
+          "sourceSha256": "0a4b3460a390e06df6f295896a4e12fa081063e6eb0b6037b3faa9670fa0b9e9",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref.cpp:1:25: warning: 'const' qualifier on reference type 'RI' (aka 'int &') has no effect [-Wignored-reference-qualifiers]\n    1 | typedef int& RI; int i; const RI& r=i; int tail;\n      |                         ^~~~~\n1 warning generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref.cpp",
+          "sourceSha256": "0a4b3460a390e06df6f295896a4e12fa081063e6eb0b6037b3faa9670fa0b9e9",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref.cpp:1:25: warning: 'const' qualifier on reference type 'RI' (aka 'int &') has no effect [-Wignored-reference-qualifiers]\n    1 | typedef int& RI; int i; const RI& r=i; int tail;\n      |                         ^~~~~\n1 warning generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref_mutate.cpp",
+          "sourceSha256": "355e60cbba64e75c78956f789692b294b21023e0db01c4bcd841e81590a6fbfb",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref_mutate.cpp:1:25: warning: 'const' qualifier on reference type 'RI' (aka 'int &') has no effect [-Wignored-reference-qualifiers]\n    1 | typedef int& RI; int i; const RI& r=i; void f(){r=2;}\n      |                         ^~~~~\n1 warning generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref_mutate.cpp",
+          "sourceSha256": "355e60cbba64e75c78956f789692b294b21023e0db01c4bcd841e81590a6fbfb",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref_mutate.cpp:1:25: warning: 'const' qualifier on reference type 'RI' (aka 'int &') has no effect [-Wignored-reference-qualifiers]\n    1 | typedef int& RI; int i; const RI& r=i; void f(){r=2;}\n      |                         ^~~~~\n1 warning generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref_mutate.cpp",
+          "sourceSha256": "355e60cbba64e75c78956f789692b294b21023e0db01c4bcd841e81590a6fbfb",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref_mutate.cpp:1:25: warning: 'const' qualifier on reference type 'RI' (aka 'int &') has no effect [-Wignored-reference-qualifiers]\n    1 | typedef int& RI; int i; const RI& r=i; void f(){r=2;}\n      |                         ^~~~~\n1 warning generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref_mutate.cpp",
+          "sourceSha256": "355e60cbba64e75c78956f789692b294b21023e0db01c4bcd841e81590a6fbfb",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_const_ref_mutate.cpp:1:25: warning: 'const' qualifier on reference type 'RI' (aka 'int &') has no effect [-Wignored-reference-qualifiers]\n    1 | typedef int& RI; int i; const RI& r=i; void f(){r=2;}\n      |                         ^~~~~\n1 warning generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_mutate.cpp",
+          "sourceSha256": "e95c8d1f0250b174163f5ecbde13ff87a090090d1bf1a98196aaf6f61f1ad912",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_mutate.cpp:1:25: warning: 'const' qualifier on reference type 'RI' (aka 'int &') has no effect [-Wignored-reference-qualifiers]\n    1 | typedef int& RI; int i; const RI r=i; void f(){r=2;}\n      |                         ^~~~~\n1 warning generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_mutate.cpp",
+          "sourceSha256": "e95c8d1f0250b174163f5ecbde13ff87a090090d1bf1a98196aaf6f61f1ad912",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_mutate.cpp:1:25: warning: 'const' qualifier on reference type 'RI' (aka 'int &') has no effect [-Wignored-reference-qualifiers]\n    1 | typedef int& RI; int i; const RI r=i; void f(){r=2;}\n      |                         ^~~~~\n1 warning generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_mutate.cpp",
+          "sourceSha256": "e95c8d1f0250b174163f5ecbde13ff87a090090d1bf1a98196aaf6f61f1ad912",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_mutate.cpp:1:25: warning: 'const' qualifier on reference type 'RI' (aka 'int &') has no effect [-Wignored-reference-qualifiers]\n    1 | typedef int& RI; int i; const RI r=i; void f(){r=2;}\n      |                         ^~~~~\n1 warning generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_mutate.cpp",
+          "sourceSha256": "e95c8d1f0250b174163f5ecbde13ff87a090090d1bf1a98196aaf6f61f1ad912",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "src/test/resources/fixtures/cpp/03/declarators/research/ri_mutate.cpp:1:25: warning: 'const' qualifier on reference type 'RI' (aka 'int &') has no effect [-Wignored-reference-qualifiers]\n    1 | typedef int& RI; int i; const RI r=i; void f(){r=2;}\n      |                         ^~~~~\n1 warning generated.\n",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_ref.cpp",
+          "sourceSha256": "044ab8c1d6d09979be29dd07c7b60d5c8ba272c046642ea0406bb6f3f2c5ab70",
+          "flags": [
+            "-std=c++03",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_ref.cpp",
+          "sourceSha256": "044ab8c1d6d09979be29dd07c7b60d5c8ba272c046642ea0406bb6f3f2c5ab70",
+          "flags": [
+            "-std=c++03",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_ref.cpp",
+          "sourceSha256": "044ab8c1d6d09979be29dd07c7b60d5c8ba272c046642ea0406bb6f3f2c5ab70",
+          "flags": [
+            "-std=c++11",
+            "-pedantic",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        },
+        {
+          "source": "src/test/resources/fixtures/cpp/03/declarators/research/ri_ref.cpp",
+          "sourceSha256": "044ab8c1d6d09979be29dd07c7b60d5c8ba272c046642ea0406bb6f3f2c5ab70",
+          "flags": [
+            "-std=c++11",
+            "-pedantic-errors",
+            "-fsyntax-only",
+            "-fdiagnostics-color=never"
+          ],
+          "exitStatus": 0,
+          "stdout": "",
+          "stderr": "",
+          "executionError": null
+        }
+      ]
+    }
+  ]
+}
