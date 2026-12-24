@@ -51,7 +51,18 @@ class CppDeclarationVisibilityTest {
                     final var local = item(unit.functions().getFirst().body().statements().getFirst());
                     final var array = assertInstanceOf(ArraySpecifier.class, local.modifiers().getLast());
                     final var bound = assertInstanceOf(Variable.class, array.bound().orElseThrow());
-                    final var size = assertInstanceOf(Sizeof.class, returned(unit));
+                    final Sizeof size;
+                    if (configuration.analysisMode() == ParserConfiguration.AnalysisMode.SYNTAX_ONLY) {
+                        final var choice = assertInstanceOf(com.kniazkov.cpg.tree.cpp.AmbiguousSizeof.class, returned(unit));
+                        assertEquals(choice.fragment(), choice.typeAlternative().fragment());
+                        assertEquals(choice.fragment(), choice.expressionAlternative().fragment());
+                        final var typeName = choice.typeAlternative().typeId().orElseThrow().typeIdentifier().orElseThrow();
+                        assertEquals("n", CppMacroArgumentCountStatementTest.text(source, typeName));
+                        assertTrue(DirectiveLifecycleChecks.targets(graph, typeName, Relation.REFERS_TO).isEmpty());
+                        size = choice.expressionAlternative();
+                    } else {
+                        size = assertInstanceOf(Sizeof.class, returned(unit));
+                    }
                     final var use = assertInstanceOf(Variable.class, assertInstanceOf(Grouping.class, size.expression().orElseThrow()).expression());
                     assertTrue(order(graph, outer) <= ordinal(graph, bound));
                     assertTrue(ordinal(graph, bound) < order(graph, local));

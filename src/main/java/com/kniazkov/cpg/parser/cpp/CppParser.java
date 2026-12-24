@@ -68,6 +68,7 @@ import com.kniazkov.cpg.tree.cpp.AsmDeclaration;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import com.kniazkov.cpg.tree.cpp.CppTypeId;
 import com.kniazkov.cpg.tree.cpp.Sizeof;
+import com.kniazkov.cpg.tree.cpp.AmbiguousSizeof;
 import com.kniazkov.cpg.tree.cpp.StaticCast;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -570,7 +571,8 @@ public final class CppParser {
                 }
                 case IDENTIFIER -> {
                     named = token.nameSpelling();
-                    typeIdentifier = new Identifier(token.fragment(), named, new NameOrder(tokens.position() - 1, null));
+                    typeIdentifier = new Identifier(token.fragment(), named,
+                        recoveringArgument ? NameOrder.ABSENT : new NameOrder(tokens.position() - 1, null));
                 }
                 default -> words.add(token.kind());
             }
@@ -1468,22 +1470,50 @@ public final class CppParser {
     private Expression sizeof() {
         try {
             final CppToken operator = require(Kind.SIZEOF);
-            if (tokens.peek().kind() == Kind.LEFT_PAREN
-                && (isBuiltinType(tokens.peek(1).kind()) || isQualifier(tokens.peek(1).kind()))) {
-                // A builtin/cv prefix is unambiguously a type-id. An identifier
-                // alone remains an expression until typedef/name lookup can decide.
-                tokens.advance();
-                final CppTypeId type = typeId();
-                final CppToken close = require(Kind.RIGHT_PAREN);
-                return coordinates.finish(operator.fragment(), close.fragment(), fragment -> new Sizeof(fragment, null, type));
+            if (tokens.peek().kind() == Kind.LEFT_PAREN) {
+                final Kind first = tokens.peek(1).kind();
+                if (isBuiltinType(first) || isQualifier(first)) {
+                    return sizeofType(operator);
+                }
+                if (first == Kind.IDENTIFIER && !recoveringArgument) {
+                    final Candidate<Sizeof> typed = probe(parser -> parser.sizeofType(operator));
+                    final Candidate<Sizeof> evaluated = probe(parser -> parser.sizeofExpression(operator));
+                    if (typed != null && evaluated != null && typed.end() == evaluated.end()) {
+                        tokens.restore(typed.end());
+                        return coordinates.finish(operator.fragment(), lastTokenFragment(), fragment ->
+                            new AmbiguousSizeof(fragment, typed.node(), evaluated.node()));
+                    }
+                    // A postfix operator after the closing parenthesis may
+                    // belong to the unary expression operand. Do not silently
+                    // truncate it to force a pair with different extents.
+                    if (evaluated != null) {
+                        tokens.restore(evaluated.end());
+                        return coordinates.finish(operator.fragment(), lastTokenFragment(), fragment -> evaluated.node());
+                    }
+                    if (typed != null) {
+                        tokens.restore(typed.end());
+                        return coordinates.finish(operator.fragment(), lastTokenFragment(), fragment -> typed.node());
+                    }
+                }
             }
-            final Expression operand = expressions.parseAtLeast(CppOperators.UNARY);
-            return coordinates.finish(operator.fragment(), coordinates.last(operand), fragment -> new Sizeof(fragment, operand, null));
+            return sizeofExpression(operator);
         } catch (final SyntaxException failure) {
             // Keep the operand's exact failure token even if statement recovery
             // discards the surrounding sizeof expression as one syntax error.
             throw failure.withPreciseLocation();
         }
+    }
+
+    private Sizeof sizeofType(final CppToken operator) {
+        require(Kind.LEFT_PAREN);
+        final CppTypeId type = typeId();
+        final CppToken close = require(Kind.RIGHT_PAREN);
+        return (Sizeof) coordinates.finish(operator.fragment(), close.fragment(), fragment -> new Sizeof(fragment, null, type));
+    }
+
+    private Sizeof sizeofExpression(final CppToken operator) {
+        final Expression operand = expressions.parseAtLeast(CppOperators.UNARY);
+        return (Sizeof) coordinates.finish(operator.fragment(), coordinates.last(operand), fragment -> new Sizeof(fragment, operand, null));
     }
 
     private CppTypeId typeId() {
