@@ -81,3 +81,50 @@ not the final validity of the source. See #351, #365, #366, #368 for the
 remaining reference syntax and alias analysis. These research observations
 leave all three statement coverage groups unchanged; future tests must
 assert valid typed results, not encode these temporary gaps as conformance.
+
+## Parenthesized direct declarators (#349)
+
+```cpp
+int *(p); int (*q); int **r;
+```
+
+Use `Parser(Language.CPP03)` (or syntax-only configuration), or the packaged
+CLI `--language cpp03 --json grouped.json grouped.cpp`. Each initialized
+or uninitialized declaration has one `Declarator` per name. The optional
+`cpp.parenthesizedDeclarator` structural child represents each written pair
+of parentheses, with its complete physical fragment, own pointer-level
+children and optional further grouping. `(p)` has no local pointer while
+`(*q)` contains one; neither introduces another name or declaration.
+`Declarator.localPointers()` exposes only the prefix outside all groups,
+while `pointers()` is the compatible flattened immutable base-to-name
+projection. The graph traverses only the true structural child roles:
+there is never a second parent for an inner star or group. Historical JSON
+without the optional group remains valid and unchanged; the new shape
+round-trips, and NodeReplacer rebuilds just the affected ancestors.
+
+`p` and `q` have one canonical pointer-to-int type; `r` has a pointer to
+that type. In `static int *const (*volatile ((*deep))), (plain), *flat;`
+three groups preserve distinct qualifier levels: `deep` points to a
+volatile pointer to a const pointer to int; `plain` is int and `flat` a
+plain pointer to int. The shared base/storage specifier applies independently
+in each declarator, at file and block scope. `TOKEN_ORDINAL` and
+`DECLARATION_ORDER` continue to identify the single name and its exclusive
+boundary before any closing grouping parentheses or initializer.
+
+Speculative local `a*(p)` may be a product or a declaration; parsing each
+alternative uses an isolated cursor, so rejected alternatives do not leave
+errors or group nodes on the committed tree. A missing direct-declarator
+closing parenthesis before a semicolon or the next complete declaration
+produces one exact `expectedToken RIGHT_PAREN` diagnostic and retains the
+following declaration; no entity is created from the failed form. The
+parser reads the grouping chain iteratively; a 64-level test checks every
+physical pair, graph parent, JSON and the subsequent declaration. The
+ordinary/strict parser and existing public JSON formats retain their
+prior contracts. Only the grouping of pointer and plain object declarators
+is implemented here; references, array and function suffixes are separate
+work (#351/#352/#372/#375). The seven affected corpus groups remain Partial
+with their other requirements unchanged.
+
+The previously unsupported call/declaration ambiguity `T(p);` for a bare
+local typedef name requires later name lookup; this task preserves the
+existing product ambiguity without changing ordinary function calls.

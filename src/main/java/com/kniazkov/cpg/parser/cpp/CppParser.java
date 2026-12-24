@@ -50,6 +50,7 @@ import com.kniazkov.cpg.tree.Statement;
 import com.kniazkov.cpg.tree.StorageClass;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.Variable;
+import com.kniazkov.cpg.tree.cpp.ParenthesizedDeclarator;
 import com.kniazkov.cpg.tree.cpp.AccessLabel;
 import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
 import com.kniazkov.cpg.tree.cpp.AsmDeclaration;
@@ -245,7 +246,8 @@ public final class CppParser {
                 // Recovery must not consume unrelated input in the next physical occurrence.
                 break;
             }
-            if (braces == 0 && tokens.position() > start && (bodyClosed || restartsDeclaration())) {
+            if (braces == 0 && tokens.position() > start && (bodyClosed || restartsDeclaration()
+                || failure.grouping && startsNextGroupedDeclaration())) {
                 // A completed class body may still own its semicolon, but not the next header.
                 if (kind == Kind.SEMICOLON) {
                     tokens.advance();
@@ -768,6 +770,13 @@ public final class CppParser {
             nesting = updateNesting(nesting, tokens.tokenAt(cursor).kind());
         }
 
+        final Kind initial = tokens.tokenAt(start).kind();
+        final boolean groupedDeclaration = failure.grouping && initial != Kind.FOR && initial != Kind.IF;
+        if (groupedDeclaration) {
+            // These unmatched parentheses belong to the direct declarator, not an
+            // enclosing expression or control header. Its semicolon is a safe boundary.
+            nesting = 0;
+        }
         final boolean reserved = failure.code.equals("syntax.reservedIdentifier");
         // A reserved word used as a declarator followed by its own punctuation is not
         // the beginning of a new control statement (e.g. "int if;").
@@ -785,7 +794,8 @@ public final class CppParser {
             if (kind == Kind.EOF || kind == Kind.RIGHT_BRACE || preserveElse && kind == Kind.ELSE) {
                 break;
             }
-            if (tokens.position() > start && restartsStatement(kind, nesting)) {
+            if (tokens.position() > start && (restartsStatement(kind, nesting)
+                || groupedDeclaration && startsNextGroupedDeclaration())) {
                 break;
             }
             if (kind == Kind.SEMICOLON && nesting == 0) {
@@ -806,7 +816,8 @@ public final class CppParser {
         // Keep a comment's primary range exact, even if recovery discarded a prefix
         // (for instance, a partial return expression before the comment).
         if (failure.code.equals(com.kniazkov.cpg.analysis.DiagnosticCodes.INVALID_TYPE_SPECIFIERS)
-            || failure.code.equals(com.kniazkov.cpg.analysis.DiagnosticCodes.INVALID_DECLARATION_SPECIFIERS)) {
+            || failure.code.equals(com.kniazkov.cpg.analysis.DiagnosticCodes.INVALID_DECLARATION_SPECIFIERS)
+            || groupedDeclaration) {
             // As with recovered unit declarations, keep both the whole discarded
             // statement and the exact offending base-specifier sequence.
             return new ErrorStatement(range, failure.code, failure.parameters, new ErrorLocation(failure.fragment));
@@ -988,6 +999,11 @@ public final class CppParser {
                 // The unit owns the physical comment marker/report, not this slot.
                 throw failure;
             }
+            if (failure.grouping && startsNextGroupedDeclaration()) {
+                // No terminator was written: preserve the original missing ')' report,
+                // allowing unit recovery to stop before the next complete declaration.
+                throw failure;
+            }
             return recoverInitDeclarator(start, failure);
         }
     }
@@ -1033,15 +1049,43 @@ public final class CppParser {
 
     private Declarator declarator() {
         final CppToken start = tokens.peek();
-        final var pointers = new ArrayList<PointerSpecifier>();
-        while (tokens.peek().kind() == Kind.STAR) {
-            // Each star and its possibly empty qualifier set is one independent occurrence.
-            final WrittenPointer pointer = writtenPointer();
-            pointers.add(new PointerSpecifier(pointer.fragment(), pointer.qualifiers()));
+        final List<PointerSpecifier> outer = declaratorPointers();
+        final var levels = new ArrayList<DeclaratorLevel>();
+        // Read the recursive direct-declarator chain iteratively, so deeply nested
+        // source does not consume one Java stack frame per parenthesis.
+        while (tokens.peek().kind() == Kind.LEFT_PAREN) {
+            final CppToken open = tokens.advance();
+            levels.add(new DeclaratorLevel(open, declaratorPointers()));
         }
         final int ordinal = tokens.position();
-        final CppToken name = require(Kind.IDENTIFIER);
+        final CppToken name;
+        try {
+            name = require(Kind.IDENTIFIER);
+        } catch (final SyntaxException failure) {
+            if (!levels.isEmpty() && failure.code.equals("expectedToken")) {
+                // An incomplete group may lack the declarator-id as well as ')'.
+                throw failure.inGrouping();
+            }
+            throw failure;
+        }
         final int boundary = tokens.position();
+        ParenthesizedDeclarator group = null;
+        for (int index = levels.size() - 1; index >= 0; index--) {
+            final DeclaratorLevel level = levels.get(index);
+            final CppToken close;
+            try {
+                close = require(Kind.RIGHT_PAREN);
+            } catch (final SyntaxException failure) {
+                // Only a missing direct-declarator closing delimiter changes recovery.
+                // Physical lexical diagnostics retain their existing contracts.
+                if (failure.code.equals("expectedToken")) {
+                    throw failure.inGrouping();
+                }
+                throw failure;
+            }
+            group = new ParenthesizedDeclarator(span(level.open().fragment(), close.fragment()), level.pointers(), group);
+        }
+        final Fragment directEnd = lastTokenFragment();
         final Expression initializer;
         if (tokens.peek().kind() == Kind.ASSIGN) {
             // This '=' introduces a child, not an assignment expression targeting the declarator.
@@ -1050,9 +1094,28 @@ public final class CppParser {
         } else {
             initializer = null;
         }
-        final Fragment end = initializer == null ? name.fragment() : coordinates.last(initializer);
-        return new Declarator(span(start.fragment(), end), name.nameSpelling(), pointers, initializer,
+        final Fragment end = initializer == null ? directEnd : coordinates.last(initializer);
+        return new Declarator(span(start.fragment(), end), name.nameSpelling(), outer, group, initializer,
             new NameOrder(ordinal, boundary));
+    }
+
+    private List<PointerSpecifier> declaratorPointers() {
+        final var pointers = new ArrayList<PointerSpecifier>();
+        while (tokens.peek().kind() == Kind.STAR) {
+            // Each star and its possibly empty qualifier set is one independent occurrence.
+            final WrittenPointer pointer = writtenPointer();
+            pointers.add(new PointerSpecifier(pointer.fragment(), pointer.qualifiers()));
+        }
+        return List.copyOf(pointers);
+    }
+
+    private record DeclaratorLevel(CppToken open, List<PointerSpecifier> pointers) { }
+
+    /** A strict trial neither consumes input nor produces competing diagnostics. */
+    private boolean startsNextGroupedDeclaration() {
+        final Kind kind = tokens.peek().kind();
+        return restartsDeclaration() || kind == Kind.ASM || (isBuiltinType(kind) || isQualifier(kind)
+            || isDeclarationSpecifier(kind) || kind == Kind.IDENTIFIER) && probe(CppParser::declaration) != null;
     }
 
     private static boolean isBuiltinType(final Kind kind) {
@@ -1438,13 +1501,24 @@ public final class CppParser {
         private final Fragment fragment;
         private final String code;
         private final List<String> parameters;
+        private final boolean grouping;
 
         private SyntaxException(final String message, final Fragment fragment, final String code,
                                 final List<String> parameters) {
+            this(message, fragment, code, parameters, false);
+        }
+
+        private SyntaxException(final String message, final Fragment fragment, final String code,
+                                final List<String> parameters, final boolean grouping) {
             super(message);
             this.fragment = fragment;
             this.code = code;
             this.parameters = parameters;
+            this.grouping = grouping;
+        }
+
+        private SyntaxException inGrouping() {
+            return new SyntaxException(getMessage(), fragment, code, parameters, true);
         }
 
         /** Returns the offending token or an empty range at unexpected EOF. */

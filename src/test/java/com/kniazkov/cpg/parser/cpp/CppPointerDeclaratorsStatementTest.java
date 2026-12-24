@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 @Statement(corpus = "cpp/03", id = "8.3.1/1", title = "Pointer Declarators", missing = {
     "Address-of initializer and actual pointee association in the corpus example (task #350)",
     "Complete modifiable-lvalue semantics (task #445)",
-    "Grouped, array and function derived declarator forms (tasks #349, #352, #372, #375)"
+    "Array and function derived declarator forms (tasks #352, #372, #375)"
 })
 class CppPointerDeclaratorsStatementTest {
 
@@ -30,4 +30,10 @@ class CppPointerDeclaratorsStatementTest {
     void nestedPointerLevelsAreInterpretedInTheirWrittenOrder() throws Exception {
         new CppPointerCvLayersTest().nestedPointerLayersKeepOrderAcrossCanonicalSpellingMacrosAndHeaderTypes();
     }
+    @Test
+    void groupedDeclaratorsPreserveEachNameAndItsRecursiveType() throws Exception {
+        new CppGroupedDeclaratorTest().exactFixtureHasDifferentGroupingButCanonicalPointerIdentity();
+        new CppGroupedDeclaratorTest().nestedGroupsKeepIndependentCvLevelsAndSharedSpecifiersAtFileAndBlockScope();
+    }
+
 }

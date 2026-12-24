@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8/2", title = "Specifiers and Declarators", missing = {
     "Address-of initializer in T1 (task #350)",
-    "Grouped, reference, array and function declarators; mixed declaration forms (tasks #349, #351, #352, #372, #375, #551)"
+    "Reference, array and function declarators; mixed declaration forms (tasks #351, #352, #372, #375, #551)"
 })
 class CppSpecifiersAndDeclaratorsStatementTest {
     @Test
@@ -22,6 +22,12 @@ class CppSpecifiersAndDeclaratorsStatementTest {
     @Test
     void storageQualifiersAndInitializerDoNotModifyAdjacentDeclarators() throws Exception {
         new CppIndependentDeclaratorTypesTest().storageAndBaseQualifiersDoNotBecomePointerLayerMetadataOrContaminateNeighbors();
+    }
+
+    @Test
+    void groupedDeclaratorsPreserveEachNameAndItsRecursiveType() throws Exception {
+        new CppGroupedDeclaratorTest().exactFixtureHasDifferentGroupingButCanonicalPointerIdentity();
+        new CppGroupedDeclaratorTest().nestedGroupsKeepIndependentCvLevelsAndSharedSpecifiersAtFileAndBlockScope();
     }
 
 }

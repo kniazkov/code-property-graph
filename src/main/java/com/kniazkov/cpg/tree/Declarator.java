@@ -6,6 +6,7 @@
 
 package com.kniazkov.cpg.tree;
 
+import com.kniazkov.cpg.tree.cpp.ParenthesizedDeclarator;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -28,6 +29,8 @@ public final class Declarator implements Node {
     private final String name;
     private final List<PointerSpecifier> pointers;
     private final List<Node> pointerNodes;
+    private final List<PointerSpecifier> localPointers;
+    private final List<Node> groupNodes;
     private final List<Node> initializerNode;
     private final Map<Property<?>, Object> properties;
 
@@ -50,9 +53,27 @@ public final class Declarator implements Node {
     /** Creates a syntax occurrence with its optional preprocessed name coordinates. */
     public Declarator(final Fragment fragment, final String name, final List<PointerSpecifier> pointers,
                       final Expression initializer, final NameOrder order) {
+        this(fragment, name, pointers, null, initializer, order);
+    }
+
+    /** Creates a declarator with its recursive written grouping and single declared name. */
+    public Declarator(final Fragment fragment, final String name, final List<PointerSpecifier> pointers,
+                      final ParenthesizedDeclarator group, final Expression initializer, final NameOrder order) {
         this.fragment = fragment;
-        this.pointers = List.copyOf(pointers);
-        this.pointerNodes = List.copyOf(this.pointers);
+        this.localPointers = List.copyOf(pointers);
+        this.pointerNodes = List.copyOf(localPointers);
+        this.groupNodes = group == null ? List.of() : List.of(group);
+        // Prefix pointer levels apply to the base before interpreting the nested form.
+        // The flat compatibility projection is not an additional structural child role.
+        if (group == null) {
+            this.pointers = localPointers;
+        } else {
+            final var levels = new ArrayList<>(localPointers);
+            for (ParenthesizedDeclarator current = group; current != null; current = current.group().orElse(null)) {
+                levels.addAll(current.pointers());
+            }
+            this.pointers = List.copyOf(levels);
+        }
         this.initializerNode = initializer == null ? Collections.emptyList() : List.of(initializer);
         this.name = Objects.requireNonNull(name, "name");
         this.properties = order.properties(Map.of(Properties.NAME, name), true);
@@ -70,6 +91,14 @@ public final class Declarator implements Node {
     /** Returns pointer levels in their written order, from the base type outwards. */
     public List<PointerSpecifier> pointers() {
         return pointers;
+    }
+
+    /** Pointer occurrences outside all grouping parentheses. */
+    public List<PointerSpecifier> localPointers() { return localPointers; }
+
+    /** The outer grouping of the direct declarator, if written. */
+    public Optional<ParenthesizedDeclarator> group() {
+        return groupNodes.isEmpty() ? Optional.empty() : Optional.of((ParenthesizedDeclarator) groupNodes.getFirst());
     }
 
     /** Returns the explicit initializer, if any. */
@@ -97,6 +126,9 @@ public final class Declarator implements Node {
         if (Identifiers.POINTER.equals(tag)) {
             return pointerNodes;
         }
+        if (Identifiers.CPP_PARENTHESIZED_DECLARATOR.equals(tag)) {
+            return groupNodes;
+        }
         if (Identifiers.INITIALIZER.equals(tag)) {
             return initializerNode;
         }
@@ -110,6 +142,7 @@ public final class Declarator implements Node {
 
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
             .list(PointerSpecifier.TYPE, Identifiers.POINTER)
+            .optional(ParenthesizedDeclarator.TYPE, Identifiers.CPP_PARENTHESIZED_DECLARATOR)
             .optional(ExpressionType.INSTANCE, Identifiers.INITIALIZER)
             .create();
         private static final Set<AbstractType> PARENTS = Set.of(InitDeclaratorOccurrenceType.INSTANCE);
@@ -151,6 +184,7 @@ public final class Declarator implements Node {
         private String name;
         private List<PointerSpecifier> pointers = Collections.emptyList();
         private Expression initializer;
+        private ParenthesizedDeclarator group;
 
         /**
          * Sets the variable name.
@@ -193,6 +227,17 @@ public final class Declarator implements Node {
                 pointers = List.copyOf(parsed);
                 return true;
             }
+            if (Identifiers.CPP_PARENTHESIZED_DECLARATOR.equals(tag)) {
+                if (nodes.isEmpty()) {
+                    group = null;
+                    return true;
+                }
+                if (nodes.size() != 1 || !(nodes.getFirst() instanceof ParenthesizedDeclarator parsed)) {
+                    return false;
+                }
+                group = parsed;
+                return true;
+            }
             if (!Identifiers.INITIALIZER.equals(tag)) {
                 return false;
             }
@@ -217,7 +262,7 @@ public final class Declarator implements Node {
             if (!valid()) {
                 throw new IllegalStateException("Declarator requires a name");
             }
-            return new Declarator(fragment, name, pointers, initializer, order.create());
+            return new Declarator(fragment, name, pointers, group, initializer, order.create());
         }
     }
 }
