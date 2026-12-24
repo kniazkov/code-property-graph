@@ -30,6 +30,12 @@ abstract class ControlStatement implements Statement {
             && declaration.declarators().getFirst().modifiers().stream().noneMatch(ArraySpecifier.class::isInstance);
     }
 
+    static boolean validCondition(final Expression expression, final Declaration declaration,
+                                  final AmbiguousCondition ambiguity, final boolean optional) {
+        final int count = (expression == null ? 0 : 1) + (declaration == null ? 0 : 1) + (ambiguity == null ? 0 : 1);
+        return (count == 1 || optional && count == 0) && validConditionDeclaration(declaration);
+    }
+
     static List<Node> optional(final Node child) {
         return child == null ? List.of() : List.of(child);
     }

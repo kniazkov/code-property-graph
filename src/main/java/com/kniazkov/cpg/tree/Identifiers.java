@@ -38,6 +38,7 @@ public final class Identifiers {
     public static final String CALLEE = "callee";
     public static final String CONDITION = "condition";
     public static final String CONDITION_DECLARATION = "conditionDeclaration";
+    public static final String CONDITION_AMBIGUITY = "conditionAmbiguity";
     public static final String COMPUTED_TYPE = "computedType";
     public static final String TYPE_KIND = "typeKind";
     public static final String CONSTANT_VALUE = "constantValue";
@@ -59,6 +60,7 @@ public final class Identifiers {
     public static final String CONTINUE = "continue";
     public static final String CPP_ACCESS_LABEL = "cpp.accessLabel";
     public static final String CPP_AMBIGUOUS_STATEMENT = "cpp.ambiguousStatement";
+    public static final String CPP_AMBIGUOUS_CONDITION = "cpp.ambiguousCondition";
     public static final String CPP_CLASS = "cpp.class";
     public static final String IDENTIFIER_RESERVATION = "identifierReservation";
     public static final String DECLARATION_KIND = "declarationKind";

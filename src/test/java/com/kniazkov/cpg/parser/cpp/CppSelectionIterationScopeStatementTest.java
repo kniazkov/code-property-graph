@@ -8,9 +8,7 @@ package com.kniazkov.cpg.parser.cpp;
 import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "3.3.2/4", title = "Names Declared in Selection and Iteration Statements", missing = {
-    "Type-dependent ambiguous named-type declaration conditions (task #369)"
-})
+@Statement(corpus = "cpp/03", id = "3.3.2/4", title = "Names Declared in Selection and Iteration Statements")
 class CppSelectionIterationScopeStatementTest {
     @Test
     void ifConditionAndBothBranches() throws Exception {
@@ -49,5 +47,17 @@ class CppSelectionIterationScopeStatementTest {
         evidence.labeledDirectRedeclarationsAreErrorsEvenWithoutBraces();
         evidence.caseConstantContextDoesNotCreateRuntimeCallsButBodyBindingsRemain();
         evidence.malformedConditionsOrLabelsRecoverWithExactLocationsAndDepthDoesNotLeak();
+    }
+    @Test
+    void actualNamedTypeConditionChoicesAndLocalVisibility() throws Exception {
+        final var evidence = new CppAmbiguousConditionTest();
+        evidence.exactFixtureSeparatesConditionAlternativesAndProvesChosenDeclarations();
+        evidence.nestedOwnersPreserveResolvedChildrenAndLaterScopes();
+        evidence.valueShadowDoesNotCreateDeclarationAndVisibleClassMaySelectType();
+        evidence.unknownConditionKeepsPotentialScopeLocalWithoutInventedFlow();
+        evidence.noInitializerIsNotInventedAndOmittedForRemainsSeparate();
+        evidence.unknownForAtEntryNeverActsLikeAnOmittedInfiniteTest();
+        evidence.committedConditionRedeclarationsStillReportExactConflict();
+        evidence.conditionBuildersRejectCompetingRolesAndPreserveGeneratedSpelling();
     }
 }

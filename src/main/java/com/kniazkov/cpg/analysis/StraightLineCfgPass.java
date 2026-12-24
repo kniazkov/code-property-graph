@@ -172,7 +172,7 @@ public final class StraightLineCfgPass implements Pass {
     private static List<Flow> branch(final Writer writer, final List<Flow> incoming,
                                      final If branch, final Node exit, final List<Flow> continues) {
         // An initialized declaration-condition is not yet a modeled test region.
-        if (branch.conditionDeclaration().isPresent() || !supported(branch.condition())) {
+        if (branch.conditionDeclaration().isPresent() || branch.conditionAmbiguity().isPresent() || !supported(branch.condition())) {
             return List.of();
         }
         final Test condition = test(writer, branch.condition());
@@ -187,7 +187,7 @@ public final class StraightLineCfgPass implements Pass {
     private static List<Flow> loop(final Writer writer, final List<Flow> incoming, final For loop, final Node exit) {
         final var initial = loop.initializer().map(init -> statement(writer, incoming, init, exit, null))
             .orElse(incoming);
-        if (initial.isEmpty() || loop.conditionDeclaration().isPresent()
+        if (initial.isEmpty() || loop.conditionDeclaration().isPresent() || loop.conditionAmbiguity().isPresent()
             || loop.condition().filter(value -> !supported(value)).isPresent()) {
             return List.of();
         }

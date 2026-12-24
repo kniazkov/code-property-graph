@@ -526,3 +526,36 @@ when a later member alias remains unresolved in CPG (#391/#417).
 ```sh
 java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/external-alternative.cpp --json external.json
 ```
+
+### Named-type declaration conditions (#593)
+
+For `typedef int T; int f(int *p) { if (T *x = p) return *x; for (; T *y = p; ) { return *y; } return 0; }`,
+syntax-only retains a distinct `cpp.ambiguousCondition` with independently
+parsed initialized declaration and expression alternatives over the same
+physical range. Each control owner (if, for, while, switch) has exactly one
+written condition form, except that for can have no condition at all.
+Existing JSON for ordinary expression/declaration conditions is unchanged.
+
+The resolver uses the same ordered category evidence as #592, after the
+for initializer and before the controlled region. A chosen declaration
+introduces a condition-local name; a value category chooses the expression
+without declaring a name. Nested choices are resolved before rebuilding
+the parent. An unknown category retains both alternatives and creates
+no declaration, binding, or diagnostic for either speculative branch.
+The possible name hides an outer same-name use only inside the controlled
+region after the header, not a later statement or an earlier initializer.
+A real nested scope can still shadow it. No speculative scope or CFG is
+created for unknown conditions; for retains its already existing initializer
+scope, and an ambiguous condition is never interpreted as an omitted test.
+CFG for declaration conditions and while/switch execution remains unsupported.
+
+GCC 14.2 and Clang 19 with `-std=c++03 -pedantic-errors -fsyntax-only` accept
+the exact fixture and while declaration. Both reject redeclaration in
+the controlled outermost block, pointer-valued switch conditions, and
+built-in multiplication as an assignment target in the value alternative.
+The CPG tests certify syntax, name visibility and actual known types,
+not unsupported switch or general lvalue semantics.
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/ambiguous-condition.cpp --json condition.json --svg condition.svg
+```

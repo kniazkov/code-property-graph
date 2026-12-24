@@ -15,24 +15,29 @@ public final class Switch extends ControlStatement {
 
     /** Expression and initialized declaration conditions are mutually exclusive. */
     public static final Type TYPE = new ControlStatementType(Identifiers.SWITCH,
-        (fragment, nodes) -> new Switch(fragment, (Expression) nodes[0], (Declaration) nodes[1], (Statement) nodes[2]),
-        nodes -> (nodes[0] == null) != (nodes[1] == null) && validConditionDeclaration((Declaration) nodes[1]),
+        (fragment, nodes) -> new Switch(fragment, (Expression) nodes[0], (Declaration) nodes[1], (AmbiguousCondition) nodes[3], (Statement) nodes[2]),
+        nodes -> validCondition((Expression) nodes[0], (Declaration) nodes[1], (AmbiguousCondition) nodes[3], false),
         Role.expression(Identifiers.CONDITION, true),
         Role.declaration(Identifiers.CONDITION_DECLARATION, true),
-        Role.statement(Identifiers.BODY, false));
+        Role.statement(Identifiers.BODY, false),
+        Role.conditionAmbiguity(Identifiers.CONDITION_AMBIGUITY));
 
     public Switch(final Fragment fragment, final Expression condition, final Statement body) {
-        this(fragment, condition, null, body);
+        this(fragment, condition, null, null, body);
     }
 
     public static Switch withDeclaration(final Fragment fragment, final Declaration declaration, final Statement body) {
-        return new Switch(fragment, null, declaration, body);
+        return new Switch(fragment, null, declaration, null, body);
     }
 
-    private Switch(final Fragment fragment, final Expression condition, final Declaration declaration, final Statement body) {
+    public static Switch withAmbiguity(final Fragment fragment, final AmbiguousCondition ambiguity, final Statement body) {
+        return new Switch(fragment, null, null, java.util.Objects.requireNonNull(ambiguity), body);
+    }
+
+    private Switch(final Fragment fragment, final Expression condition, final Declaration declaration, final AmbiguousCondition ambiguity, final Statement body) {
         super(fragment, Map.of(Identifiers.CONDITION, optional(condition),
-            Identifiers.CONDITION_DECLARATION, optional(declaration), Identifiers.BODY, List.of(body)));
-        if ((condition == null) == (declaration == null) || !validConditionDeclaration(declaration)) {
+            Identifiers.CONDITION_DECLARATION, optional(declaration), Identifiers.CONDITION_AMBIGUITY, optional(ambiguity), Identifiers.BODY, List.of(body)));
+        if (!validCondition(condition, declaration, ambiguity, false)) {
             throw new IllegalArgumentException("A switch requires one expression or initialized declaration condition");
         }
     }
@@ -43,6 +48,11 @@ public final class Switch extends ControlStatement {
     }
 
     /** Returns the initialized declaration condition, if written. */
+    /** Returns both unresolved alternatives, distinct from an omitted or committed condition. */
+    public Optional<AmbiguousCondition> conditionAmbiguity() {
+        return child(Identifiers.CONDITION_AMBIGUITY, AmbiguousCondition.class);
+    }
+
     public Optional<Declaration> conditionDeclaration() {
         return child(Identifiers.CONDITION_DECLARATION, Declaration.class);
     }

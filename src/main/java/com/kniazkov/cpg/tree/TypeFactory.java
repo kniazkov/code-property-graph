@@ -110,6 +110,7 @@ public final class TypeFactory {
         register(ComputedType.TYPE);
         register(ImplicitConversion.TYPE);
         register(AmbiguousStatement.TYPE);
+        register(AmbiguousCondition.TYPE);
         register(AccessLabel.TYPE);
         register(CppClass.TYPE);
         register(Constructor.TYPE);
