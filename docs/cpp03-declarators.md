@@ -1,0 +1,83 @@
+# Recursive declarators, references and arrays
+
+## Typedef names and reference qualification: historical research (#348)
+
+The issue fixture is `typedef char *Pc; void f(const Pc p) { *p = 'a'; }`.
+The longest self-consistent type-specifier sequence makes `Pc` a type name
+and `p` the parameter name. The parameter is a const pointer to mutable
+`char`, so the write through `p` is permitted but reassigning `p` is not.
+`void f(const int Pc)` instead declares a parameter named `Pc` of type
+`const int`. `static Pc;` lacks a declarator. These distinctions are found
+in WG21 [N2356 §7.1/2](https://www.open-std.org/jtc1/sc22/open/n2356/dcl.html)
+(1998) and [N1638 §7.1/2](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2004/n1638.pdf)
+(11 April 2004, PDF page 105). The original §7.1/2 vector T1 wrongly
+called `Pc` the declarator name. The original §8.3.2/1 T2 also confused
+`const int&` (valid reference to const int) with `int& const` (invalid
+direct qualification of the reference itself). The revised vectors keep
+both original groups and titles, and the original corpus source files.
+
+For `typedef int& RI;`, distinguish three forms:
+
+| Form | Historical CWG 106 / N1638 expectation | Later CWG 540 / C++11 formulation |
+|---|---|---|
+| `const RI r = i;` | `int&` (ignore top-level cv) | `int&` |
+| `RI& r = i;` | `int&` | `int&` |
+| `const RI& r = i;` | `const int&` (union of pointee cv qualifiers) | `int&` |
+
+[WG21 N1321, CWG 106](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2001/n1321.html)
+contains the April 2001 proposal; the issue was moved to DR in October
+2001. N1638 §7.1.3/7 (PDF page 109) has the same rule at the exact corpus
+locator. [WG21 N2126, CWG 540](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2006/n2126.html)
+records September 2005 objections, the October 2005 consensus to stop
+propagating embedded qualification and the October 2006 working-paper
+vote. This is evidence of a later change, not proof the later semantics
+were the original ISO/IEC 14882:2003 wording. The exact published 2003
+edition was not directly available; the 2003 WG21 DR documents N1434 and
+N1505 link to an inaccessible protected archive. Thus the project retains
+the historical corpus §7.1.3/7 union rule, supported by the nearby draft
+and dated DR, and makes T2 unambiguous rather than replacing it with
+current compiler semantics. Confirm the published edition if available
+before claiming an edition-exact conformance result.
+
+Reproduce compiler evidence from the repository root:
+
+```sh
+python3 .github/scripts/probe_cpp03_references.py --output /tmp/references.json
+python3 specifications/cpp/03/tools/check_coverage.py --index-out /tmp/cpp03-index.json
+python3 -m unittest discover -s specifications/cpp/03/tools -p test_check_coverage.py -v
+```
+
+The archived [observations](cpp03-reference-research.json) are observations,
+not a normative test oracle: GCC 14.2.0 and Clang 19.1.7, targets x86_64-linux-gnu and x86_64-pc-linux-gnu, respectively,
+C locale, `-std=c++03` and `-std=c++11`, each with `-pedantic` and
+`-pedantic-errors`, `-fsyntax-only`, `-fdiagnostics-color=never`. No linking
+or execution. All three original corpus examples are also compiled unchanged
+and accepted by both compilers in every tested mode. The raw exit status, stdout/stderr and SHA-256 of each input
+are recorded. Both accept the Pc example, the changed name grouping and
+ordinary `const int&`; both reject `int& const`, writing
+through `const int&` and reassigning const `Pc`. GCC rejects `static Pc;`
+in both modes; Clang reports a warning under `-pedantic` (exit 0), escalated
+to an error by `-pedantic-errors`. Both permit modifying the
+referent of `const RI`. GCC rejects the additional reference layer in
+C++03, but accepts it in C++11 and permits mutation. Clang accepts that
+layer and permits mutation in both modes (warns about ignored `const`).
+Neither observation overrides the historical rule. A zero exit code with
+a warning is not a rejected program.
+
+The public Parser (CPP03; syntax-only and analyzed) and packaged CLI JSON
+have coverage of the current supported subset: `Pc` has the pointer
+syntax, `p` has the written type `const Pc`, the assignment refers to `p`,
+and the declared alias has a pointer-to-char `HAS_TYPE` chain. An explicit
+`char *const p` and `const char *p` already have different qualified
+pointer/element chains. The `const Pc` parameter does not yet have a
+resolved computed type: #365/#366/#368 cover typedef lookup/composition.
+References themselves are not yet parsed (#351): even valid `const int&`
+currently yields a syntax recovery diagnostic at the `&`, as does the
+invalid direct form. The reference alias declaration likewise remains
+unsupported, and `const RI` can retain only unresolved syntax; no invented
+reference type or valid semantic diagnosis is asserted. The recovery tests
+verify the exact diagnostic range, code and following `tail` declaration,
+not the final validity of the source. See #351, #365, #366, #368 for the
+remaining reference syntax and alias analysis. These research observations
+leave all three statement coverage groups unchanged; future tests must
+assert valid typed results, not encode these temporary gaps as conformance.
