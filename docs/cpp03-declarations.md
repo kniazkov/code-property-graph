@@ -320,3 +320,35 @@ the existing protected-macro diagnostics remain unchanged. An observation of
 `NOT_RESERVED_BY_SPELLING` is not a guarantee of legality: contextual
 standard-library reserved names and the complete namespace/language-linkage
 forms remain subsequent tasks.
+
+### Independent declarator types
+
+```cpp
+int a, *b, **c;
+```
+
+The existing declaration-type pass is sufficient for this subset; the
+contract adds explicit regressions without changing it. Parse using
+`Parser(Language.CPP03)`. The common base is `int`, and the three
+`Declarator.pointers()` lists contain zero, one, and two distinct written
+pointer occurrences. Read each name's `HAS_TYPE` edge. The type of `a` is
+`int`; the `TYPE_ELEMENT` of the type of `b` is the same computed node,
+and the `TYPE_ELEMENT` of the type of `c` is the type of `b`. Equivalent
+types in separately written declarations, reordered init-declarators, local
+declarations, class members and parameters reuse the same canonical nodes
+within this translation-unit analysis; JSON preserves the edge targets.
+No modifier syntax child is shared between names.
+
+Selecting just `AnalysisResult.HAS_TYPE` computes the chain without running
+control-flow, data-flow or call-target analysis. The common storage-class
+property remains on each declared entity, not on a pointer type.
+Written base qualifiers and individual pointer qualifiers remain separate;
+qualified computed type identity is a subsequent task, so the present pass
+does not invent an unqualified type for a qualified declarator. A malformed
+pointer slot receives no invented type and does not affect valid siblings.
+
+This verifies plain and recursively unqualified pointer declarators, not
+general grouped, reference, array or function declarator semantics. The
+address-of initializer `int* p = &x;` from the corpus awaits the address-of
+expression task; a supported pointer-variable initializer already retains
+its own syntax and type association.

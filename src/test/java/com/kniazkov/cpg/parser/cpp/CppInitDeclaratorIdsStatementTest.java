@@ -20,10 +20,16 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "7/4", title = "Init-Declarators and Declarator-Ids", missing = {
-    "Full recursive declarator structures and type associations (tasks #344, #349, #351, #352, #372, #375)",
+    "Full recursive declarator structures and type associations (tasks #349, #351, #352, #372, #375)",
     "Qualified declarator-id and mixed function/object init-declarator lists (tasks #409, #551)"
 })
 class CppInitDeclaratorIdsStatementTest {
+    @Test
+    void recursivePointerDeclaratorKeepsExactlyOneNameAndIndependentType() throws Exception {
+        new CppIndependentDeclaratorTypesTest().exactIssueFixtureHasThreeIndependentSyntaxShapesAndCanonicalRecursiveTypes();
+        new CppIndependentDeclaratorTypesTest().malformedPointerSlotDoesNotAffectOtherTypesOrStructuralReplacement();
+    }
+
     @Test
     void localCorpusListContainsExactlyTwoDifferentNamesAndValues() throws Exception {
         final String text = "int main() { int a=1, b=2; return a+b; }";
