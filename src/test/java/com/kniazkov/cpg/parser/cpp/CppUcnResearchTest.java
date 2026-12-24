@@ -111,9 +111,15 @@ class CppUcnResearchTest {
                             assertEquals(List.of(expression), findings.getFirst().anchors());
                             assertSame(report, only(graph, expression, Relation.HAS_DIAGNOSTIC));
                         }
-                        // The current analyzer does not compute a string/error-expression type.
+                        // Valid ordinary UCN text now has a target array; malformed UCNs never do.
+                        if (expression instanceof StringLiteral string) {
+                            CppStringArrayTest.array(graph, string, ComputedType.Kind.CHAR, 2);
+                            assertEquals(List.of(java.math.BigInteger.valueOf(233), java.math.BigInteger.ZERO),
+                                string.executionCodes().orElseThrow());
+                        } else {
+                            assertTrue(DirectiveLifecycleChecks.targets(graph, expression, Relation.HAS_TYPE).isEmpty());
+                        }
                         // Independent supported integer syntax and analysis remain available.
-                        assertTrue(DirectiveLifecycleChecks.targets(graph, expression, Relation.HAS_TYPE).isEmpty());
                         final var result = assertInstanceOf(Return.class, f.body().statements().getLast()).expression().orElseThrow();
                         assertEquals(0, assertInstanceOf(IntegerLiteral.class, result).value());
                         assertEquals(ComputedType.Kind.INT, assertInstanceOf(ComputedType.class,

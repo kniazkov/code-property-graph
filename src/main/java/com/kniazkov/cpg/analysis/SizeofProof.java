@@ -29,6 +29,11 @@ final class SizeofProof {
     private SizeofProof() { }
 
     static Result inspect(final Graph graph, final Sizeof expression, final Function<Expression, ComputedType> resolved) {
+        return inspect(graph, expression, resolved, type -> related(graph, type, Relation.TYPE_ELEMENT));
+    }
+
+    static Result inspect(final Graph graph, final Sizeof expression, final Function<Expression, ComputedType> resolved,
+                          final Function<ComputedType, ComputedType> elements) {
         final CppTargetDataModel model = TypePool.model(graph, expression);
         // These are explicit project profiles, not an inference of size_t from
         // arbitrary pointer widths or from the JVM. Custom profiles have no
@@ -62,7 +67,7 @@ final class SizeofProof {
                     tooLarge = count.bitLength() > sizeBits;
                 }
             }
-            type = related(graph, type, Relation.TYPE_ELEMENT);
+            type = elements.apply(type);
             if (type == null) {
                 return UNKNOWN;
             }

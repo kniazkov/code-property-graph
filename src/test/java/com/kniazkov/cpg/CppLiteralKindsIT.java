@@ -59,7 +59,17 @@ class CppLiteralKindsIT extends CliTestSupport {
             .findFirst().orElseThrow().node();
         assertEquals("3.14", graph.property(emitted, Properties.NAME).orElseThrow());
         assertTrue(graph.edges(emitted).stream().noneMatch(e -> e.relation() == Relation.HAS_TYPE));
-        assertTrue(graph.edges(string).stream().noneMatch(e -> e.relation() == Relation.HAS_TYPE));
+        final var array = assertInstanceOf(ComputedType.class, graph.edges(string).stream()
+            .filter(e -> e.relation() == Relation.HAS_TYPE).findFirst().orElseThrow().node());
+        assertEquals(ComputedType.Kind.ARRAY, array.kind());
+        assertEquals(BigInteger.valueOf(3), array.arrayBound().orElseThrow());
+        final var element = assertInstanceOf(ComputedType.class, graph.edges(array).stream()
+            .filter(e -> e.relation() == Relation.TYPE_ELEMENT).findFirst().orElseThrow().node());
+        assertEquals(ComputedType.Kind.CHAR, element.kind());
+        assertEquals(com.kniazkov.cpg.tree.CvQualifiers.CONST, element.qualifiers());
+        assertEquals(List.of(BigInteger.valueOf(111), BigInteger.valueOf(107), BigInteger.ZERO),
+            string.executionCodes().orElseThrow());
+        assertTrue(graph.property(string, Properties.CONSTANT_VALUE).isEmpty());
         assertTrue(DiagnosticCollector.collect(graph).isEmpty());
     }
 }

@@ -91,6 +91,9 @@ class CppPreprocessingNumberValueStatementTest {
                 final var raw = assertInstanceOf(StringLiteral.class, DirectiveLifecycleChecks.expression(graph, "raw"));
                 assertEquals("3.14", raw.value());
                 assertEquals("STR(3.14)", CppMacroArgumentCountStatementTest.text(text, raw));
+                CppStringArrayTest.array(graph, raw, ComputedType.Kind.CHAR, 5);
+                assertEquals(List.of(51, 46, 49, 52, 0).stream().map(BigInteger::valueOf).toList(),
+                    raw.executionCodes().orElseThrow());
                 noNumericValue(graph, raw);
                 final var argument = CppFunctionMacroExpansionStatementTest.only(graph, raw, Relation.MACRO_ARGUMENT_ORIGIN);
                 assertEquals("3.14", CppMacroArgumentCountStatementTest.text(text, argument));
@@ -143,7 +146,10 @@ class CppPreprocessingNumberValueStatementTest {
     }
 
     private static void noNumericValue(final Graph graph, final Node node) {
-        assertTrue(DirectiveLifecycleChecks.targets(graph, node, Relation.HAS_TYPE).isEmpty());
+        // Stringized output can acquire an array type, never a numeric type or value.
+        if (!(node instanceof StringLiteral)) {
+            assertTrue(DirectiveLifecycleChecks.targets(graph, node, Relation.HAS_TYPE).isEmpty());
+        }
         assertTrue(graph.property(node, Properties.VALUE).isEmpty());
         assertTrue(graph.property(node, Properties.EXACT_INTEGER_VALUE).isEmpty());
         assertTrue(graph.property(node, Properties.CONSTANT_VALUE).isEmpty());

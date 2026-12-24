@@ -54,7 +54,7 @@ public final class AnalysisPipeline {
 
     private static final AnalysisProduct CONSTANTS =
         new AnalysisProduct("integer-constants", Set.of(), Set.of(Properties.CONSTANT_VALUE, Properties.UNSIGNED_CONSTANT_VALUE,
-            Properties.FLOATING_CONSTANT_COEFFICIENT, Properties.FLOATING_CONSTANT_EXPONENT, Properties.BOOLEAN_CONSTANT_VALUE));
+            Properties.FLOATING_CONSTANT_COEFFICIENT, Properties.FLOATING_CONSTANT_EXPONENT, Properties.BOOLEAN_CONSTANT_VALUE, Properties.STRING_ELEMENT_CODE));
 
     private static final AnalysisProduct CONTROL_FLOW = new AnalysisProduct("control-flow",
         Set.of(Relation.HAS_ENTRY, Relation.HAS_EXIT, Relation.CFG_NEXT, Relation.CFG_EVALUATES,
@@ -176,8 +176,12 @@ public final class AnalysisPipeline {
         final var constants = new ScopedResult(CONSTANTS, graph.root());
         // Literal-only forms retain their old independent contract. sizeof
         // needs the type of its unevaluated operand, including resolved declarations.
-        final boolean hasSizeof = graph.treeNodes().stream().anyMatch(com.kniazkov.cpg.tree.cpp.Sizeof.class::isInstance);
-        contracts.add(new PassContract("fold-integer-constants", hasSizeof ? List.of(expressionTypes) : List.of(),
+        final boolean needsOperandTypes = graph.treeNodes().stream().anyMatch(node ->
+            node instanceof com.kniazkov.cpg.tree.cpp.Sizeof
+                || node instanceof com.kniazkov.cpg.tree.Subscript subscript
+                    && (AddressCompatibility.ungroup(subscript.left()) instanceof com.kniazkov.cpg.tree.StringLiteral
+                        || AddressCompatibility.ungroup(subscript.right()) instanceof com.kniazkov.cpg.tree.StringLiteral));
+        contracts.add(new PassContract("fold-integer-constants", needsOperandTypes ? List.of(expressionTypes) : List.of(),
             List.of(constants), new IntegerConstantPass()));
         final var flow = new ScopedResult(CONTROL_FLOW, graph.root());
         contracts.add(new PassContract("build-straight-line-cfg", List.of(), List.of(flow), new StraightLineCfgPass()));

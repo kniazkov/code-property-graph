@@ -108,7 +108,7 @@ class CppNumericEscapesStatementTest {
     }
 
     @Test
-    void ordinaryNumericRangeUsesSelectedExecutionProfileButPreprocessorDoesNot() throws Exception {
+    void ordinaryStringNumericUnitsUseTargetStorageButPreprocessorDoesNot() throws Exception {
         final var ascii = CppTargetDataModel.DEFAULT.withCharacterProfile(PROFILE.withNarrow(CppExecutionEncoding.ASCII));
         final var bmp = CppTargetDataModel.DEFAULT.withCharacterProfile(CppCharacterProfile.LATIN1_WCHAR16);
         final String text = "#if '\\xff' == 255 && L'\\x1f600' == 0x1f600\n"
@@ -121,18 +121,18 @@ class CppNumericEscapesStatementTest {
                 for (final var graph : List.of(original, DirectiveLifecycleChecks.roundTrip(original))) {
                     final var narrow = DirectiveLifecycleChecks.expression(graph, "narrow");
                     final var wide = DirectiveLifecycleChecks.expression(graph, "wide");
-                    assertEquals(model == ascii ? 2 : model == bmp ? 2 : 1, DiagnosticCollector.collect(graph).size());
-                    if (model == ascii) {
-                        CppEscapeSequencesStatementTest.assertError(graph, text, "narrow", "\\xFF", "\\xFF", "numericEscapeOutOfRange");
-                    } else {
-                        assertEquals(List.of(255), assertInstanceOf(StringLiteral.class, narrow).value().codePoints().boxed().toList());
-                    }
+                    assertEquals(model == bmp ? 2 : 1, DiagnosticCollector.collect(graph).size());
+                    // Numeric string escapes represent storage units even under ASCII.
+                    final var literal = assertInstanceOf(StringLiteral.class, narrow);
+                    assertEquals(List.of(255), literal.value().codePoints().boxed().toList());
+                    assertEquals(List.of(java.math.BigInteger.valueOf(255), java.math.BigInteger.ZERO),
+                        literal.executionCodes().orElseThrow());
                     if (model == bmp) {
                         CppEscapeSequencesStatementTest.assertError(graph, text, "wide", "\\x1f600", "\\x1f600", "numericEscapeOutOfRange");
                     } else {
                         assertEquals(List.of(0x1f600), assertInstanceOf(StringLiteral.class, wide).value().codePoints().boxed().toList());
                     }
-                    CppEscapeSequencesStatementTest.assertError(graph, text, "surrogate", "\\xd800", "\\xd800", "numericEscapeOutOfRange");
+                    CppEscapeSequencesStatementTest.assertError(graph, text, "surrogate", "\\xd800", "\\xd800", "numericEscapeWithoutDecodedProjection");
                     assertEquals(4, DirectiveLifecycleChecks.value(graph, "tail").value());
                 }
             }
