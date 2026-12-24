@@ -222,16 +222,22 @@ class CppRepeatedTypedefTest {
     }
 
     @Test
-    void classScopeAndHistoricalCompositionNotAutomaticallyMerged() throws Exception {
+    void classScopeRemainsUnresolvedAndHistoricalAliasCompositionCanRepeat() throws Exception {
         final String source = "class C { typedef int I; typedef int I; I a; }; "
             + "typedef int &RI; typedef const RI &Other; typedef Other Other; Other b;";
         try (var parser = new Parser(Language.CPP03)) {
             final var graph = DirectiveLifecycleChecks.roundTrip(parser.parse(new StringSource("later.cpp", source)));
             refers(graph, baseName(graph, named(graph, "a")), null);
             assertNoType(graph, named(graph, "a"));
-            for (final var other : repeated(graph, "Other")) assertNoType(graph, other);
-            refers(graph, baseName(graph, named(graph, "b")), null);
-            assertNoType(graph, named(graph, "b"));
+            final var others = repeated(graph, "Other");
+            assertEquals(2, others.size());
+            assertSame(type(graph, others.getFirst()), type(graph, others.getLast()));
+            final var b = named(graph, "b");
+            refers(graph, baseName(graph, b), others.getFirst());
+            assertSame(type(graph, b), type(graph, others.getFirst()));
+            final var referent = assertInstanceOf(ComputedType.class,
+                DirectiveLifecycleChecks.targets(graph, type(graph, b), Relation.TYPE_ELEMENT).getFirst());
+            assertEquals(CvQualifiers.CONST, referent.qualifiers());
             assertTrue(DiagnosticCollector.collect(graph).isEmpty());
         }
     }

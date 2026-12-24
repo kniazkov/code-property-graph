@@ -15,7 +15,7 @@ class CppNamingTypesWithTypedefStatementTest {
         final var evidence = new CppTypedefAliasTest();
         evidence.exactFixtureTwoAliasesAndBareNamesShareCanonicalTypes();
         evidence.exactCorpusAndInvalidTypedefDefinitionRecoverWithNoInventedType();
-        evidence.referencePointerAndArrayAliasesHaveExactCanonicalCvWithoutLaterReferencePolicy();
+        evidence.referencePointerAndArrayAliasesHaveExactCanonicalCv();
         evidence.equalAliasNamesInParallelTranslationUnitsRetainLocalBindingsAndTargetTypes();
     }
 }

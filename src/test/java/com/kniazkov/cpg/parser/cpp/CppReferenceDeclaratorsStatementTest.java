@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3.2/1", title = "Reference Declarators", missing = {
-    "Historical typedef and template qualification/collapsing rules; exact edition evidence and dependent lookup (tasks #367, #547)",
+    "Historical reference qualification in dependent template typedef contexts (task #547; edition caveat in #348)",
     "Reference types in parameter and function-result recursive declarators (tasks #372, #375)",
     "T1 actual reference binding and use of the referent, including pointer/address and DFG semantics (tasks #448, #449)"
 })
@@ -26,7 +26,14 @@ class CppReferenceDeclaratorsStatementTest {
     }
 
     @Test
-    void historicalResearchBindsPlainAliasButDefersComposition() throws Exception {
-        new CppReferenceResearchTest().missingNameAndDirectCvReferenceRecoverWhilePlainAliasBindsAndHistoricalCompositionIsDeferred();
+    void historicalResearchUsesUnionRuleAndPreservesDirectReferenceErrors() throws Exception {
+        new CppReferenceResearchTest().missingNameAndDirectCvReferenceRecoverAndHistoricalAliasCompositionUsesActualTypes();
+    }
+    @Test
+    void historicalReferenceAliasCvUsesReferentUnionAndDirectInvalidOperatorsStayInvalid() throws Exception {
+        final var evidence = new CppHistoricalReferenceAliasTest();
+        evidence.exactFixturePlainAliasAndHistoricalCvFormsUseActualReferentTypes();
+        evidence.pointerAndArrayReferentsQualifyAtTheHistoricalReferentLevel();
+        evidence.onlyAliasMediatedReferenceCompositionIsAllowedAndUnknownTypeStaysUnknown();
     }
 }

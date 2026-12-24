@@ -76,10 +76,12 @@ At the #348 research snapshot reference syntax was not parsed: even
 reference declaration types and rejects direct `int& const` at `const`.
 The declaration `typedef int& RI;` now has a reference type. #365 resolves
 plain `RI` in declaration bases to this same canonical reference type and
-binds the written type identifier. `const RI`, `RI&` and `const RI&` bind
-to the typedef but retain unresolved computed type until historical
-qualification/composition (#367; repeated aliases #366). No later reference-collapse
-rule is inferred from compiler acceptance. See #351 below for declared
+binds the written type identifier. #366 reconciles equivalent repeated
+aliases. #367 now computes `const RI` and `RI&` as the same reference
+and `const RI&` as a reference to const int under the explicit historical
+union policy above. No later reference-collapse rule is inferred from
+compiler acceptance; this is coverage of the selected historical corpus,
+not verification of the unavailable published ISO 2003 edition. See #351 below for declared
 types; actual binding and reference expression semantics remain #448/#449.
 The #348 research itself did not claim any additional coverage.
 

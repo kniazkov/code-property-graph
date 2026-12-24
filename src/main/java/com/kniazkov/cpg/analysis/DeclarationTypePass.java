@@ -255,16 +255,32 @@ public final class DeclarationTypePass implements Pass {
         private ComputedType fromBase(final Declarator declarator, final Declaration declaration,
                                      final ComputedType base) {
             final var qualifiers = CvQualifiers.of(declaration.isConst(), declaration.isVolatile());
-            if (base != null && base.kind() == Kind.REFERENCE
-                && (qualifiers != CvQualifiers.NONE || !declarator.modifiers().isEmpty()
-                    && declarator.modifiers().getFirst() instanceof ReferenceSpecifier)) {
-                // Reference-alias cv and historical reference composition are separate rules (#367).
-                // Do not apply a later-standard collapse or diagnose a valid historical alias as direct syntax.
-                return null;
-            }
             final var model = TypePool.model(graph, declaration);
-            final ComputedType qualifiedBase = qualifyDeclarationBase(writer, types, base, qualifiers);
-            final ComputedType computed = liftModifiers(graph, writer, types, qualifiedBase, declarator.modifiers(), model, reportErrors);
+            List<DeclaratorModifier> modifiers = declarator.modifiers();
+            final ComputedType qualifiedBase;
+            if (base != null && base.kind() == Kind.REFERENCE) {
+                // C++03 historical CWG106 / N1638: cv on an alias of a
+                // reference is ignored for a bare declarator; when forming a
+                // reference to that alias, union it with the referent's cv.
+                // This is deliberately not the later CWG540 collapse rule.
+                if (!modifiers.isEmpty() && modifiers.getFirst() instanceof ReferenceSpecifier) {
+                    final ComputedType referent = types.element(base);
+                    if (referent == null) return null;
+                    final var qualifiedReferent = qualifyDeclarationBase(writer, types, referent, qualifiers);
+                    if (qualifiedReferent == null) return null;
+                    qualifiedBase = types.reference(qualifiedReferent);
+                    writer.addEdge(qualifiedBase, qualifiedReferent, Relation.TYPE_ELEMENT);
+                    // Consume only the first alias-mediated reference operator.
+                    // Any additional directly written operator is still validated
+                    // by the ordinary C++03 declarator rules.
+                    modifiers = modifiers.subList(1, modifiers.size());
+                } else {
+                    qualifiedBase = base;
+                }
+            } else {
+                qualifiedBase = qualifyDeclarationBase(writer, types, base, qualifiers);
+            }
+            final ComputedType computed = liftModifiers(graph, writer, types, qualifiedBase, modifiers, model, reportErrors);
             if (computed != null && computed.kind() == Kind.ARRAY && computed.arrayBound().isEmpty()
                 && reportErrors && definitelyIncompleteDefinition(graph, declarator, declaration)
                 && !declarator.modifiers().isEmpty() && declarator.modifiers().getLast() instanceof ArraySpecifier array) {
