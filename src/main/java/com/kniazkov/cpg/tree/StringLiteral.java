@@ -90,7 +90,7 @@ public final class StringLiteral extends Literal {
         final long minimum = value == null ? 1 : (long) value.codePointCount(0, value.length()) + 1;
         return codes.size() >= minimum && (value == null || !wide || codes.size() == minimum)
             && codes.getLast().signum() == 0 && codes.stream().noneMatch(code -> code.signum() < 0)
-            && (value != null || StringPartCodes.hasNonScalar(codes));
+            && (value != null || CharacterCodes.hasNonScalar(codes));
     }
 
     private static boolean consistentParts(final List<StringLiteralPart> parts, final List<BigInteger> codes) {

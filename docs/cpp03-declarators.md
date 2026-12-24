@@ -449,8 +449,8 @@ selecting a custom size_t layout (see #514).
 Numeric string escapes denote raw storage units and do not pass through
 the ASCII/Latin-1 scalar encoding or a UCN fallback map. This corrects the
 previous ASCII string policy: `"\xFF"` fits an eight-bit char storage unit.
-The existing character-literal and preprocessing decoders retain their
-previous policy. Direct characters, simple escapes and UCN use the selected
+The ordinary character decoder now uses the same raw storage policy (#576);
+preprocessing retains its previous policy. Direct characters, simple escapes and UCN use the selected
 execution mapping; an unmapped scalar preserves syntax but has no invented
 sequence or array size. Multi-unit narrow encodings (#570) and fitting raw units with no lossless
 Unicode projection (#571) are described below. Historical JSON without codes remains readable.
@@ -513,9 +513,8 @@ is assigned when aggregate evidence is absent.
 The fixture `sizeof(L"\x110000") + sizeof(L"\xD800")` proves 8 + 8 = 16
 for the project ILP32/LP64 profiles. Direct indexing of the former gives
 raw 1114112 at index 0 and zero at index 1, not a promoted constant.
-The UTF-8 string profile, character-literal decoder and preprocessor rules
-are unchanged. Matching raw numeric semantics for character literals, including
-ASCII high-bit and non-scalar wide units, remain tracked in #576. Static
+The UTF-8 string profile and preprocessor rules are unchanged. Matching raw
+numeric semantics for character literals are implemented in #576 below. Static
 duration/pointer semantics remain deferred.
 
 Compiler controls: GCC 14.2 and Clang 19.1.7 accept both wide numeric escapes
@@ -523,3 +522,36 @@ with `-std=c++03 -pedantic-errors -fsyntax-only`. GCC also permits high-bit
 numeric wchar32 escapes that our signed nonnegative policy conservatively
 rejects; 0x100000000 is rejected by GCC. These observations are not a claim
 that every C++03 implementation uses the project profile.
+
+### Shared numeric character and string storage semantics
+
+Ordinary character literals and string literals now use the same token-local
+numeric escape collector. For an ASCII character profile, `'\xFF'`
+contains raw 255 (signed plain char -1 or unsigned plain char 255), and
+`"\xFF"` contains [255,0]. The scalar mapping or fallback does not
+reinterpret the numeric unit. `L'\xD800'` and `L'\x110000'` have exact
+wchar_t values 55296 and 1114112 under the default wchar32 profile;
+`CharacterLiteral.decodedValue()` is empty and `decoded()` throws
+`IllegalStateException` rather than manufacturing text. JSON records the
+explicit `characterTextUnavailable` marker; older graphs and representable
+literals retain decoded text and their existing exact values.
+
+Character counts are based on the selected code units, or historical
+decoded scalars when old graphs lack codes. The existing project
+implementation-defined narrow multicharacter packing and wide final-unit
+policy is unchanged. Explicit UTF-8 applies only to strings: a single
+ordinary character still uses its chosen scalar mapping (including a
+configured fallback), never a multibyte widening. UCNs retain scalar validity
+checks and numeric raw escape overflow retains the exact diagnostic and
+recovery. Preprocessing arithmetic, token-pasting, stringization and #line
+remain unchanged.
+
+Run the fixture `src/test/resources/fixtures/cpp/03/literals/raw-character-units.cpp`
+with the public Parser or CLI `--cpp-character-profile ascii-wchar32`.
+The task's example uses a cast; this fixture inspects the same three
+literal values independently without requiring later cast grammar (#370).
+GCC 14.2 in strict C++03 with `-fexec-charset=ASCII` and Clang 19.1.7
+in strict C++03 with its default UTF-8 execution charset both produced
+the expected raw values (Clang rejects the ASCII flag itself).
+Both rejected narrow 0x100, wide 0x100000000 and UCN surrogate.
+These are compiler controls, not a universal implementation claim.

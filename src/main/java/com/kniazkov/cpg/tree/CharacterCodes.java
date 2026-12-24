@@ -17,4 +17,8 @@ public record CharacterCodes(List<BigInteger> values) {
             throw new IllegalArgumentException("Character execution codes must be nonempty and nonnegative");
         }
     }
+    static boolean hasNonScalar(final List<BigInteger> values) {
+        return values.stream().anyMatch(code -> code.compareTo(BigInteger.valueOf(0x10ffff)) > 0
+            || code.compareTo(BigInteger.valueOf(0xd800)) >= 0 && code.compareTo(BigInteger.valueOf(0xdfff)) <= 0);
+    }
 }

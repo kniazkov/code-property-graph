@@ -1541,9 +1541,11 @@ public final class CppParser {
         final boolean wide = literal.kind() == Kind.WIDE_CHARACTER_LITERAL;
         final String code = "syntax.invalidCharacterLiteral";
         try {
-            final String decoded = CppStringDecoder.decodeText(literal.spelling(), wide, '\'', dataModel.characterProfile());
-            final var value = CppCharacterValue.decode(decoded, wide, dataModel);
-            return new CharacterLiteral(literal.fragment(), decoded, wide, literal.spelling(), value.value(), value.codes());
+            final var decoded = CppStringDecoder.decodeExecutionCharacter(literal, dataModel);
+            final var value = CppCharacterValue.decode(decoded.codes(), wide, dataModel);
+            return decoded.text() == null
+                ? CharacterLiteral.raw(literal.fragment(), wide, literal.spelling(), value.value(), value.codes())
+                : new CharacterLiteral(literal.fragment(), decoded.text(), wide, literal.spelling(), value.value(), value.codes());
         } catch (final UniversalCharacterName.Invalid invalid) {
             return invalidCharacter(literal.physicalSubrange(invalid.start(), invalid.end()), code,
                 List.of(invalid.spelling(), invalid.reason()));

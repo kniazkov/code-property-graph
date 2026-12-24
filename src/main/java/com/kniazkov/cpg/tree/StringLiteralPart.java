@@ -52,7 +52,7 @@ public record StringLiteralPart(Fragment range, String value, boolean wide, Stri
     }
 
     private static boolean validCodes(final String value, final boolean wide, final StringPartCodes codes) {
-        if (value == null) return StringPartCodes.hasNonScalar(codes.values());
+        if (value == null) return CharacterCodes.hasNonScalar(codes.values());
         final int minimum = value.codePointCount(0, value.length());
         return codes.values().size() >= minimum && (!wide || codes.values().size() == minimum);
     }

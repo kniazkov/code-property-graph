@@ -41,6 +41,7 @@ public final class Properties {
         new Property<>(Identifiers.EXACT_INTEGER_VALUE, BigInteger.class);
 
     /** Decoded characters before their execution codes are interpreted as a literal value. */
+    public static final Property<Boolean> CHARACTER_TEXT_UNAVAILABLE = new Property<>(Identifiers.CHARACTER_TEXT_UNAVAILABLE, Boolean.class);
     public static final Property<String> CHARACTER_TEXT = new Property<>(Identifiers.CHARACTER_TEXT, String.class);
     /** Exact target-specific value of a character literal, not an integer-literal magnitude. */
     public static final Property<BigInteger> CHARACTER_VALUE = new Property<>(Identifiers.CHARACTER_VALUE, BigInteger.class);

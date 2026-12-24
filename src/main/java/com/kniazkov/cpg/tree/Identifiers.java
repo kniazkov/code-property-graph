@@ -24,6 +24,7 @@ public final class Identifiers {
     public static final String BOOLEAN_CONSTANT_VALUE = "booleanConstantValue";
     public static final String CALL = "call";
     public static final String CHARACTER_LITERAL = "characterLiteral";
+    public static final String CHARACTER_TEXT_UNAVAILABLE = "characterTextUnavailable";
     public static final String CHARACTER_TEXT = "characterText";
     public static final String CHARACTER_VALUE = "characterValue";
     public static final String CHARACTER_CODES = "characterCodes";

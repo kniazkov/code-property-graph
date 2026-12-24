@@ -28,7 +28,7 @@ final class CppStringDecoder {
 
     static DecodedToken decodeExecutionToken(final CppToken token, final CppTargetDataModel model) {
         final boolean wide = token.kind() == CppToken.Kind.WIDE_STRING_LITERAL;
-        final var execution = new ExecutionUnits(model, wide);
+        final var execution = new ExecutionUnits(model, wide, true);
         final String decoded = decodeText(token.spelling(), wide, '"', model.characterProfile(), execution);
         final List<BigInteger> units = execution.codes();
         final StringLiteral literal;
@@ -49,6 +49,20 @@ final class CppStringDecoder {
         return new DecodedToken(literal, units);
     }
 
+    /** Character tokens use the same numeric storage policy, never the narrow string multibyte mapping. */
+    record DecodedCharacter(String text, List<BigInteger> codes) { }
+
+    static DecodedCharacter decodeExecutionCharacter(final CppToken token, final CppTargetDataModel model) {
+        final boolean wide = token.kind() == CppToken.Kind.WIDE_CHARACTER_LITERAL;
+        final var execution = new ExecutionUnits(model, wide, false);
+        final String decoded = decodeText(token.spelling(), wide, '\'', model.characterProfile(), execution);
+        final var codes = execution.codes();
+        if (codes == null || codes.isEmpty()) {
+            throw new IllegalArgumentException("Character literal has no complete execution-code sequence");
+        }
+        return new DecodedCharacter(decoded, codes);
+    }
+
     private static final class ExecutionUnits {
         private final CppCharacterProfile profile;
         private final boolean wide;
@@ -58,10 +72,10 @@ final class CppStringDecoder {
         private boolean mapped = true;
         private boolean projectionAvailable = true;
 
-        ExecutionUnits(final CppTargetDataModel model, final boolean wide) {
+        ExecutionUnits(final CppTargetDataModel model, final boolean wide, final boolean ordinaryString) {
             this.profile = model.characterProfile();
             this.wide = wide;
-            this.utf8 = !wide && model.narrowStringEncoding() == CppNarrowStringEncoding.UTF8;
+            this.utf8 = ordinaryString && !wide && model.narrowStringEncoding() == CppNarrowStringEncoding.UTF8;
             final var layout = CppIntegralType.WCHAR_T.layout(model).orElseThrow();
             this.rawBits = wide ? layout.bits() - (layout.signedness() == CppIntegralType.Signedness.SIGNED ? 1 : 0)
                 : model.charBits();
@@ -149,7 +163,7 @@ final class CppStringDecoder {
         return decodeText(text, wide, quote, null);
     }
 
-    /** Shared token-local decoding for ordinary character and string literals. */
+    /** Legacy text-only decoder, independent of the ordinary execution-unit policy. */
     static String decodeText(final String text, final boolean wide, final char quote,
                              final CppCharacterProfile profile) {
         return decodeText(text, wide, quote, profile, null);
@@ -251,7 +265,7 @@ final class CppStringDecoder {
                             execution.raw(result);
                         }
                     } else {
-                        // Preserve preprocessing and character literal policies exactly.
+                        // Preserve the legacy text-only/preprocessing policy exactly.
                         if (outOfRange || encoding != null && !encoding.supports(result)) {
                             throw new InvalidEscape(text, start, position, "numericEscapeOutOfRange");
                         }
