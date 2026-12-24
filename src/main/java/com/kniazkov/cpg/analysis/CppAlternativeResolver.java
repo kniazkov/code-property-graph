@@ -7,6 +7,9 @@
 package com.kniazkov.cpg.analysis;
 
 import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.algorithms.NodeReplacer;
+import com.kniazkov.cpg.tree.AmbiguousCondition;
+import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.Declaration;
@@ -138,30 +141,89 @@ public final class CppAlternativeResolver {
                 final var local = new Scope(scope);
                 loop.initializer().ifPresent(initializer -> visit(initializer, local));
                 loop.conditionDeclaration().ifPresent(declaration -> visit(declaration, local));
+                final Node selected = select(loop.conditionAmbiguity().orElse(null), local);
                 visit(loop.body(), new Scope(local));
+                if (selected != null) {
+                    final var initializer = rebuild(loop.initializer().orElse(null));
+                    final var body = rebuild(loop.body());
+                    final var range = loop.fragment().orElse(null);
+                    final var step = loop.step().orElse(null);
+                    replacements.put(loop, selected instanceof Declaration declaration
+                        ? For.withDeclaration(range, initializer, declaration, step, body)
+                        : new For(range, initializer, (Expression) selected, step, body));
+                }
             }
             case Switch branch -> {
                 final var local = new Scope(scope);
                 branch.conditionDeclaration().ifPresent(declaration -> visit(declaration, local));
+                final Node selected = select(branch.conditionAmbiguity().orElse(null), local);
                 visit(branch.body(), new Scope(local));
+                if (selected != null) {
+                    final var body = rebuild(branch.body());
+                    final var range = branch.fragment().orElse(null);
+                    replacements.put(branch, selected instanceof Declaration declaration
+                        ? Switch.withDeclaration(range, declaration, body)
+                        : new Switch(range, (Expression) selected, body));
+                }
             }
             case CaseLabel label -> visit(label.body(), scope);
             case DefaultLabel label -> visit(label.body(), scope);
             case While loop -> {
                 final var local = new Scope(scope);
                 loop.conditionDeclaration().ifPresent(declaration -> visit(declaration, local));
+                final Node selected = select(loop.conditionAmbiguity().orElse(null), local);
                 visit(loop.body(), new Scope(local));
+                if (selected != null) {
+                    final var body = rebuild(loop.body());
+                    final var range = loop.fragment().orElse(null);
+                    replacements.put(loop, selected instanceof Declaration declaration
+                        ? While.withDeclaration(range, declaration, body)
+                        : new While(range, (Expression) selected, body));
+                }
             }
             case If branch -> {
                 final var local = new Scope(scope);
                 branch.conditionDeclaration().ifPresent(declaration -> visit(declaration, local));
+                final Node selected = select(branch.conditionAmbiguity().orElse(null), local);
                 visit(branch.thenBranch(), new Scope(local));
                 branch.elseBranch().ifPresent(other -> visit(other, new Scope(local)));
+                if (selected != null) {
+                    final var positive = rebuild(branch.thenBranch());
+                    final var negative = rebuild(branch.elseBranch().orElse(null));
+                    final var range = branch.fragment().orElse(null);
+                    replacements.put(branch, selected instanceof Declaration declaration
+                        ? If.withDeclaration(range, declaration, positive, negative)
+                        : new If(range, (Expression) selected, positive, negative));
+                }
             }
             default -> {
                 // No declarations escape other supported statements.
             }
         }
+    }
+
+    private Node select(final AmbiguousCondition choice, final Scope scope) {
+        if (choice == null) return null;
+        final Declaration declaration = choice.declaration();
+        return switch (scope.lookup(declaration.typeName())) {
+            case TYPE -> {
+                visit(declaration, scope);
+                yield declaration;
+            }
+            case VALUE -> choice.expression();
+            case UNKNOWN -> {
+                // A possible condition-local name hides an outer category
+                // only within the controlled region. It is not a declaration.
+                declare(declaration, scope, NameKind.UNKNOWN);
+                yield null;
+            }
+        };
+    }
+
+    private Statement rebuild(final Statement statement) {
+        // A replacement of the owner skips its old descendants. Assemble all
+        // already selected nested alternatives into the new owner first.
+        return statement == null ? null : (Statement) NodeReplacer.replace(statement, replacements).orElseThrow();
     }
 
     private void choose(final AmbiguousStatement choice, final Scope scope) {

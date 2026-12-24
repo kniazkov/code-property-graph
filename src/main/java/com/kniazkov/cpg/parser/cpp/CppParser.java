@@ -10,6 +10,7 @@ import com.kniazkov.cpg.parser.PrecedenceParser;
 import com.kniazkov.cpg.parser.TokenCursor;
 import com.kniazkov.cpg.parser.cpp.CppToken.Kind;
 import com.kniazkov.cpg.tree.ArraySpecifier;
+import com.kniazkov.cpg.tree.AmbiguousCondition;
 import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.CharacterLiteral;
 import com.kniazkov.cpg.tree.BooleanLiteral;
@@ -950,6 +951,9 @@ public final class CppParser {
             elseBranch = null;
         }
         final Fragment range = span(start.fragment(), lastTokenFragment());
+        if (condition instanceof AmbiguousCondition ambiguity) {
+            return If.withAmbiguity(range, ambiguity, thenBranch, elseBranch);
+        }
         return condition instanceof Declaration declaration
             ? If.withDeclaration(range, declaration, thenBranch, elseBranch)
             : new If(range, (Expression) condition, thenBranch, elseBranch);
@@ -972,6 +976,9 @@ public final class CppParser {
         require(Kind.RIGHT_PAREN);
         final Statement body = statement(preserveElse);
         final Fragment range = span(start.fragment(), lastTokenFragment());
+        if (condition instanceof AmbiguousCondition ambiguity) {
+            return For.withAmbiguity(range, initializer, ambiguity, step, body);
+        }
         return condition instanceof Declaration declaration
             ? For.withDeclaration(range, initializer, declaration, step, body)
             : new For(range, initializer, (Expression) condition, step, body);
@@ -984,6 +991,9 @@ public final class CppParser {
         require(Kind.RIGHT_PAREN);
         final Statement body = statement(preserveElse);
         final Fragment range = span(start.fragment(), lastTokenFragment());
+        if (condition instanceof AmbiguousCondition ambiguity) {
+            return While.withAmbiguity(range, ambiguity, body);
+        }
         return condition instanceof Declaration declaration
             ? While.withDeclaration(range, declaration, body)
             : new While(range, (Expression) condition, body);
@@ -1002,6 +1012,9 @@ public final class CppParser {
             switchDepth--;
         }
         final Fragment range = span(start.fragment(), lastTokenFragment());
+        if (condition instanceof AmbiguousCondition ambiguity) {
+            return Switch.withAmbiguity(range, ambiguity, body);
+        }
         return condition instanceof Declaration declaration
             ? Switch.withDeclaration(range, declaration, body)
             : new Switch(range, (Expression) condition, body);
@@ -1039,11 +1052,43 @@ public final class CppParser {
     private Node controlCondition(final Kind delimiter) {
         final Kind first = tokens.peek().kind();
         final Kind next = tokens.peek(1).kind();
-        if (!isBuiltinType(first) && !isQualifier(first) && !isDeclarationSpecifier(first)
-            && !(first == Kind.IDENTIFIER && (next == Kind.IDENTIFIER || isQualifier(next)))) {
-            // Type-dependent T * x alternatives belong to later named-type disambiguation.
+        if (first == Kind.IDENTIFIER && next == Kind.STAR) {
+            final Candidate<Declaration> declared = probe(parser -> parser.declarationCondition(delimiter));
+            final Candidate<Expression> evaluated = probe(parser -> parser.expressionCondition(delimiter));
+            if (declared != null && evaluated != null) {
+                if (declared.end() != evaluated.end()) {
+                    throw new IllegalStateException("Tentative conditions cover different token ranges");
+                }
+                tokens.restore(declared.end());
+                return new AmbiguousCondition(declared.node().fragment().orElse(null), declared.node(), evaluated.node());
+            }
+            if (declared != null) {
+                tokens.restore(declared.end());
+                return declared.node();
+            }
+            if (evaluated != null) {
+                tokens.restore(evaluated.end());
+                return evaluated.node();
+            }
+            // Only the committed parse may recover. No missing initializer is invented.
             return expression();
         }
+        if (!isBuiltinType(first) && !isQualifier(first) && !isDeclarationSpecifier(first)
+            && !(first == Kind.IDENTIFIER && (next == Kind.IDENTIFIER || isQualifier(next)))) {
+            return expression();
+        }
+        return declarationCondition(delimiter);
+    }
+
+    private Expression expressionCondition(final Kind delimiter) {
+        final Expression value = expression();
+        if (tokens.peek().kind() != delimiter) {
+            throw unexpected(delimiter.name()).withPreciseLocation();
+        }
+        return value;
+    }
+
+    private Declaration declarationCondition(final Kind delimiter) {
         final CppToken start = tokens.peek();
         final BaseType base = baseType();
         if (base.typedef() || base.storage() != null) {
@@ -1104,7 +1149,7 @@ public final class CppParser {
         return expressionStatement();
     }
 
-    private <T extends Statement> Candidate<T> probe(final Trial<T> trial) {
+    private <T extends Node> Candidate<T> probe(final Trial<T> trial) {
         // Forking shares immutable tokens, not cursor position or parser state.
         // A strict probe cannot turn an invalid parse into a competing recovery node.
         final var tentative = new CppParser(tokens.fork(), false, syntaxInput, false, physicalCommentReports, dataModel);
@@ -1117,12 +1162,12 @@ public final class CppParser {
     }
 
     @FunctionalInterface
-    private interface Trial<T extends Statement> {
+    private interface Trial<T extends Node> {
 
         T parse(CppParser parser);
     }
 
-    private record Candidate<T extends Statement>(T node, int end) {
+    private record Candidate<T extends Node>(T node, int end) {
     }
 
     private Declaration declaration() {

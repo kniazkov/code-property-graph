@@ -130,6 +130,10 @@ final class ControlStatementType implements Type {
             return new Role(tag, Declaration.TYPE, Declaration.class, optional);
         }
 
+        static Role conditionAmbiguity(final String tag) {
+            return new Role(tag, AmbiguousCondition.TYPE, AmbiguousCondition.class, true);
+        }
+
         static Role statement(final String tag, final boolean optional) {
             return new Role(tag, StatementType.INSTANCE, Statement.class, optional);
         }
