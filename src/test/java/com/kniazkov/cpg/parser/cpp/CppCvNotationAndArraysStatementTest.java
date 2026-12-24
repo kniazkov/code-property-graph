@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "3.9.3/5", title = "CV Notation and Arrays", missing = {
-    "Apply cv to an array type named through a written typedef alias (tasks #365, #366, #367)",
+    "Qualification of array aliases with repeated typedef declarations (task #366)",
     "Corpus const-element aggregate initializer and its stored result (task #477)"
 })
 class CppCvNotationAndArraysStatementTest {
@@ -42,4 +42,8 @@ class CppCvNotationAndArraysStatementTest {
         new CppSubscriptTest().digraphConstAndPointerElementsRetainTypeButNoFabricatedIndexedWrite();
     }
 
+    @Test
+    void arrayTypedefBaseHasCanonicalEffectiveElementQualification() throws Exception {
+        new CppTypedefAliasTest().arrayAliasCvVariantsPreserveBoundsElementsAndCanonicalUnqualifiedIdentity();
+    }
 }

@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "3.4.1/1", title = "Ordered Unqualified Lookup", missing = {
-    "Lookup order for named types, function candidates, class contexts, namespaces, using directives, and inheritance (tasks #365, #368, #380, #393, #395, #400, #417)",
+    "Lookup order for remaining named-type contexts, function candidates, class contexts, namespaces, using directives, and inheritance (tasks #368, #380, #393, #395, #400, #417)",
     "Unresolved-name diagnostics in proven complete contexts (task #439; incomplete source contexts remain unresolved)"
 })
 class CppOrderedUnqualifiedLookupStatementTest {
@@ -25,5 +25,11 @@ class CppOrderedUnqualifiedLookupStatementTest {
     @Test
     void undefinedName() throws Exception {
         new CppGlobalVisibilityTest().globalInitializersAndUndefinedNamesDoNotGetLaterOrInventedTargets();
+    }
+    @Test
+    void namedBaseVisibilityUsesDeclarationOrderAndFirstMatchingScope() throws Exception {
+        final var evidence = new CppTypedefAliasTest();
+        evidence.chainNestedScopeAndAmbiguousIncompatibleOrUnknownNamesDoNotGuess();
+        evidence.aliasesRetainMacroIncludeAndTranslationUnitIdentity();
     }
 }

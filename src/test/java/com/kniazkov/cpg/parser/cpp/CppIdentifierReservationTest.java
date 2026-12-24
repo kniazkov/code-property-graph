@@ -156,7 +156,9 @@ class CppIdentifierReservationTest {
             final var unit = (TranslationUnit) graph.root();
             final var group = CppGlobalDeclarationsTest.global(graph, 0);
             final var first = group.declarators().getFirst();
-            final var role = group.type().children().iterator().next();
+            final var role = group.type().children().stream()
+                .filter(child -> child.tag().equals(com.kniazkov.cpg.tree.Identifiers.DECLARATOR)).findFirst().orElseThrow();
+            assertTrue(group.typeIdentifier().isEmpty());
             assertSame(group.initDeclarators(), group.children(role.tag()));
             final var built = new Declaration.DeclarationBuilder().setTypeName("int").setInitDeclarators(group.initDeclarators()).create();
             assertSame(first, built.children(role.tag()).getFirst());

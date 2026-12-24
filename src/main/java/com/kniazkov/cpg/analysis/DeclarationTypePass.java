@@ -39,6 +39,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.Locale;
 
 /** Computes declaration, parameter and function-result types on a prepared scope graph. */
@@ -67,11 +69,12 @@ public final class DeclarationTypePass implements Pass {
     public void run(final Graph graph, final Writer writer) {
         final var pending = new ArrayDeque<Node>();
         final TypePool types = subtree == null ? new TypePool() : pool;
+        final var declarations = new DeclaratorTypes(graph, writer, types, reportErrors);
         pending.push(subtree == null ? graph.root() : subtree);
         while (!pending.isEmpty()) {
             final Node node = pending.pop();
             final ComputedType type = switch (node) {
-                case Declarator declarator -> declaratorType(graph, writer, types, declarator, reportErrors);
+                case Declarator declarator -> declarations.resolve(declarator);
                 case Parameter parameter -> parameterType(graph, writer, types, parameter, reportErrors);
                 case CppTypeId typeId -> typeIdType(graph, writer, types, typeId, reportErrors);
                 case Function function -> written(graph, writer, types, function, function.normalizedReturnType());
@@ -123,24 +126,114 @@ public final class DeclarationTypePass implements Pass {
         return liftModifiers(graph, writer, types, base, modifiers, model, reportErrors);
     }
 
-    private static ComputedType declaratorType(final Graph graph, final Writer writer, final TypePool types,
-                                              final Declarator declarator, final boolean reportErrors) {
-        if (!(graph.parent(declarator).orElse(null) instanceof Declaration declaration)) {
-            return null;
+    /**
+     * Resolves a declaration's complete type before its relations have to be
+     * visible in the graph. A memo and iterative dependency chain keep aliases
+     * local to this analysis/TU and make a long alias chain stack-safe.
+     */
+    private static final class DeclaratorTypes {
+        private final Graph graph;
+        private final Writer writer;
+        private final TypePool types;
+        private final boolean reportErrors;
+        private final Map<Declarator, ComputedType> memo = new IdentityHashMap<>();
+
+        DeclaratorTypes(final Graph graph, final Writer writer, final TypePool types, final boolean reportErrors) {
+            this.graph = graph;
+            this.writer = writer;
+            this.types = types;
+            this.reportErrors = reportErrors;
         }
-        final var model = TypePool.model(graph, declaration);
-        final ComputedType qualifiedBase = qualify(writer, types,
-            base(graph, writer, types, declaration, declaration.typeName(), model),
-            CvQualifiers.of(declaration.isConst(), declaration.isVolatile()));
-        final ComputedType computed = liftModifiers(graph, writer, types, qualifiedBase, declarator.modifiers(), model, reportErrors);
-        if (computed != null && computed.kind() == Kind.ARRAY && computed.arrayBound().isEmpty()
-            && reportErrors && definitelyIncompleteDefinition(graph, declarator, declaration)
-            && !declarator.modifiers().isEmpty() && declarator.modifiers().getLast() instanceof ArraySpecifier array) {
-            DiagnosticCollector.publish(graph, writer, array, new Diagnostic(array.fragment().orElse(null),
-                Diagnostic.Phase.SEMANTIC, Diagnostic.Severity.ERROR, DiagnosticCodes.INCOMPLETE_ARRAY_DEFINITION,
-                List.of(declarator.name())));
+
+        ComputedType resolve(final Declarator declarator) {
+            final var chain = new ArrayDeque<Declarator>();
+            final Set<Declarator> active = Collections.newSetFromMap(new IdentityHashMap<>());
+            Declarator current = declarator;
+            ComputedType resolved;
+            while (true) {
+                if (memo.containsKey(current)) {
+                    resolved = memo.get(current);
+                    break;
+                }
+                if (!active.add(current)) {
+                    // A malformed/cyclic input must never create a speculative base.
+                    resolved = null;
+                    break;
+                }
+                if (!(graph.parent(current).orElse(null) instanceof Declaration group)) {
+                    resolved = null;
+                    memo.put(current, null);
+                    break;
+                }
+                final var identifier = group.typeIdentifier().orElse(null);
+                if (identifier != null) {
+                    final Node target = TypeNameLookup.target(graph, identifier).orElse(null);
+                    if (target instanceof Declarator alias) {
+                        chain.push(current);
+                        current = alias;
+                        continue;
+                    }
+                    resolved = target instanceof CppClass clazz ? classType(graph, writer, types, clazz) : null;
+                } else {
+                    // Historical declaration nodes still retain the old fundamental/class base contract.
+                    resolved = base(graph, writer, types, group, group.typeName(), TypePool.model(graph, group));
+                }
+                resolved = fromBase(current, group, resolved);
+                memo.put(current, resolved);
+                break;
+            }
+            while (!chain.isEmpty()) {
+                final Declarator use = chain.pop();
+                final var group = (Declaration) graph.parent(use).orElseThrow();
+                resolved = fromBase(use, group, resolved);
+                memo.put(use, resolved);
+            }
+            return memo.get(declarator);
         }
-        return computed;
+
+        private ComputedType fromBase(final Declarator declarator, final Declaration declaration,
+                                     final ComputedType base) {
+            final var qualifiers = CvQualifiers.of(declaration.isConst(), declaration.isVolatile());
+            if (base != null && base.kind() == Kind.REFERENCE
+                && (qualifiers != CvQualifiers.NONE || !declarator.modifiers().isEmpty()
+                    && declarator.modifiers().getFirst() instanceof ReferenceSpecifier)) {
+                // Reference-alias cv and historical reference composition are separate rules (#367).
+                // Do not apply a later-standard collapse or diagnose a valid historical alias as direct syntax.
+                return null;
+            }
+            final var model = TypePool.model(graph, declaration);
+            final ComputedType qualifiedBase = qualifyDeclarationBase(writer, types, base, qualifiers);
+            final ComputedType computed = liftModifiers(graph, writer, types, qualifiedBase, declarator.modifiers(), model, reportErrors);
+            if (computed != null && computed.kind() == Kind.ARRAY && computed.arrayBound().isEmpty()
+                && reportErrors && definitelyIncompleteDefinition(graph, declarator, declaration)
+                && !declarator.modifiers().isEmpty() && declarator.modifiers().getLast() instanceof ArraySpecifier array) {
+                DiagnosticCollector.publish(graph, writer, array, new Diagnostic(array.fragment().orElse(null),
+                    Diagnostic.Phase.SEMANTIC, Diagnostic.Severity.ERROR, DiagnosticCodes.INCOMPLETE_ARRAY_DEFINITION,
+                    List.of(declarator.name())));
+            }
+            return computed;
+        }
+    }
+
+    private static ComputedType qualifyDeclarationBase(final Writer writer, final TypePool types,
+                                                        final ComputedType base, final CvQualifiers qualifiers) {
+        if (base == null || qualifiers == CvQualifiers.NONE || base.kind() != Kind.ARRAY) {
+            return qualify(writer, types, base, qualifiers);
+        }
+        // A cv-qualified array alias qualifies the element, never the array node.
+        // Reuse the existing canonical shape construction, including each omitted/known bound.
+        final var bounds = new ArrayList<BigInteger>();
+        ComputedType element = base;
+        while (element.kind() == Kind.ARRAY) {
+            bounds.add(element.arrayBound().orElse(null));
+            element = types.element(element);
+            if (element == null) return null;
+        }
+        element = qualify(writer, types, element, qualifiers);
+        for (final BigInteger bound : bounds.reversed()) {
+            element = array(writer, types, element, bound);
+        }
+        return element;
     }
 
     private static boolean definitelyIncompleteDefinition(final Graph graph, final Declarator declarator,
@@ -220,15 +313,7 @@ public final class DeclarationTypePass implements Pass {
         for (final DeclaratorModifier modifier : modifiers) {
             switch (modifier) {
                 case ArraySpecifier array -> {
-                    final var shape = types.arrayShape(type, bounds.get(array));
-                    writer.addEdge(shape.type(), shape.element(), Relation.TYPE_ELEMENT);
-                    if (shape.type() != shape.unqualified()) {
-                        // Same dimensions and representation, but qualification is stripped
-                        // from the element type, not from a fictitious qualifier on the array.
-                        writer.addEdge(shape.type(), shape.unqualified(), Relation.TYPE_UNQUALIFIED);
-                        writer.addEdge(shape.unqualified(), shape.unqualifiedElement(), Relation.TYPE_ELEMENT);
-                    }
-                    type = shape.type();
+                    type = array(writer, types, type, bounds.get(array));
                 }
                 case ReferenceSpecifier ignored -> {
                     final ComputedType reference = types.reference(type);
@@ -243,6 +328,19 @@ public final class DeclarationTypePass implements Pass {
             }
         }
         return type;
+    }
+
+    private static ComputedType array(final Writer writer, final TypePool types, final ComputedType element,
+                                      final BigInteger bound) {
+        final var shape = types.arrayShape(element, bound);
+        writer.addEdge(shape.type(), shape.element(), Relation.TYPE_ELEMENT);
+        if (shape.type() != shape.unqualified()) {
+            // Same dimensions and representation, but qualification is stripped
+            // from the element type, not from a fictitious qualifier on the array.
+            writer.addEdge(shape.type(), shape.unqualified(), Relation.TYPE_UNQUALIFIED);
+            writer.addEdge(shape.unqualified(), shape.unqualifiedElement(), Relation.TYPE_ELEMENT);
+        }
+        return shape.type();
     }
 
     private static void report(final Graph graph, final Writer writer, final Node site, final Node location,

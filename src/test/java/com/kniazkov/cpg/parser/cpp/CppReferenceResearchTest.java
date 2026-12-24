@@ -117,7 +117,7 @@ class CppReferenceResearchTest {
     }
 
     @Test
-    void missingNameAndDirectCvReferenceRecoverWhileHistoricalAliasesRemainUnresolved() throws Exception {
+    void missingNameAndDirectCvReferenceRecoverWhilePlainAliasBindsAndHistoricalCompositionIsDeferred() throws Exception {
         try (var parser = new Parser(Language.CPP03)) {
             final var missing = parser.parse(fixture("pc_missing"));
             for (final var graph : List.of(missing, DirectiveLifecycleChecks.roundTrip(missing))) {
@@ -151,8 +151,8 @@ class CppReferenceResearchTest {
                 assertEquals(1, DiagnosticCollector.collect(graph).size());
                 checkTail(graph);
             }
-            // #351 now parses the declaration of RI and its use with an extra '&'.
-            // Alias composition is still a research residual, not modern compiler semantics.
+            // #365 links the plain RI alias to its canonical reference type.
+            // Qualification and composition remain research residuals, not modern compiler semantics.
             for (final String form : List.of("ri", "ri_const", "ri_ref", "ri_const_ref")) {
                 final var original = parser.parse(fixture(form));
                 for (final var graph : List.of(original, DirectiveLifecycleChecks.roundTrip(original))) {
@@ -166,7 +166,14 @@ class CppReferenceResearchTest {
                     final var r = declaration.declarators().getFirst();
                     assertEquals("r", r.name());
                     assertEquals(form.endsWith("ref"), !r.operators().isEmpty());
-                    assertTrue(DirectiveLifecycleChecks.targets(graph, r, Relation.HAS_TYPE).isEmpty());
+                    final var typeName = declaration.typeIdentifier().orElseThrow();
+                    assertEquals(List.of(alias.declarators().getFirst()),
+                        DirectiveLifecycleChecks.targets(graph, typeName, Relation.REFERS_TO));
+                    if (form.equals("ri")) {
+                        assertSame(CppCvQualifierTest.type(graph, alias.declarators().getFirst()), CppCvQualifierTest.type(graph, r));
+                    } else {
+                        assertTrue(DirectiveLifecycleChecks.targets(graph, r, Relation.HAS_TYPE).isEmpty());
+                    }
                     assertTrue(DiagnosticCollector.collect(graph).isEmpty());
                     checkTail(graph);
                 }

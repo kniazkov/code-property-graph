@@ -19,7 +19,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "7.1.5.2/1", title = "Simple Type Specifiers", missing = {
-    "Previously declared user-defined type aliases and named-type visibility (tasks #365, #368, #389, #422)",
+    "Other named-type declaration contexts and visibility (tasks #368, #389, #422)",
     "Signedness of actual bit-fields (task #549), and other dependent declaration specifiers (tasks #432, #462)"
 })
 class CppSimpleTypeSpecifiersStatementTest {
@@ -51,5 +51,9 @@ class CppSimpleTypeSpecifiersStatementTest {
                 assertTrue(DiagnosticCollector.collect(graph).isEmpty());
             }
         }
+    }
+    @Test
+    void actualTypedefBasePreservesAliasSemantics() throws Exception {
+        new CppTypedefAliasTest().exactFixtureTwoAliasesAndBareNamesShareCanonicalTypes();
     }
 }

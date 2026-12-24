@@ -305,3 +305,70 @@ labels. They reject a direct redeclaration (including unbraced and
 chained-label forms), missing initializer, and a label outside switch.
 The final remaining scope-group requirement is ambiguous named-type
 declaration-condition syntax (#369).
+
+## Typedef names in declaration bases
+
+Fixture: `src/test/resources/fixtures/cpp/03/lookup/typedef-alias.cpp`
+
+```cpp
+typedef int I, *IP; I n; IP p;
+```
+
+A typedef group introduces each named declarator separately. The shared
+base name of a later named-type declaration is retained as one optional
+`typeIdentifier` child with the exact token fragment, canonical name and
+preprocessed token ordinal, independently of the written type spelling.
+Fundamental-type syntax and historical JSON without this child remain
+valid. For example the `I` of `I n;` refers to the typedef declarator
+`I`, and the `IP` of `IP p;` refers to the distinct pointer typedef;
+their computed types are the same canonical int and pointer-to-int nodes
+as the declarations, not new types.
+
+Ordinary nearest-scope lookup stops at a matching scope even when the
+name denotes an incompatible value or ambiguous declarations. A later
+alias is not visible earlier in the translation stream. Include and
+macro physical offsets do not replace translation order. An alias
+declaration can bind even if its ultimate type is unknown; no guessed
+`HAS_TYPE` is published in that case, for forward or cyclic aliases,
+or for unknown declaration position. Each declaration-type analysis
+uses an iterative memoized chain confined to its translation unit;
+the target model and canonical type pool remain the already selected
+ones. A simple alias for a visible class can likewise use its actual
+declaration identity.
+
+Existing cv rules are applied to the type named by an alias:
+`typedef const int CI; const CI scalar=1;` retains the same const int
+type, while `typedef char *Pc; const Pc pointer=&c;` qualifies the
+pointer, not char. With an array alias the element receives the merged
+qualifiers, preserving the existing dimensions and canonical
+unqualified counterpart. A plain `typedef int &RI; RI r=n;` is the
+same canonical reference type as `int &directr=n;`.
+The reference-alias qualification and historical union-cv composition
+`const RI` / `const RI&` remain #367 (CWG106 vs later CWG540;
+exact ISO 2003 text not established in #348); both written names can
+bind, but this stage claims no speculative reference type there.
+Repeated typedef reconciliation is #366, other named-type contexts
+including function parameter `const Pc p` and specifier selection
+are #368/#370 and subsequent declarator tasks. No reference lifetime
+or actual alias storage effect is inferred.
+
+GCC 14.2.0 and Clang 19.1.7 strict C++03 syntax controls accept the
+fixture, the three positive corpus examples 7.1.3/1, 8.1/2 and 7.1.3/7,
+plain reference and qualified scalar, pointer and array aliases;
+they reject typedef in a function definition, incompatible shadowing,
+forward and cyclic type-name examples. Compilers may apply later
+defect resolutions to historical reference qualification; the controls
+do not settle that policy.
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/typedef-alias.cpp --json alias.json
+```
+
+The existing conservative reference and array data-flow restrictions also
+apply when those types are named via typedef. A reference alias
+initializer does not create an independent scalar copy; possible
+referent storage is not treated as an unchanged reaching definition
+across a write through the reference. An array alias similarly does not
+create a scalar initialization. Unrelated proven scalar objects retain
+their normal flow facts. This does not implement reference binding or
+array initialization semantics.

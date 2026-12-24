@@ -70,13 +70,15 @@ syntax, `p` has the written type `const Pc`, the assignment refers to `p`,
 and the declared alias has a pointer-to-char `HAS_TYPE` chain. An explicit
 `char *const p` and `const char *p` already have different qualified
 pointer/element chains. The `const Pc` parameter does not yet have a
-resolved computed type: #365/#366/#368 cover typedef lookup/composition.
+resolved computed type: #368 covers named parameter-base lookup and composition.
 At the #348 research snapshot reference syntax was not parsed: even
 `const int&` failed at `&`. #351 advances this baseline to actual direct
 reference declaration types and rejects direct `int& const` at `const`.
-The declaration `typedef int& RI;` now has a reference type, but uses of
-`RI`, `const RI` and `const RI&` retain unresolved written syntax until
-alias lookup/composition (#365/#366/#367/#368). No later reference-collapse
+The declaration `typedef int& RI;` now has a reference type. #365 resolves
+plain `RI` in declaration bases to this same canonical reference type and
+binds the written type identifier. `const RI`, `RI&` and `const RI&` bind
+to the typedef but retain unresolved computed type until historical
+qualification/composition (#367; repeated aliases #366). No later reference-collapse
 rule is inferred from compiler acceptance. See #351 below for declared
 types; actual binding and reference expression semantics remain #448/#449.
 The #348 research itself did not claim any additional coverage.
@@ -231,8 +233,9 @@ operator and no computed type for the invalid name. A malformed grouped
 name recovers to the next independent declaration. Semantic diagnostics
 honor the configured diagnostic threshold; syntax diagnostics retain their
 existing recovery contract. The historical reference-to-reference rule for
-an alias in #348 is not the direct `& &` grammar; it is unresolved until
-#365/#366/#367/#368 and #547, not silently replaced by C++11 collapsing.
+an alias in #348 is not the direct `& &` grammar; #365 resolves a plain
+reference alias but historical composition is unresolved until #367
+and template contexts #547, not silently replaced by C++11 collapsing.
 
 This task establishes declared reference types, not actual binding or
 reference expression value categories. The initializer still has written
@@ -331,9 +334,10 @@ ints is not. A const pointer to an array is not an array with const elements.
 No extra qualifier property is written on an array, no independent mutable
 array with the same qualified element is fabricated, and no size or alignment
 is guessed. The graph representation and query survive JSON round-trip.
-Qualification via a written typedef alias, aggregate initialization and
-indexing are distinct dependent tasks; the coverage report remains partial for
-those requirements.
+#365 applies this same canonical qualification to a written array typedef,
+including unknown bounds and arrays of pointers. Repeated typedef
+reconciliation (#366), aggregate initialization and indexing remain
+dependent requirements where not yet proven.
 
 ### Named and abstract parameter declarators (#355)
 

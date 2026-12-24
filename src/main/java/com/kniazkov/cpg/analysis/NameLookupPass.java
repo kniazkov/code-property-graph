@@ -42,7 +42,7 @@ public final class NameLookupPass implements Pass {
             final Node node = pending.pop();
             final Optional<Node> target = switch (node) {
                 case Variable variable -> lookup.unqualified(variable);
-                case Identifier identifier -> lookup.initializerField(identifier);
+                case Identifier identifier -> lookup.identifier(identifier);
                 default -> Optional.empty();
             };
             target.ifPresent(declaration -> writer.addEdge(node, declaration, Relation.REFERS_TO));
@@ -110,6 +110,14 @@ public final class NameLookupPass implements Pass {
                 }
             }
             return Optional.empty();
+        }
+
+        Optional<Node> identifier(final Identifier use) {
+            if (graph.parent(use).orElse(null) instanceof Declaration declaration
+                && declaration.typeIdentifier().orElse(null) == use) {
+                return TypeNameLookup.target(graph, use);
+            }
+            return initializerField(use);
         }
 
         Optional<Node> initializerField(final Identifier name) {
