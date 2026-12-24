@@ -11,6 +11,8 @@ import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
 import com.kniazkov.cpg.tree.cpp.AsmDeclaration;
 import com.kniazkov.cpg.tree.cpp.Sizeof;
 import com.kniazkov.cpg.tree.cpp.AmbiguousSizeof;
+import com.kniazkov.cpg.tree.cpp.Typeid;
+import com.kniazkov.cpg.tree.cpp.AmbiguousTypeid;
 import com.kniazkov.cpg.tree.cpp.DivergentSizeof;
 import com.kniazkov.cpg.tree.cpp.StaticCast;
 import com.kniazkov.cpg.tree.cpp.NewExpression;
@@ -99,6 +101,8 @@ public final class TypeFactory {
         register(AsmDeclaration.TYPE);
         register(Sizeof.TYPE);
         register(AmbiguousSizeof.TYPE);
+        register(Typeid.TYPE);
+        register(AmbiguousTypeid.TYPE);
         register(DivergentSizeof.TYPE);
         register(StaticCast.TYPE);
         register(NewExpression.TYPE);

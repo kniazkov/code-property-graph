@@ -716,3 +716,46 @@ outside these syntactic decisions. An actual graph can be inspected with:
 ```sh
 java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/contextual-new.cpp --json contextual-new.json --svg contextual-new.svg
 ```
+
+### Type-id and expression operands of typeid
+
+For `typedef int T; void f(){typeid(T); typeid(int*);}`, the first
+type-id names the actual visible typedef and the second names an abstract
+pointer type. The shared type-id syntax keeps CV qualifiers, supported
+abstract declarator shapes and original source coordinates. With a visible
+object named T, `typeid(T)` instead contains the actual expression; an
+inner object declaration shadows an outer typedef. The strict independent
+candidates consume the same operand delimiters, and an unresolved category
+retains both without guessed binding, result type or diagnostic. A proved
+type with an invalid bound (`typeid(T[0])`) remains a type-id and receives
+the existing type diagnostic; it is not retried as a value expression.
+
+Unlike sizeof, typeid is a postfix primary with its own mandatory
+parentheses. In `typeid(T).name()`, the member call is outside the operand
+and remains separate syntax; it receives no guessed RTTI method target.
+Inner expression parentheses, nested typeid, and macro/include provenance
+are preserved, including rangeless cross-source operands. Raw recovered
+macro arguments do not receive invented translation ordinals.
+
+There is no modeled RTTI object, `std::type_info` result type, exception
+behavior, or execution of the operand in CPG. In particular a C++03
+expression operand denoting a polymorphic object may actually be evaluated;
+the conservative omission of CALLS/CFG/DFG here is an implementation
+limitation, **not** a declaration that typeid operands are always
+unevaluated. Existing ordinary calls outside typeid remain analyzable.
+Function abstract declarators remain separate work (#372, #375).
+
+GCC 14.2 and Clang 19.1 accept the positive fixture when preceded by
+`#include <typeinfo>`, and both reject a zero-bound type-id, a named
+declarator in a type-id, and an undeclared operand. They also accept the
+real polymorphic expression syntax
+`struct B { virtual ~B() {} }; B& g(); void f(){typeid(g());}`
+with that header; the compilers were invoked with
+`-std=c++03 -pedantic-errors -fsyntax-only`, without running any operand.
+The CPG fixture itself tests syntax without importing an entire standard
+library header, which is not a claim of complete C++ standard-library
+analysis.
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/contextual-typeid.cpp --json typeid.json --svg typeid.svg
+```

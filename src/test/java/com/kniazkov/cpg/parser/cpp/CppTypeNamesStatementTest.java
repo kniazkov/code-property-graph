@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.1/1", title = "Type Names", missing = {
-    "Typeid (task #598), and function abstract declarators (tasks #372, #375)"
+    "Function abstract declarators (tasks #372, #375)"
 })
 class CppTypeNamesStatementTest {
     @Test
@@ -42,6 +42,16 @@ class CppTypeNamesStatementTest {
         evidence.valuePlacementRetainsGroupMetadataAcrossMacroAndInclude();
         evidence.malformedThirdKeepsBoundedRecoveryAndNextSyntax();
         evidence.discardedMacroArgumentsNeverCommitTrialOrdinalsOrPlacementSemantics();
+    }
+
+    @Test
+    void contextualTypeidPreservesActualTypeIdOrExpressionWithoutRttiClaims() throws Exception {
+        final var evidence = new CppContextualTypeidTest();
+        evidence.exactFixturePreservesTypeIdsExpressionsShadowingAndOuterPostfix();
+        evidence.unknownAndProvedInvalidTypeNeverRetryAnExpression();
+        evidence.nestedAndControlledLookupsAndUnmodeledExpressionCallsStayHonest();
+        evidence.macroIncludedAndRangelessOperandsKeepRealOrigins();
+        evidence.malformedFormsAndRawDiscardedArgumentsPreserveRecoveryBoundaries();
     }
 
     @Test
