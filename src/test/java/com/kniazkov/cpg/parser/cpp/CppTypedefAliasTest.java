@@ -160,7 +160,7 @@ class CppTypedefAliasTest {
     }
 
     @Test
-    void referencePointerAndArrayAliasesHaveExactCanonicalCvWithoutLaterReferencePolicy() throws Exception {
+    void referencePointerAndArrayAliasesHaveExactCanonicalCv() throws Exception {
         final String source = "typedef const int CI; const CI scalar=1; const int direct=1; "
             + "typedef char *Pc; char c; const Pc pointer=&c; char *const directp=&c; "
             + "int n; typedef int &RI; RI r=n; int &directr=n; const RI deferred=n; const RI &deferred2=n; "
@@ -185,11 +185,12 @@ class CppTypedefAliasTest {
             assertSame(type(graph, ri), type(graph, r));
             assertSame(type(graph, r), type(graph, item(graph, "directr")));
             assertEquals(ComputedType.Kind.REFERENCE, type(graph, r).kind());
-            for (final String name : List.of("deferred", "deferred2")) {
-                final var deferred = item(graph, name);
-                refers(graph, baseName(graph, deferred), ri);
-                assertNoType(graph, deferred); // Historical reference-alias cv semantics are #367.
-            }
+            final var topCv = item(graph, "deferred");
+            final var composed = item(graph, "deferred2");
+            refers(graph, baseName(graph, topCv), ri);
+            refers(graph, baseName(graph, composed), ri);
+            assertSame(type(graph, ri), type(graph, topCv));
+            assertEquals(CvQualifiers.CONST, element(graph, type(graph, composed)).qualifiers());
             final var array = item(graph, "array");
             refers(graph, baseName(graph, array), item(graph, "A"));
             final var typed = type(graph, array);

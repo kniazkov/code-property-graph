@@ -343,10 +343,10 @@ pointer, not char. With an array alias the element receives the merged
 qualifiers, preserving the existing dimensions and canonical
 unqualified counterpart. A plain `typedef int &RI; RI r=n;` is the
 same canonical reference type as `int &directr=n;`.
-The reference-alias qualification and historical union-cv composition
-`const RI` / `const RI&` remain #367 (CWG106 vs later CWG540;
-exact ISO 2003 text not established in #348); both written names can
-bind, but this stage claims no speculative reference type there.
+As of #367, the explicit historical policy distinguishes
+`const RI` (ignore top-level cv) from `const RI&` (referent cv union);
+CWG106 vs later CWG540 is not assumed from a modern compiler, and
+the exact ISO 2003 text was not established in #348.
 Repeated typedef reconciliation is #366, other named-type contexts
 including function parameter `const Pc p` and specifier selection
 are #368/#370 and subsequent declarator tasks. No reference lifetime
@@ -427,3 +427,53 @@ java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/
 The separate compiler ILP32 control uses `-m32` and a positive
 compile-time test of `sizeof(int) == sizeof(long)`; both compilers
 still reject redefining an int typedef as long.
+
+### Historical reference alias qualification and composition
+
+Fixture: `src/test/resources/fixtures/cpp/03/lookup/reference-alias.cpp`
+
+```cpp
+int n; typedef int &RI; RI r = n;
+```
+
+The plain alias and its use share the canonical reference to int.
+The project's historical CWG106/N1638 policy (see #348) treats a
+top-level cv on a reference alias in a bare declaration differently
+from cv on the alias when an additional reference is formed:
+
+| Written form | Referent type under the historical policy |
+|---|---|
+| `RI r`, `const RI r`, `volatile RI r` | `int` |
+| `RI& r` | `int` |
+| `const RI& r` | `const int` |
+| `volatile RI& r` | `volatile int` |
+| `const volatile RI& r` | `const volatile int` |
+
+The reference type never has its own cv. A prequalified referent
+combines its existing qualifiers with the new set; for a pointer
+referent the pointer level is qualified, and for an array referent
+the existing element-qualification representation is reused.
+One written reference operator is consumed only when composing a
+reference to a proved reference typedef. Further directly written
+reference, pointer or array operators still obey the original
+invalid-reference/element rules; direct `int& const` remains a
+syntax error. Unknown typedef types are never guessed. Equivalent
+historically composed aliases use the same canonical repeated-type
+comparison as #366. Actual reference binding, expression types,
+address-of and alias writes remain #448/#449, not a consequence
+of the declaration type.
+
+The reproduced strict compiler probe
+`.github/scripts/probe_cpp03_references.py` has the same SHA-256
+as the archived `docs/cpp03-reference-research.json`:
+`71f8d850fea9e0a2b76bbf8b600594196c51fcc90b0e8b508013b61f1f6f93ad`.
+GCC 14.2.0 rejects the additional reference layer in its C++03 mode
+while Clang 19.1.7 accepts it using later defect-resolution behavior;
+neither observation decides the historical rule. The exact ISO 2003
+edition was not verified. Coverage of §7.1.3/7 means coverage of the
+selected historical corpus rule and its explicit test vectors, not
+a claim about an unavailable edition or compiler behavior.
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/reference-alias.cpp --json reference.json
+```

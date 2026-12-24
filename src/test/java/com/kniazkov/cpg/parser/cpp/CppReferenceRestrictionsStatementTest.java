@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3.2/4", title = "Reference Restrictions", missing = {
     "Required initializer and exceptions for extern, members, parameters and results (tasks #448, #372, #375)",
-    "Actual binding to a valid object or function, later reference use and alias restrictions (tasks #448, #449, #367)"
+    "Actual binding to a valid object or function and later reference use (tasks #448, #449)"
 })
 class CppReferenceRestrictionsStatementTest {
     @Test
@@ -29,4 +29,11 @@ class CppReferenceRestrictionsStatementTest {
         new CppReferenceDeclaratorTest().exactFixtureHasCanonicalReferenceAndReferenceToPointerWithGrouping();
     }
 
+    @Test
+    void historicalReferenceAliasCvUsesReferentUnionAndDirectInvalidOperatorsStayInvalid() throws Exception {
+        final var evidence = new CppHistoricalReferenceAliasTest();
+        evidence.exactFixturePlainAliasAndHistoricalCvFormsUseActualReferentTypes();
+        evidence.pointerAndArrayReferentsQualifyAtTheHistoricalReferentLevel();
+        evidence.onlyAliasMediatedReferenceCompositionIsAllowedAndUnknownTypeStaysUnknown();
+    }
 }

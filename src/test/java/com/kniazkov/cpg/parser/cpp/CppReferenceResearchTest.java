@@ -117,7 +117,7 @@ class CppReferenceResearchTest {
     }
 
     @Test
-    void missingNameAndDirectCvReferenceRecoverWhilePlainAliasBindsAndHistoricalCompositionIsDeferred() throws Exception {
+    void missingNameAndDirectCvReferenceRecoverAndHistoricalAliasCompositionUsesActualTypes() throws Exception {
         try (var parser = new Parser(Language.CPP03)) {
             final var missing = parser.parse(fixture("pc_missing"));
             for (final var graph : List.of(missing, DirectiveLifecycleChecks.roundTrip(missing))) {
@@ -151,8 +151,8 @@ class CppReferenceResearchTest {
                 assertEquals(1, DiagnosticCollector.collect(graph).size());
                 checkTail(graph);
             }
-            // #365 links the plain RI alias to its canonical reference type.
-            // Qualification and composition remain research residuals, not modern compiler semantics.
+            // The historical union rule is an explicit project policy from #348,
+            // not deduced from the later compiler reference-collapse behavior.
             for (final String form : List.of("ri", "ri_const", "ri_ref", "ri_const_ref")) {
                 final var original = parser.parse(fixture(form));
                 for (final var graph : List.of(original, DirectiveLifecycleChecks.roundTrip(original))) {
@@ -169,10 +169,17 @@ class CppReferenceResearchTest {
                     final var typeName = declaration.typeIdentifier().orElseThrow();
                     assertEquals(List.of(alias.declarators().getFirst()),
                         DirectiveLifecycleChecks.targets(graph, typeName, Relation.REFERS_TO));
-                    if (form.equals("ri")) {
-                        assertSame(CppCvQualifierTest.type(graph, alias.declarators().getFirst()), CppCvQualifierTest.type(graph, r));
+                    final var reference = CppCvQualifierTest.type(graph, r);
+                    assertEquals(ComputedType.Kind.REFERENCE, reference.kind());
+                    assertEquals(CvQualifiers.NONE, reference.qualifiers());
+                    if (form.equals("ri_const_ref")) {
+                        final var referent = assertInstanceOf(ComputedType.class,
+                            DirectiveLifecycleChecks.targets(graph, reference, Relation.TYPE_ELEMENT).getFirst());
+                        assertEquals(ComputedType.Kind.INT, referent.kind());
+                        assertEquals(CvQualifiers.CONST, referent.qualifiers());
+                        assertNotSame(CppCvQualifierTest.type(graph, alias.declarators().getFirst()), reference);
                     } else {
-                        assertTrue(DirectiveLifecycleChecks.targets(graph, r, Relation.HAS_TYPE).isEmpty());
+                        assertSame(CppCvQualifierTest.type(graph, alias.declarators().getFirst()), reference);
                     }
                     assertTrue(DiagnosticCollector.collect(graph).isEmpty());
                     checkTail(graph);

@@ -9,8 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "7.1.3/2", title = "Typedef Redefinition in Non-Class Scope", missing = {
-    "Repeated typedef identity in named namespaces and function typedef contexts (tasks #395, #377)",
-    "Qualified reference-alias identity under historical reference rules (task #367)"
+    "Repeated typedef identity in named namespaces and function typedef contexts (tasks #395, #377)"
 })
 class CppTypedefRedefinitionStatementTest {
     @Test
@@ -19,5 +18,12 @@ class CppTypedefRedefinitionStatementTest {
         evidence.exactCorpusRepeatAndConflictExamples();
         evidence.exactFixtureDiagnosesOnlyLaterConflictAndEarlierAliasRetainsItsType();
         evidence.cvPointerArrayAndPlainReferenceAliasesCompareByExactCanonicalType();
+    }
+    @Test
+    void historicalReferenceAliasCvUsesReferentUnionAndDirectInvalidOperatorsStayInvalid() throws Exception {
+        final var evidence = new CppHistoricalReferenceAliasTest();
+        evidence.exactFixturePlainAliasAndHistoricalCvFormsUseActualReferentTypes();
+        evidence.pointerAndArrayReferentsQualifyAtTheHistoricalReferentLevel();
+        evidence.onlyAliasMediatedReferenceCompositionIsAllowedAndUnknownTypeStaysUnknown();
     }
 }
