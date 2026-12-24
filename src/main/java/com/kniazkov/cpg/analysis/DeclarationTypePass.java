@@ -79,7 +79,7 @@ public final class DeclarationTypePass implements Pass {
             final Node node = pending.pop();
             final ComputedType type = switch (node) {
                 case Declarator declarator -> declarations.resolve(declarator);
-                case Parameter parameter -> parameterType(graph, writer, types, parameter, reportErrors);
+                case Parameter parameter -> parameterType(graph, writer, types, declarations, parameter, reportErrors);
                 case CppTypeId typeId -> typeIdType(graph, writer, types, typeId, reportErrors);
                 case Function function -> written(graph, writer, types, function, function.normalizedReturnType());
                 case CppClass clazz -> classType(graph, writer, types, clazz);
@@ -111,10 +111,25 @@ public final class DeclarationTypePass implements Pass {
     }
 
     private static ComputedType parameterType(final Graph graph, final Writer writer, final TypePool types,
+                                             final DeclaratorTypes declarations,
                                              final Parameter parameter, final boolean reportErrors) {
+        final var identifier = parameter.typeIdentifier().orElse(null);
+        final ComputedType namedBase;
+        if (identifier != null) {
+            final Node target = TypeNameLookup.target(graph, identifier, declarations::equivalentAliases).orElse(null);
+            namedBase = target instanceof Declarator alias ? declarations.resolve(alias)
+                : target instanceof CppClass clazz ? classType(graph, writer, types, clazz) : null;
+            // Named array/reference parameter adjustments are separate tasks.
+            // A shadowed or missing base must never fall back to class lookup.
+            if (namedBase == null || namedBase.kind() == Kind.ARRAY || namedBase.kind() == Kind.REFERENCE) {
+                return null;
+            }
+        } else {
+            namedBase = null;
+        }
         final var declarator = parameter.declarator().orElse(null);
         if (declarator == null) {
-            return written(graph, writer, types, parameter, parameter.normalizedType());
+            return written(graph, writer, types, parameter, parameter.normalizedType(), namedBase);
         }
         final var modifiers = declarator.modifiers();
         // Direct array parameters need adjustment, and reference parameter forms
@@ -125,7 +140,8 @@ public final class DeclarationTypePass implements Pass {
             return null;
         }
         final var model = TypePool.model(graph, parameter);
-        final ComputedType base = qualify(writer, types, base(graph, writer, types, parameter, parameter.typeName(), model),
+        final ComputedType base = qualify(writer, types, namedBase == null
+            ? base(graph, writer, types, parameter, parameter.typeName(), model) : namedBase,
             parameter.structuralBaseQualifiers());
         return liftModifiers(graph, writer, types, base, modifiers, model, reportErrors);
     }
@@ -430,6 +446,11 @@ public final class DeclarationTypePass implements Pass {
 
     private static ComputedType written(final Graph graph, final Writer writer, final TypePool types,
                                          final Node anchor, final String spelling) {
+        return written(graph, writer, types, anchor, spelling, null);
+    }
+
+    private static ComputedType written(final Graph graph, final Writer writer, final TypePool types,
+                                         final Node anchor, final String spelling, final ComputedType namedBase) {
         // New nodes retain expanded canonical spelling, old nodes may carry the
         // original written form. The same finite table validates either representation.
         final var lexed = CppLexer.lex(new StringSource(lexerSpelling(anchor, spelling)));
@@ -478,7 +499,8 @@ public final class DeclarationTypePass implements Pass {
             pointers.add(qualifiers);
         }
         final var model = TypePool.model(graph, anchor);
-        final ComputedType qualifiedBase = qualify(writer, types, base(graph, writer, types, anchor, name, model), baseQualifiers);
+        final ComputedType qualifiedBase = qualify(writer, types, namedBase == null
+            ? base(graph, writer, types, anchor, name, model) : namedBase, baseQualifiers);
         return lift(writer, types, qualifiedBase, pointers, model);
     }
 

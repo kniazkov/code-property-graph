@@ -56,6 +56,8 @@ class CppReferenceResearchTest {
                     assertEquals("p", parameter.name().orElseThrow());
                     assertEquals("Pc", parameter.typeName());
                     assertEquals("const Pc", parameter.typeSpelling());
+                    final var typeName = parameter.typeIdentifier().orElseThrow();
+                    assertEquals("Pc", CppMacroArgumentCountStatementTest.text(source, typeName));
                     assertEquals("const Pc p", CppMacroArgumentCountStatementTest.text(source, parameter));
                     final var assignment = assertInstanceOf(Assignment.class,
                         assertInstanceOf(ExpressionStatement.class, function.body().statements().getFirst())
@@ -68,15 +70,22 @@ class CppReferenceResearchTest {
                     assertTrue(DiagnosticCollector.collect(graph).isEmpty());
                     if (config.analysisMode() == ParserConfiguration.AnalysisMode.SYNTAX_ONLY) {
                         assertTrue(DirectiveLifecycleChecks.targets(graph, pc, Relation.HAS_TYPE).isEmpty());
+                        assertTrue(DirectiveLifecycleChecks.targets(graph, parameter, Relation.HAS_TYPE).isEmpty());
+                        assertTrue(DirectiveLifecycleChecks.targets(graph, typeName, Relation.REFERS_TO).isEmpty());
                     } else {
                         assertEquals(List.of(parameter), DirectiveLifecycleChecks.targets(graph, variable, Relation.REFERS_TO));
                         final var type = CppCvQualifierTest.type(graph, pc);
                         assertEquals(ComputedType.Kind.POINTER, type.kind());
                         assertEquals(CvQualifiers.NONE, type.qualifiers());
                         assertEquals(ComputedType.Kind.CHAR, CppCvQualifierTest.element(graph, type).kind());
+                        assertEquals(List.of(pc), DirectiveLifecycleChecks.targets(graph, typeName, Relation.REFERS_TO));
+                        final var parameterType = CppCvQualifierTest.type(graph, parameter);
+                        assertEquals(ComputedType.Kind.POINTER, parameterType.kind());
+                        assertEquals(CvQualifiers.CONST, parameterType.qualifiers());
+                        assertSame(type, CppFunctionMacroExpansionStatementTest.only(graph, parameterType, Relation.TYPE_UNQUALIFIED));
+                        assertSame(CppCvQualifierTest.element(graph, type), CppCvQualifierTest.type(graph, assignment));
+                        assertSame(CppCvQualifierTest.element(graph, type), CppCvQualifierTest.type(graph, assignment.left()));
                     }
-                    // Research baseline only: #365/#366/#368 must replace this gap with a resolved alias chain.
-                    assertTrue(DirectiveLifecycleChecks.targets(graph, parameter, Relation.HAS_TYPE).isEmpty());
                 }
             }
         }

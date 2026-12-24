@@ -524,7 +524,9 @@ public final class ExpressionTypePass implements Pass {
 
         private ComputedType assignmentType(final Assignment assignment, final ComputedType left, final ComputedType right) {
             if (left.kind() != Kind.POINTER || right.kind() != Kind.POINTER || !AddressCompatibility.address(assignment.right())) {
-                return comparable(left, right) && !left.qualifiers().isConst() && place(assignment.left()) ? left : null;
+                // Same-kind char assignment needs no promotion or conversion.
+                final boolean sameChar = left.kind() == Kind.CHAR && right.kind() == Kind.CHAR;
+                return (sameChar || comparable(left, right)) && !left.qualifiers().isConst() && place(assignment.left()) ? left : null;
             }
             if (!place(assignment.left())) {
                 return null;

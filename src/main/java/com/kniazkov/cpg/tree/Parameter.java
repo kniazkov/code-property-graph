@@ -24,6 +24,7 @@ public final class Parameter implements Node {
     private final String typeSpelling;
     private final String name;
     private final List<Node> declaratorNodes;
+    private final List<Node> typeIdentifierNodes;
     private final Map<Property<?>, Object> properties;
 
     /** Creates a parameter with its base name, full type spelling and optional parameter name. */
@@ -55,7 +56,20 @@ public final class Parameter implements Node {
                      final String name, final NameOrder order, final String normalizedType,
                      final StorageClass storage, final String declSpecifierSpelling,
                      final ParameterDeclarator declarator, final CvQualifiers baseQualifiers) {
+        this(fragment, typeName, typeSpelling, name, order, normalizedType, storage, declSpecifierSpelling,
+            declarator, baseQualifiers, null);
+    }
+
+    /** Retains the actual named base token independently of the parameter name. */
+    public Parameter(final Fragment fragment, final String typeName, final String typeSpelling,
+                     final String name, final NameOrder order, final String normalizedType,
+                     final StorageClass storage, final String declSpecifierSpelling,
+                     final ParameterDeclarator declarator, final CvQualifiers baseQualifiers,
+                     final Identifier typeIdentifier) {
         Objects.requireNonNull(baseQualifiers, "baseQualifiers");
+        if (typeIdentifier != null && !typeName.equals(typeIdentifier.name())) {
+            throw new IllegalArgumentException("Parameter type identifier disagrees with the base name");
+        }
         if (declarator == null && baseQualifiers != CvQualifiers.NONE) {
             throw new IllegalArgumentException("Structural base qualifiers require a declarator");
         }
@@ -67,6 +81,7 @@ public final class Parameter implements Node {
         this.typeSpelling = Objects.requireNonNull(typeSpelling, "typeSpelling");
         this.name = name;
         this.declaratorNodes = declarator == null ? List.of() : List.of(declarator);
+        this.typeIdentifierNodes = typeIdentifier == null ? List.of() : List.of(typeIdentifier);
         final Map<Property<?>, Object> values = new HashMap<>();
         values.put(Properties.TYPE_NAME, typeName);
         if (baseQualifiers.isConst()) {
@@ -96,6 +111,11 @@ public final class Parameter implements Node {
     /** Returns the written base type name without resolving it. */
     public String typeName() {
         return typeName;
+    }
+
+    /** Actual named base token; absent on historical and fundamental parameter nodes. */
+    public Optional<Identifier> typeIdentifier() {
+        return typeIdentifierNodes.isEmpty() ? Optional.empty() : Optional.of((Identifier) typeIdentifierNodes.getFirst());
     }
 
     /** Returns the written type specifiers and pointer operators. */
@@ -148,7 +168,8 @@ public final class Parameter implements Node {
 
     @Override
     public List<Node> children(final String tag) {
-        return Identifiers.PARAMETER_DECLARATOR.equals(tag) ? declaratorNodes : List.of();
+        return Identifiers.TYPE_IDENTIFIER.equals(tag) ? typeIdentifierNodes
+            : Identifiers.PARAMETER_DECLARATOR.equals(tag) ? declaratorNodes : List.of();
     }
 
     private static final class ParameterType implements Type {
@@ -158,7 +179,8 @@ public final class Parameter implements Node {
             Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER,
             Properties.STORAGE_CLASS, Properties.DECL_SPECIFIER_SPELLING, Properties.CONST, Properties.VOLATILE);
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
-            .optional(ParameterDeclarator.TYPE, Identifiers.PARAMETER_DECLARATOR).create();
+            .optional(ParameterDeclarator.TYPE, Identifiers.PARAMETER_DECLARATOR)
+            .optional(Identifier.TYPE, Identifiers.TYPE_IDENTIFIER).create();
 
         @Override
         public String name() {
@@ -192,6 +214,7 @@ public final class Parameter implements Node {
                 private String declSpecifierSpelling;
                 private String name;
                 private ParameterDeclarator declarator;
+                private Identifier typeIdentifier;
                 private boolean constQualified;
                 private boolean volatileQualified;
 
@@ -237,6 +260,17 @@ public final class Parameter implements Node {
 
                 @Override
                 public boolean setChildren(final String tag, final List<Node> nodes) {
+                    if (Identifiers.TYPE_IDENTIFIER.equals(tag)) {
+                        if (nodes.isEmpty()) {
+                            typeIdentifier = null;
+                            return true;
+                        }
+                        if (nodes.size() == 1 && nodes.getFirst() instanceof Identifier identifier) {
+                            typeIdentifier = identifier;
+                            return true;
+                        }
+                        return false;
+                    }
                     if (!Identifiers.PARAMETER_DECLARATOR.equals(tag)) {
                         return false;
                     }
@@ -254,7 +288,8 @@ public final class Parameter implements Node {
                 @Override
                 public boolean valid() {
                     return typeName != null && order.valid() && (name != null || order.create().ordinal() == null)
-                        && (declarator != null || !constQualified && !volatileQualified);
+                        && (declarator != null || !constQualified && !volatileQualified)
+                        && (typeIdentifier == null || typeName.equals(typeIdentifier.name()));
                 }
 
                 @Override
@@ -263,7 +298,7 @@ public final class Parameter implements Node {
                         throw new IllegalStateException("Parameter requires a written type");
                     }
                     return new Parameter(fragment, typeName, spelling == null ? typeName : spelling, name, order.create(), normalizedType, storage, declSpecifierSpelling,
-                        declarator, CvQualifiers.of(constQualified, volatileQualified));
+                        declarator, CvQualifiers.of(constQualified, volatileQualified), typeIdentifier);
                 }
             };
         }

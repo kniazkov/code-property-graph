@@ -128,6 +128,13 @@ public final class LocalReachingDefinitions {
         return graph.edges(source).stream().filter(edge -> edge.relation() == relation).map(Edge::node).toList();
     }
 
+    /** Only a positively known const pointer is rejected here; unknown lvalues keep the existing flow policy. */
+    static boolean constPointerTarget(final Graph graph, final Expression target) {
+        final var types = targets(graph, target, Relation.HAS_TYPE);
+        return types.size() == 1 && types.getFirst() instanceof ComputedType type
+            && type.kind() == ComputedType.Kind.POINTER && type.qualifiers().isConst();
+    }
+
     static boolean referenceDeclarator(final Graph graph, final Node node) {
         if (!(node instanceof Declarator declarator)) return false;
         if (declarator.operators().stream().anyMatch(ReferenceSpecifier.class::isInstance)) return true;
@@ -322,7 +329,7 @@ public final class LocalReachingDefinitions {
                 final ReachingDefinitions.State<StorageLocation, Node> in) {
             final StorageLocation written = switch (point) {
                 case Declarator decl -> isLocal(decl) ? new StorageLocation.Local(decl) : null;
-                case Assignment assign -> location(assign.left());
+                case Assignment assign -> constPointerTarget(graph, assign.left()) ? null : location(assign.left());
                 case AdditionAssignment assign -> location(assign.left());
                 case PreIncrement increment -> location(increment.operand());
                 default -> null;
