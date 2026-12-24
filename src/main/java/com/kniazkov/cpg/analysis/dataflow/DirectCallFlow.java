@@ -9,6 +9,7 @@ package com.kniazkov.cpg.analysis.dataflow;
 import com.kniazkov.cpg.graph.Edge;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
+import com.kniazkov.cpg.tree.AddressOf;
 import com.kniazkov.cpg.tree.AdditionAssignment;
 import com.kniazkov.cpg.tree.Assignment;
 import com.kniazkov.cpg.tree.Call;
@@ -163,6 +164,7 @@ public final class DirectCallFlow {
             }
             try {
                 return switch (point) {
+                    case AddressOf address -> Set.of(address); // Address identity, not the stored value of the entity.
                     case Parameter parameter -> Set.of(parameter);
                     case Declarator declaration -> declaration.initializer()
                         .map(value -> sources(owner, value, stack, path)).orElseGet(Set::of);

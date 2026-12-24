@@ -10,7 +10,6 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8/2", title = "Specifiers and Declarators", missing = {
-    "Address-of initializer in T1 (task #350)",
     "Reference, array and function declarators; mixed declaration forms (tasks #351, #352, #372, #375, #551)"
 })
 class CppSpecifiersAndDeclaratorsStatementTest {
@@ -28,6 +27,11 @@ class CppSpecifiersAndDeclaratorsStatementTest {
     void groupedDeclaratorsPreserveEachNameAndItsRecursiveType() throws Exception {
         new CppGroupedDeclaratorTest().exactFixtureHasDifferentGroupingButCanonicalPointerIdentity();
         new CppGroupedDeclaratorTest().nestedGroupsKeepIndependentCvLevelsAndSharedSpecifiersAtFileAndBlockScope();
+    }
+
+    @Test
+    void actualAddressInitializerRetainsItsBoundObjectAndTypedPointer() throws Exception {
+        new CppAddressOfTest().fileScopeInitializationAndPrefixDistinctFromBinaryAmpersand();
     }
 
 }

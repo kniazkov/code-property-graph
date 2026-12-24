@@ -37,6 +37,7 @@ public final class TypeFactory {
         register(Multiplication.TYPE);
         register(Negation.TYPE);
         register(Dereference.TYPE);
+        register(AddressOf.TYPE);
         register(PreIncrement.TYPE);
         register(RecoveredPostIncrement.TYPE);
         register(Grouping.TYPE);

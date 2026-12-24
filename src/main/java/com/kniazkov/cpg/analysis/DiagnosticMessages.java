@@ -33,6 +33,10 @@ public final class DiagnosticMessages {
         final boolean russian = locale.getLanguage().equals("ru");
         final String dereference = russian ? "Нельзя разыменовать операнд типа {0}"
             : "Cannot dereference an operand of type {0}";
+        final String address = russian ? "Нельзя взять адрес значения типа {0}"
+            : "Cannot take the address of a value of type {0}";
+        final String addressConversion = russian ? "Недопустимое использование адреса ({0})"
+            : "Invalid use of an address ({0})";
         final String integer = russian
             ? "Целый литерал {0} не представим ни одним допустимым типом ({1}; int: {2} бит, long: {3} бит)"
             : "Integer literal {0} is not representable by any candidate type ({1}; int: {2} bits, long: {3} bits)";
@@ -47,7 +51,8 @@ public final class DiagnosticMessages {
             : "Invalid declaration specifier sequence {0} ({1})";
         return new DiagnosticMessages(locale, Map.of(DiagnosticCodes.INVALID_DECLARATION_SPECIFIERS, declaration, DiagnosticCodes.INVALID_DEREFERENCE, dereference,
             DiagnosticCodes.UNREPRESENTABLE_INTEGER_LITERAL, integer, DiagnosticCodes.UNREPRESENTABLE_FLOATING_LITERAL, floating,
-            DiagnosticCodes.INVALID_TYPE_SPECIFIERS, specifiers));
+            DiagnosticCodes.INVALID_TYPE_SPECIFIERS, specifiers, DiagnosticCodes.INVALID_ADDRESS_OF, address,
+            DiagnosticCodes.INVALID_ADDRESS_CONVERSION, addressConversion));
     }
 
     /** Returns the localized message, or the stable code when no template is supplied. */

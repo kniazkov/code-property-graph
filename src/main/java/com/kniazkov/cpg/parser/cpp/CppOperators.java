@@ -12,6 +12,7 @@ import com.kniazkov.cpg.parser.PrecedenceParser.Prefix;
 import com.kniazkov.cpg.parser.PrecedenceParser.Split;
 import com.kniazkov.cpg.parser.PrecedenceParser.Trailing;
 import com.kniazkov.cpg.parser.cpp.CppToken.Kind;
+import com.kniazkov.cpg.tree.AddressOf;
 import com.kniazkov.cpg.tree.Addition;
 import com.kniazkov.cpg.tree.AdditionAssignment;
 import com.kniazkov.cpg.tree.Assignment;
@@ -50,6 +51,7 @@ final class CppOperators {
     final Map<Kind, Prefix<CppToken, Expression>> prefixes = Map.of(
         Kind.MINUS, prefix(Negation::new),
         Kind.STAR, prefix(Dereference::new),
+        Kind.AMPERSAND, prefix(AddressOf::new),
         Kind.INCREMENT, prefix(PreIncrement::new));
 
     private final Map<Kind, Infix<CppToken, Expression>> infixes = Map.ofEntries(

@@ -9,6 +9,7 @@ package com.kniazkov.cpg.analysis.dataflow;
 import com.kniazkov.cpg.graph.Edge;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
+import com.kniazkov.cpg.tree.AddressOf;
 import com.kniazkov.cpg.tree.AdditionAssignment;
 import com.kniazkov.cpg.tree.Assignment;
 import com.kniazkov.cpg.tree.ComputedType;
@@ -18,6 +19,7 @@ import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.Grouping;
 import com.kniazkov.cpg.tree.IntegerLiteral;
 import com.kniazkov.cpg.tree.MemberAccess;
 import com.kniazkov.cpg.tree.MemberAccessKind;
@@ -82,7 +84,7 @@ public final class LocalReachingDefinitions {
         solved.inputs().forEach((point, in) -> {
             if (point instanceof Expression expression && binding.isRead(expression)) {
                 final StorageLocation location = binding.location(expression);
-                if (location != null) {
+                if (location != null && !binding.aliased(location)) {
                     reads.put(expression, in.definitionsAt(location));
                 }
             }
@@ -124,10 +126,67 @@ public final class LocalReachingDefinitions {
         return graph.edges(source).stream().filter(edge -> edge.relation() == relation).map(Edge::node).toList();
     }
 
-    record Binding(Graph graph, Node callable, Declarator receiver) {
+    record Binding(Graph graph, Node callable, Declarator receiver, Set<Node> addressTaken) {
+
+        Binding(final Graph graph, final Node callable, final Declarator receiver) {
+            this(graph, callable, receiver, addressedEntities(graph, callable));
+        }
+
+        private static Set<Node> addressedEntities(final Graph graph, final Node callable) {
+            final var result = new HashSet<Node>();
+            final var pending = new ArrayDeque<Node>();
+            pending.push(callable);
+            while (!pending.isEmpty()) {
+                final Node node = pending.pop();
+                if (node != callable && (node instanceof Function || node instanceof Constructor || node instanceof CppClass)) {
+                    continue;
+                }
+                if (node instanceof AddressOf address) {
+                    Expression operand = address.operand();
+                    while (operand instanceof Grouping group) {
+                        operand = group.expression();
+                    }
+                    if (operand instanceof Variable) {
+                        final var found = targets(graph, operand, Relation.REFERS_TO);
+                        if (found.size() == 1) {
+                            result.add(found.getFirst());
+                        }
+                    }
+                }
+                for (final var role : node.type().children()) {
+                    // Only committed alternatives are traversed by later semantic passes.
+                    final var alternatives = node instanceof com.kniazkov.cpg.tree.AlternativeNode choice
+                        ? choice.alternatives() : List.<Node>of();
+                    for (final Node child : node.children(role.tag())) {
+                        if (alternatives.stream().noneMatch(candidate -> candidate == child)) {
+                            pending.push(child);
+                        }
+                    }
+                }
+            }
+            return Set.copyOf(result);
+        }
+
+        boolean aliased(final StorageLocation location) {
+            // This lattice does not yet model alias writes. Withhold reaching definitions
+            // for address-taken storage instead of treating a prior direct write as proof.
+            return switch (location) {
+                case StorageLocation.Local local -> addressTaken.contains(local.declaration());
+                case StorageLocation.Field field -> addressTaken.contains(field.receiver()) || addressTaken.contains(field.declaration());
+            };
+        }
 
         boolean isRead(final Expression expression) {
             final Node parent = graph.parent(expression).orElse(null);
+            Node addressed = expression;
+            Node enclosing = parent;
+            while (enclosing instanceof Grouping) {
+                addressed = enclosing;
+                enclosing = graph.parent(enclosing).orElse(null);
+            }
+            if (enclosing instanceof AddressOf address && address.operand() == addressed) {
+                return false; // Selecting a place is not reading the stored scalar value.
+            }
             return !(parent instanceof Assignment assign && assign.left() == expression)
                 && !(expression instanceof Variable && parent instanceof MemberAccess member
                     && member.receiver() == expression && member.access() == MemberAccessKind.DOT);

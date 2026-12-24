@@ -10,7 +10,6 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3.1/1", title = "Pointer Declarators", missing = {
-    "Address-of initializer and actual pointee association in the corpus example (task #350)",
     "Complete modifiable-lvalue semantics (task #445)",
     "Array and function derived declarator forms (tasks #352, #372, #375)"
 })
@@ -34,6 +33,11 @@ class CppPointerDeclaratorsStatementTest {
     void groupedDeclaratorsPreserveEachNameAndItsRecursiveType() throws Exception {
         new CppGroupedDeclaratorTest().exactFixtureHasDifferentGroupingButCanonicalPointerIdentity();
         new CppGroupedDeclaratorTest().nestedGroupsKeepIndependentCvLevelsAndSharedSpecifiersAtFileAndBlockScope();
+    }
+
+    @Test
+    void actualAddressInitializerRetainsItsBoundObjectAndTypedPointer() throws Exception {
+        new CppAddressOfTest().actualInitializedCorpusObjectsRetainPointerReassignmentAndMutablePointee();
     }
 
 }

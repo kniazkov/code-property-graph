@@ -128,3 +128,64 @@ with their other requirements unchanged.
 The previously unsupported call/declaration ambiguity `T(p);` for a bare
 local typedef name requires later name lookup; this task preserves the
 existing product ambiguity without changing ordinary function calls.
+
+## Built-in object address and pointer compatibility (#350)
+
+```cpp
+int f() { int a, b; int *p = &a; p = &b; return 0; }
+```
+
+Use `Parser(Language.CPP03)` and the packaged CLI
+`--language cpp03 --json address.json address.cpp`. `AddressOf` is a unary
+expression with its own operand and physical fragment; the position of
+`&` (or its alternative spelling `bitand`) selects the prefix operation.
+The binary operator and reference-declarator grammar are independent later
+work. Syntax-only mode keeps both address nodes and the declarator without
+computing any type. Full analysis binds `a` and `b` to their actual distinct
+declarations by `REFERS_TO`, produces a canonical pointer to `int` with
+`TYPE_ELEMENT`, and types `p=&b` as the same pointer. The initializer and
+assignment keep their expression children, ranges, bindings, and JSON
+links. The previously created pointer identity is also reused by the
+standalone expression pass; a new pointer can be dereferenced in the same
+pass before its type-element edge is committed.
+
+The supported built-in addressing subset is an already bound object or
+parameter (not a typedef) or a proven dereference, including parenthesized
+operands. `&c` for `const int c` points to const int. Initializing `int
+*const p=&i` is legal and cannot be confused with assigning to the const
+pointer; `*p=2` has the mutable element type. With `const int* q=&i` the
+immediate pointed-to object type gains const. The graph records a real
+`HAS_CONVERSION` / `CONVERSION_SOURCE` / `HAS_TYPE` fact for that conversion
+in initializer or valid assignment, retaining the original `AddressOf`
+type and using the unqualified pointer value type (including when the
+destination pointer is itself const). Identity initialization needs no
+conversion edge. Definite cv removal, incompatible fundamental pointees,
+and assignment to a const pointer are diagnosed without inventing a valid
+assignment or conversion type. `int**` remains distinct from `const int**`;
+no general multi-level qualification conversion, null pointer constant,
+derived-to-base, void pointer, non-address RHS or other general initialization
+rules are claimed (#445/#465/#466/#468/#469, base-path evidence #450/#438).
+An unknown class/object-address overload or unproven value category is not
+assigned a guessed pointer type; function/reference and class-overload
+semantics are outside this subset.
+
+`&true`, `&42` and other proven temporaries retain the original address
+expression and operand, with a semantic `type.invalidAddressOf` diagnostic
+at the address expression and no result type. The raw BooleanLiteral and
+macro-origin tokens remain available; direct `&true`, macro operand `&T`
+and generated `BAD` have their own physical ranges, and following statements
+survive. Diagnostics filtering applies normally. Invalid known pointer
+conversion uses `type.invalidAddressConversion` and a reason code.
+
+Address-of selects storage, not the stored scalar value: it is not a
+`DFG_READ` of the addressed object. The intraprocedural local lattice does
+not yet model pointer aliases, so it withholds reaching-definition edges for
+address-taken local/parameter storage (including potential object fields),
+rather than falsely carrying the old `i` definition over a write `*p=2`.
+Direct pointer assignment/initialization and unrelated local reads retain
+their ordinary DFG facts; call-source summaries treat address as an opaque
+source, and do not claim precise member effects for escaped storage. This
+is deliberately conservative, not a new points-to analysis. The exact
+selected entities remain available by `REFERS_TO`. Boolean-literal
+statement §2.13.5/0 is now Full; §8.3.1/3 covers its T1/T2 in the supported
+subset but remains Partial for the broader assignment/initialization rules.

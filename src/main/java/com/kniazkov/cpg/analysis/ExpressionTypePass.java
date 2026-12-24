@@ -8,6 +8,7 @@ package com.kniazkov.cpg.analysis;
 
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
+import com.kniazkov.cpg.tree.AddressOf;
 import com.kniazkov.cpg.tree.Addition;
 import com.kniazkov.cpg.tree.AdditionAssignment;
 import com.kniazkov.cpg.tree.AlternativeNode;
@@ -20,6 +21,7 @@ import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.ComputedType.Kind;
 import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Conditional;
+import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Dereference;
 import com.kniazkov.cpg.tree.Diagnostic;
@@ -74,6 +76,7 @@ public final class ExpressionTypePass implements Pass {
         final TypePool types = pool == null ? new TypePool() : pool;
         if (pool == null) {
             types.seedBuiltins(graph);
+            types.seedPointers(graph);
         }
         final var run = new Typing(graph, writer, types, reportErrors, resolveCalls);
         final var stack = new ArrayDeque<Visit>();
@@ -112,6 +115,8 @@ public final class ExpressionTypePass implements Pass {
         private final boolean reportErrors;
         private final ExactCallResolver calls;
         private final Map<Expression, ComputedType> resolved = new IdentityHashMap<>();
+        // New pointer types can be consumed again before the writer publishes TYPE_ELEMENT.
+        private final Map<ComputedType, ComputedType> pointerElements = new IdentityHashMap<>();
 
         Typing(final Graph graph, final Writer writer, final TypePool pool, final boolean reportErrors,
                final boolean resolveCalls) {
@@ -132,6 +137,7 @@ public final class ExpressionTypePass implements Pass {
                 case Variable variable -> variableType(variable);
                 case Grouping group -> resolved.get(group.expression());
                 case Dereference dereference -> dereference(dereference);
+                case AddressOf address -> addressOf(address);
                 case Negation negation -> promoted(resolved.get(negation.operand()), expression);
                 case PreIncrement increment -> {
                     final ComputedType operand = resolved.get(increment.operand());
@@ -221,7 +227,7 @@ public final class ExpressionTypePass implements Pass {
             if (operand == null) {
                 return null; // An unknown or erroneous child must not generate a second diagnostic.
             }
-            final Node element = operand.kind() == Kind.POINTER ? onlyTarget(operand, Relation.TYPE_ELEMENT) : null;
+            final Node element = operand.kind() == Kind.POINTER ? pointerElement(operand) : null;
             if (element instanceof ComputedType type && type.kind() != Kind.VOID) {
                 return type;
             }
@@ -231,6 +237,115 @@ public final class ExpressionTypePass implements Pass {
                     Severity.ERROR, DiagnosticCodes.INVALID_DEREFERENCE, List.of(operand.kind().name())));
             }
             return null;
+        }
+
+        private ComputedType pointerElement(final ComputedType pointer) {
+            final ComputedType created = pointerElements.get(pointer);
+            return created == null ? AddressCompatibility.related(graph, pointer, Relation.TYPE_ELEMENT) : created;
+        }
+
+        private AddressCompatibility.Result addressCompatibility(final ComputedType target, final ComputedType source) {
+            return AddressCompatibility.compare(target, source, this::pointerElement,
+                type -> AddressCompatibility.unqualified(graph, type));
+        }
+
+        private ComputedType addressOf(final AddressOf address) {
+            final ComputedType operand = resolved.get(address.operand());
+            if (operand == null) {
+                return null;
+            }
+            final Expression place = AddressCompatibility.ungroup(address.operand());
+            if (definiteTemporary(place)) {
+                if (reportErrors && committedLiteral(address)) {
+                    DiagnosticCollector.publish(graph, writer, address, new Diagnostic(address.fragment().orElse(null),
+                        Phase.SEMANTIC, Severity.ERROR, DiagnosticCodes.INVALID_ADDRESS_OF, List.of(operand.kind().name())));
+                }
+                return null;
+            }
+            // Class operator& and expressions with unresolved value category are not proven builtin addresses.
+            if (operand.kind() == Kind.CLASS || operand.kind() == Kind.VOID || !addressable(place)) {
+                return null;
+            }
+            final ComputedType pointer = pool.pointer(operand, TypePool.model(graph, address));
+            pointerElements.put(pointer, operand);
+            writer.addEdge(pointer, operand, Relation.TYPE_ELEMENT);
+            checkAddressInitializer(address, pointer);
+            return pointer;
+        }
+
+        private boolean addressable(final Expression expression) {
+            if (expression instanceof Dereference) {
+                return true;
+            }
+            if (!(expression instanceof Variable variable)) {
+                return false;
+            }
+            final Node target = onlyTarget(variable, Relation.REFERS_TO);
+            // A typedef name is not an object even if its declaration carries a computed type.
+            return target instanceof Parameter || target instanceof Declarator
+                && graph.parent(target).orElse(null) instanceof Declaration declaration && !declaration.isTypedef();
+        }
+
+        private static boolean definiteTemporary(final Expression expression) {
+            return switch (expression) {
+                case IntegerLiteral ignored -> true;
+                case FloatingLiteral ignored -> true;
+                case CharacterLiteral ignored -> true;
+                case BooleanLiteral ignored -> true;
+                case Negation ignored -> true;
+                case Addition ignored -> true;
+                case Subtraction ignored -> true;
+                case Multiplication ignored -> true;
+                case EqualTo ignored -> true;
+                case LessThan ignored -> true;
+                case LessThanOrEqual ignored -> true;
+                case GreaterThan ignored -> true;
+                case LogicalAnd ignored -> true;
+                case LogicalOr ignored -> true;
+                case AddressOf ignored -> true;
+                default -> false;
+            };
+        }
+
+        private void checkAddressInitializer(final AddressOf address, final ComputedType pointer) {
+            Node current = address;
+            Node parent = graph.parent(current).orElse(null);
+            while (parent instanceof Grouping) {
+                current = parent;
+                parent = graph.parent(parent).orElse(null);
+            }
+            if (parent instanceof Declarator site && site.initializer().orElse(null) == current
+                && onlyTarget(site, Relation.HAS_TYPE) instanceof ComputedType target) {
+                final var result = addressCompatibility(target, pointer);
+                if (result.rejected()) {
+                    reportAddressConversion(site, address, result.name());
+                }
+            }
+        }
+
+        private ComputedType assignmentType(final Assignment assignment, final ComputedType left, final ComputedType right) {
+            if (left.kind() != Kind.POINTER || right.kind() != Kind.POINTER || !AddressCompatibility.address(assignment.right())) {
+                return comparable(left, right) && !left.qualifiers().isConst() && place(assignment.left()) ? left : null;
+            }
+            if (!place(assignment.left())) {
+                return null;
+            }
+            if (left.qualifiers().isConst()) {
+                reportAddressConversion(assignment, AddressCompatibility.ungroup(assignment.right()), "CONST_POINTER");
+                return null;
+            }
+            final var result = addressCompatibility(left, right);
+            if (result.rejected()) {
+                reportAddressConversion(assignment, AddressCompatibility.ungroup(assignment.right()), result.name());
+            }
+            return result.compatible() ? left : null;
+        }
+
+        private void reportAddressConversion(final Node site, final Expression address, final String reason) {
+            if (reportErrors && committedLiteral(address)) {
+                DiagnosticCollector.publish(graph, writer, site, new Diagnostic(address.fragment().orElse(null),
+                    Phase.SEMANTIC, Severity.ERROR, DiagnosticCodes.INVALID_ADDRESS_CONVERSION, List.of(reason)));
+            }
         }
 
         private ComputedType binaryType(final BinaryOperator binary) {
@@ -250,7 +365,7 @@ public final class ExpressionTypePass implements Pass {
                 case LogicalAnd ignored -> scalar(left) && scalar(right) ? builtin(Kind.BOOL, binary) : null;
                 case LogicalOr ignored -> scalar(left) && scalar(right) ? builtin(Kind.BOOL, binary) : null;
                 case AdditionAssignment ignored -> isInt(left) && isInt(right) && !left.qualifiers().isConst() && place(binary.left()) ? left : null;
-                case Assignment ignored -> comparable(left, right) && !left.qualifiers().isConst() && place(binary.left()) ? left : null;
+                case Assignment assignment -> assignmentType(assignment, left, right);
                 default -> null;
             };
         }
