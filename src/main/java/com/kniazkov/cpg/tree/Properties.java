@@ -104,6 +104,8 @@ public final class Properties {
     public static final Property<String> VISIBILITY = new Property<>(Identifiers.VISIBILITY, String.class);
 
     /** Absolute UTF-16 point of declaration in the declaring node's source. */
+    public static final Property<String> IDENTIFIER_RESERVATION = new Property<>(Identifiers.IDENTIFIER_RESERVATION, String.class);
+
     public static final Property<String> DECLARATION_KIND = new Property<>(Identifiers.DECLARATION_KIND, String.class);
 
     public static final Property<Integer> DECLARATION_OFFSET =

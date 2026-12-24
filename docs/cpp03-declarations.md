@@ -285,3 +285,38 @@ linkage, entity equivalence, storage duration or executed initialization.
 Forward class declarations, language-linkage specifications, using forms,
 out-of-class member definitions and broader initialization semantics will
 extend the classification in their own tasks.
+
+### Identifier reservation by declaration context
+
+```cpp
+int _local; int f() { int _value = 1; return _value; }
+```
+
+Both spellings are C++03 identifiers and remain in the syntax tree. In
+declarations analysis (`AnalysisResult.DECLARATIONS`, included in full
+analysis), `graph.identifierReservation(node)` reports the known
+spelling-based reservation of a named occurrence:
+
+* Double underscore anywhere or an initial underscore followed by an uppercase
+  ASCII source letter is `RESERVED_FOR_ANY_USE`.
+* Otherwise an initial underscore in the global namespace is
+  `RESERVED_IN_GLOBAL_NAMESPACE`: the global `_local` above.
+* All other supported contexts and spellings are `NOT_RESERVED_BY_SPELLING`:
+  block-local `_value`, ordinary user names, and single-underscore lowercase
+  member/parameter names.
+
+The classification uses canonical identifier identity rather than the physical
+macro invocation or UCN spelling. It is a graph property, not an AST child;
+it survives graph JSON, is absent in syntax-only and older JSON without the
+result, and does not create a name when a parse fails. A detached subtree
+without a proven context does not claim a category for single-underscore names.
+
+C++03 does not require a diagnostic for using a reserved implementation name.
+The current CPG policy records the category without an additional warning or
+error; it does not refuse parsing, name lookup, or type analysis on this basis.
+This is independent of keyword restrictions and predefined macro rules.
+Legal uses of `__LINE__`, `__FILE__`, and `__cplusplus` still expand normally;
+the existing protected-macro diagnostics remain unchanged. An observation of
+`NOT_RESERVED_BY_SPELLING` is not a guarantee of legality: contextual
+standard-library reserved names and the complete namespace/language-linkage
+forms remain subsequent tasks.
