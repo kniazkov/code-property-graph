@@ -215,9 +215,14 @@ class CppCharacterUcnStatementTest {
                     assertEquals(List.of(BigInteger.valueOf(60000)), literal.executionCodes().orElseThrow());
                     CppCharacterLiteralStatementTest.check(graph, literal, CppIntegralType.WCHAR_T, model, BigInteger.valueOf(60000));
                 }
-                assertEquals(3, DiagnosticCollector.collect(graph).size());
-                final var names = List.of("numeric", "unmapped", "invalid");
-                final var reasons = List.of("numericEscapeOutOfRange", "unrepresentableCharacter", "basicSource");
+                // Numeric escapes denote storage units, not fallback source characters.
+                final var numeric = CppCharacterLiteralStatementTest.expression(graph, "numeric");
+                assertEquals("é", numeric.decoded());
+                assertEquals(List.of(BigInteger.valueOf(233)), numeric.executionCodes().orElseThrow());
+                CppCharacterLiteralStatementTest.check(graph, numeric, CppIntegralType.CHAR, model, BigInteger.valueOf(-23));
+                assertEquals(2, DiagnosticCollector.collect(graph).size());
+                final var names = List.of("unmapped", "invalid");
+                final var reasons = List.of("unrepresentableCharacter", "basicSource");
                 for (int i = 0; i < names.size(); i++) {
                     final var error = assertInstanceOf(ErrorExpression.class, DirectiveLifecycleChecks.expression(graph, names.get(i)));
                     final var report = assertInstanceOf(Diagnostic.class,

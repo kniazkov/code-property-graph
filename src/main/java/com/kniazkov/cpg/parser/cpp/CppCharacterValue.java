@@ -18,10 +18,9 @@ final class CppCharacterValue {
     record Result(BigInteger value, List<BigInteger> codes) {
     }
 
-    static Result decode(final String decoded, final boolean wide, final CppTargetDataModel model) {
-        // Numeric escapes were already checked against the primary encoding by the token decoder.
-        // Only extended source characters (direct phase-one equivalents or UCNs) can reach fallback.
-        final var codes = decoded.codePoints().mapToObj(point -> model.characterProfile().characterCode(point, wide)).toList();
+    static Result decode(final List<BigInteger> codes, final boolean wide, final CppTargetDataModel model) {
+        // Consume the token decoder's exact target units. Re-encoding the decoded
+        // text would confuse numeric storage units with source characters or fallback.
         if (codes.isEmpty()) {
             throw new IllegalArgumentException("Empty character literal");
         }

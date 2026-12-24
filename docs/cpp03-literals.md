@@ -283,9 +283,10 @@ character of code 171. Leading zeros do not limit a hex run; a very large
 magnitude is detected without truncating or stopping consumption early.
 A NUL value (`"\0"`) is not an empty string.
 
-For ordinary numeric escapes, the active translation unit's configured
-execution mapping determines the permitted code range (ASCII, Latin1,
-Unicode BMP or Unicode scalar); invalid scalar values are excluded.
+For ordinary numeric escapes, the chosen target storage domain determines
+the permitted code range, independently of the scalar encoding (#576).
+The original text-only mapping described in #331 remains the separate
+preprocessing/legacy policy.
 An out-of-range numeric escape has an implementation-defined value in
 the original C++03 wording. CPG deliberately chooses conservative
 rejection rather than guessing a wrapped value; this is not a claim that
@@ -429,9 +430,9 @@ requested code; the existing interpretation of **primary** raw codes
 (e.g. Latin1 233 as signed char -23) is unchanged.
 For example `--cpp-wchar-fallback U+1F600=60000` works with the
 unsigned 16-bit wchar_t BMP profile. An unmapped source character still
-receives the exact original diagnostic. A numeric escape outside the
-primary range is not a UCN and cannot access the fallback, even if
-its numeric digits happen to equal a configured key.
+receives the exact original diagnostic. A numeric escape is not a UCN and cannot access the fallback, even if
+its numeric digits happen to equal a configured key. It is checked against
+the target storage domain, not the primary scalar encoding (#576).
 
 This policy affects only ordinary character literal values. String
 literals, preprocessing arithmetic, stringization, token pasting and
