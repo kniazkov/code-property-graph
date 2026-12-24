@@ -438,3 +438,25 @@ This verifies the existing per-level construction with no production-code
 change. Full address-of/pointee association in the corpus example, complete
 modifiable-lvalue diagnostics, further recursive declarators, and the rule
 that qualifiers on arrays attach to their elements remain separate tasks.
+
+### Opaque asm declarations
+
+```cpp
+asm("nop"); int tail();
+```
+
+The public parser retains an `AsmDeclaration` as a declaration occurrence
+or block statement. Its single narrow `StringLiteral` operand has the
+decoded value and original range/spelling, including adjacent narrow
+string tokens joined during translation. The following prototype remains
+a separate occurrence. A class member asm is not a supported declaration.
+
+The platform-independent profile does not execute assembler text or infer
+specific machine effects. GNU extended/volatile asm forms and wide string
+operands are outside this profile; malformed syntax is recovered as an
+error with its own diagnostic location. A reachable block asm is an opaque
+CFG boundary: an incoming edge records reaching it, but no fallthrough,
+runtime operand evaluation, call or reaching-definition proof is invented
+across the unknown effect. Subsequent AST and name facts remain available.
+This conservative result does not imply that the source is unreachable
+in a concrete implementation.
