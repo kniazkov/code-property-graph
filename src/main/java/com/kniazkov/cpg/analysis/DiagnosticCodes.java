@@ -37,5 +37,9 @@ public final class DiagnosticCodes {
     public static final String INVALID_DECLARATION_SPECIFIERS = "syntax.invalidDeclarationSpecifiers";
     public static final String INVALID_TYPE_SPECIFIERS = "syntax.invalidTypeSpecifiers";
 
+    public static final String DUPLICATE_PARAMETER_NAME = "scope.duplicateParameterName";
+
+    public static final String PARAMETER_REDECLARATION = "scope.parameterRedeclaration";
+
     private DiagnosticCodes() { }
 }

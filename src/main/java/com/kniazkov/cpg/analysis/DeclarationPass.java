@@ -17,6 +17,7 @@ import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
+import com.kniazkov.cpg.tree.Diagnostic;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Node;
@@ -30,6 +31,7 @@ import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
+import java.util.HashSet;
 import java.util.Collections;
 import java.util.Set;
 import java.util.List;
@@ -38,6 +40,16 @@ import java.util.Optional;
 
 /** Registers declarations in already-computed lexical scopes, without resolving any name uses. */
 public final class DeclarationPass implements Pass {
+
+    private final boolean diagnose;
+
+    public DeclarationPass() {
+        this(true);
+    }
+
+    DeclarationPass(final boolean diagnose) {
+        this.diagnose = diagnose;
+    }
 
     @Override
     public void run(final Graph input, final Writer writer) {
@@ -59,6 +71,9 @@ public final class DeclarationPass implements Pass {
             }
             // A recovered slot is not a declared entity. Only valid declarators
             // inherit the explicit specifiers from their single structural group.
+            if (diagnose) {
+                checkParameterScope(input, writer, node);
+            }
             if (node instanceof Declarator) {
                 input.parent(node).filter(Declaration.class::isInstance).map(Declaration.class::cast).ifPresent(group -> {
                     group.storageClass().ifPresent(storage -> writer.addProperty(node, Properties.STORAGE_CLASS, storage.name()));
@@ -110,6 +125,28 @@ public final class DeclarationPass implements Pass {
                 writer.addProperty(occurrence, Properties.DECLARATION_KIND, kind.name());
             }
         }
+    }
+
+    private static void checkParameterScope(final Graph graph, final Writer writer, final Node node) {
+        if (node instanceof Function || node instanceof Constructor) {
+            final Set<String> seen = new HashSet<>();
+            for (final Parameter parameter : ParameterScopeRules.parameters(node)) {
+                parameter.name().ifPresent(name -> {
+                    if (!seen.add(name)) {
+                        reportParameterConflict(graph, writer, parameter, DiagnosticCodes.DUPLICATE_PARAMETER_NAME, name);
+                    }
+                });
+            }
+        } else if (node instanceof Declarator declarator && ParameterScopeRules.redeclaresParameter(graph, declarator)) {
+            reportParameterConflict(graph, writer, declarator, DiagnosticCodes.PARAMETER_REDECLARATION, declarator.name());
+        }
+    }
+
+    private static void reportParameterConflict(final Graph graph, final Writer writer, final Node anchor,
+                                                final String code, final String name) {
+        // Retain both written declarations, but diagnose the conflicting occurrence.
+        DiagnosticCollector.publish(graph, writer, anchor, new Diagnostic(anchor.fragment().orElse(null),
+            Diagnostic.Phase.SEMANTIC, Diagnostic.Severity.ERROR, code, List.of(name)));
     }
 
     private static Node declarationContext(final Graph input, final Node node) {

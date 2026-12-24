@@ -143,7 +143,7 @@ public final class AnalysisPipeline {
         final var scopePass = new PassContract("build-lexical-scopes", List.of(), List.of(scopes), new ScopePass());
         final var declarations = new ScopedResult(DECLARATIONS, graph.root());
         final var declarationPass = new PassContract("index-declarations", List.of(scopes), List.of(declarations),
-            new DeclarationPass());
+            new DeclarationPass(configuration.diagnosticLevel().accepts(Severity.ERROR)));
         final var references = new ScopedResult(REFERENCES, graph.root());
         final var lookupPass = new PassContract("resolve-simple-names", List.of(declarations), List.of(references),
             new NameLookupPass());
