@@ -12,6 +12,7 @@ import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.AddressOf;
 import com.kniazkov.cpg.tree.AdditionAssignment;
 import com.kniazkov.cpg.tree.Assignment;
+import com.kniazkov.cpg.tree.ArraySpecifier;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.Declaration;
@@ -129,6 +130,11 @@ public final class LocalReachingDefinitions {
 
     static boolean referenceDeclarator(final Node node) {
         return node instanceof Declarator declarator && declarator.operators().stream().anyMatch(ReferenceSpecifier.class::isInstance);
+    }
+
+    static boolean arrayDeclarator(final Node node) {
+        return node instanceof Declarator declarator && !declarator.modifiers().isEmpty()
+            && declarator.modifiers().getLast() instanceof ArraySpecifier;
     }
 
     record Binding(Graph graph, Node callable, Declarator receiver, Set<Node> addressTaken) {
@@ -273,7 +279,7 @@ public final class LocalReachingDefinitions {
             if (!(node instanceof Parameter || node instanceof Declarator)) {
                 return false;
             }
-            if (node instanceof Declarator && (referenceDeclarator(node) || !(graph.parent(node).orElse(null) instanceof Declaration group)
+            if (node instanceof Declarator && (referenceDeclarator(node) || arrayDeclarator(node) || !(graph.parent(node).orElse(null) instanceof Declaration group)
                 || group.isTypedef())) {
                 return false;
             }

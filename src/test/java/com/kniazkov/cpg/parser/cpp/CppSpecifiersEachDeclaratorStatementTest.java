@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8/6", title = "Specifiers Apply to Each Declarator", missing = {
     "Friend and function-specifier application, including mixed declarator lists (tasks #432, #462, #551)",
-    "Array and function declarator forms (tasks #352, #372, #375)"
+    "Function declarator forms (tasks #372, #375)"
 })
 class CppSpecifiersEachDeclaratorStatementTest {
     @Test
@@ -44,6 +44,11 @@ class CppSpecifiersEachDeclaratorStatementTest {
     void referenceOperatorKeepsIndependentDeclaratorTypeAndReferredToCv() throws Exception {
         new CppReferenceDeclaratorTest().exactFixtureHasCanonicalReferenceAndReferenceToPointerWithGrouping();
         new CppReferenceDeclaratorTest().independentReferenceAndPointerOperatorsApplyBaseAndCvAtCorrectLevel();
+    }
+
+    @Test
+    void directArraySuffixAndIndependentType() throws Exception {
+        new CppArrayDeclaratorTest().sharedSpecifiersAndDigraphSuffixesPreserveIndependentDeclarators();
     }
 
 }

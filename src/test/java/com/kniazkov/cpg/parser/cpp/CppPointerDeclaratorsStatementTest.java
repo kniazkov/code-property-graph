@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3.1/1", title = "Pointer Declarators", missing = {
     "Complete modifiable-lvalue semantics (task #445)",
-    "Array and function derived declarator forms (tasks #352, #372, #375)"
+    "Function derived declarator forms (tasks #372, #375)"
 })
 class CppPointerDeclaratorsStatementTest {
 
@@ -38,6 +38,11 @@ class CppPointerDeclaratorsStatementTest {
     @Test
     void actualAddressInitializerRetainsItsBoundObjectAndTypedPointer() throws Exception {
         new CppAddressOfTest().actualInitializedCorpusObjectsRetainPointerReassignmentAndMutablePointee();
+    }
+
+    @Test
+    void directArraySuffixAndIndependentType() throws Exception {
+        new CppArrayDeclaratorTest().recursiveArrayPointerReferenceAndCvTypesUseActualOperatorOrder();
     }
 
 }

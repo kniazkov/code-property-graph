@@ -249,3 +249,39 @@ belong to #448/#449. The parameter and function-result recursive declarator
 forms are separate (#372/#375). Both §8.3.2/1 and §8.3/6 remain Partial for
 these and the other documented recursive forms; no claim of completed
 historical conformance is made.
+
+### Array suffixes and exact dimensions (#352)
+
+A direct declarator keeps each `ArraySpecifier` at the level where its brackets
+occur, in written order. Its optional expression is a syntax child; an omitted
+bound (`[]`) is structurally different from an unsupported or damaged expression.
+`modifiers()` constructs the type from the base outwards, applying array suffixes
+in reverse order at each level before descending into a parenthesized group.
+The existing pointer/reference projections and legacy JSON remain compatible.
+
+A computed array has `TYPE_ELEMENT` and an optional positive BigInteger
+`ARRAY_BOUND`, which are part of its canonical type identity. Thus `int a[3]`
+and `int c[1+2]` share one type; `extern int b[]` has an incomplete array type.
+The literal-only proof evaluates exact selected integral types, grouping and
+same-type int/long signed or unsigned addition, subtraction, multiplication and
+negation; intermediate signed overflow is rejected, unsigned arithmetic wraps at
+the selected width. Direct character and boolean values are supported. Named
+constants, mixed promotions, other operators and unsupported proofs remain
+unknown, without fabricating a type or conflating them with omitted bounds.
+Excessively large proof intermediates are conservatively left unknown.
+
+Zero, negative, proven overflow and non-integral bounds have a semantic
+diagnostic at the expression. Existing syntax/literal diagnostics are not
+duplicated. A known void/reference/incomplete inner array element is rejected;
+a lone definite definition without a bound or initializer is diagnosed while
+retaining the incomplete type. Possible redeclarations and initializer deduction
+are deferred. Direct cv qualification belongs to the element, not the array.
+Class/function/abstract element validity, named integral constant expressions,
+alias qualification, parameter adjustment, indexing/decay, initializer deduction
+and object size/layout are distinct subsequent tasks. No scalar storage/dataflow
+or guessed address-of-array semantics are emitted.
+
+The declaration-order boundary of an array name follows its complete direct
+declarator, before the initializer; the dimension may refer to an enclosing
+name, not the declaration whose brackets are still being read. The numerical
+proof of such named constants remains deferred.

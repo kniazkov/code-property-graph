@@ -9,6 +9,7 @@ package com.kniazkov.cpg.analysis;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.AlternativeNode;
+import com.kniazkov.cpg.tree.ArraySpecifier;
 import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
@@ -85,6 +86,11 @@ public final class NameLookupPass implements Pass {
                  scope = enclosing(scope).orElse(null)) {
                 Node target = null;
                 for (final Node candidate : candidates(scope, use.name())) {
+                    // A name is not declared until its own array suffix is complete.
+                    // This structural guard also works for macro-produced dimensions.
+                    if (ownArrayBound(candidate, use)) {
+                        continue;
+                    }
                     // Complete-class lookup sees members declared later. Local lookup remains
                     // point-sensitive, and an ambiguous inner scope must not fall through.
                     if (!classScope(scope) && !declaredBefore(candidate, use)) {
@@ -118,6 +124,21 @@ public final class NameLookupPass implements Pass {
                 .flatMap(scope -> candidates(scope, name.name()).stream())
                 .filter(node -> node instanceof Declarator && isValue(node)).toList();
             return fields.size() == 1 ? Optional.of(fields.getFirst()) : Optional.empty();
+        }
+
+        private boolean ownArrayBound(final Node candidate, final Variable use) {
+            if (!(candidate instanceof Declarator)) {
+                return false;
+            }
+            boolean array = false;
+            for (Node parent = graph.parent(use).orElse(null); parent != null;
+                 parent = graph.parent(parent).orElse(null)) {
+                array |= parent instanceof ArraySpecifier;
+                if (parent instanceof Declarator) {
+                    return array && parent == candidate;
+                }
+            }
+            return false;
         }
 
         private Optional<Scope> enclosing(final Scope scope) {

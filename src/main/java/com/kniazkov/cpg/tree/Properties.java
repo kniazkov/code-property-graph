@@ -36,6 +36,7 @@ public final class Properties {
         new Property<>(Identifiers.BOOLEAN_CONSTANT_VALUE, Boolean.class);
 
     /** Exact nonnegative magnitude of an integer literal outside the historical int range. */
+    public static final Property<BigInteger> ARRAY_BOUND = new Property<>(Identifiers.ARRAY_BOUND, BigInteger.class);
     public static final Property<BigInteger> EXACT_INTEGER_VALUE =
         new Property<>(Identifiers.EXACT_INTEGER_VALUE, BigInteger.class);
 

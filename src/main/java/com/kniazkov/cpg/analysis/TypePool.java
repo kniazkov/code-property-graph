@@ -17,6 +17,7 @@ import com.kniazkov.cpg.tree.ComputedType.Kind;
 import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.cpp.CppClass;
+import java.math.BigInteger;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -58,18 +59,18 @@ final class TypePool {
         for (final Node anchor : graph.treeNodes()) {
             for (final var edge : graph.edges(anchor)) {
                 if (edge.relation() != Relation.HAS_TYPE || !(edge.node() instanceof ComputedType root)
-                    || root.kind() != Kind.POINTER && root.kind() != Kind.REFERENCE) {
+                    || root.kind() != Kind.POINTER && root.kind() != Kind.REFERENCE && root.kind() != Kind.ARRAY) {
                     continue;
                 }
                 final var model = model(graph, anchor);
                 final Set<ComputedType> seen = Collections.newSetFromMap(new IdentityHashMap<>());
                 final Map<ComputedType, Key> chain = new IdentityHashMap<>();
                 ComputedType current = root;
-                while (current != null && (current.kind() == Kind.POINTER || current.kind() == Kind.REFERENCE) && seen.add(current)) {
+                while (current != null && (current.kind() == Kind.POINTER || current.kind() == Kind.REFERENCE || current.kind() == Kind.ARRAY) && seen.add(current)) {
                     final ComputedType element = AddressCompatibility.related(graph, current, Relation.TYPE_ELEMENT);
-                    if (current.kind() == Kind.REFERENCE) {
+                    if (current.kind() == Kind.REFERENCE || current.kind() == Kind.ARRAY) {
                         if (current.qualifiers() != CvQualifiers.NONE || element == null || element.kind() == Kind.REFERENCE
-                            || element.kind() == Kind.VOID) {
+                            || element.kind() == Kind.VOID || current.kind() == Kind.ARRAY && element.kind() == Kind.ARRAY && element.arrayBound().isEmpty()) {
                             current = null;
                             break;
                         }
@@ -85,7 +86,7 @@ final class TypePool {
                     current = element;
                 }
                 // Incomplete, cyclic or ambiguous predecessor data is not type identity evidence.
-                if (current == null || current.kind() == Kind.POINTER || current.kind() == Kind.REFERENCE) {
+                if (current == null || current.kind() == Kind.POINTER || current.kind() == Kind.REFERENCE || current.kind() == Kind.ARRAY) {
                     continue;
                 }
                 chain.forEach((type, key) -> {
@@ -107,6 +108,15 @@ final class TypePool {
                 keys.putIfAbsent(previous == null ? type : previous, key);
             }
         });
+    }
+
+    ComputedType array(final ComputedType element, final BigInteger bound) {
+        // Only the semantic element identity and exact (possibly absent) bound are known.
+        if (element.kind() == Kind.VOID || element.kind() == Kind.REFERENCE
+            || element.kind() == Kind.ARRAY && element.arrayBound().isEmpty()) {
+            throw new IllegalArgumentException("Invalid array element type");
+        }
+        return intern(new Key(Kind.ARRAY, new Identity(element), 0, 0, null, null, null, CvQualifiers.NONE, bound));
     }
 
     ComputedType reference(final ComputedType target) {
@@ -180,9 +190,9 @@ final class TypePool {
      */
     private static ComputedType builtinElement(final Graph graph, final ComputedType root) {
         ComputedType current = root;
-        if (current.kind() == Kind.POINTER || current.kind() == Kind.REFERENCE) {
+        if (current.kind() == Kind.POINTER || current.kind() == Kind.REFERENCE || current.kind() == Kind.ARRAY) {
             final Set<ComputedType> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-            while (current.kind() == Kind.POINTER || current.kind() == Kind.REFERENCE) {
+            while (current.kind() == Kind.POINTER || current.kind() == Kind.REFERENCE || current.kind() == Kind.ARRAY) {
                 if (!seen.add(current)) {
                     return null;
                 }
@@ -191,7 +201,9 @@ final class TypePool {
                 if (elements.size() != 1 || !(elements.getFirst().node() instanceof ComputedType element)) {
                     return null;
                 }
-                if (element.kind() == Kind.REFERENCE || current.kind() == Kind.REFERENCE && element.kind() == Kind.VOID) {
+                if (element.kind() == Kind.REFERENCE || (current.kind() == Kind.REFERENCE || current.kind() == Kind.ARRAY)
+                    && element.kind() == Kind.VOID || current.kind() == Kind.ARRAY && element.kind() == Kind.ARRAY
+                    && element.arrayBound().isEmpty()) {
                     return null;
                 }
                 current = element;
@@ -235,27 +247,27 @@ final class TypePool {
             // No bool size or encoding is defined by this model. Do not infer one.
             case BOOL -> new Key(kind, null, model.charBits(), 0, null, null, null);
             case VOID -> new Key(kind, null, 0, 0, null, null, null);
-            case POINTER, CLASS, REFERENCE -> throw new IllegalArgumentException("A related type or declaration is required");
+            case POINTER, CLASS, REFERENCE, ARRAY -> throw new IllegalArgumentException("A related type or declaration is required");
         };
     }
 
     private ComputedType intern(final Key key) {
-        final ComputedType type = types.computeIfAbsent(key, value -> new ComputedType(value.kind(), value.qualifiers()));
+        final ComputedType type = types.computeIfAbsent(key, value -> new ComputedType(value.kind(), value.qualifiers(), value.arrayBound()));
         keys.putIfAbsent(type, key);
         return type;
     }
 
     private record Key(Kind kind, Identity identity, int charBits, int width, CppTargetDataModel classModel,
-                       CharacterIdentity characterIdentity, CppFloatingFormat floatingFormat, CvQualifiers qualifiers) {
+                       CharacterIdentity characterIdentity, CppFloatingFormat floatingFormat, CvQualifiers qualifiers, BigInteger arrayBound) {
         Key(final Kind kind, final Identity identity, final int charBits, final int width,
             final CppTargetDataModel classModel, final CharacterIdentity characterIdentity,
             final CppFloatingFormat floatingFormat) {
-            this(kind, identity, charBits, width, classModel, characterIdentity, floatingFormat, CvQualifiers.NONE);
+            this(kind, identity, charBits, width, classModel, characterIdentity, floatingFormat, CvQualifiers.NONE, null);
         }
 
         Key withQualifiers(final CvQualifiers value) {
             // No target representation field or related type identity changes.
-            return new Key(kind, identity, charBits, width, classModel, characterIdentity, floatingFormat, value);
+            return new Key(kind, identity, charBits, width, classModel, characterIdentity, floatingFormat, value, arrayBound);
         }
     }
 

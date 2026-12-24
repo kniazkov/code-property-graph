@@ -30,6 +30,9 @@ public final class Declarator implements Node {
     private final List<PointerSpecifier> pointers;
     private final List<DeclaratorOperator> operators;
     private final DeclaratorOperators local;
+    private final List<ArraySpecifier> arrays;
+    private final List<Node> arrayNodes;
+    private final List<DeclaratorModifier> modifiers;
     private final List<Node> groupNodes;
     private final List<Node> initializerNode;
     private final Map<Property<?>, Object> properties;
@@ -59,9 +62,27 @@ public final class Declarator implements Node {
     /** Creates a declarator with its recursive written grouping and single declared name. */
     public Declarator(final Fragment fragment, final String name, final List<? extends DeclaratorOperator> operators,
                       final ParenthesizedDeclarator group, final Expression initializer, final NameOrder order) {
+        this(fragment, name, operators, group, List.of(), initializer, order);
+    }
+
+    /** Creates a declarator with both written prefix and direct suffix modifiers. */
+    public Declarator(final Fragment fragment, final String name, final List<? extends DeclaratorOperator> operators,
+                      final ParenthesizedDeclarator group, final List<ArraySpecifier> arrays,
+                      final Expression initializer, final NameOrder order) {
         this.fragment = fragment;
         this.local = new DeclaratorOperators(operators);
         this.groupNodes = group == null ? List.of() : List.of(group);
+        this.arrays = List.copyOf(arrays);
+        this.arrayNodes = List.copyOf(this.arrays);
+        final var semantic = new ArrayList<DeclaratorModifier>(local.operators());
+        // In each level the rightmost suffix applies to the base first;
+        // grouping then moves interpretation to the next inner level.
+        semantic.addAll(this.arrays.reversed());
+        for (ParenthesizedDeclarator current = group; current != null; current = current.group().orElse(null)) {
+            semantic.addAll(current.operators());
+            semantic.addAll(current.arrays().reversed());
+        }
+        this.modifiers = List.copyOf(semantic);
         // Each prefix applies to the incoming base before the nested form. Flatten only
         // the public semantic projection, never the structural child roles.
         if (group == null) {
@@ -103,6 +124,12 @@ public final class Declarator implements Node {
     /** Only operators at this level, outside any grouping. */
     public List<DeclaratorOperator> localOperators() { return local.operators(); }
 
+    /** Direct array suffixes at this level, in source order. */
+    public List<ArraySpecifier> arrays() { return arrays; }
+
+    /** Complete type construction order, including reversed suffixes and nested grouping. */
+    public List<DeclaratorModifier> modifiers() { return modifiers; }
+
     /** The outer grouping of the direct declarator, if written. */
     public Optional<ParenthesizedDeclarator> group() {
         return groupNodes.isEmpty() ? Optional.empty() : Optional.of((ParenthesizedDeclarator) groupNodes.getFirst());
@@ -136,6 +163,9 @@ public final class Declarator implements Node {
         if (Identifiers.CPP_PARENTHESIZED_DECLARATOR.equals(tag)) {
             return groupNodes;
         }
+        if (Identifiers.ARRAY_SPECIFIER.equals(tag)) {
+            return arrayNodes;
+        }
         if (Identifiers.INITIALIZER.equals(tag)) {
             return initializerNode;
         }
@@ -151,6 +181,7 @@ public final class Declarator implements Node {
             .list(PointerSpecifier.TYPE, Identifiers.POINTER)
             .list(DeclaratorOperatorType.INSTANCE, Identifiers.DECLARATOR_OPERATOR)
             .optional(ParenthesizedDeclarator.TYPE, Identifiers.CPP_PARENTHESIZED_DECLARATOR)
+            .list(ArraySpecifier.TYPE, Identifiers.ARRAY_SPECIFIER)
             .optional(ExpressionType.INSTANCE, Identifiers.INITIALIZER)
             .create();
         private static final Set<AbstractType> PARENTS = Set.of(InitDeclaratorOccurrenceType.INSTANCE);
@@ -193,6 +224,7 @@ public final class Declarator implements Node {
         private final DeclaratorOperators.Builder operators = new DeclaratorOperators.Builder();
         private Expression initializer;
         private ParenthesizedDeclarator group;
+        private List<ArraySpecifier> arrays = List.of();
 
         /**
          * Sets the variable name.
@@ -238,6 +270,17 @@ public final class Declarator implements Node {
                 group = parsed;
                 return true;
             }
+            if (Identifiers.ARRAY_SPECIFIER.equals(tag)) {
+                final var parsed = new ArrayList<ArraySpecifier>(nodes.size());
+                for (final Node node : nodes) {
+                    if (!(node instanceof ArraySpecifier array)) {
+                        return false;
+                    }
+                    parsed.add(array);
+                }
+                arrays = List.copyOf(parsed);
+                return true;
+            }
             if (!Identifiers.INITIALIZER.equals(tag)) {
                 return false;
             }
@@ -262,7 +305,7 @@ public final class Declarator implements Node {
             if (!valid()) {
                 throw new IllegalStateException("Declarator requires a name");
             }
-            return new Declarator(fragment, name, operators.create(), group, initializer, order.create());
+            return new Declarator(fragment, name, operators.create(), group, arrays, initializer, order.create());
         }
     }
 }

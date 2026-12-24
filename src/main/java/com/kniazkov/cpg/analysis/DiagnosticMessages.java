@@ -53,11 +53,22 @@ public final class DiagnosticMessages {
         final String declaration = russian
             ? "Недопустимая последовательность спецификаторов объявления {0} ({1})"
             : "Invalid declaration specifier sequence {0} ({1})";
-        return new DiagnosticMessages(locale, Map.of(DiagnosticCodes.INVALID_DECLARATION_SPECIFIERS, declaration, DiagnosticCodes.INVALID_DEREFERENCE, dereference,
-            DiagnosticCodes.UNREPRESENTABLE_INTEGER_LITERAL, integer, DiagnosticCodes.UNREPRESENTABLE_FLOATING_LITERAL, floating,
-            DiagnosticCodes.INVALID_TYPE_SPECIFIERS, specifiers, DiagnosticCodes.INVALID_ADDRESS_OF, address,
-            DiagnosticCodes.INVALID_ADDRESS_CONVERSION, addressConversion, DiagnosticCodes.QUALIFIED_REFERENCE, qualifiedReference,
-            DiagnosticCodes.INVALID_REFERENCE_DECLARATOR, referenceDeclarator));
+        final String arrayBound = russian ? "Недопустимая граница массива ({0})" : "Invalid array bound ({0})";
+        final String arrayElement = russian ? "Недопустимый элемент массива ({0})" : "Invalid array element ({0})";
+        final String incomplete = russian ? "В определении массива {0} отсутствует граница" : "Array definition {0} has no bound";
+        return new DiagnosticMessages(locale, Map.ofEntries(
+            Map.entry(DiagnosticCodes.INVALID_DECLARATION_SPECIFIERS, declaration),
+            Map.entry(DiagnosticCodes.INVALID_DEREFERENCE, dereference),
+            Map.entry(DiagnosticCodes.UNREPRESENTABLE_INTEGER_LITERAL, integer),
+            Map.entry(DiagnosticCodes.UNREPRESENTABLE_FLOATING_LITERAL, floating),
+            Map.entry(DiagnosticCodes.INVALID_TYPE_SPECIFIERS, specifiers),
+            Map.entry(DiagnosticCodes.INVALID_ADDRESS_OF, address),
+            Map.entry(DiagnosticCodes.INVALID_ADDRESS_CONVERSION, addressConversion),
+            Map.entry(DiagnosticCodes.QUALIFIED_REFERENCE, qualifiedReference),
+            Map.entry(DiagnosticCodes.INVALID_REFERENCE_DECLARATOR, referenceDeclarator),
+            Map.entry(DiagnosticCodes.INVALID_ARRAY_BOUND, arrayBound),
+            Map.entry(DiagnosticCodes.INVALID_ARRAY_ELEMENT, arrayElement),
+            Map.entry(DiagnosticCodes.INCOMPLETE_ARRAY_DEFINITION, incomplete)));
     }
 
     /** Returns the localized message, or the stable code when no template is supplied. */

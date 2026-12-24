@@ -10,7 +10,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8/2", title = "Specifiers and Declarators", missing = {
-    "Array and function declarators; mixed declaration forms (tasks #352, #372, #375, #551)"
+    "Function declarators; mixed declaration forms (tasks #372, #375, #551)"
 })
 class CppSpecifiersAndDeclaratorsStatementTest {
     @Test
@@ -38,6 +38,11 @@ class CppSpecifiersAndDeclaratorsStatementTest {
     void referenceOperatorKeepsIndependentDeclaratorTypeAndReferredToCv() throws Exception {
         new CppReferenceDeclaratorTest().exactFixtureHasCanonicalReferenceAndReferenceToPointerWithGrouping();
         new CppReferenceDeclaratorTest().independentReferenceAndPointerOperatorsApplyBaseAndCvAtCorrectLevel();
+    }
+
+    @Test
+    void directArraySuffixAndIndependentType() throws Exception {
+        new CppArrayDeclaratorTest().exactFixtureSeparatesWrittenBoundFromCanonicalArrayIdentity();
     }
 
 }
