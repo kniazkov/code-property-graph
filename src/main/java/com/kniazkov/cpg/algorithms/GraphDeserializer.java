@@ -13,6 +13,8 @@ import com.kniazkov.cpg.tree.Builder;
 import com.kniazkov.cpg.tree.Cardinality;
 import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.Declaration;
+import com.kniazkov.cpg.tree.Identifiers;
+import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.ErrorParameters;
 import com.kniazkov.cpg.tree.CharacterCodes;
 import com.kniazkov.cpg.tree.Fragment;
@@ -214,9 +216,13 @@ public final class GraphDeserializer {
 
         // The writer omits empty child arrays. Only a declared list gets an
         // empty value here; singleton slots still follow the builder's rules.
+        // Legacy translation units have separate function/class roles. Their builder merges
+        // those buckets instead of receiving a synthetic empty canonical declaration list.
+        final boolean legacyUnit = type == TranslationUnit.TYPE
+            && (children.element(Identifiers.FUNCTION).isPresent() || children.element(Identifiers.CPP_CLASS).isPresent());
         for (final ChildDescriptor descriptor : type.children()) {
             if (descriptor.cardinality() == Cardinality.LIST
-                && children.element(descriptor.tag()).isEmpty()) {
+                && children.element(descriptor.tag()).isEmpty() && !legacyUnit) {
                 setChildren(builder, descriptor.tag(), List.of());
             }
         }

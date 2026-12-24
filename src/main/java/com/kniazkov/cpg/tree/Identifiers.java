@@ -56,6 +56,8 @@ public final class Identifiers {
     public static final String DECLARATION_ORDER = "declarationOrder";
     public static final String DATA_FLOW_OCCURRENCE = "dataFlowOccurrence";
     public static final String DECLARATION = "declaration";
+    public static final String DECLARATION_OCCURRENCE = "declarationOccurrence";
+    public static final String DECLARATION_SEQUENCE_KNOWN = "declarationSequenceKnown";
     public static final String DECLARATOR = "declarator";
     public static final String DEREFERENCE = "dereference";
     public static final String DIAGNOSTIC = "diagnostic";

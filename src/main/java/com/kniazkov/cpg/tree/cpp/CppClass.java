@@ -16,6 +16,7 @@ import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Identifiers;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.NameOrder;
+import com.kniazkov.cpg.tree.DeclarationOccurrenceType;
 import com.kniazkov.cpg.tree.NodeType;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Property;
@@ -100,7 +101,7 @@ public final class CppClass implements Node {
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
             .list(NodeType.INSTANCE, Identifiers.MEMBER).create();
         private static final Set<Property<?>> KEYS = Set.of(Properties.NAME, Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER);
-        private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
+        private static final Set<AbstractType> PARENTS = Set.of(DeclarationOccurrenceType.INSTANCE);
 
         @Override
         public String name() {

@@ -181,17 +181,16 @@ public final class CppParser {
     }
 
     private TranslationUnit translationUnit() {
-        final var functions = new ArrayList<Function>();
-        final var classes = new ArrayList<CppClass>();
+        final var declarations = new ArrayList<Node>();
         while (tokens.peek().kind() != Kind.EOF) {
             try {
                 if (physicalCommentReports && commentMarker(tokens.peek())) {
                     // A source-ending block comment is reported by the physical scan.
                     tokens.advance();
                 } else if (tokens.peek().kind() == Kind.CLASS) {
-                    classes.add(classDeclaration());
+                    declarations.add(classDeclaration());
                 } else {
-                    functions.add(function(false));
+                    declarations.add(function(false));
                 }
             } catch (final SyntaxException failure) {
                 if (!physicalCommentReports || !commentMarker(tokens.peek()) || !commentFailure(failure)) {
@@ -204,7 +203,7 @@ public final class CppParser {
         }
         // The unit covers all physical input, including leading and trailing trivia.
         final Fragment eof = tokens.peek().fragment();
-        return new TranslationUnit(new Fragment(eof.source(), new Position(1, 1, 0), eof.end()), functions, classes);
+        return new TranslationUnit(new Fragment(eof.source(), new Position(1, 1, 0), eof.end()), declarations);
     }
 
     private CppClass classDeclaration() {
