@@ -403,3 +403,38 @@ cv-qualified receiver. Actual typedef/alias and template qualification,
 arrays, incomplete object types, enums, and explicit alignment remain
 dependent work; the declaration-level identity and set inclusion are
 available now.
+
+### Qualification of nested pointer layers
+
+```cpp
+const int *p; int *const q = 0;
+```
+
+For each declarator, follow `HAS_TYPE`, then `TYPE_ELEMENT` from the outer
+pointer inward. The first declaration has an unqualified pointer to CONST
+int; the second has a CONST pointer to unqualified int. The latter's
+`TYPE_UNQUALIFIED` target is an unqualified pointer to int, not the pointer
+to const int.
+
+In `int *const *volatile`, the written pointer list is [CONST, VOLATILE]
+from the base outwards. The computed outer pointer is VOLATILE, its element
+is the CONST pointer, and that element's own element is unqualified int.
+Removing qualification at the outer level preserves its qualified
+pointee. Reordered whitespace and equivalent macro-expanded spellings
+share the same canonical computed node, whereas swapping which star owns
+each qualifier changes the type. Function parameters preserve the same
+canonical nesting and their original header spelling.
+
+The static expression check
+`void write(int *const p) { *p = 2; }` leaves the potentially valid pointee
+unqualified, so the assignment has type int. Conversely
+`void blocked(const int *p) { *p = 2; }` does not receive a typed modifying
+result. These are type-level checks on parameters, not an attempt to
+dereference a known null pointer or to prove runtime pointee storage.
+Direct pointer reassignment is independent: a pointer to const may be
+reassigned without modifying its pointee.
+
+This verifies the existing per-level construction with no production-code
+change. Full address-of/pointee association in the corpus example, complete
+modifiable-lvalue diagnostics, further recursive declarators, and the rule
+that qualifiers on arrays attach to their elements remain separate tasks.

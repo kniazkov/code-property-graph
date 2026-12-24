@@ -1,0 +1,27 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.parser.cpp;
+
+import com.kniazkov.cpg.coverage.Statement;
+import org.junit.jupiter.api.Test;
+
+@Statement(corpus = "cpp/03", id = "3.9.3/2", title = "CV-Qualification of Compound Types", missing = {
+    "Array qualification attaches to its elements, not the array itself (tasks #352, #354)",
+    "Other reference and function compound qualification forms (tasks #351, #372)"
+})
+class CppCompoundCvQualificationStatementTest {
+
+    @Test
+    void pointerToConstDoesNotQualifyPointerItself() throws Exception {
+        new CppPointerCvLayersTest().exactIssueFixtureDistinguishesConstPointeeFromConstPointer();
+    }
+
+    @Test
+    void qualifiersStayOnSeparateInnerAndOuterPointerComponents() throws Exception {
+        new CppPointerCvLayersTest().nestedPointerLayersKeepOrderAcrossCanonicalSpellingMacrosAndHeaderTypes();
+    }
+}
