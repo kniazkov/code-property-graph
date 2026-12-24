@@ -11,6 +11,8 @@ import com.kniazkov.cpg.tree.Addition;
 import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.BinaryOperator;
 import com.kniazkov.cpg.tree.BooleanLiteral;
+import com.kniazkov.cpg.tree.CharacterLiteral;
+import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.FloatingLiteral;
 import com.kniazkov.cpg.tree.Grouping;
@@ -20,6 +22,8 @@ import com.kniazkov.cpg.tree.Negation;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Subtraction;
+import com.kniazkov.cpg.tree.StringLiteral;
+import com.kniazkov.cpg.tree.Subscript;
 import com.kniazkov.cpg.tree.cpp.Sizeof;
 import java.math.BigInteger;
 import java.util.ArrayDeque;
@@ -50,6 +54,9 @@ public final class IntegerConstantPass implements Pass {
                         writer.addProperty(literal, Properties.FLOATING_CONSTANT_EXPONENT, selection.value().exponent());
                     }
                 } else if (node instanceof Expression expression) {
+                    if (expression instanceof Subscript subscript) {
+                        recordStringElement(graph, writer, subscript, values);
+                    }
                     final Value value = fold(graph, expression, values);
                     if (value != null) {
                         values.put(expression, value);
@@ -90,6 +97,43 @@ public final class IntegerConstantPass implements Pass {
             case Multiplication multiplication -> binary(multiplication, values);
             default -> null; // Never evaluate a call, mutation, variable read, or error node.
         };
+    }
+
+    private static void recordStringElement(final Graph graph, final Writer writer, final Subscript subscript,
+                                            final Map<Expression, Value> values) {
+        final Expression left = AddressCompatibility.ungroup(subscript.left());
+        final Expression right = AddressCompatibility.ungroup(subscript.right());
+        final StringLiteral literal;
+        final Expression index;
+        if (left instanceof StringLiteral string) {
+            literal = string;
+            index = subscript.right();
+        } else if (right instanceof StringLiteral string) {
+            literal = string;
+            index = subscript.left();
+        } else {
+            return;
+        }
+        final var codes = literal.executionCodes().orElse(null);
+        final ComputedType array = SizeofProof.nodeType(graph, literal);
+        final ComputedType element = SizeofProof.nodeType(graph, subscript);
+        if (codes == null || array == null || array.kind() != ComputedType.Kind.ARRAY || element == null
+            || AddressCompatibility.related(graph, array, com.kniazkov.cpg.graph.Relation.TYPE_ELEMENT) != element
+            || element.kind() != (literal.wide() ? ComputedType.Kind.WCHAR_T : ComputedType.Kind.CHAR)) {
+            return;
+        }
+        final Value folded = values.get(index);
+        final BigInteger number = folded != null ? folded.number() : switch (AddressCompatibility.ungroup(index)) {
+            case IntegerLiteral integer -> IntegerLiteralAnalysis.inspect(graph, integer).selected() == null ? null : integer.exactValue();
+            case BooleanLiteral bool -> bool.value() ? BigInteger.ONE : BigInteger.ZERO;
+            case CharacterLiteral character -> character.exactValue();
+            default -> null;
+        };
+        if (number != null && number.signum() >= 0 && number.compareTo(BigInteger.valueOf(codes.size())) < 0) {
+            // This is the raw known unit of the literal object, not a generic int
+            // constant, a runtime read or an inferred value of mutable storage.
+            writer.addProperty(subscript, Properties.STRING_ELEMENT_CODE, codes.get(number.intValueExact()));
+        }
     }
 
     private static Value sizeof(final Graph graph, final Sizeof expression) {

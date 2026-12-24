@@ -771,7 +771,7 @@ public final class CppParser {
         if (tokens.peek().kind() != Kind.STRING_LITERAL) {
             throw unexpected(Kind.STRING_LITERAL.name());
         }
-        final Expression expression = stringLiteral();
+        final Expression expression = stringLiteral(false);
         if (expression instanceof ErrorExpression error) {
             throw new SyntaxException("Invalid asm string", error.fragment().orElse(first.fragment()),
                 error.code(), error.parameters());
@@ -1449,6 +1449,10 @@ public final class CppParser {
     }
 
     private Expression stringLiteral() {
+        return stringLiteral(!recoveringArgument);
+    }
+
+    private Expression stringLiteral(final boolean ordinaryExecution) {
         final List<Expression> recovered = new ArrayList<>();
         final List<StringLiteralPart> parts = new ArrayList<>();
         final CppToken first = tokens.peek();
@@ -1457,12 +1461,25 @@ public final class CppParser {
         Fragment precise = null;
         List<String> parameters = List.of();
         boolean mixed = false;
+        boolean mapped = ordinaryExecution;
+        final var units = new ArrayList<java.math.BigInteger>();
         do {
             last = tokens.advance();
             mixed |= last.kind() != first.kind();
             try {
                 // Decode before joining: digits in the next token cannot extend a hexadecimal escape.
-                final var string = CppStringDecoder.decode(last, dataModel.characterProfile());
+                final StringLiteral string;
+                if (ordinaryExecution) {
+                    final var token = CppStringDecoder.decodeExecutionToken(last, dataModel);
+                    string = token.literal();
+                    if (token.codes() == null) {
+                        mapped = false;
+                    } else if (mapped) {
+                        units.addAll(token.codes());
+                    }
+                } else {
+                    string = CppStringDecoder.decode(last, dataModel.characterProfile());
+                }
                 recovered.add(string);
                 parts.add(new StringLiteralPart(last.fragment(), string.value(), string.wide(), last.spelling()));
             } catch (final UniversalCharacterName.Invalid exception) {
@@ -1494,13 +1511,20 @@ public final class CppParser {
             throw new SyntaxException("Invalid string literal sequence",
                 diagnostic != null ? diagnostic : range == null ? first.fragment() : range, code, arguments);
         }
+        if (mapped) {
+            units.add(java.math.BigInteger.ZERO); // Phase seven: one terminator after the entire run.
+        }
         if (parts.size() == 1) {
-            return recovered.getFirst();
+            final var literal = (StringLiteral) recovered.getFirst();
+            return mapped ? literal.withExecutionCodes(units) : literal;
         }
         final var joined = new StringBuilder();
         parts.forEach(part -> joined.append(part.value()));
-        return coordinates.finish(first.fragment(), last.fragment(),
-            fragment -> new StringLiteral(fragment, joined.toString(), parts.getFirst().wide(), parts));
+        final boolean known = mapped;
+        return coordinates.finish(first.fragment(), last.fragment(), fragment -> {
+            final var literal = new StringLiteral(fragment, joined.toString(), parts.getFirst().wide(), parts);
+            return known ? literal.withExecutionCodes(units) : literal;
+        });
     }
 
     private Expression characterLiteral() {

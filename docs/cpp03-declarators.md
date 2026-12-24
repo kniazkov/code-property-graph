@@ -431,3 +431,33 @@ execution. A subscript retains the element type, including cv, without
 inventing a modifiable-place or element-level alias/storage model. Indexed
 writes remain deferred. General decay contexts, explicit pointer addition
 equivalence, aggregate values and later lvalue semantics are separately tracked.
+
+### String literal arrays
+
+Ordinary parsed string literals retain their decoded Unicode text and individual
+token spellings. A separate optional immutable `STRING_CODES` sequence records
+target execution code units, including exactly one terminal zero after all
+adjacent tokens are concatenated. Embedded zero units remain real elements.
+When the selected single-code character profile proves the complete sequence,
+the literal has a canonical ARRAY of const CHAR or const WCHAR_T; its bound
+is the sequence length, not the UTF-16 length of the decoded text. The array
+and its qualified element have canonical unqualified counterparts. Under the
+standard LP64/ILP32 project profiles `sizeof("a\0b")` is 4 and
+`sizeof(L"x")` is 8. A custom character profile can prove a bound without
+selecting a custom size_t layout (see #514).
+
+Numeric string escapes denote raw storage units and do not pass through
+the ASCII/Latin-1 scalar encoding or a UCN fallback map. This corrects the
+previous ASCII string policy: `"\xFF"` fits an eight-bit char storage unit.
+The existing character-literal and preprocessing decoders retain their
+previous policy. Direct characters, simple escapes and UCN use the selected
+execution mapping; an unmapped scalar preserves syntax but has no invented
+sequence or array size. Multi-unit narrow encodings (#570) and fitting raw
+units with no lossless Unicode projection (#571) are separate work. The latter
+currently produces a distinct diagnostic rather than truncating or replacing
+the decoded value. Historical JSON without codes remains readable.
+
+Direct string-literal subscripting with a proven in-range index exposes the
+raw `STRING_ELEMENT_CODE`, including the terminator, not an invented promoted
+integer, executed read or alias-storage fact. Static duration and general
+pointer conversions remain separate.

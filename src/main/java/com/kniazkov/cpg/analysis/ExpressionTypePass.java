@@ -45,11 +45,13 @@ import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.PreIncrement;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Subtraction;
+import com.kniazkov.cpg.tree.StringLiteral;
 import com.kniazkov.cpg.tree.Subscript;
 import com.kniazkov.cpg.tree.SyntaxError;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.Variable;
 import com.kniazkov.cpg.tree.cpp.Sizeof;
+import com.kniazkov.cpg.tree.cpp.AsmDeclaration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -119,8 +121,8 @@ public final class ExpressionTypePass implements Pass {
         private final ExactCallResolver calls;
         private final boolean publishCalls;
         private final Map<Expression, ComputedType> resolved = new IdentityHashMap<>();
-        // New pointer types can be consumed again before the writer publishes TYPE_ELEMENT.
-        private final Map<ComputedType, ComputedType> pointerElements = new IdentityHashMap<>();
+        // New derived types can be consumed again before the writer publishes TYPE_ELEMENT.
+        private final Map<ComputedType, ComputedType> typeElements = new IdentityHashMap<>();
 
         Typing(final Graph graph, final Writer writer, final TypePool pool, final boolean reportErrors,
                final boolean resolveCalls) {
@@ -142,6 +144,7 @@ public final class ExpressionTypePass implements Pass {
                 case BooleanLiteral literal -> builtin(Kind.BOOL, literal);
                 case CharacterLiteral literal -> builtin(literal.wide() ? Kind.WCHAR_T
                     : literal.characterCount() == 1 ? Kind.CHAR : Kind.INT, literal);
+                case StringLiteral literal -> stringType(literal);
                 case Variable variable -> variableType(variable);
                 case Grouping group -> resolved.get(group.expression());
                 case Dereference dereference -> dereference(dereference);
@@ -208,8 +211,42 @@ public final class ExpressionTypePass implements Pass {
             return false; // detached historical/synthetic nodes are not source occurrences
         }
 
+        private ComputedType stringType(final StringLiteral literal) {
+            final var codes = literal.executionCodes().orElse(null);
+            if (codes == null || !committedLiteral(literal) || graph.parent(literal).orElse(null) instanceof AsmDeclaration) {
+                return null; // No guessed target representation for old, unmapped or recovered strings.
+            }
+            final var model = TypePool.model(graph, literal);
+            final var layout = CppIntegralType.WCHAR_T.layout(model).orElseThrow();
+            final int rawBits = literal.wide() ? layout.bits() - (layout.signedness() == CppIntegralType.Signedness.SIGNED ? 1 : 0)
+                : model.charBits();
+            if (codes.stream().anyMatch(code -> code.bitLength() > rawBits)) {
+                return null; // Malformed historical evidence must not create a type.
+            }
+            final Kind kind = literal.wide() ? Kind.WCHAR_T : Kind.CHAR;
+            final java.math.BigInteger bound = java.math.BigInteger.valueOf(codes.size());
+            final var prior = graph.edges(literal).stream().filter(edge -> edge.relation() == Relation.HAS_TYPE).toList();
+            if (!prior.isEmpty()) {
+                if (prior.size() != 1 || !(prior.getFirst().node() instanceof ComputedType array)
+                    || array.kind() != Kind.ARRAY || !array.arrayBound().filter(bound::equals).isPresent()) {
+                    return null;
+                }
+                final ComputedType element = typeElement(array);
+                return element != null && element.kind() == kind && element.qualifiers() == CvQualifiers.CONST ? array : null;
+            }
+            final var qualified = pool.qualify(pool.builtin(kind, model), CvQualifiers.CONST);
+            writer.addEdge(qualified.type(), qualified.unqualified(), Relation.TYPE_UNQUALIFIED);
+            final var array = pool.arrayShape(qualified.type(), bound);
+            typeElements.put(array.type(), array.element());
+            typeElements.put(array.unqualified(), array.unqualifiedElement());
+            writer.addEdge(array.type(), array.element(), Relation.TYPE_ELEMENT);
+            writer.addEdge(array.type(), array.unqualified(), Relation.TYPE_UNQUALIFIED);
+            writer.addEdge(array.unqualified(), array.unqualifiedElement(), Relation.TYPE_ELEMENT);
+            return array.type();
+        }
+
         private ComputedType sizeofType(final Sizeof expression) {
-            final var proof = SizeofProof.inspect(graph, expression, resolved::get);
+            final var proof = SizeofProof.inspect(graph, expression, resolved::get, this::typeElement);
             if (proof.error() != null && reportErrors) {
                 final Node operand = expression.typeId().<Node>map(type -> type)
                     .orElseGet(() -> expression.expression().orElseThrow());
@@ -294,7 +331,7 @@ public final class ExpressionTypePass implements Pass {
                 reportSubscript(subscript, index, "NON_INTEGRAL_INDEX", left, right);
                 return null;
             }
-            final ComputedType element = pointerElement(addressType);
+            final ComputedType element = typeElement(addressType);
             if (element == null || element.kind() == Kind.CLASS || element.kind() == Kind.REFERENCE) {
                 // Class completeness and dependent element restrictions remain later work.
                 return null;
@@ -354,7 +391,7 @@ public final class ExpressionTypePass implements Pass {
             if (operand == null) {
                 return null; // An unknown or erroneous child must not generate a second diagnostic.
             }
-            final Node element = operand.kind() == Kind.POINTER ? pointerElement(operand) : null;
+            final Node element = operand.kind() == Kind.POINTER ? typeElement(operand) : null;
             if (element instanceof ComputedType type && type.kind() != Kind.VOID) {
                 return type;
             }
@@ -366,13 +403,13 @@ public final class ExpressionTypePass implements Pass {
             return null;
         }
 
-        private ComputedType pointerElement(final ComputedType pointer) {
-            final ComputedType created = pointerElements.get(pointer);
+        private ComputedType typeElement(final ComputedType pointer) {
+            final ComputedType created = typeElements.get(pointer);
             return created == null ? AddressCompatibility.related(graph, pointer, Relation.TYPE_ELEMENT) : created;
         }
 
         private AddressCompatibility.Result addressCompatibility(final ComputedType target, final ComputedType source) {
-            return AddressCompatibility.compare(target, source, this::pointerElement,
+            return AddressCompatibility.compare(target, source, this::typeElement,
                 type -> AddressCompatibility.unqualified(graph, type));
         }
 
@@ -394,7 +431,7 @@ public final class ExpressionTypePass implements Pass {
                 return null;
             }
             final ComputedType pointer = pool.pointer(operand, TypePool.model(graph, address));
-            pointerElements.put(pointer, operand);
+            typeElements.put(pointer, operand);
             writer.addEdge(pointer, operand, Relation.TYPE_ELEMENT);
             checkAddressInitializer(address, pointer);
             return pointer;

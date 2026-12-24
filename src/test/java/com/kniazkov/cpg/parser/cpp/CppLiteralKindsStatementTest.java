@@ -67,8 +67,10 @@ class CppLiteralKindsStatementTest {
                 assertEquals(ComputedType.Kind.DOUBLE, kind(graph, floating));
                 assertEquals(ComputedType.Kind.BOOL, kind(graph, bool));
                 CppPreprocessingNumberValueStatementTest.checkFloating(graph, floating);
-                // String array typing belongs to #358, but the independent syntax and decoded value exist now.
-                assertTrue(DirectiveLifecycleChecks.targets(graph, string, Relation.HAS_TYPE).isEmpty());
+                // The string is an array, never a numeric constant.
+                CppStringArrayTest.array(graph, string, ComputedType.Kind.CHAR, 3);
+                assertEquals(List.of(BigInteger.valueOf(111), BigInteger.valueOf(107), BigInteger.ZERO),
+                    string.executionCodes().orElseThrow());
                 assertTrue(graph.property(string, Properties.CONSTANT_VALUE).isEmpty());
                 assertEquals(List.of("42", "'A'", "V", "\"ok\"", "true"),
                     args.stream().map(arg -> CppMacroArgumentCountStatementTest.text(input, arg)).toList());

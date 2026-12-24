@@ -9,7 +9,7 @@ package com.kniazkov.cpg.tree;
 import java.math.BigInteger;
 import java.util.List;
 
-/** Immutable ordered execution codes of one decoded character literal. */
+/** Immutable ordered nonnegative execution codes of a decoded literal. */
 public record CharacterCodes(List<BigInteger> values) {
     public CharacterCodes {
         values = List.copyOf(values);

@@ -76,7 +76,9 @@ class CppEscapeSequencesStatementTest {
                     assertEquals(spelling, CppMacroArgumentCountStatementTest.text(text, string));
                     assertFalse(string.wide());
                     assertTrue(string.parts().isEmpty());
-                    assertTrue(DirectiveLifecycleChecks.targets(graph, string, Relation.HAS_TYPE).isEmpty());
+                    CppStringArrayTest.array(graph, string, com.kniazkov.cpg.tree.ComputedType.Kind.CHAR, 2);
+                    assertEquals(List.of(java.math.BigInteger.valueOf(values.get(i).codePointAt(0)), java.math.BigInteger.ZERO),
+                        string.executionCodes().orElseThrow());
                     assertTrue(graph.property(string, Properties.CONSTANT_VALUE).isEmpty());
                 }
                 final var tail = assertInstanceOf(Return.class, statements.getLast()).expression().orElseThrow();

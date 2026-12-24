@@ -34,6 +34,7 @@ public final class PropertyRegistry {
         register(Properties.CONSTANT_VALUE);
         register(Properties.BOOLEAN_CONSTANT_VALUE);
         register(Properties.UNSIGNED_CONSTANT_VALUE);
+        register(Properties.STRING_ELEMENT_CODE);
         register(Properties.FLOATING_CONSTANT_COEFFICIENT);
         register(Properties.FLOATING_CONSTANT_EXPONENT);
         register(Properties.CPP_CHAR_BITS);

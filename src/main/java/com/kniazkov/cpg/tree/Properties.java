@@ -46,6 +46,8 @@ public final class Properties {
     public static final Property<BigInteger> CHARACTER_VALUE = new Property<>(Identifiers.CHARACTER_VALUE, BigInteger.class);
     /** Exact ordered nonnegative execution codes before the character value is interpreted. */
     public static final Property<CharacterCodes> CHARACTER_CODES = new Property<>(Identifiers.CHARACTER_CODES, CharacterCodes.class);
+    public static final Property<CharacterCodes> STRING_CODES = new Property<>(Identifiers.STRING_CODES, CharacterCodes.class);
+    public static final Property<BigInteger> STRING_ELEMENT_CODE = new Property<>(Identifiers.STRING_ELEMENT_CODE, BigInteger.class);
     public static final Property<Boolean> WIDE = new Property<>(Identifiers.WIDE, Boolean.class);
 
     /** Exact written decimal floating mantissa and exponent, independent of target rounding. */
