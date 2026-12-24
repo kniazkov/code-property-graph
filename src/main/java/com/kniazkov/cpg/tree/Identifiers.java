@@ -69,6 +69,8 @@ public final class Identifiers {
     public static final String ERROR_CODE = "errorCode";
     public static final String ERROR_EXPRESSION = "errorExpression";
     public static final String ERROR_DECLARATION = "errorDeclaration";
+    public static final String ERROR_DECLARATOR = "errorDeclarator";
+    public static final String INIT_DECLARATOR_OCCURRENCE = "initDeclaratorOccurrence";
     public static final String ERROR_LOCATION = "errorLocation";
     public static final String ERROR_PARAMETERS = "errorParameters";
     public static final String ERROR_STATEMENT = "errorStatement";

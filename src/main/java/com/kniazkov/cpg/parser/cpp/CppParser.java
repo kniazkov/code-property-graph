@@ -18,6 +18,7 @@ import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.ErrorExpression;
 import com.kniazkov.cpg.tree.ErrorDeclaration;
+import com.kniazkov.cpg.tree.ErrorDeclarator;
 import com.kniazkov.cpg.tree.ErrorLocation;
 import com.kniazkov.cpg.tree.ErrorStatement;
 import com.kniazkov.cpg.tree.Expression;
@@ -191,8 +192,10 @@ public final class CppParser {
                     tokens.advance();
                 } else if (tokens.peek().kind() == Kind.CLASS) {
                     declarations.add(classDeclaration());
-                } else {
+                } else if (restartsDeclaration()) {
                     declarations.add(function(false));
+                } else {
+                    declarations.add(topLevelDeclaration());
                 }
             } catch (final SyntaxException failure) {
                 if (!recovering || commentFailure(failure) && !physicalCommentReports) {
@@ -761,6 +764,22 @@ public final class CppParser {
     }
 
     private Declaration declaration() {
+        return declaration(false);
+    }
+
+    /** The new unit-scope path keeps damaged init-declarator slots alongside its valid siblings. */
+    private Node topLevelDeclaration() {
+        final Declaration declaration = declaration(recovering);
+        if (declaration.initDeclarators().size() == 1 && declaration.initDeclarators().getFirst() instanceof ErrorDeclarator error) {
+            // With no valid sibling the entire declaration is damaged, as in the
+            // previous unit-recovery contract (e.g. "const x;").
+            return new ErrorDeclaration(declaration.fragment().orElse(null), error.code(), error.parameters(),
+                error.diagnosticFragment().map(ErrorLocation::new).orElse(null));
+        }
+        return declaration;
+    }
+
+    private Declaration declaration(final boolean recoverElements) {
         final CppToken first = tokens.peek();
         final boolean typedef = first.kind() == Kind.TYPEDEF;
         if (typedef) {
@@ -768,15 +787,72 @@ public final class CppParser {
         }
         final BaseType base = baseType();
 
-        final var declarators = new ArrayList<Declarator>();
-        declarators.add(declarator());
+        final var declarators = new ArrayList<Node>();
+        declarators.add(recoverElements ? recoverableDeclarator() : declarator());
         while (tokens.peek().kind() == Kind.COMMA) {
             tokens.advance();
-            declarators.add(declarator());
+            declarators.add(recoverElements ? recoverableDeclarator() : declarator());
         }
         final CppToken end = require(Kind.SEMICOLON);
         return new Declaration(span(first.fragment(), end.fragment()), base.name(), base.spelling(),
             base.constQualified(), base.volatileQualified(), typedef, declarators);
+    }
+
+    /** A delimiter belongs to the list, never to its failed element. */
+    private Node recoverableDeclarator() {
+        final int start = tokens.position();
+        try {
+            final Declarator item = declarator();
+            if (tokens.peek().kind() != Kind.COMMA && tokens.peek().kind() != Kind.SEMICOLON) {
+                throw unexpected("COMMA or SEMICOLON");
+            }
+            return item;
+        } catch (final SyntaxException failure) {
+            if (commentFailure(failure)) {
+                // The unit owns the physical comment marker/report, not this slot.
+                throw failure;
+            }
+            return recoverInitDeclarator(start, failure);
+        }
+    }
+
+    private ErrorDeclarator recoverInitDeclarator(final int start, final SyntaxException failure) {
+        final CppToken first = tokens.tokenAt(start);
+        int nesting = 0;
+        int braces = 0;
+        for (int index = start; index < tokens.position(); index++) {
+            final Kind kind = tokens.tokenAt(index).kind();
+            nesting = updateNesting(nesting, kind);
+            if (kind == Kind.LEFT_BRACE) {
+                braces++;
+            } else if (kind == Kind.RIGHT_BRACE && braces > 0) {
+                braces--;
+            }
+        }
+        while (true) {
+            final CppToken token = tokens.peek();
+            final Kind kind = token.kind();
+            if (kind == Kind.EOF || braces == 0 && (kind == Kind.RIGHT_BRACE || kind == Kind.SEMICOLON
+                || nesting == 0 && kind == Kind.COMMA)
+                || braces == 0 && nesting == 0 && restartsDeclaration()
+                || tokens.position() > start && (token.fragment().source() != first.fragment().source()
+                    || physicalCommentReports && commentMarker(token))) {
+                break;
+            }
+            tokens.advance();
+            nesting = updateNesting(nesting, kind);
+            if (kind == Kind.LEFT_BRACE) {
+                braces++;
+            } else if (kind == Kind.RIGHT_BRACE && braces > 0) {
+                braces--;
+            }
+        }
+        // A missing slot has no written tokens: the following comma/semicolon is
+        // a precise failure site and will be consumed by the enclosing list.
+        final Fragment range = tokens.position() == start ? insertion(first)
+            : span(first.fragment(), tokens.tokenAt(tokens.position() - 1).fragment());
+        return new ErrorDeclarator(range, failure.code, failure.parameters,
+            failure.fragment == null ? null : new ErrorLocation(failure.fragment));
     }
 
     private Declarator declarator() {
