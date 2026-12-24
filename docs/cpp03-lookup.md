@@ -759,3 +759,54 @@ analysis.
 ```sh
 java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/contextual-typeid.cpp --json typeid.json --svg typeid.svg
 ```
+
+### Independent ambiguities and immutable graph snapshots
+
+The acceptance fixture is the original checklist input:
+
+```cpp
+typedef int T; int f() { T *a; { int T, b; T * b; } T *c; return 0; }
+```
+
+The outer statements become pointer declarations of a and c and their
+written type identifiers refer to the actual outer typedef. The inner
+statement instead remains multiplication; T and b refer to their own
+local declarators, not to identically spelled declarations in neighbouring
+blocks. The original syntax-only snapshot retains its independent
+alternatives, even after a new resolved snapshot has selected branches.
+Each structural occurrence has exactly one parent in its own graph.
+
+For the public syntax parser and contextual resolver, the independent
+block `{T *a;{int T,b;T*b;}T*c;}` repeated in the same function produced
+the following exact retained structural counts:
+
+| Blocks | Choices | Candidate roots | Syntax nodes | Resolved nodes |
+|---:|---:|---:|---:|---:|
+| 10 | 30 | 60 | 327 | 177 |
+| 100 | 300 | 600 | 3207 | 1707 |
+| 1000 | 3000 | 6000 | 32007 | 17007 |
+
+The common skeleton has seven tree nodes; each independent block adds
+three choices, six independently built candidate roots, 32 syntax nodes,
+and 17 nodes after selection. These counts demonstrate linear retained
+structural growth, not a Cartesian product of alternatives across
+statements. They count actual graph occurrences, not invisible transient
+allocations or a universal elapsed-time/memory guarantee. JSON reload and
+fresh semantic passes are also checked for 10 and 100 blocks, comparing
+actual references by identity within each graph and source coordinates.
+
+A mixed nested fixture combines declaration-vs-expression conditions,
+sizeof, typeid, and named new. Speculative properties, reference edges and
+diagnostics deliberately attached to discarded and selected candidate
+nodes in the original snapshot do not survive its structural replacement.
+The original snapshot is unchanged; fresh analysis recomputes the actual
+references and diagnostics. The unresolved typeid remains unresolved,
+the selected invalid array bound reports the written zero, the damaged
+multiplication reports the actual insertion point before its semicolon,
+and the following return remains accessible. A replacement that would
+reuse a sibling occurrence in a second child role is rejected without
+changing the input graph.
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/nested-ambiguity.cpp --json nested-ambiguity.json --svg nested-ambiguity.svg
+```
