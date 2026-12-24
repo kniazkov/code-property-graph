@@ -90,6 +90,11 @@ public final class Properties {
         new Property<>(Identifiers.DIAGNOSTIC_SEVERITY, String.class);
 
     /** Whether a declaration uses the written typedef specifier. */
+    public static final Property<Boolean> BASE_CONST = new Property<>(Identifiers.BASE_CONST, Boolean.class);
+    public static final Property<Boolean> BASE_VOLATILE = new Property<>(Identifiers.BASE_VOLATILE, Boolean.class);
+    public static final Property<String> STORAGE_CLASS = new Property<>(Identifiers.STORAGE_CLASS, String.class);
+    public static final Property<String> DECL_SPECIFIER_SPELLING = new Property<>(Identifiers.DECL_SPECIFIER_SPELLING, String.class);
+
     public static final Property<Boolean> TYPEDEF = new Property<>(Identifiers.TYPEDEF, Boolean.class);
 
     /** Whether a function header has a trailing method const qualifier. */

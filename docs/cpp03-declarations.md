@@ -215,3 +215,39 @@ declarators and complete type associations (#344/#349/#351/#352/#372/
 #375/#409/#551). §8/1 remains partial pending shared declaration
 specifiers and mixed or function/type declarator shapes
 (#341/#365/#372/#375/#377/#551).
+
+### Shared declaration specifiers
+
+```cpp
+static int a = 1, b; extern int c;
+```
+
+Parse with the public `Parser(Language.CPP03)`. The ordered unit declarations
+contain two groups: `Declaration.storageClass()` is `STATIC` for the first and
+`EXTERN` for the second. Only `a` has an initializer. The declarations analysis
+writes the explicit `STORAGE_CLASS` property onto each valid declarator
+(`graph.property(item, Properties.STORAGE_CLASS)`); recovered slots have no
+such property. The same rule applies to written `TYPEDEF`, `BASE_CONST`, and
+`BASE_VOLATILE` (the latter two describe the shared base, not an outer pointer).
+The syntax-only tree stores those facts once on its containing declaration; the
+ordered children are still distinct occurrences, never shared specifier nodes.
+
+`unsigned static long int n` has canonical `typeName() == "unsigned long"`,
+base-only `typeSpelling() == "unsigned long int"`, and full
+`declSpecifierSpelling() == "unsigned static long int"`. When the base is
+noncontiguous or macro ranges overlap, its spelling is reconstructed from
+ordered base tokens; the full specifier spelling retains the original physical
+slice when possible. A supported function or parameter also retains an optional
+explicit storage class and its declaration-specifier spelling separately from
+its return/parameter type. JSON preserves the new optional properties; older
+JSON and old constructors still work, with no inferred storage class.
+
+Multiple storage classes (including repeated identical ones), storage combined
+with typedef, and duplicate typedef cause `syntax.invalidDeclarationSpecifiers`
+with the written sequence and a stable reason. Recovered declarations/statements
+retain the complete discarded span and a separate precise diagnostic location.
+Storage requires a valid init-declarator in the supported object form.
+No storage duration, linkage, context-specific storage restrictions, friend or
+function-specifier rules, anonymous-union exception, or complete recursive
+qualified type semantics are inferred by this step. Those remain subsequent
+contract tasks.

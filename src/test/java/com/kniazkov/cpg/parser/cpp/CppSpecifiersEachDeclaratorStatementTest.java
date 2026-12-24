@@ -1,0 +1,27 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.parser.cpp;
+
+import com.kniazkov.cpg.coverage.Statement;
+import org.junit.jupiter.api.Test;
+
+@Statement(corpus = "cpp/03", id = "8/6", title = "Specifiers Apply to Each Declarator", missing = {
+    "Friend and function-specifier application, including mixed declarator lists (tasks #432, #462, #551)",
+    "Recursive declarator type construction and qualifiers (tasks #344, #345, #349)"
+})
+class CppSpecifiersEachDeclaratorStatementTest {
+    @Test
+    void everyNameHasItsOwnTypeButSharesWrittenStorage() throws Exception {
+        new CppDeclarationSpecifierTest().sharedStorageAndTypedefApplyToEachValidNameWithoutMovingInitializers();
+    }
+
+    @Test
+    void oneStructuralListWithIndependentInitializerAndRecoveredSlot() throws Exception {
+        new CppDeclarationSpecifierTest().conflictsHaveOnePrimaryDiagnosticAndRecoveredSlotsNeverInheritStorage();
+    }
+
+}

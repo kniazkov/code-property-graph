@@ -130,6 +130,10 @@ public final class Identifiers {
     public static final String TRANSLATION_UNIT = "translationUnit";
     public static final String TYPE = "type";
     public static final String TYPEDEF = "typedef";
+    public static final String BASE_CONST = "baseConst";
+    public static final String BASE_VOLATILE = "baseVolatile";
+    public static final String STORAGE_CLASS = "storageClass";
+    public static final String DECL_SPECIFIER_SPELLING = "declSpecifierSpelling";
     public static final String TYPE_SPELLING = "typeSpelling";
     public static final String NORMALIZED_TYPE_SPELLING = "normalizedTypeSpelling";
     public static final String RAW_SPELLING = "rawSpelling";

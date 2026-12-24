@@ -39,6 +39,13 @@ public final class Parameter implements Node {
     /** Retains canonical expanded type syntax, including the supported pointer operators. */
     public Parameter(final Fragment fragment, final String typeName, final String typeSpelling,
                      final String name, final NameOrder order, final String normalizedType) {
+        this(fragment, typeName, typeSpelling, name, order, normalizedType, null, null);
+    }
+
+    /** Keeps the explicit storage class out of the written and canonical type. */
+    public Parameter(final Fragment fragment, final String typeName, final String typeSpelling,
+                     final String name, final NameOrder order, final String normalizedType,
+                     final StorageClass storage, final String declSpecifierSpelling) {
         if (name == null && order.ordinal() != null) {
             throw new IllegalArgumentException("An unnamed parameter has no name token");
         }
@@ -57,6 +64,12 @@ public final class Parameter implements Node {
         if (name != null) {
             values.put(Properties.NAME, name);
         }
+        if (storage != null) {
+            values.put(Properties.STORAGE_CLASS, storage.name());
+        }
+        if (declSpecifierSpelling != null) {
+            values.put(Properties.DECL_SPECIFIER_SPELLING, declSpecifierSpelling);
+        }
         this.properties = order.properties(values, true);
     }
 
@@ -73,6 +86,14 @@ public final class Parameter implements Node {
     /** Canonical expanded type syntax; historical parameters keep their written spelling. */
     public String normalizedType() {
         return property(Properties.NORMALIZED_TYPE_SPELLING).orElse(typeSpelling);
+    }
+
+    public Optional<StorageClass> storageClass() {
+        return property(Properties.STORAGE_CLASS).map(StorageClass::valueOf);
+    }
+
+    public Optional<String> declSpecifierSpelling() {
+        return property(Properties.DECL_SPECIFIER_SPELLING);
     }
 
     /** Returns the parameter name if one was written. */
@@ -104,7 +125,8 @@ public final class Parameter implements Node {
 
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
         private static final Set<Property<?>> KEYS = Set.of(Properties.TYPE_NAME, Properties.TYPE_SPELLING, Properties.NORMALIZED_TYPE_SPELLING, Properties.NAME,
-            Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER);
+            Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER,
+            Properties.STORAGE_CLASS, Properties.DECL_SPECIFIER_SPELLING);
 
         @Override
         public String name() {
@@ -134,6 +156,8 @@ public final class Parameter implements Node {
                 private String typeName;
                 private String spelling;
                 private String normalizedType;
+                private StorageClass storage;
+                private String declSpecifierSpelling;
                 private String name;
 
                 @Override
@@ -155,6 +179,11 @@ public final class Parameter implements Node {
                         spelling = text;
                     } else if (Properties.NORMALIZED_TYPE_SPELLING.equals(key)) {
                         normalizedType = text;
+                    } else if (Properties.STORAGE_CLASS.equals(key)) {
+                        storage = StorageClass.fromProperty(text);
+                        return storage != null;
+                    } else if (Properties.DECL_SPECIFIER_SPELLING.equals(key)) {
+                        declSpecifierSpelling = text;
                     } else if (Properties.NAME.equals(key)) {
                         name = text;
                     } else {
@@ -178,7 +207,7 @@ public final class Parameter implements Node {
                     if (!valid()) {
                         throw new IllegalStateException("Parameter requires a written type");
                     }
-                    return new Parameter(fragment, typeName, spelling == null ? typeName : spelling, name, order.create(), normalizedType);
+                    return new Parameter(fragment, typeName, spelling == null ? typeName : spelling, name, order.create(), normalizedType, storage, declSpecifierSpelling);
                 }
             };
         }

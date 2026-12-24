@@ -16,14 +16,19 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8/1", title = "Declarators", missing = {
-    "Type/function declarator forms and mixed function/object init-declarator lists (tasks #365, #372, #375, #377, #551)",
-    "Shared storage/declaration specifiers applied to each entity (task #341)"
+    "Type/function declarator forms and mixed function/object init-declarator lists (tasks #365, #372, #375, #377, #551)"
 })
 class CppDeclaratorsStatementTest {
     @Test
     void twoGlobalInitDeclaratorsKeepDistinctEntitiesAndOptionalInitializers() throws Exception {
         new CppGlobalDeclarationsTest().exactIssueExampleHasTwoNamedObjectsInOneDeclarationAndFollowingFunction();
         new CppGlobalDeclarationsTest().pointerDeclaratorsAndCallCommaRetainOwnInitializerAndType();
+    }
+
+    @Test
+    void sharedSpecifiersApplyToValidSlotsOnce() throws Exception {
+        new CppDeclarationSpecifierTest().sharedStorageAndTypedefApplyToEachValidNameWithoutMovingInitializers();
+        new CppDeclarationSpecifierTest().conflictsHaveOnePrimaryDiagnosticAndRecoveredSlotsNeverInheritStorage();
     }
 
     @Test

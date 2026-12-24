@@ -20,13 +20,18 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "7.1.5.2/1", title = "Simple Type Specifiers", missing = {
     "Previously declared user-defined type aliases and named-type visibility (tasks #365, #368, #389, #422)",
-    "Intermix with other declaration specifiers, and signedness of actual bit-fields (tasks #341, #549)"
+    "Signedness of actual bit-fields (task #549), and other dependent declaration specifiers (tasks #432, #462)"
 })
 class CppSimpleTypeSpecifiersStatementTest {
     @Test
     void allFundamentalRanksAndPlainCharRepresentation() throws Exception {
         new CppBaseTypeSpecifierTest().everyFundamentalNameAndRankUsesTheTargetPoolWithoutCollapsingDistinctTypes();
         new CppBaseTypeSpecifierTest().resultParameterAndLocalUseSameNormalizerEvenWhenWrittenThroughMacro();
+    }
+
+    @Test
+    void mixedStorageAndTypedefPreserveTheBase() throws Exception {
+        new CppDeclarationSpecifierTest().writtenOrderAndCanonicalBaseRemainIndependentAcrossMacrosFunctionsAndParameters();
     }
 
     @Test
