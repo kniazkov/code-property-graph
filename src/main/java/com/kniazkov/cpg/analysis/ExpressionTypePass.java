@@ -152,6 +152,9 @@ public final class ExpressionTypePass implements Pass {
                 case Negation negation -> promoted(resolved.get(negation.operand()), expression);
                 case PreIncrement increment -> {
                     final ComputedType operand = resolved.get(increment.operand());
+                    if (rejectLiteralWrite(increment, increment.operand(), operand, "PRE_INCREMENT")) {
+                        yield null;
+                    }
                     yield isInt(operand) && !operand.qualifiers().isConst() && place(increment.operand()) ? operand : null;
                 }
                 case Subscript subscript -> subscriptType(subscript);
@@ -487,6 +490,33 @@ public final class ExpressionTypePass implements Pass {
             }
         }
 
+        private boolean rejectLiteralWrite(final Expression site, final Expression target, final ComputedType type,
+                                           final String operation) {
+            if (type == null || !type.qualifiers().isConst()
+                || !(AddressCompatibility.ungroup(target) instanceof Subscript subscript)) {
+                return false;
+            }
+            final Expression left = AddressCompatibility.ungroup(subscript.left());
+            final Expression right = AddressCompatibility.ungroup(subscript.right());
+            final StringLiteral literal = left instanceof StringLiteral text ? text
+                : right instanceof StringLiteral text ? text : null;
+            if (literal == null) {
+                return false; // Not a proven literal origin; general modifiable-place rules are separate.
+            }
+            final ComputedType array = resolved.get(literal);
+            if (array == null || array.kind() != Kind.ARRAY || typeElement(array) != type) {
+                return false;
+            }
+            // The written access is const-qualified, irrespective of the RHS type.
+            // This is a type error, not a claim of executed undefined behavior after a cast.
+            if (reportErrors && committedLiteral(site)) {
+                DiagnosticCollector.publish(graph, writer, site, new Diagnostic(subscript.fragment().orElse(null),
+                    Phase.SEMANTIC, Severity.ERROR, DiagnosticCodes.INVALID_STRING_LITERAL_WRITE,
+                    List.of(operation, type.kind().name())));
+            }
+            return true;
+        }
+
         private ComputedType assignmentType(final Assignment assignment, final ComputedType left, final ComputedType right) {
             if (left.kind() != Kind.POINTER || right.kind() != Kind.POINTER || !AddressCompatibility.address(assignment.right())) {
                 return comparable(left, right) && !left.qualifiers().isConst() && place(assignment.left()) ? left : null;
@@ -515,6 +545,10 @@ public final class ExpressionTypePass implements Pass {
         private ComputedType binaryType(final BinaryOperator binary) {
             final ComputedType left = resolved.get(binary.left());
             final ComputedType right = resolved.get(binary.right());
+            if (binary instanceof Assignment && rejectLiteralWrite(binary, binary.left(), left, "ASSIGNMENT")
+                || binary instanceof AdditionAssignment && rejectLiteralWrite(binary, binary.left(), left, "ADDITION_ASSIGNMENT")) {
+                return null;
+            }
             if (left == null || right == null) {
                 return null;
             }
