@@ -19,6 +19,7 @@ import com.kniazkov.cpg.tree.ExpressionCall;
 import com.kniazkov.cpg.tree.ExpressionStatement;
 import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.While;
+import com.kniazkov.cpg.tree.Switch;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.FunctionEntry;
 import com.kniazkov.cpg.tree.FunctionExit;
@@ -135,6 +136,7 @@ public final class StraightLineCfgPass implements Pass {
             case If branch -> branch(writer, incoming, branch, exit, continues);
             case For loop -> loop(writer, incoming, loop, exit);
             case While ignored -> List.of(); // Syntax and scope are known; loop execution is not yet modeled.
+            case Switch ignored -> List.of(); // No invented dispatch, jump, or fallthrough.
             case Continue jump -> {
                 if (continues != null) {
                     connect(writer, incoming, jump);

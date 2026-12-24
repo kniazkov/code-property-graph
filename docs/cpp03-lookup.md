@@ -261,3 +261,47 @@ positive fixture, legal nested shadow, direct-body redeclaration,
 and missing initializer. The remaining coverage of selection and
 iteration statement names is switch (#586) and named-type ambiguous
 condition syntax (#369); this is not complete loop semantics.
+
+### Switch declaration conditions and labels
+
+Fixture: `src/test/resources/fixtures/cpp/03/lookup/switch-condition.cpp`
+
+```cpp
+int f(int k) { switch (int v = k) { case 1: return v; default: return 0; } }
+```
+
+A `Switch` has one required expression or initialized declaration
+condition and a written body. `CaseLabel` retains its written
+expression and substatement, and `DefaultLabel` retains its
+substatement. These labels introduce no lexical scope; a chain of
+labels stays transparent to the scope that owns the labeled statement.
+Thus `v` is visible in the return in the case, with its initializer
+referring to `k`. A declaration directly following a label in the
+controlled outermost block may not redeclare the condition name.
+The same rule applies to an unbraced labeled declaration. A labeled
+nested block may legally shadow it separately. Ordinary declarations
+under one case remain in the common block's lexical scope for later
+cases; no jump legality is inferred. The switch name does not escape
+the statement.
+
+The parser tracks active switch bodies to reject labels outside any
+switch with `syntax.labelOutsideSwitch`. A damaged header followed by
+its adjacent balanced braced body is recovered together to avoid
+spuriously treating that body's labels as independent outside-switch
+errors. A missing colon or initializer identifies the actual offending
+token, and later statements remain available. The AST is not a proof
+of constant-expression validity, case uniqueness, legal jumps, break,
+dispatch, fallthrough or switch execution. No fabricated CFG or DFG
+is supplied. Case expression calls are not runtime `CALLS`; ordinary
+call binding in the controlled body remains available.
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/switch-condition.cpp --json switch.json --svg switch.svg
+```
+
+GCC 14.2.0 and Clang 19.1.7 strict C++03 syntax controls accept the
+fixture, nested labeled blocks and a common-scope declaration across
+labels. They reject a direct redeclaration (including unbraced and
+chained-label forms), missing initializer, and a label outside switch.
+The final remaining scope-group requirement is ambiguous named-type
+declaration-condition syntax (#369).

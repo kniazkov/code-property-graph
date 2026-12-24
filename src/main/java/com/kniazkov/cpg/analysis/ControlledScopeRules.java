@@ -12,6 +12,9 @@ import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.If;
 import com.kniazkov.cpg.tree.While;
+import com.kniazkov.cpg.tree.Switch;
+import com.kniazkov.cpg.tree.CaseLabel;
+import com.kniazkov.cpg.tree.DefaultLabel;
 import com.kniazkov.cpg.tree.Node;
 import java.util.stream.Stream;
 
@@ -22,7 +25,9 @@ final class ControlledScopeRules {
 
     /** An unbraced declaration in a controlled statement has its own implicit scope. */
     static boolean controlledDeclaration(final Graph graph, final Node node) {
-        return node instanceof Declaration && controlledBy(graph.parent(node).orElse(null), node);
+        if (!(node instanceof Declaration)) return false;
+        final Node outer = outerLabel(graph, node);
+        return controlledBy(graph.parent(outer).orElse(null), outer);
     }
 
     private static boolean controlledBy(final Node control, final Node statement) {
@@ -30,6 +35,7 @@ final class ControlledScopeRules {
             case If branch -> branch.thenBranch() == statement || branch.elseBranch().orElse(null) == statement;
             case For loop -> loop.body() == statement;
             case While loop -> loop.body() == statement;
+            case Switch branch -> branch.body() == statement;
             case null, default -> false;
         };
     }
@@ -37,12 +43,27 @@ final class ControlledScopeRules {
     static boolean redeclaresHeader(final Graph graph, final Declarator declarator) {
         final Node group = graph.parent(declarator).orElse(null);
         if (!(group instanceof Declaration)) return false;
-        final Node statement = graph.parent(group).orElse(null);
+        final Node outer = outerLabel(graph, group);
+        final Node statement = graph.parent(outer).orElse(null);
         if (statement instanceof Block block) {
             final Node control = graph.parent(block).orElse(null);
             return controlledBy(control, block) && declares(control, declarator.name());
         }
-        return controlledBy(statement, group) && declares(statement, declarator.name());
+        return controlledBy(statement, outer) && declares(statement, declarator.name());
+    }
+
+    private static Node outerLabel(final Graph graph, Node statement) {
+        // A case/default label is not a scope. Do not unwrap an enclosing block:
+        // a labeled nested compound statement can legally shadow the header name.
+        while (true) {
+            final Node parent = graph.parent(statement).orElse(null);
+            if (parent instanceof CaseLabel label && label.body() == statement
+                || parent instanceof DefaultLabel fallback && fallback.body() == statement) {
+                statement = parent;
+            } else {
+                return statement;
+            }
+        }
     }
 
     static boolean redeclaresInitializer(final Graph graph, final Declarator declarator) {
@@ -56,6 +77,7 @@ final class ControlledScopeRules {
         final Stream<Declarator> declarations = switch (control) {
             case If branch -> branch.conditionDeclaration().stream().flatMap(group -> group.declarators().stream());
             case While loop -> loop.conditionDeclaration().stream().flatMap(group -> group.declarators().stream());
+            case Switch branch -> branch.conditionDeclaration().stream().flatMap(group -> group.declarators().stream());
             case For loop -> Stream.concat(initializer(loop),
                 loop.conditionDeclaration().stream().flatMap(group -> group.declarators().stream()));
             case null, default -> Stream.empty();

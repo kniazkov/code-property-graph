@@ -29,6 +29,9 @@ import com.kniazkov.cpg.tree.ExpressionCall;
 import com.kniazkov.cpg.tree.ExpressionStatement;
 import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.While;
+import com.kniazkov.cpg.tree.Switch;
+import com.kniazkov.cpg.tree.CaseLabel;
+import com.kniazkov.cpg.tree.DefaultLabel;
 import com.kniazkov.cpg.tree.FloatingLiteral;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Function;
@@ -92,6 +95,7 @@ public final class CppParser {
     private final boolean physicalCommentReports;
     private final CppTargetDataModel dataModel;
     private boolean reportedEndOfInput;
+    private int switchDepth;
 
     CppParser(final TokenCursor<CppToken> tokens) {
         this(tokens, false);
@@ -750,6 +754,8 @@ public final class CppParser {
                 case IF -> ifStatement(preserveElse);
                 case FOR -> forStatement(preserveElse);
                 case WHILE -> whileStatement(preserveElse);
+                case SWITCH -> switchStatement(preserveElse);
+                case CASE, DEFAULT -> switchLabel(preserveElse);
                 case CONTINUE -> continueStatement();
                 default -> declarationOrExpression();
             };
@@ -805,7 +811,8 @@ public final class CppParser {
             }
             // A new well-formed declaration/statement must not be consumed by a missing terminator.
             if (nesting == 0 && (kind == Kind.ASM || kind == Kind.CLASS || kind == Kind.RETURN || kind == Kind.IF
-                || kind == Kind.FOR || kind == Kind.WHILE || kind == Kind.CONTINUE || kind == Kind.LEFT_BRACE
+                || kind == Kind.FOR || kind == Kind.WHILE || kind == Kind.SWITCH || kind == Kind.CASE || kind == Kind.DEFAULT
+                || kind == Kind.CONTINUE || kind == Kind.LEFT_BRACE
                 || isBuiltinType(kind) || restartsDeclaration())) {
                 break;
             }
@@ -825,7 +832,7 @@ public final class CppParser {
         }
 
         final Kind initial = tokens.tokenAt(start).kind();
-        final boolean groupedDeclaration = failure.grouping && initial != Kind.FOR && initial != Kind.IF && initial != Kind.WHILE;
+        final boolean groupedDeclaration = failure.grouping && initial != Kind.FOR && initial != Kind.IF && initial != Kind.WHILE && initial != Kind.SWITCH;
         if (groupedDeclaration) {
             // These unmatched parentheses belong to the direct declarator, not an
             // enclosing expression or control header. Its semicolon is a safe boundary.
@@ -860,6 +867,18 @@ public final class CppParser {
             nesting = updateNesting(nesting, tokens.advance().kind());
         }
 
+        if (initial == Kind.SWITCH && tokens.peek().kind() == Kind.LEFT_BRACE) {
+            // A damaged switch header cannot own a recovered Switch node.
+            // Consume only its adjacent balanced braced body, otherwise its
+            // written labels would be incorrectly diagnosed as outside a switch.
+            int braces = 0;
+            do {
+                final Kind kind = tokens.advance().kind();
+                if (kind == Kind.LEFT_BRACE) braces++;
+                else if (kind == Kind.RIGHT_BRACE) braces--;
+            } while (braces > 0 && tokens.peek().kind() != Kind.EOF);
+            terminated = braces == 0;
+        }
         if (!terminated && tokens.peek().kind() == Kind.EOF) {
             reportedEndOfInput = true;
         }
@@ -899,7 +918,7 @@ public final class CppParser {
 
     private static boolean restartsStatement(final Kind kind, final int nesting) {
         return switch (kind) {
-            case LEFT_BRACE, RETURN, IF, FOR, WHILE, CONTINUE -> true;
+            case LEFT_BRACE, RETURN, IF, FOR, WHILE, SWITCH, CASE, DEFAULT, CONTINUE -> true;
             default -> nesting == 0 && (isBuiltinType(kind) || isQualifier(kind) || isDeclarationSpecifier(kind));
         };
     }
@@ -964,6 +983,52 @@ public final class CppParser {
         return condition instanceof Declaration declaration
             ? While.withDeclaration(range, declaration, body)
             : new While(range, (Expression) condition, body);
+    }
+
+    private Switch switchStatement(final boolean preserveElse) {
+        final CppToken start = require(Kind.SWITCH);
+        require(Kind.LEFT_PAREN);
+        final Node condition = controlCondition(Kind.RIGHT_PAREN);
+        require(Kind.RIGHT_PAREN);
+        final Statement body;
+        switchDepth++;
+        try {
+            body = statement(preserveElse);
+        } finally {
+            switchDepth--;
+        }
+        final Fragment range = span(start.fragment(), lastTokenFragment());
+        return condition instanceof Declaration declaration
+            ? Switch.withDeclaration(range, declaration, body)
+            : new Switch(range, (Expression) condition, body);
+    }
+
+    private Statement switchLabel(final boolean preserveElse) {
+        final var starts = new ArrayList<CppToken>();
+        final var values = new ArrayList<Expression>();
+        // A chain of written labels is represented without recursive parser calls.
+        while (tokens.peek().kind() == Kind.CASE || tokens.peek().kind() == Kind.DEFAULT) {
+            final CppToken start = tokens.advance();
+            if (switchDepth == 0) {
+                throw new SyntaxException("Switch label outside switch", start.fragment(),
+                    com.kniazkov.cpg.analysis.DiagnosticCodes.LABEL_OUTSIDE_SWITCH, List.of(start.kind().name())).withPreciseLocation();
+            }
+            starts.add(start);
+            values.add(start.kind() == Kind.CASE ? expression() : null);
+            if (tokens.peek().kind() != Kind.COLON) {
+                throw unexpected(Kind.COLON.name()).withPreciseLocation();
+            }
+            require(Kind.COLON);
+        }
+        Statement body = statement(preserveElse);
+        final Fragment end = lastTokenFragment();
+        for (int index = starts.size() - 1; index >= 0; index--) {
+            final CppToken start = starts.get(index);
+            final Fragment range = span(start.fragment(), end);
+            body = start.kind() == Kind.CASE ? new CaseLabel(range, values.get(index), body)
+                : new DefaultLabel(range, body);
+        }
+        return body;
     }
 
     /** A declaration-condition has one initialized declarator and no statement semicolon. */
