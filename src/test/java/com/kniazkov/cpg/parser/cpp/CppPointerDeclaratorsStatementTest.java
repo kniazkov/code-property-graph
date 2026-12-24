@@ -1,0 +1,33 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+
+package com.kniazkov.cpg.parser.cpp;
+
+import com.kniazkov.cpg.coverage.Statement;
+import org.junit.jupiter.api.Test;
+
+@Statement(corpus = "cpp/03", id = "8.3.1/1", title = "Pointer Declarators", missing = {
+    "Address-of initializer and actual pointee association in the corpus example (task #350)",
+    "Complete modifiable-lvalue semantics (task #445)",
+    "Grouped, array and function derived declarator forms (tasks #349, #352, #372, #375)"
+})
+class CppPointerDeclaratorsStatementTest {
+
+    @Test
+    void qualifierOnAStarAppliesToPointerNotPointee() throws Exception {
+        new CppPointerCvLayersTest().exactIssueFixtureDistinguishesConstPointeeFromConstPointer();
+    }
+
+    @Test
+    void writablePointeeOfConstPointerAndProtectedPointeeOfOrdinaryPointerAreDistinct() throws Exception {
+        new CppPointerCvLayersTest().constPointerDoesNotPreventWritingPotentiallyValidPointeeButConstPointeeRemainsProtected();
+    }
+
+    @Test
+    void nestedPointerLevelsAreInterpretedInTheirWrittenOrder() throws Exception {
+        new CppPointerCvLayersTest().nestedPointerLayersKeepOrderAcrossCanonicalSpellingMacrosAndHeaderTypes();
+    }
+}
