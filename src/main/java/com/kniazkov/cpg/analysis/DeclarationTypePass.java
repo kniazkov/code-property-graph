@@ -188,9 +188,15 @@ public final class DeclarationTypePass implements Pass {
         for (final DeclaratorModifier modifier : modifiers) {
             switch (modifier) {
                 case ArraySpecifier array -> {
-                    final ComputedType arrayType = types.array(type, bounds.get(array));
-                    writer.addEdge(arrayType, type, Relation.TYPE_ELEMENT);
-                    type = arrayType;
+                    final var shape = types.arrayShape(type, bounds.get(array));
+                    writer.addEdge(shape.type(), shape.element(), Relation.TYPE_ELEMENT);
+                    if (shape.type() != shape.unqualified()) {
+                        // Same dimensions and representation, but qualification is stripped
+                        // from the element type, not from a fictitious qualifier on the array.
+                        writer.addEdge(shape.type(), shape.unqualified(), Relation.TYPE_UNQUALIFIED);
+                        writer.addEdge(shape.unqualified(), shape.unqualifiedElement(), Relation.TYPE_ELEMENT);
+                    }
+                    type = shape.type();
                 }
                 case ReferenceSpecifier ignored -> {
                     final ComputedType reference = types.reference(type);
