@@ -33,6 +33,12 @@ public final class Parameter implements Node {
     /** Creates a named or unnamed parameter; only named parameters can have name coordinates. */
     public Parameter(final Fragment fragment, final String typeName, final String typeSpelling,
                      final String name, final NameOrder order) {
+        this(fragment, typeName, typeSpelling, name, order, null);
+    }
+
+    /** Retains canonical expanded type syntax, including the supported pointer operators. */
+    public Parameter(final Fragment fragment, final String typeName, final String typeSpelling,
+                     final String name, final NameOrder order, final String normalizedType) {
         if (name == null && order.ordinal() != null) {
             throw new IllegalArgumentException("An unnamed parameter has no name token");
         }
@@ -44,6 +50,9 @@ public final class Parameter implements Node {
         values.put(Properties.TYPE_NAME, typeName);
         if (!typeName.equals(typeSpelling)) {
             values.put(Properties.TYPE_SPELLING, typeSpelling);
+        }
+        if (normalizedType != null && !normalizedType.equals(typeSpelling)) {
+            values.put(Properties.NORMALIZED_TYPE_SPELLING, normalizedType);
         }
         if (name != null) {
             values.put(Properties.NAME, name);
@@ -59,6 +68,11 @@ public final class Parameter implements Node {
     /** Returns the written type specifiers and pointer operators. */
     public String typeSpelling() {
         return typeSpelling;
+    }
+
+    /** Canonical expanded type syntax; historical parameters keep their written spelling. */
+    public String normalizedType() {
+        return property(Properties.NORMALIZED_TYPE_SPELLING).orElse(typeSpelling);
     }
 
     /** Returns the parameter name if one was written. */
@@ -89,7 +103,7 @@ public final class Parameter implements Node {
     private static final class ParameterType implements Type {
 
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
-        private static final Set<Property<?>> KEYS = Set.of(Properties.TYPE_NAME, Properties.TYPE_SPELLING, Properties.NAME,
+        private static final Set<Property<?>> KEYS = Set.of(Properties.TYPE_NAME, Properties.TYPE_SPELLING, Properties.NORMALIZED_TYPE_SPELLING, Properties.NAME,
             Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER);
 
         @Override
@@ -119,6 +133,7 @@ public final class Parameter implements Node {
                 private Fragment fragment;
                 private String typeName;
                 private String spelling;
+                private String normalizedType;
                 private String name;
 
                 @Override
@@ -138,6 +153,8 @@ public final class Parameter implements Node {
                         typeName = text;
                     } else if (Properties.TYPE_SPELLING.equals(key)) {
                         spelling = text;
+                    } else if (Properties.NORMALIZED_TYPE_SPELLING.equals(key)) {
+                        normalizedType = text;
                     } else if (Properties.NAME.equals(key)) {
                         name = text;
                     } else {
@@ -161,7 +178,7 @@ public final class Parameter implements Node {
                     if (!valid()) {
                         throw new IllegalStateException("Parameter requires a written type");
                     }
-                    return new Parameter(fragment, typeName, spelling == null ? typeName : spelling, name, order.create());
+                    return new Parameter(fragment, typeName, spelling == null ? typeName : spelling, name, order.create(), normalizedType);
                 }
             };
         }

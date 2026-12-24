@@ -94,3 +94,65 @@ can be identified; it does not invent missing braces or guess the intent
 of ambiguous incomplete nested declarations. JSON, typed builders and
 `NodeReplacer` preserve both distinct ranges and the original immutable
 tree. Earlier snapshots without an error-location child remain readable.
+
+## Base type-specifier sequences (#339)
+
+```cpp
+int f() { unsigned long int n; int unsigned u; long double d; return 0; }
+```
+
+Parse this input using the public CPP03 `Parser`, or run the packaged CLI
+with `--language cpp03 --json graph.json base-specifiers.cpp`. The function
+body contains three separate declarations, each with exactly one declarator.
+Their normalized `typeName` values are `unsigned long`, `unsigned int`
+and `long double`; `typeSpelling` retains the written token order and
+physical spelling. The declaration fragment covers the original declaration.
+Full analysis attaches `UNSIGNED_LONG`, `UNSIGNED_INT` and `LONG_DOUBLE`
+types to the declarators. The same finite C++03 table is used in local
+declarations, function results and parameters.
+
+The table accepts the permitted orders of fundamental type words. In
+particular, `long` and `long int` are one type; `signed` and `signed int`
+mean `int`. `short` and its unsigned partner, `signed char` and
+`unsigned char`, plain `char`, `wchar_t`, `float`, `double`,
+`long double`, `bool` and `void` remain separate kinds with the stated
+target profile. The interning pool does not confuse equal-width ranks or
+plain char with signed char, including when plain char is configured as
+unsigned. Function `returnTypeName()` and parameter `typeSpelling()`
+still expose their original written spelling; `normalizedReturnType()`
+and `normalizedType()` additionally expose canonical expanded type
+syntax (including pointer levels already supported). The optional
+`normalizedTypeSpelling` property preserves a difference, including a
+macro-expanded spelling, across tree replacements and JSON. Historical
+nodes without it retain their original spelling. A local declaration's
+`const` and `volatile` flags and header normalized spelling preserve
+base qualifiers; qualified semantic types and per-level volatile handling
+are deferred to #345 and no unqualified HAS_TYPE is invented.
+
+Unrelated specifiers, duplicate fundamental words, direct duplicate CV
+qualifiers, and later-standard `long long` are rejected by this C++03
+profile. For example `unsigned double`, `int int`, `signed bool`,
+`unsigned bool`, `short bool` and `long bool` each produce one
+`syntax.invalidTypeSpecifiers` report with the written sequence and a
+stable reason, without giving the invalid declaration a semantic type.
+The recovery node retains the full damaged declaration/statement while
+its error location identifies the specifier sequence; subsequent valid
+statements or declarations remain available. `const x;` does not invent
+a missing base/declarator. The strict parser still rejects malformed
+inputs. Both GCC 14.2 and Clang 19.1 in strict `-std=c++03 -pedantic-errors`
+accept the example and reject the invalid specifier sequences above.
+
+The implemented fundamental-sequence order covers §8.3/4. Other groups
+remain partial where broader class, enum, elaborated or typename
+specifiers, alias-introduced qualifiers, destructor/conversion exceptions,
+intermixed declaration specifiers or bit-fields are not yet supported.
+The invalid bool modifiers are now checked, but integral promotion values
+from bool to int remain for #465, so §3.9.1/6 stays partial. This task is
+not general declaration grammar, name lookup, qualified type identity,
+or integral promotion analysis.
+
+The dependent residual checks are tracked separately: #389/#391/#422/#547
+for broader specifiers, #345/#366/#547 for alias/template-qualified syntax,
+#440/#441/#548 for conversion/destructor exceptions, #365/#368/#389/#422
+for named types, and #341/#549 for interleaving other declaration
+specifiers and bit-field signedness. None is treated as complete here.

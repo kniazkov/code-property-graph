@@ -188,6 +188,7 @@ class CppIdentifierStatementTest {
                 final var parameter = f.parameters().getFirst();
                 assertEquals("É", parameter.typeName());
                 assertEquals("\\U000000C9", parameter.typeSpelling());
+                assertEquals("É", parameter.normalizedType());
                 final var type = only(result, parameter, Relation.HAS_TYPE);
                 assertSame(clazz, only(result, type, Relation.TYPE_DECLARATION));
                 final var use = assertInstanceOf(MemberAccess.class,

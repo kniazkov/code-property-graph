@@ -9,6 +9,7 @@ package com.kniazkov.cpg.tree;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -52,6 +53,13 @@ public final class Function implements Node {
     public Function(final Fragment fragment, final String name, final String returnTypeName,
                     final List<Parameter> parameters, final boolean methodConst, final Block body,
                     final NameOrder order) {
+        this(fragment, name, returnTypeName, parameters, methodConst, body, order, null);
+    }
+
+    /** Retains a canonical expanded result spelling independently of the written header. */
+    public Function(final Fragment fragment, final String name, final String returnTypeName,
+                    final List<Parameter> parameters, final boolean methodConst, final Block body,
+                    final NameOrder order, final String normalizedType) {
         this.fragment = fragment;
         this.name = Objects.requireNonNull(name, "name");
         this.returnTypeName = Objects.requireNonNull(returnTypeName, "returnTypeName");
@@ -60,9 +68,16 @@ public final class Function implements Node {
         this.methodConst = methodConst;
         this.body = body;
         // A trailing method qualifier is not part of the result type.
-        this.properties = order.properties(methodConst
-            ? Map.of(Properties.NAME, name, Properties.RETURN_TYPE_NAME, returnTypeName, Properties.METHOD_CONST, true)
-            : Map.of(Properties.NAME, name, Properties.RETURN_TYPE_NAME, returnTypeName), true);
+        final Map<Property<?>, Object> values = new HashMap<>();
+        values.put(Properties.NAME, name);
+        values.put(Properties.RETURN_TYPE_NAME, returnTypeName);
+        if (methodConst) {
+            values.put(Properties.METHOD_CONST, true);
+        }
+        if (normalizedType != null && !normalizedType.equals(returnTypeName)) {
+            values.put(Properties.NORMALIZED_TYPE_SPELLING, normalizedType);
+        }
+        this.properties = order.properties(values, true);
         this.bodyNodes = body == null ? Collections.emptyList() : List.of(body);
     }
 
@@ -74,6 +89,11 @@ public final class Function implements Node {
     /** Returns the written return type, not a computed type. */
     public String returnTypeName() {
         return returnTypeName;
+    }
+
+    /** The expanded canonical result spelling; historical nodes use their written spelling. */
+    public String normalizedReturnType() {
+        return property(Properties.NORMALIZED_TYPE_SPELLING).orElse(returnTypeName);
     }
 
     /** Returns the parameters in source order. */
@@ -132,7 +152,7 @@ public final class Function implements Node {
             .list(Parameter.TYPE, Identifiers.PARAMETER).optional(Block.TYPE, Identifiers.BODY).create();
         private static final Set<AbstractType> PARENTS = Set.of(DeclarationOccurrenceType.INSTANCE);
         private static final Set<Property<?>> PROPERTIES = Set.of(
-            Properties.NAME, Properties.RETURN_TYPE_NAME, Properties.METHOD_CONST,
+            Properties.NAME, Properties.RETURN_TYPE_NAME, Properties.METHOD_CONST, Properties.NORMALIZED_TYPE_SPELLING,
             Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER);
 
         @Override
@@ -168,6 +188,7 @@ public final class Function implements Node {
         private Fragment fragment;
         private String name;
         private String returnTypeName;
+        private String normalizedType;
         private Block body;
         private List<Parameter> parameters = Collections.emptyList();
         private boolean methodConst;
@@ -223,6 +244,8 @@ public final class Function implements Node {
                 setName(text);
             } else if (Properties.RETURN_TYPE_NAME.equals(key)) {
                 setReturnTypeName(text);
+            } else if (Properties.NORMALIZED_TYPE_SPELLING.equals(key)) {
+                normalizedType = text;
             } else {
                 return false;
             }
@@ -266,7 +289,7 @@ public final class Function implements Node {
             if (!valid()) {
                 throw new IllegalStateException("Function requires a name and a written return type");
             }
-            return new Function(fragment, name, returnTypeName, parameters, methodConst, body, order.create());
+            return new Function(fragment, name, returnTypeName, parameters, methodConst, body, order.create(), normalizedType);
         }
     }
 }

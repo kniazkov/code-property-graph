@@ -29,6 +29,7 @@ public final class Declaration implements Statement {
     private final String typeName;
     private final String typeSpelling;
     private final boolean constQualified;
+    private final boolean volatileQualified;
     private final boolean typedef;
     private final List<Declarator> declarators;
     private final List<Node> childNodes;
@@ -58,10 +59,18 @@ public final class Declaration implements Statement {
     /** Creates a written declaration, optionally marked with the typedef specifier. */
     public Declaration(final Fragment fragment, final String typeName, final String typeSpelling,
                        final boolean constQualified, final boolean typedef, final List<Declarator> declarators) {
+        this(fragment, typeName, typeSpelling, constQualified, false, typedef, declarators);
+    }
+
+    /** Creates a declaration with both written base qualifiers, without computing a qualified type. */
+    public Declaration(final Fragment fragment, final String typeName, final String typeSpelling,
+                       final boolean constQualified, final boolean volatileQualified, final boolean typedef,
+                       final List<Declarator> declarators) {
         this.fragment = fragment;
         this.typeName = Objects.requireNonNull(typeName, "typeName");
         this.typeSpelling = Objects.requireNonNull(typeSpelling, "typeSpelling");
         this.constQualified = constQualified;
+        this.volatileQualified = volatileQualified;
         this.typedef = typedef;
         this.declarators = List.copyOf(declarators);
         this.childNodes = List.copyOf(this.declarators);
@@ -73,6 +82,9 @@ public final class Declaration implements Statement {
         }
         if (constQualified) {
             values.put(Properties.CONST, true);
+        }
+        if (volatileQualified) {
+            values.put(Properties.VOLATILE, true);
         }
         if (typedef) {
             values.put(Properties.TYPEDEF, true);
@@ -98,6 +110,8 @@ public final class Declaration implements Statement {
     public boolean isConst() {
         return constQualified;
     }
+
+    public boolean isVolatile() { return volatileQualified; }
 
     /** Returns whether the declaration used typedef, without resolving the alias. */
     public boolean isTypedef() {
@@ -147,7 +161,7 @@ public final class Declaration implements Statement {
 
         private static final Set<AbstractType> PARENTS = Set.of(StatementType.INSTANCE);
         private static final Set<Property<?>> PROPERTIES = Set.of(
-            Properties.TYPE_NAME, Properties.TYPE_SPELLING, Properties.CONST, Properties.TYPEDEF);
+            Properties.TYPE_NAME, Properties.TYPE_SPELLING, Properties.CONST, Properties.VOLATILE, Properties.TYPEDEF);
 
         @Override
         public String name() {
@@ -184,6 +198,7 @@ public final class Declaration implements Statement {
         private String typeName;
         private String typeSpelling;
         private boolean constQualified;
+        private boolean volatileQualified;
         private boolean typedef;
         private List<Declarator> declarators;
 
@@ -222,6 +237,8 @@ public final class Declaration implements Statement {
                 this.typeSpelling = spelling;
             } else if (Properties.CONST.equals(key) && value instanceof Boolean qualifier) {
                 this.constQualified = qualifier;
+            } else if (Properties.VOLATILE.equals(key) && value instanceof Boolean qualifier) {
+                this.volatileQualified = qualifier;
             } else if (Properties.TYPEDEF.equals(key) && value instanceof Boolean alias) {
                 this.typedef = alias;
             } else {
@@ -259,7 +276,7 @@ public final class Declaration implements Statement {
                 );
             }
             return new Declaration(fragment, typeName,
-                typeSpelling == null ? typeName : typeSpelling, constQualified, typedef, declarators);
+                typeSpelling == null ? typeName : typeSpelling, constQualified, volatileQualified, typedef, declarators);
         }
     }
 }

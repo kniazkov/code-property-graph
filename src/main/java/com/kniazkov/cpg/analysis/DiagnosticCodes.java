@@ -14,5 +14,7 @@ public final class DiagnosticCodes {
     public static final String UNREPRESENTABLE_INTEGER_LITERAL = "type.unrepresentableIntegerLiteral";
     public static final String UNREPRESENTABLE_FLOATING_LITERAL = "type.unrepresentableFloatingLiteral";
 
+    public static final String INVALID_TYPE_SPECIFIERS = "syntax.invalidTypeSpecifiers";
+
     private DiagnosticCodes() { }
 }

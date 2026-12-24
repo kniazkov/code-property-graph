@@ -59,6 +59,11 @@ public final class Properties {
 
     /** Whether a written base type or pointer level is const-qualified. */
     public static final Property<Boolean> CONST = new Property<>(Identifiers.CONST, Boolean.class);
+    /** Whether a written base type is volatile-qualified. */
+    public static final Property<Boolean> VOLATILE = new Property<>(Identifiers.VOLATILE, Boolean.class);
+    /** Expanded canonical header type, distinct from its physical source spelling. */
+    public static final Property<String> NORMALIZED_TYPE_SPELLING =
+        new Property<>(Identifiers.NORMALIZED_TYPE_SPELLING, String.class);
     /** The original spelling of the declaration's base type specifiers. */
     public static final Property<String> TYPE_SPELLING =
         new Property<>(Identifiers.TYPE_SPELLING, String.class);

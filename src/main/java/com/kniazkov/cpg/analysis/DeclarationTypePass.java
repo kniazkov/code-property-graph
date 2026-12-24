@@ -9,6 +9,7 @@ package com.kniazkov.cpg.analysis;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.cpp.CppLexer;
+import com.kniazkov.cpg.parser.cpp.CppBaseTypeSpecifiers;
 import com.kniazkov.cpg.parser.cpp.CppToken;
 import com.kniazkov.cpg.parser.cpp.CppTargetDataModel;
 import com.kniazkov.cpg.tree.AlternativeNode;
@@ -29,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 
 /** Computes declaration, parameter and function-result types on a prepared scope graph. */
 public final class DeclarationTypePass implements Pass {
@@ -55,8 +57,8 @@ public final class DeclarationTypePass implements Pass {
             final Node node = pending.pop();
             final ComputedType type = switch (node) {
                 case Declarator declarator -> declaratorType(graph, writer, types, declarator);
-                case Parameter parameter -> written(graph, writer, types, parameter, parameter.typeSpelling());
-                case Function function -> written(graph, writer, types, function, function.returnTypeName());
+                case Parameter parameter -> written(graph, writer, types, parameter, parameter.normalizedType());
+                case Function function -> written(graph, writer, types, function, function.normalizedReturnType());
                 case CppClass clazz -> classType(graph, writer, types, clazz);
                 default -> null;
             };
@@ -78,7 +80,7 @@ public final class DeclarationTypePass implements Pass {
     private static ComputedType declaratorType(final Graph graph, final Writer writer, final TypePool types,
                                               final Declarator declarator) {
         if (!(graph.parent(declarator).orElse(null) instanceof Declaration declaration)
-            || declaration.isConst() || declarator.pointers().stream().anyMatch(PointerSpecifier::isConst)) {
+            || declaration.isConst() || declaration.isVolatile() || declarator.pointers().stream().anyMatch(PointerSpecifier::isConst)) {
             return null;
         }
         final var model = TypePool.model(graph, declaration);
@@ -88,18 +90,57 @@ public final class DeclarationTypePass implements Pass {
 
     private static ComputedType written(final Graph graph, final Writer writer, final TypePool types,
                                          final Node anchor, final String spelling) {
-        // Reuse the lexer for written headers so trivia and physical line splices do not change a type.
-        final var tokens = CppLexer.lex(new StringSource(spelling)).tokens();
-        final CppToken first = tokens.getFirst();
+        // New nodes retain expanded canonical spelling, old nodes may carry the
+        // original written form. The same finite table validates either representation.
+        final var lexed = CppLexer.lex(new StringSource(lexerSpelling(anchor, spelling)));
+        if (!lexed.diagnostics().isEmpty()) {
+            return null;
+        }
+        final var tokens = lexed.tokens();
+        int index = 0;
+        final var words = new ArrayList<CppToken.Kind>();
+        String named = null;
+        if (tokens.getFirst().kind() == CppToken.Kind.IDENTIFIER) {
+            named = tokens.getFirst().nameSpelling();
+            index++;
+        } else {
+            while (CppBaseTypeSpecifiers.fundamental(tokens.get(index).kind())) {
+                words.add(tokens.get(index++).kind());
+            }
+        }
+        final String name = named == null ? CppBaseTypeSpecifiers.fundamentalName(words).orElse(null) : named;
+        if (name == null) {
+            return null;
+        }
         int pointers = 0;
-        for (int index = 1; index < tokens.size() - 1; index++) {
+        for (; index < tokens.size() - 1; index++) {
+            // Qualified semantic type identity belongs to #345. Never guess an
+            // unqualified type just because the underlying name was recognized.
             if (tokens.get(index).kind() != CppToken.Kind.STAR) {
                 return null;
             }
             pointers++;
         }
         final var model = TypePool.model(graph, anchor);
-        return lift(writer, types, base(graph, writer, types, anchor, first.nameSpelling(), model), pointers, model);
+        return lift(writer, types, base(graph, writer, types, anchor, name, model), pointers, model);
+    }
+
+    private static String lexerSpelling(final Node anchor, final String spelling) {
+        if (anchor.property(Properties.NORMALIZED_TYPE_SPELLING).isEmpty()) {
+            return spelling; // Historical source text must obey the ordinary source policy.
+        }
+        // Canonical identifier metadata already denotes decoded Unicode identities.
+        // Re-encode those identities as source UCNs for this internal lexer only;
+        // accepting a raw non-ASCII identifier in the user's source is a separate rule.
+        final var encoded = new StringBuilder();
+        spelling.codePoints().forEach(point -> {
+            if (point <= 0x7f) {
+                encoded.appendCodePoint(point);
+            } else {
+                encoded.append(String.format(Locale.ROOT, point <= 0xffff ? "\\u%04X" : "\\U%08X", point));
+            }
+        });
+        return encoded.toString();
     }
 
     private static ComputedType lift(final Writer writer, final TypePool types,
@@ -117,6 +158,17 @@ public final class DeclarationTypePass implements Pass {
                                      final Node anchor, final String name, final CppTargetDataModel model) {
         return switch (name) {
             case "int" -> types.builtin(Kind.INT, model);
+            case "unsigned int" -> types.builtin(Kind.UNSIGNED_INT, model);
+            case "long" -> types.builtin(Kind.LONG, model);
+            case "unsigned long" -> types.builtin(Kind.UNSIGNED_LONG, model);
+            case "short" -> types.builtin(Kind.SHORT, model);
+            case "unsigned short" -> types.builtin(Kind.UNSIGNED_SHORT, model);
+            case "char" -> types.builtin(Kind.CHAR, model);
+            case "signed char" -> types.builtin(Kind.SIGNED_CHAR, model);
+            case "unsigned char" -> types.builtin(Kind.UNSIGNED_CHAR, model);
+            case "wchar_t" -> types.builtin(Kind.WCHAR_T, model);
+            case "float" -> types.builtin(Kind.FLOAT, model);
+            case "long double" -> types.builtin(Kind.LONG_DOUBLE, model);
             case "bool" -> types.builtin(Kind.BOOL, model);
             case "void" -> types.builtin(Kind.VOID, model);
             case "double" -> types.builtin(Kind.DOUBLE, model);

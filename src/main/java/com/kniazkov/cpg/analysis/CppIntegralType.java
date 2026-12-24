@@ -139,6 +139,10 @@ public enum CppIntegralType {
             case UNSIGNED_LONG -> Optional.of(UNSIGNED_LONG);
             case BOOL -> Optional.of(BOOL);
             case CHAR -> Optional.of(CHAR);
+            case SIGNED_CHAR -> Optional.of(SIGNED_CHAR);
+            case UNSIGNED_CHAR -> Optional.of(UNSIGNED_CHAR);
+            case SHORT -> Optional.of(SHORT);
+            case UNSIGNED_SHORT -> Optional.of(UNSIGNED_SHORT);
             case WCHAR_T -> Optional.of(WCHAR_T);
             default -> Optional.empty();
         };

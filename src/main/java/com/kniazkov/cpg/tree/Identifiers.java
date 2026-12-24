@@ -46,6 +46,7 @@ public final class Identifiers {
     public static final String CPP_WCHAR_UNDERLYING = "cppWcharUnderlying";
     public static final String CONDITIONAL = "conditional";
     public static final String CONST = "const";
+    public static final String VOLATILE = "volatile";
     public static final String CONSTRUCTOR = "constructor";
     public static final String CONTINUE = "continue";
     public static final String CPP_ACCESS_LABEL = "cpp.accessLabel";
@@ -128,6 +129,7 @@ public final class Identifiers {
     public static final String TYPE = "type";
     public static final String TYPEDEF = "typedef";
     public static final String TYPE_SPELLING = "typeSpelling";
+    public static final String NORMALIZED_TYPE_SPELLING = "normalizedTypeSpelling";
     public static final String RAW_SPELLING = "rawSpelling";
     public static final String VALUE = "value";
     public static final String EXACT_INTEGER_VALUE = "exactIntegerValue";
