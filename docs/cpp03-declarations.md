@@ -251,3 +251,37 @@ No storage duration, linkage, context-specific storage restrictions, friend or
 function-specifier rules, anonymous-union exception, or complete recursive
 qualified type semantics are inferred by this step. Those remain subsequent
 contract tasks.
+
+### Declaration versus definition
+
+```cpp
+extern int count; int count; int f(); int f() { return count; }
+```
+
+The public `Parser(Language.CPP03)` preserves all four occurrences in order.
+For each named occurrence, `graph.declarationKind(node)` returns an optional
+`DeclarationKind` computed by the declarations analysis (also selectable
+as `AnalysisResult.DECLARATIONS`). The first and third occurrences above
+are `DECLARATION_ONLY`, the second and fourth `DEFINITION`. A function with
+an empty body is still a definition; a prototype does not have a body.
+An object with an explicit `extern` and initializer is a definition, while
+an uninitialized extern object is only a declaration. A static data member
+declared inside its class is only a declaration, even with an allowed in-class
+initializer. An ordinary nonstatic member is a definition of the member.
+
+`TYPE_ALIAS` introduces a type name but is not a definition; a written class
+definition is `TYPE_DEFINITION` (both `introducesTypeName()` and
+`isDefinition()` are true). Named parameters of supported complete
+function/constructor definitions are definitions, those of prototypes are
+declaration-only. Unnamed parameter syntax does not invent a named entity.
+Damaged declarators, and named callable/class occurrences containing syntax
+recovery, receive no classification; valid sibling declarators still do.
+An absent property is unknown, not declaration-only. This analysis result
+is not an AST child and is absent in syntax-only and historical JSON without
+this result. Serialization retains it when present.
+
+This is a classification of each occurrence, not proof of well-formedness,
+linkage, entity equivalence, storage duration or executed initialization.
+Forward class declarations, language-linkage specifications, using forms,
+out-of-class member definitions and broader initialization semantics will
+extend the classification in their own tasks.
