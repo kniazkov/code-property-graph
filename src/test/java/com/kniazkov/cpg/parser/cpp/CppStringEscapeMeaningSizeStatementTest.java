@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "2.13.4/5", title = "String Escape Meaning and Size", missing = {
-    "Raw-only execution units without a Unicode projection (task #571)"
+    "Shared character-literal numeric unit semantics, including raw-only wide units and ASCII high-bit storage (task #576)"
 })
 class CppStringEscapeMeaningSizeStatementTest {
     @Test
@@ -22,5 +22,12 @@ class CppStringEscapeMeaningSizeStatementTest {
         evidence.exactIssueFixtureAndMixedUnitProfiles();
         evidence.rawUnitsQuotesMacroConcatenationAndEveryUtf8Length();
         evidence.explicitStringProfileDoesNotChangeCharacterOrPreprocessorMappingAndUnknownRemainsUnknown();
+    }
+    @Test
+    void rawNumericUnitsAndProjectionAreIndependent() throws Exception {
+        final var evidence = new CppRawStringArrayTest();
+        evidence.exactFixtureProvesArraySizesWithoutAReplacementProjection();
+        evidence.targetDomainUcnValidityAndBoundedRecoveryAreIndependent();
+        evidence.rawPartsAndKnownEmptyUnitsSurviveMacroAndNodeReplacement();
     }
 }

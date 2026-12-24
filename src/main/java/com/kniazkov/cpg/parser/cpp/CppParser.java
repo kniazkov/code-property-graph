@@ -37,6 +37,7 @@ import com.kniazkov.cpg.tree.If;
 import com.kniazkov.cpg.tree.IntegerLiteral;
 import com.kniazkov.cpg.tree.StringLiteral;
 import com.kniazkov.cpg.tree.StringLiteralPart;
+import com.kniazkov.cpg.tree.StringPartCodes;
 import com.kniazkov.cpg.tree.MemberAccess;
 import com.kniazkov.cpg.tree.MemberAccessKind;
 import com.kniazkov.cpg.tree.MemberCall;
@@ -1469,19 +1470,23 @@ public final class CppParser {
             try {
                 // Decode before joining: digits in the next token cannot extend a hexadecimal escape.
                 final StringLiteral string;
+                final List<java.math.BigInteger> tokenUnits;
                 if (ordinaryExecution) {
                     final var token = CppStringDecoder.decodeExecutionToken(last, dataModel);
                     string = token.literal();
-                    if (token.codes() == null) {
+                    tokenUnits = token.codes();
+                    if (tokenUnits == null) {
                         mapped = false;
                     } else if (mapped) {
-                        units.addAll(token.codes());
+                        units.addAll(tokenUnits);
                     }
                 } else {
                     string = CppStringDecoder.decode(last, dataModel.characterProfile());
+                    tokenUnits = null;
                 }
                 recovered.add(string);
-                parts.add(new StringLiteralPart(last.fragment(), string.value(), string.wide(), last.spelling()));
+                parts.add(new StringLiteralPart(last.fragment(), string.decodedValue().orElse(null), string.wide(), last.spelling(),
+                    tokenUnits == null ? null : new StringPartCodes(tokenUnits)));
             } catch (final UniversalCharacterName.Invalid exception) {
                 if (!invalid) {
                     precise = CppStringDecoder.errorFragment(last, exception);
@@ -1518,9 +1523,13 @@ public final class CppParser {
             final var literal = (StringLiteral) recovered.getFirst();
             return mapped ? literal.withExecutionCodes(units) : literal;
         }
-        final var joined = new StringBuilder();
-        parts.forEach(part -> joined.append(part.value()));
         final boolean known = mapped;
+        if (parts.stream().anyMatch(part -> part.decodedValue().isEmpty())) {
+            return coordinates.finish(first.fragment(), last.fragment(), fragment ->
+                StringLiteral.rawSequence(fragment, parts.getFirst().wide(), parts, known ? units : null));
+        }
+        final var joined = new StringBuilder();
+        parts.forEach(part -> joined.append(part.decodedValue().orElseThrow()));
         return coordinates.finish(first.fragment(), last.fragment(), fragment -> {
             final var literal = new StringLiteral(fragment, joined.toString(), parts.getFirst().wide(), parts);
             return known ? literal.withExecutionCodes(units) : literal;

@@ -452,10 +452,8 @@ previous ASCII string policy: `"\xFF"` fits an eight-bit char storage unit.
 The existing character-literal and preprocessing decoders retain their
 previous policy. Direct characters, simple escapes and UCN use the selected
 execution mapping; an unmapped scalar preserves syntax but has no invented
-sequence or array size. Multi-unit narrow encodings (#570) and fitting raw
-units with no lossless Unicode projection (#571) are separate work. The latter
-currently produces a distinct diagnostic rather than truncating or replacing
-the decoded value. Historical JSON without codes remains readable.
+sequence or array size. Multi-unit narrow encodings (#570) and fitting raw units with no lossless
+Unicode projection (#571) are described below. Historical JSON without codes remains readable.
 
 Direct string-literal subscripting with a proven in-range index exposes the
 raw `STRING_ELEMENT_CODE`, including the terminator, not an invented promoted
@@ -480,10 +478,48 @@ produces [233,0] and the same second sequence, giving 2 and 4. The
 numeric escape `"\xFF"` is still [255,0], not a UTF-8 encoding of U+00FF.
 This independent setting changes the array bound, not the known LP64/ILP32
 size_t policy or the identity of equal CHAR/array shapes; other custom layouts
-remain under the previous conservative policy. Fitting raw-only codes that
-cannot be represented by the legacy Unicode projection are still deferred
-to #571. No storage duration or pointer lifetime is implied.
+remain under the previous conservative policy. Fitting raw-only codes that cannot be represented by the legacy Unicode
+projection are described in the next section. No storage duration or pointer lifetime is implied.
 
 Compiler controls: GCC 14.2.0, `-std=c++03 -pedantic-errors -fsyntax-only
 -fexec-charset=UTF-8` and `-fexec-charset=ISO-8859-1` with array-bound
 assertions for the literal sizes above.
+
+### Numeric units without a decoded Unicode projection
+
+The authoritative `STRING_CODES` sequence can include fitting numeric
+escape values outside Unicode scalar space, e.g. raw surrogate 0xD800
+and 0x110000 in the default 32-bit wchar_t profile. They do not denote
+valid UCNs. The existing conservative wide numeric policy uses the
+nonnegative range of its declared underlying integer (up to 0x7fffffff for
+signed wchar32); explicit unsigned wchar32 permits up to 0xffffffff.
+A greater magnitude reports `numericEscapeOutOfRange`; it is not truncated.
+The magnitude check consumes every hexadecimal digit before constructing any
+large integer, and does not allocate a BigInteger for an overflow.
+
+`StringLiteral.decodedValue()` and `StringLiteralPart.decodedValue()`
+return an optional projection. Existing `value()` accessors still return
+the original text for every previously representable literal; they throw
+`IllegalStateException` when there is no lossless text. No replacement or
+surrogate string is invented. JSON explicitly writes
+`stringTextUnavailable: true` in this case; old JSON without the marker
+still requires its existing stringValue. Each constituent token may carry
+its own exact unterminated `STRING_PART_CODES` (including an empty sequence);
+only the complete aggregate has the automatically appended terminal zero.
+An unmapped scalar in another token leaves the aggregate units unknown, while
+known part units and all raw spellings remain accessible. No synthetic type
+is assigned when aggregate evidence is absent.
+
+The fixture `sizeof(L"\x110000") + sizeof(L"\xD800")` proves 8 + 8 = 16
+for the project ILP32/LP64 profiles. Direct indexing of the former gives
+raw 1114112 at index 0 and zero at index 1, not a promoted constant.
+The UTF-8 string profile, character-literal decoder and preprocessor rules
+are unchanged. Matching raw numeric semantics for character literals, including
+ASCII high-bit and non-scalar wide units, remain tracked in #576. Static
+duration/pointer semantics remain deferred.
+
+Compiler controls: GCC 14.2 and Clang 19.1.7 accept both wide numeric escapes
+with `-std=c++03 -pedantic-errors -fsyntax-only`. GCC also permits high-bit
+numeric wchar32 escapes that our signed nonnegative policy conservatively
+rejects; 0x100000000 is rejected by GCC. These observations are not a claim
+that every C++03 implementation uses the project profile.

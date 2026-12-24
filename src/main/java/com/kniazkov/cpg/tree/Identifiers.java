@@ -27,6 +27,8 @@ public final class Identifiers {
     public static final String CHARACTER_TEXT = "characterText";
     public static final String CHARACTER_VALUE = "characterValue";
     public static final String CHARACTER_CODES = "characterCodes";
+    public static final String STRING_TEXT_UNAVAILABLE = "stringTextUnavailable";
+    public static final String STRING_PART_CODES = "stringPartCodes";
     public static final String STRING_CODES = "stringCodes";
     public static final String STRING_ELEMENT_CODE = "stringElementCode";
     public static final String CPP_NARROW_FALLBACK = "cppNarrowFallback";
