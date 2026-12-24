@@ -117,6 +117,9 @@ public final class Properties {
     public static final Property<Integer> DECLARATION_OFFSET =
         new Property<>(Identifiers.DECLARATION_OFFSET, Integer.class);
 
+    /** Actual emitted macro-error placeholder position, not the ordinal of a discarded raw argument. */
+    public static final Property<Integer> RECOVERY_ORDINAL = new Property<>(Identifiers.RECOVERY_ORDINAL, Integer.class);
+
     /** Zero-based ordinal of a name token in its preprocessed translation unit. */
     public static final Property<Integer> TOKEN_ORDINAL =
         new Property<>(Identifiers.TOKEN_ORDINAL, Integer.class);

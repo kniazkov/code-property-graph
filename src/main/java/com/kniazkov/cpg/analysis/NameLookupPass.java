@@ -13,13 +13,11 @@ import com.kniazkov.cpg.tree.ArraySpecifier;
 import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
-import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Identifier;
 import com.kniazkov.cpg.tree.MemberInitializer;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
-import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.Variable;
 import com.kniazkov.cpg.tree.cpp.CppClass;
@@ -93,12 +91,10 @@ public final class NameLookupPass implements Pass {
                     }
                     // Complete-class lookup sees members declared later. Local lookup remains
                     // point-sensitive, and an ambiguous inner scope must not fall through.
-                    if (!classScope(scope) && !declaredBefore(candidate, use)) {
-                        if (graph.property(candidate, Properties.DECLARATION_OFFSET).isEmpty()
-                            || use.fragment().isEmpty()) {
-                            return Optional.empty();
-                        }
-                        continue;
+                    if (!classScope(scope)) {
+                        final var visibility = DeclarationVisibility.at(graph, candidate, use, true);
+                        if (visibility == DeclarationVisibility.UNKNOWN) return Optional.empty();
+                        if (visibility == DeclarationVisibility.LATER) continue;
                     }
                     if (target != null) {
                         return Optional.empty();
@@ -153,12 +149,6 @@ public final class NameLookupPass implements Pass {
 
         private boolean classScope(final Scope scope) {
             return graph.incoming(scope, Relation.HAS_SCOPE).stream().anyMatch(CppClass.class::isInstance);
-        }
-
-        private boolean declaredBefore(final Node candidate, final Variable use) {
-            final Fragment range = use.fragment().orElse(null);
-            return range != null && graph.property(candidate, Properties.DECLARATION_OFFSET)
-                .filter(offset -> offset <= range.begin().offset()).isPresent();
         }
 
         private boolean isValue(final Node declaration) {

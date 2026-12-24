@@ -7,6 +7,7 @@
 package com.kniazkov.cpg.tree;
 
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -35,12 +36,25 @@ public abstract class SyntaxError implements Node {
 
     SyntaxError(final Fragment fragment, final String code, final List<String> parameters,
                 final List<Expression> recovered, final ErrorLocation location) {
+        this(fragment, code, parameters, recovered, location, null);
+    }
+
+    SyntaxError(final Fragment fragment, final String code, final List<String> parameters,
+                final List<Expression> recovered, final ErrorLocation location, final Integer recoveryOrdinal) {
+        if (recoveryOrdinal != null && (recoveryOrdinal < 0 || !code.startsWith("preprocessing."))) {
+            throw new IllegalArgumentException("Invalid macro recovery position");
+        }
         this.fragment = fragment;
         this.location = location;
         this.recovered = List.copyOf(recovered);
         this.code = Objects.requireNonNull(code, "code");
         this.parameters = new ErrorParameters(parameters);
-        this.properties = Map.of(Properties.ERROR_CODE, this.code, Properties.ERROR_PARAMETERS, this.parameters);
+        final Map<Property<?>, Object> values = new HashMap<>(Map.of(Properties.ERROR_CODE, this.code,
+            Properties.ERROR_PARAMETERS, this.parameters));
+        if (recoveryOrdinal != null) {
+            values.put(Properties.RECOVERY_ORDINAL, recoveryOrdinal);
+        }
+        this.properties = Map.copyOf(values);
     }
 
     /** Returns the stable code, without displaying a localized message. */
@@ -83,17 +97,22 @@ public abstract class SyntaxError implements Node {
 
     static Type descriptor(final String name, final AbstractType parent, final boolean arguments,
                            final ArgumentFactory factory) {
-        return descriptor(name, parent, arguments, false, (fragment, code, parameters, recovered, ignored) ->
+        return descriptor(name, parent, arguments, false, false, (fragment, code, parameters, recovered, ignored, ordinal) ->
             factory.create(fragment, code, parameters, recovered));
     }
 
     static Type locationDescriptor(final String name, final AbstractType parent, final LocationFactory factory) {
-        return descriptor(name, parent, false, true, (fragment, code, parameters, ignored, location) ->
+        return descriptor(name, parent, false, true, false, (fragment, code, parameters, ignored, location, ordinal) ->
             factory.create(fragment, code, parameters, location));
     }
 
+    static Type recoveryDescriptor(final String name, final AbstractType parent, final RecoveryFactory factory) {
+        return descriptor(name, parent, true, false, true, (fragment, code, parameters, recovered, location, ordinal) ->
+            factory.create(fragment, code, parameters, recovered, ordinal));
+    }
+
     private static Type descriptor(final String name, final AbstractType parent, final boolean arguments,
-                                   final boolean located, final FullFactory factory) {
+                                   final boolean located, final boolean recovery, final FullFactory factory) {
         return new Type() {
             private final Set<AbstractType> parents = Set.of(parent);
 
@@ -113,7 +132,7 @@ public abstract class SyntaxError implements Node {
 
             @Override
             public Set<Property<?>> properties() {
-                return KEYS;
+                return recovery ? Set.of(Properties.ERROR_CODE, Properties.ERROR_PARAMETERS, Properties.RECOVERY_ORDINAL) : KEYS;
             }
 
             @Override
@@ -129,6 +148,7 @@ public abstract class SyntaxError implements Node {
                     private List<String> parameters = List.of();
                     private List<Expression> recovered = List.of();
                     private ErrorLocation location;
+                    private Integer recoveryOrdinal;
 
                     @Override
                     public void setFragment(final Fragment value) {
@@ -141,6 +161,8 @@ public abstract class SyntaxError implements Node {
                             code = errorCode;
                         } else if (Properties.ERROR_PARAMETERS.equals(key) && value instanceof ErrorParameters args) {
                             parameters = args.values();
+                        } else if (recovery && Properties.RECOVERY_ORDINAL.equals(key) && value instanceof Integer ordinal && ordinal >= 0) {
+                            recoveryOrdinal = ordinal;
                         } else {
                             return false;
                         }
@@ -166,7 +188,7 @@ public abstract class SyntaxError implements Node {
 
                     @Override
                     public boolean valid() {
-                        return code != null;
+                        return code != null && (recoveryOrdinal == null || code.startsWith("preprocessing."));
                     }
 
                     @Override
@@ -174,7 +196,7 @@ public abstract class SyntaxError implements Node {
                         if (!valid()) {
                             throw new IllegalStateException(name + " requires an error code");
                         }
-                        return factory.create(fragment, code, parameters, recovered, location);
+                        return factory.create(fragment, code, parameters, recovered, location, recoveryOrdinal);
                     }
                 };
             }
@@ -189,7 +211,13 @@ public abstract class SyntaxError implements Node {
     @FunctionalInterface
     private interface FullFactory {
         SyntaxError create(Fragment fragment, String code, List<String> parameters,
-                           List<Expression> recovered, ErrorLocation location);
+                           List<Expression> recovered, ErrorLocation location, Integer recoveryOrdinal);
+    }
+
+    @FunctionalInterface
+    interface RecoveryFactory {
+        SyntaxError create(Fragment fragment, String code, List<String> parameters,
+                           List<Expression> recovered, Integer recoveryOrdinal);
     }
 
     @FunctionalInterface
