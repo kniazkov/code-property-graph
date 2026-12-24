@@ -43,6 +43,7 @@ public final class PropertyRegistry {
         register(Properties.CPP_LONG_BITS);
         register(Properties.CPP_POINTER_BITS);
         register(Properties.CPP_PLAIN_CHAR_SIGNED);
+        register(Properties.CPP_NARROW_STRING_ENCODING);
         register(Properties.CPP_NARROW_ENCODING);
         register(Properties.CPP_WIDE_ENCODING);
         register(Properties.CPP_WCHAR_UNDERLYING);

@@ -38,8 +38,10 @@ final class SizeofProof {
         // These are explicit project profiles, not an inference of size_t from
         // arbitrary pointer widths or from the JVM. Custom profiles have no
         // established size_t representation.
-        final CppIntegralType resultType = model.equals(CppTargetDataModel.ILP32) ? CppIntegralType.UNSIGNED_INT
-            : model.equals(CppTargetDataModel.LP64) ? CppIntegralType.UNSIGNED_LONG : null;
+        // The independent string encoding changes the array bound, not the target size_t policy.
+        final var layoutModel = model.withNarrowStringEncoding(com.kniazkov.cpg.parser.cpp.CppNarrowStringEncoding.SINGLE_CODE);
+        final CppIntegralType resultType = layoutModel.equals(CppTargetDataModel.ILP32) ? CppIntegralType.UNSIGNED_INT
+            : layoutModel.equals(CppTargetDataModel.LP64) ? CppIntegralType.UNSIGNED_LONG : null;
         ComputedType type = expression.typeId().map(operand -> nodeType(graph, operand))
             .orElseGet(() -> expression.expression().map(operand -> operandType(graph, operand, resolved)).orElse(null));
         if (type == null) {

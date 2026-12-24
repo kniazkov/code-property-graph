@@ -10,11 +10,17 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "2.13.4/1", title = "String Literals", missing = {
     "Static storage and pointer validity (tasks #454, #444)",
-    "Execution representation beyond single-code projection (tasks #570, #571)"
+    "Raw-only execution units without a Unicode projection (task #571)"
 })
 class CppStringLiteralsStatementTest {
     @Test
     void actualParserAndGraphRoundTrip() throws Exception {
         new CppStringArrayTest().narrowWideArrayIdentityAndSizes();
+    }
+    @Test
+    void explicitMultibyteArrayAndTerminator() throws Exception {
+        final var evidence = new CppUtf8StringArrayTest();
+        evidence.exactIssueFixtureAndMixedUnitProfiles();
+        evidence.rawUnitsQuotesMacroConcatenationAndEveryUtf8Length();
     }
 }

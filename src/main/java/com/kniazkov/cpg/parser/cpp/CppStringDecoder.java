@@ -36,6 +36,7 @@ final class CppStringDecoder {
     private static final class ExecutionUnits {
         private final CppCharacterProfile profile;
         private final boolean wide;
+        private final boolean utf8;
         private final int rawBits;
         private final List<BigInteger> units = new ArrayList<>();
         private boolean mapped = true;
@@ -43,6 +44,7 @@ final class CppStringDecoder {
         ExecutionUnits(final CppTargetDataModel model, final boolean wide) {
             this.profile = model.characterProfile();
             this.wide = wide;
+            this.utf8 = !wide && model.narrowStringEncoding() == CppNarrowStringEncoding.UTF8;
             final var layout = CppIntegralType.WCHAR_T.layout(model).orElseThrow();
             this.rawBits = wide ? layout.bits() - (layout.signedness() == CppIntegralType.Signedness.SIGNED ? 1 : 0)
                 : model.charBits();
@@ -51,12 +53,34 @@ final class CppStringDecoder {
         void scalar(final int point) {
             if (mapped) {
                 try {
-                    units.add(profile.characterCode(point, wide));
+                    if (utf8) {
+                        appendUtf8(point);
+                    } else {
+                        units.add(profile.characterCode(point, wide));
+                    }
                 } catch (final IllegalArgumentException unknown) {
                     // Keep historical accepted decoded syntax, notably generated
                     // strings in preprocessing regressions, without inventing codes.
                     mapped = false;
                 }
+            }
+        }
+
+        private void appendUtf8(final int point) {
+            // Do not let a host encoder silently substitute an invalid source scalar.
+            if (point < 0 || point > 0x10ffff || point >= 0xd800 && point <= 0xdfff) {
+                mapped = false;
+                return;
+            }
+            if (point < 0x80) {
+                raw(point);
+                return;
+            }
+            final int continuation = point < 0x800 ? 1 : point < 0x10000 ? 2 : 3;
+            final int prefix = continuation == 1 ? 0xc0 : continuation == 2 ? 0xe0 : 0xf0;
+            raw(prefix | point >>> (6 * continuation));
+            for (int shift = continuation - 1; shift >= 0; shift--) {
+                raw(0x80 | (point >>> (6 * shift) & 0x3f));
             }
         }
 

@@ -11,6 +11,7 @@ import com.kniazkov.cpg.parser.cpp.CppCharacterProfile;
 import com.kniazkov.cpg.parser.cpp.CppCharacterFallback;
 import com.kniazkov.cpg.parser.cpp.CppExecutionEncoding;
 import com.kniazkov.cpg.parser.cpp.CppTargetDataModel;
+import com.kniazkov.cpg.parser.cpp.CppNarrowStringEncoding;
 import com.kniazkov.cpg.parser.cpp.CppFloatingFormat;
 import com.kniazkov.cpg.parser.cpp.CppFloatingProfile;
 import com.kniazkov.cpg.tree.Node;
@@ -46,6 +47,9 @@ public final class CppTargetModels {
             builder.addProperty(unit, Properties.CPP_LONG_BITS, model.longBits());
             builder.addProperty(unit, Properties.CPP_POINTER_BITS, model.pointerBits());
             builder.addProperty(unit, Properties.CPP_PLAIN_CHAR_SIGNED, model.plainCharSigned());
+        }
+        if (model.narrowStringEncoding() != CppNarrowStringEncoding.SINGLE_CODE) {
+            builder.addProperty(unit, Properties.CPP_NARROW_STRING_ENCODING, model.narrowStringEncoding().name());
         }
         if (model.hasCustomFloatingProfile()) {
             final var profile = model.floatingProfile();
@@ -83,6 +87,10 @@ public final class CppTargetModels {
                 CppFloatingFormat.valueOf(required(graph, unit, Properties.CPP_FLOAT_FORMAT)),
                 CppFloatingFormat.valueOf(required(graph, unit, Properties.CPP_DOUBLE_FORMAT)),
                 CppFloatingFormat.valueOf(required(graph, unit, Properties.CPP_LONG_DOUBLE_FORMAT))));
+        }
+        final var stringEncoding = graph.property(unit, Properties.CPP_NARROW_STRING_ENCODING);
+        if (stringEncoding.isPresent()) {
+            model = model.withNarrowStringEncoding(CppNarrowStringEncoding.valueOf(stringEncoding.orElseThrow()));
         }
         final boolean fallbackPresent = graph.property(unit, Properties.CPP_NARROW_FALLBACK).isPresent()
             || graph.property(unit, Properties.CPP_WIDE_FALLBACK).isPresent();
