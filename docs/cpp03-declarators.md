@@ -285,3 +285,27 @@ The declaration-order boundary of an array name follows its complete direct
 declarator, before the initializer; the dimension may refer to an enclosing
 name, not the declaration whose brackets are still being read. The numerical
 proof of such named constants remains deferred.
+
+### Recursive array/pointer/reference composition (#353)
+
+The independent acceptance fixture is:
+
+```cpp
+int *a[3]; int (*b)[3]; int x[3]; int (&r)[3] = x;
+```
+
+Through `HAS_TYPE` and `TYPE_ELEMENT` the four names lead to
+array → pointer → int, pointer → array → int, array → int, and reference →
+array → int, respectively. Both `b` and `r` refer at the type level to the
+same canonical array type as `x`; this is not a proof of runtime reference
+binding. Syntax-only mode preserves brackets, prefix operators, nesting and
+their exact ranges, without computed type edges. The same assertions are made
+after JSON round-trip.
+
+A direct array of references, pointer to reference and array of void each
+produce a diagnostic at the offending modifier without a fabricated type.
+An array of pointers to void is valid because the immediate element is a
+pointer, not void. Both file and local recovery preserve later declarations.
+Function element rules, member pointers, enum elements, reference binding and
+array indexing/initialization remain separate dependent work; the corpus
+records these unproven portions rather than claiming full conformance.
