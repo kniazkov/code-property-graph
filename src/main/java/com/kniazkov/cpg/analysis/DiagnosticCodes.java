@@ -41,5 +41,9 @@ public final class DiagnosticCodes {
 
     public static final String PARAMETER_REDECLARATION = "scope.parameterRedeclaration";
 
+    public static final String CONDITION_REDECLARATION = "scope.conditionRedeclaration";
+
+    public static final String CONTROLLED_REDECLARATION = "scope.controlledRedeclaration";
+
     private DiagnosticCodes() { }
 }

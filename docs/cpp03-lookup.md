@@ -175,3 +175,54 @@ unresolved when context is incomplete; complete-context diagnostics are
 #439. Function-try-block handlers (#431) and nested function declarator
 parameter scopes (#372, #375) remain separate; no general parameter
 adjustment or declaration/definition matching is inferred by this pass.
+
+## Declaration conditions and controlled scopes
+
+Fixture: `src/test/resources/fixtures/cpp/03/lookup/condition-scope.cpp`
+
+```cpp
+int f(int k) { if (int v = k) return v; else return v; }
+```
+
+An initialized declaration-condition is an explicit
+`conditionDeclaration` child, not a fabricated expression. It has one
+written declarator and initializer, with no trailing semicolon. The
+ordinary expression-condition JSON and constructors remain supported.
+`If.conditionExpression()` and `If.conditionDeclaration()` distinguish
+the forms; the old `If.condition()` is expression-only. A `For` can
+have either expression condition, declaration condition, or no condition.
+The declaration and expression roles are mutually exclusive; builders
+reject an invalid shape.
+
+Both returns refer to the same condition declarator `v`, whose
+initializer refers to `k`. After leaving the if the condition name is
+not visible. In `for (int i=0; int v=i; ++i) { i; v; }`, both header
+names are local to the for; the initializer of `v` refers to `i`,
+and the step and body see their respective header names. A direct
+unbraced controlled declaration has an implicit local scope. A nested
+block may shadow a header name, but an outermost controlled body may
+not redeclare it. Both if branches are checked. A for condition may
+not redeclare a name of its initializer.
+
+The error-level reports `scope.controlledRedeclaration` and
+`scope.conditionRedeclaration` retain the actual conflicting
+declarators and their source ranges rather than guessing a target.
+The conservative lookup policy remains the same when diagnostics are
+suppressed. Ordinary expression-condition control flow remains intact;
+initialization and testing of a declaration-condition have not yet been
+modeled as an executed CFG region. No fake branch, omitted-condition
+infinite loop or reaching-definition result is produced for that region.
+Syntactic declarations, computed types and lexical references remain
+available.
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/condition-scope.cpp --json condition.json
+```
+
+The positive corpus example and fixture pass GCC 14.2.0 strict C++03
+syntax checking (`-std=c++03 -pedantic-errors -fsyntax-only`); the
+corpus outermost-body redeclaration and repeated for-condition name fail.
+This is scope evidence, not a claim of complete selection or iteration
+semantics. While and switch condition scopes remain #585 and #586.
+Type-dependent syntax such as `T *x = p` in a condition remains #369;
+the current parser does not guess that an unknown identifier is a type.

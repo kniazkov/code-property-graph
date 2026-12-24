@@ -203,7 +203,8 @@ class CppParameterScopeTest {
     @Test
     void exactCorpusParameterScopeExamples() throws Exception {
         final var configuration = ParserConfiguration.builder(Language.CPP03)
-            .sourceProvider(com.kniazkov.cpg.parser.SourceProvider.inMemory(java.util.Map.of("cassert", "void assert(int);\n"))).build();
+            .sourceProvider(com.kniazkov.cpg.parser.SourceProvider.inMemory(java.util.Map.of("headers/cassert", "void assert(int);\n")))
+            .translationUnit(new com.kniazkov.cpg.parser.TranslationUnitOptions(Path.of(""), List.of(Path.of("headers")), List.of())).build();
         try (var parser = new Parser(configuration)) {
             for (final String file : List.of("3.3.2-2/t_3_3_2_2_001.cpp", "3.3.3-1/t_3_3_3_1_001.cpp", "8.3.5-8/t_8_3_5_8_001.cpp")) {
                 final String source = Files.readString(Path.of("specifications/cpp/03/tests", file));
@@ -217,6 +218,7 @@ class CppParameterScopeTest {
                         .findFirst().orElseThrow().declarators().getFirst()
                     : unit.functions().stream().filter(f -> f.bodyOptional().isPresent()).findFirst().orElseThrow().parameters().getFirst();
                 refers(graph, use, target);
+                assertTrue(DiagnosticCollector.collect(graph).isEmpty());
             }
             final String invalid = Files.readString(Path.of("specifications/cpp/03/tests/3.3.2-2/t_3_3_2_2_002.fail.cpp"));
             final var graph = DirectiveLifecycleChecks.roundTrip(parser.parse(new StringSource("conflict-corpus.cpp", invalid)));

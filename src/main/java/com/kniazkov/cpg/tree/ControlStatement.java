@@ -21,6 +21,15 @@ abstract class ControlStatement implements Statement {
         this.children = children;
     }
 
+    static boolean validConditionDeclaration(final Declaration declaration) {
+        // A declaration-condition contains one initialized written entity, not
+        // a declaration list, typedef, or an invented expression.
+        return declaration == null || !declaration.isTypedef() && declaration.storageClass().isEmpty()
+            && declaration.initDeclarators().size() == 1 && declaration.declarators().size() == 1
+            && declaration.declarators().getFirst().initializer().isPresent()
+            && declaration.declarators().getFirst().modifiers().stream().noneMatch(ArraySpecifier.class::isInstance);
+    }
+
     static List<Node> optional(final Node child) {
         return child == null ? List.of() : List.of(child);
     }

@@ -912,7 +912,7 @@ public final class CppParser {
     private If ifStatement(final boolean preserveElse) {
         final CppToken start = require(Kind.IF);
         require(Kind.LEFT_PAREN);
-        final Expression condition = expression();
+        final Node condition = controlCondition(Kind.RIGHT_PAREN);
         require(Kind.RIGHT_PAREN);
         // A nested if parses its own else before returning as this branch.
         // This attaches an else to the nearest unmatched if without moving tokens back.
@@ -924,7 +924,10 @@ public final class CppParser {
         } else {
             elseBranch = null;
         }
-        return new If(span(start.fragment(), lastTokenFragment()), condition, thenBranch, elseBranch);
+        final Fragment range = span(start.fragment(), lastTokenFragment());
+        return condition instanceof Declaration declaration
+            ? If.withDeclaration(range, declaration, thenBranch, elseBranch)
+            : new If(range, (Expression) condition, thenBranch, elseBranch);
     }
 
     private For forStatement(final boolean preserveElse) {
@@ -938,12 +941,44 @@ public final class CppParser {
             // The initializer owns the first semicolon, unlike the condition or step.
             initializer = declarationOrExpression();
         }
-        final Expression condition = tokens.peek().kind() == Kind.SEMICOLON ? null : expression();
+        final Node condition = tokens.peek().kind() == Kind.SEMICOLON ? null : controlCondition(Kind.SEMICOLON);
         require(Kind.SEMICOLON);
         final Expression step = tokens.peek().kind() == Kind.RIGHT_PAREN ? null : expression();
         require(Kind.RIGHT_PAREN);
         final Statement body = statement(preserveElse);
-        return new For(span(start.fragment(), lastTokenFragment()), initializer, condition, step, body);
+        final Fragment range = span(start.fragment(), lastTokenFragment());
+        return condition instanceof Declaration declaration
+            ? For.withDeclaration(range, initializer, declaration, step, body)
+            : new For(range, initializer, (Expression) condition, step, body);
+    }
+
+    /** A declaration-condition has one initialized declarator and no statement semicolon. */
+    private Node controlCondition(final Kind delimiter) {
+        final Kind first = tokens.peek().kind();
+        final Kind next = tokens.peek(1).kind();
+        if (!isBuiltinType(first) && !isQualifier(first) && !isDeclarationSpecifier(first)
+            && !(first == Kind.IDENTIFIER && (next == Kind.IDENTIFIER || isQualifier(next)))) {
+            // Type-dependent T * x alternatives belong to later named-type disambiguation.
+            return expression();
+        }
+        final CppToken start = tokens.peek();
+        final BaseType base = baseType();
+        if (base.typedef() || base.storage() != null) {
+            throw invalidDeclarationSpecifiers(base.fragment(), base.declSpecifierSpelling(), "conditionSpecifier");
+        }
+        final Declarator item = declarator();
+        if (item.initializer().isEmpty()) {
+            throw unexpected(Kind.ASSIGN.name()).withPreciseLocation();
+        }
+        if (tokens.peek().kind() != delimiter) {
+            throw unexpected(delimiter.name()).withPreciseLocation();
+        }
+        if (item.modifiers().stream().anyMatch(ArraySpecifier.class::isInstance)) {
+            throw new SyntaxException("Array declarator is not a condition", item.fragment().orElse(start.fragment()),
+                "syntax.invalidConditionDeclaration", List.of("array")).withPreciseLocation();
+        }
+        return new Declaration(span(start.fragment(), lastTokenFragment()), base.name(), base.spelling(),
+            base.constQualified(), base.volatileQualified(), false, List.of(item));
     }
 
     private Continue continueStatement() {

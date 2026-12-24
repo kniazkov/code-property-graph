@@ -73,6 +73,7 @@ public final class DeclarationPass implements Pass {
             // inherit the explicit specifiers from their single structural group.
             if (diagnose) {
                 checkParameterScope(input, writer, node);
+                checkControlledScope(input, writer, node);
             }
             if (node instanceof Declarator) {
                 input.parent(node).filter(Declaration.class::isInstance).map(Declaration.class::cast).ifPresent(group -> {
@@ -133,16 +134,26 @@ public final class DeclarationPass implements Pass {
             for (final Parameter parameter : ParameterScopeRules.parameters(node)) {
                 parameter.name().ifPresent(name -> {
                     if (!seen.add(name)) {
-                        reportParameterConflict(graph, writer, parameter, DiagnosticCodes.DUPLICATE_PARAMETER_NAME, name);
+                        reportScopeConflict(graph, writer, parameter, DiagnosticCodes.DUPLICATE_PARAMETER_NAME, name);
                     }
                 });
             }
         } else if (node instanceof Declarator declarator && ParameterScopeRules.redeclaresParameter(graph, declarator)) {
-            reportParameterConflict(graph, writer, declarator, DiagnosticCodes.PARAMETER_REDECLARATION, declarator.name());
+            reportScopeConflict(graph, writer, declarator, DiagnosticCodes.PARAMETER_REDECLARATION, declarator.name());
         }
     }
 
-    private static void reportParameterConflict(final Graph graph, final Writer writer, final Node anchor,
+    private static void checkControlledScope(final Graph graph, final Writer writer, final Node node) {
+        if (node instanceof Declarator declarator) {
+            if (ControlledScopeRules.redeclaresInitializer(graph, declarator)) {
+                reportScopeConflict(graph, writer, declarator, DiagnosticCodes.CONDITION_REDECLARATION, declarator.name());
+            } else if (ControlledScopeRules.redeclaresHeader(graph, declarator)) {
+                reportScopeConflict(graph, writer, declarator, DiagnosticCodes.CONTROLLED_REDECLARATION, declarator.name());
+            }
+        }
+    }
+
+    private static void reportScopeConflict(final Graph graph, final Writer writer, final Node anchor,
                                                 final String code, final String name) {
         // Retain both written declarations, but diagnose the conflicting occurrence.
         DiagnosticCollector.publish(graph, writer, anchor, new Diagnostic(anchor.fragment().orElse(null),

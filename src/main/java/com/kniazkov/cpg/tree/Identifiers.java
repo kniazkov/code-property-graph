@@ -37,6 +37,7 @@ public final class Identifiers {
     public static final String WIDE = "wide";
     public static final String CALLEE = "callee";
     public static final String CONDITION = "condition";
+    public static final String CONDITION_DECLARATION = "conditionDeclaration";
     public static final String COMPUTED_TYPE = "computedType";
     public static final String TYPE_KIND = "typeKind";
     public static final String CONSTANT_VALUE = "constantValue";

@@ -85,7 +85,8 @@ class CppGlobalVisibilityTest {
     @Test
     void globalInitializersAndUndefinedNamesDoNotGetLaterOrInventedTargets() throws Exception {
         final var configuration = ParserConfiguration.builder(Language.CPP03)
-            .sourceProvider(SourceProvider.inMemory(Map.of("cassert", "void assert(int);\n"))).build();
+            .sourceProvider(SourceProvider.inMemory(Map.of("headers/cassert", "void assert(int);\n")))
+            .translationUnit(new com.kniazkov.cpg.parser.TranslationUnitOptions(Path.of(""), List.of(Path.of("headers")), List.of())).build();
         try (var parser = new Parser(configuration)) {
             for (final String file : List.of("3.4.1-4/t_3_4_1_4_001.cpp", "3.4.1-4/t_3_4_1_4_002.fail.cpp")) {
                 final String source = Files.readString(Path.of("specifications/cpp/03/tests", file));
@@ -98,6 +99,7 @@ class CppGlobalVisibilityTest {
                 assertEquals(before, order(graph, first) <= ordinal(graph, use));
                 refers(graph, use, before ? first : null);
                 assertEquals("first", CppMacroArgumentCountStatementTest.text(source, use));
+                assertTrue(DiagnosticCollector.collect(graph).isEmpty());
             }
             final String undefined = Files.readString(Path.of("specifications/cpp/03/tests/3.4.1-1/t_3_4_1_1_002.fail.cpp"));
             final var graph = DirectiveLifecycleChecks.roundTrip(parser.parse(new StringSource("undefined.cpp", undefined)));
@@ -174,7 +176,8 @@ class CppGlobalVisibilityTest {
     @Test
     void corpusGlobalNameHasRootScopeAndInnerNameHidesGlobal() throws Exception {
         final var configuration = ParserConfiguration.builder(Language.CPP03)
-            .sourceProvider(SourceProvider.inMemory(Map.of("cassert", "void assert(int);\n"))).build();
+            .sourceProvider(SourceProvider.inMemory(Map.of("headers/cassert", "void assert(int);\n")))
+            .translationUnit(new com.kniazkov.cpg.parser.TranslationUnitOptions(Path.of(""), List.of(Path.of("headers")), List.of())).build();
         try (var parser = new Parser(configuration)) {
             for (final String file : List.of("3.3.5-3/t_3_3_5_3_001.cpp", "3.4.1-1/t_3_4_1_1_001.cpp")) {
                 final String source = Files.readString(Path.of("specifications/cpp/03/tests", file));
@@ -193,6 +196,7 @@ class CppGlobalVisibilityTest {
                     .findFirst().orElseThrow().body().statements().getFirst());
                 refers(graph, use, target);
                 assertEquals(counter, target == global);
+                assertTrue(DiagnosticCollector.collect(graph).isEmpty());
             }
         }
     }

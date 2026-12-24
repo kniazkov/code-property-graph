@@ -64,7 +64,13 @@ public final class DiagnosticMessages {
         final String duplicateParameter = russian ? "Повторное имя параметра {0}" : "Duplicate parameter name {0}";
         final String parameterRedeclaration = russian ? "Параметр {0} повторно объявлен во внешнем блоке тела"
             : "Parameter {0} redeclared in the outermost body block";
+        final String conditionRedeclaration = russian ? "Имя {0} повторно объявлено в условии цикла"
+            : "Name {0} redeclared in the loop condition";
+        final String controlledRedeclaration = russian ? "Имя {0} повторно объявлено во внешнем теле оператора"
+            : "Name {0} redeclared in the outermost controlled statement";
         return new DiagnosticMessages(locale, Map.ofEntries(
+            Map.entry(DiagnosticCodes.CONDITION_REDECLARATION, conditionRedeclaration),
+            Map.entry(DiagnosticCodes.CONTROLLED_REDECLARATION, controlledRedeclaration),
             Map.entry(DiagnosticCodes.DUPLICATE_PARAMETER_NAME, duplicateParameter),
             Map.entry(DiagnosticCodes.PARAMETER_REDECLARATION, parameterRedeclaration),
             Map.entry(DiagnosticCodes.INVALID_DECLARATION_SPECIFIERS, declaration),
