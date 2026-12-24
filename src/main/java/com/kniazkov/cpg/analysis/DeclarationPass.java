@@ -13,6 +13,7 @@ import com.kniazkov.cpg.parser.cpp.CppToken;
 import com.kniazkov.cpg.parser.cpp.CppToken.Kind;
 import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.Constructor;
+import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Function;
@@ -38,6 +39,24 @@ public final class DeclarationPass implements Pass {
         pending.push(input.root());
         while (!pending.isEmpty()) {
             final Node node = pending.pop();
+            // A recovered slot is not a declared entity. Only valid declarators
+            // inherit the explicit specifiers from their single structural group.
+            if (node instanceof Declarator) {
+                input.parent(node).filter(Declaration.class::isInstance).map(Declaration.class::cast).ifPresent(group -> {
+                    group.storageClass().ifPresent(storage -> writer.addProperty(node, Properties.STORAGE_CLASS, storage.name()));
+                    // These describe the shared base, not the outermost pointer
+                    // itself. Qualified computed types remain a separate pass.
+                    if (group.isConst()) {
+                        writer.addProperty(node, Properties.BASE_CONST, true);
+                    }
+                    if (group.isVolatile()) {
+                        writer.addProperty(node, Properties.BASE_VOLATILE, true);
+                    }
+                    if (group.isTypedef()) {
+                        writer.addProperty(node, Properties.TYPEDEF, true);
+                    }
+                });
+            }
             final Optional<String> name = name(node);
             if (name.isPresent()) {
                 // A function and class declare their names in the enclosing scope, not their own.

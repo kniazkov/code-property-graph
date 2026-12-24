@@ -60,6 +60,14 @@ public final class Function implements Node {
     public Function(final Fragment fragment, final String name, final String returnTypeName,
                     final List<Parameter> parameters, final boolean methodConst, final Block body,
                     final NameOrder order, final String normalizedType) {
+        this(fragment, name, returnTypeName, parameters, methodConst, body, order, normalizedType, null, null);
+    }
+
+    /** Retains explicitly written storage and the original declaration-specifier sequence. */
+    public Function(final Fragment fragment, final String name, final String returnTypeName,
+                    final List<Parameter> parameters, final boolean methodConst, final Block body,
+                    final NameOrder order, final String normalizedType, final StorageClass storage,
+                    final String declSpecifierSpelling) {
         this.fragment = fragment;
         this.name = Objects.requireNonNull(name, "name");
         this.returnTypeName = Objects.requireNonNull(returnTypeName, "returnTypeName");
@@ -76,6 +84,12 @@ public final class Function implements Node {
         }
         if (normalizedType != null && !normalizedType.equals(returnTypeName)) {
             values.put(Properties.NORMALIZED_TYPE_SPELLING, normalizedType);
+        }
+        if (storage != null) {
+            values.put(Properties.STORAGE_CLASS, storage.name());
+        }
+        if (declSpecifierSpelling != null) {
+            values.put(Properties.DECL_SPECIFIER_SPELLING, declSpecifierSpelling);
         }
         this.properties = order.properties(values, true);
         this.bodyNodes = body == null ? Collections.emptyList() : List.of(body);
@@ -94,6 +108,15 @@ public final class Function implements Node {
     /** The expanded canonical result spelling; historical nodes use their written spelling. */
     public String normalizedReturnType() {
         return property(Properties.NORMALIZED_TYPE_SPELLING).orElse(returnTypeName);
+    }
+
+    /** Explicit function storage-class syntax, not inferred linkage. */
+    public Optional<StorageClass> storageClass() {
+        return property(Properties.STORAGE_CLASS).map(StorageClass::valueOf);
+    }
+
+    public Optional<String> declSpecifierSpelling() {
+        return property(Properties.DECL_SPECIFIER_SPELLING);
     }
 
     /** Returns the parameters in source order. */
@@ -153,7 +176,8 @@ public final class Function implements Node {
         private static final Set<AbstractType> PARENTS = Set.of(DeclarationOccurrenceType.INSTANCE);
         private static final Set<Property<?>> PROPERTIES = Set.of(
             Properties.NAME, Properties.RETURN_TYPE_NAME, Properties.METHOD_CONST, Properties.NORMALIZED_TYPE_SPELLING,
-            Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER);
+            Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER,
+            Properties.STORAGE_CLASS, Properties.DECL_SPECIFIER_SPELLING);
 
         @Override
         public Set<Property<?>> properties() {
@@ -189,6 +213,8 @@ public final class Function implements Node {
         private String name;
         private String returnTypeName;
         private String normalizedType;
+        private StorageClass storage;
+        private String declSpecifierSpelling;
         private Block body;
         private List<Parameter> parameters = Collections.emptyList();
         private boolean methodConst;
@@ -246,6 +272,11 @@ public final class Function implements Node {
                 setReturnTypeName(text);
             } else if (Properties.NORMALIZED_TYPE_SPELLING.equals(key)) {
                 normalizedType = text;
+            } else if (Properties.STORAGE_CLASS.equals(key)) {
+                storage = StorageClass.fromProperty(text);
+                return storage != null;
+            } else if (Properties.DECL_SPECIFIER_SPELLING.equals(key)) {
+                declSpecifierSpelling = text;
             } else {
                 return false;
             }
@@ -289,7 +320,7 @@ public final class Function implements Node {
             if (!valid()) {
                 throw new IllegalStateException("Function requires a name and a written return type");
             }
-            return new Function(fragment, name, returnTypeName, parameters, methodConst, body, order.create(), normalizedType);
+            return new Function(fragment, name, returnTypeName, parameters, methodConst, body, order.create(), normalizedType, storage, declSpecifierSpelling);
         }
     }
 }

@@ -65,6 +65,17 @@ public final class Declaration implements Statement {
     public Declaration(final Fragment fragment, final String typeName, final String typeSpelling,
                        final boolean constQualified, final boolean volatileQualified, final boolean typedef,
                        final List<? extends Node> declarators) {
+        this(fragment, typeName, typeSpelling, constQualified, volatileQualified, typedef, declarators, null, null);
+    }
+
+    /** Keeps written declaration specifiers separately from the base type and its qualifiers. */
+    public Declaration(final Fragment fragment, final String typeName, final String typeSpelling,
+                       final boolean constQualified, final boolean volatileQualified, final boolean typedef,
+                       final List<? extends Node> declarators, final StorageClass storage,
+                       final String declSpecifierSpelling) {
+        if (typedef && storage != null) {
+            throw new IllegalArgumentException("Typedef has no storage class");
+        }
         this.fragment = fragment;
         this.typeName = Objects.requireNonNull(typeName, "typeName");
         this.typeSpelling = Objects.requireNonNull(typeSpelling, "typeSpelling");
@@ -90,6 +101,12 @@ public final class Declaration implements Statement {
         }
         if (typedef) {
             values.put(Properties.TYPEDEF, true);
+        }
+        if (storage != null) {
+            values.put(Properties.STORAGE_CLASS, storage.name());
+        }
+        if (declSpecifierSpelling != null) {
+            values.put(Properties.DECL_SPECIFIER_SPELLING, declSpecifierSpelling);
         }
         this.properties = Map.copyOf(values);
     }
@@ -118,6 +135,16 @@ public final class Declaration implements Statement {
     /** Returns whether the declaration used typedef, without resolving the alias. */
     public boolean isTypedef() {
         return typedef;
+    }
+
+    /** Returns only the explicitly written storage class, if any. */
+    public Optional<StorageClass> storageClass() {
+        return property(Properties.STORAGE_CLASS).map(StorageClass::valueOf);
+    }
+
+    /** Returns the original declaration-specifier sequence; old typedef syntax used a prefix. */
+    public String declSpecifierSpelling() {
+        return property(Properties.DECL_SPECIFIER_SPELLING).orElse(typedef ? "typedef " + typeSpelling : typeSpelling);
     }
 
     /** The full written list, including explicitly recovered invalid slots. */
@@ -172,7 +199,8 @@ public final class Declaration implements Statement {
 
         private static final Set<AbstractType> PARENTS = Set.of(StatementType.INSTANCE, DeclarationOccurrenceType.INSTANCE);
         private static final Set<Property<?>> PROPERTIES = Set.of(
-            Properties.TYPE_NAME, Properties.TYPE_SPELLING, Properties.CONST, Properties.VOLATILE, Properties.TYPEDEF);
+            Properties.TYPE_NAME, Properties.TYPE_SPELLING, Properties.CONST, Properties.VOLATILE, Properties.TYPEDEF,
+            Properties.STORAGE_CLASS, Properties.DECL_SPECIFIER_SPELLING);
 
         @Override
         public String name() {
@@ -211,6 +239,8 @@ public final class Declaration implements Statement {
         private boolean constQualified;
         private boolean volatileQualified;
         private boolean typedef;
+        private StorageClass storage;
+        private String declSpecifierSpelling;
         private List<Node> declarators;
 
         /**
@@ -259,6 +289,11 @@ public final class Declaration implements Statement {
                 this.volatileQualified = qualifier;
             } else if (Properties.TYPEDEF.equals(key) && value instanceof Boolean alias) {
                 this.typedef = alias;
+            } else if (Properties.STORAGE_CLASS.equals(key) && value instanceof String text) {
+                storage = StorageClass.fromProperty(text);
+                return storage != null;
+            } else if (Properties.DECL_SPECIFIER_SPELLING.equals(key) && value instanceof String spelling) {
+                declSpecifierSpelling = spelling;
             } else {
                 return false;
             }
@@ -279,7 +314,7 @@ public final class Declaration implements Statement {
 
         @Override
         public boolean valid() {
-            return typeName != null && declarators != null;
+            return typeName != null && declarators != null && !(typedef && storage != null);
         }
 
         @Override
@@ -290,7 +325,7 @@ public final class Declaration implements Statement {
                 );
             }
             return new Declaration(fragment, typeName,
-                typeSpelling == null ? typeName : typeSpelling, constQualified, volatileQualified, typedef, declarators);
+                typeSpelling == null ? typeName : typeSpelling, constQualified, volatileQualified, typedef, declarators, storage, declSpecifierSpelling);
         }
     }
 }

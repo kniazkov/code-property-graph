@@ -25,6 +25,10 @@ public final class PropertyRegistry {
 
     private PropertyRegistry() {
         register(Properties.DECLARATION_OFFSET);
+        register(Properties.BASE_CONST);
+        register(Properties.BASE_VOLATILE);
+        register(Properties.STORAGE_CLASS);
+        register(Properties.TYPEDEF);
         register(Properties.CONSTANT_VALUE);
         register(Properties.BOOLEAN_CONSTANT_VALUE);
         register(Properties.UNSIGNED_CONSTANT_VALUE);

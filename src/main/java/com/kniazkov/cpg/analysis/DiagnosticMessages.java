@@ -42,7 +42,10 @@ public final class DiagnosticMessages {
         final String specifiers = russian
             ? "Недопустимая последовательность спецификаторов типа {0} ({1})"
             : "Invalid type specifier sequence {0} ({1})";
-        return new DiagnosticMessages(locale, Map.of(DiagnosticCodes.INVALID_DEREFERENCE, dereference,
+        final String declaration = russian
+            ? "Недопустимая последовательность спецификаторов объявления {0} ({1})"
+            : "Invalid declaration specifier sequence {0} ({1})";
+        return new DiagnosticMessages(locale, Map.of(DiagnosticCodes.INVALID_DECLARATION_SPECIFIERS, declaration, DiagnosticCodes.INVALID_DEREFERENCE, dereference,
             DiagnosticCodes.UNREPRESENTABLE_INTEGER_LITERAL, integer, DiagnosticCodes.UNREPRESENTABLE_FLOATING_LITERAL, floating,
             DiagnosticCodes.INVALID_TYPE_SPECIFIERS, specifiers));
     }
