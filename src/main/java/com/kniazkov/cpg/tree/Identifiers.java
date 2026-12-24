@@ -92,6 +92,7 @@ public final class Identifiers {
     public static final String ERROR_DECLARATOR = "errorDeclarator";
     public static final String INIT_DECLARATOR_OCCURRENCE = "initDeclaratorOccurrence";
     public static final String ERROR_LOCATION = "errorLocation";
+    public static final String RECOVERY_RANGE = "recoveryRange";
     public static final String ERROR_PARAMETERS = "errorParameters";
     public static final String ERROR_STATEMENT = "errorStatement";
     public static final String EXPRESSION = "expression";
@@ -99,6 +100,7 @@ public final class Identifiers {
     public static final String CPP_ASM_DECLARATION = "cpp.asmDeclaration";
     public static final String CPP_SIZEOF = "cpp.sizeof";
     public static final String CPP_AMBIGUOUS_SIZEOF = "cpp.ambiguousSizeof";
+    public static final String CPP_DIVERGENT_SIZEOF = "cpp.divergentSizeof";
     public static final String TYPE_ALTERNATIVE = "typeAlternative";
     public static final String EXPRESSION_ALTERNATIVE = "expressionAlternative";
     public static final String CPP_STATIC_CAST = "cpp.staticCast";

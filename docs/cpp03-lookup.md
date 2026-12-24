@@ -617,15 +617,32 @@ recovery still has no invented translation ordinal, and physical
 macro/include provenance remains attached where source ranges exist.
 
 When the expression operand extends beyond the type candidate's closing
-parenthesis (such as `sizeof(T)[1]`), it retains the complete unary
-expression rather than truncating to impose equal spans. GCC 14.2 and
-Clang 19 with `-std=c++03 -pedantic-errors -fsyntax-only` accept the
-issue example, value-shadowing example and this postfix form with a
-pointer value. Both reject the zero-bound type and the postfix form
-with a typedef. That divergent-span typedef form remains unresolved in
-CPG, without a guessed value or size; full context-sensitive trailing
-postfix error recovery is separate (#599).
+parenthesis, the parser preserves a separate divergent-span alternative
+(`cpp.divergentSizeof`), not an artificially widened type-id. For
+`typedef int T; int f(){return sizeof(T)[1]+2;}`, the resolved error
+expression has the complete `sizeof(T)[1]` range, an independently
+recovered `sizeof(T)` prefix, the actual first suffix token as the
+diagnostic location, and all consumed suffix token spellings in order.
+Only the valid prefix can acquire type and size facts; the invalid
+wrapper has no result or execution path, and `+2` is not discarded.
+With `int f(int *T){return sizeof(T)[1];}`, the complete unary operand
+with subscript is selected and has size 4 in the default profile. An
+unknown category retains both parses without a diagnostic, binding,
+size or execution from either. Ordinary equal-span alternatives and
+historical error expressions without a separate location remain
+unchanged.
+
+GCC 14.2 and Clang 19 with `-std=c++03 -pedantic-errors -fsyntax-only`
+accept the pointer-value form and reject the typedef postfix form.
+Macro-generated suffix spellings are logical tokens, with the first
+token's actual invocation range; a separate recovery range records the
+whole suffix only when all of its tokens belong to one physical source.
+A suffix crossing source boundaries has no fabricated recovery range.
+This recovery does not implement
+new postfix syntax or general function-style cast/declaration ambiguity
+(#372, #378, #464).
 
 ```sh
 java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/contextual-sizeof.cpp --json sizeof.json --svg sizeof.svg
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/divergent-sizeof.cpp --json divergent.json --svg divergent.svg
 ```

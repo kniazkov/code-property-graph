@@ -23,6 +23,8 @@ public final class DiagnosticCodes {
 
     public static final String INVALID_SIZEOF = "type.invalidSizeof";
 
+    public static final String SIZEOF_TYPE_POSTFIX = com.kniazkov.cpg.tree.cpp.DivergentSizeof.POSTFIX_ERROR_CODE;
+
     public static final String INVALID_STRING_LITERAL_WRITE = "type.invalidStringLiteralWrite";
 
     public static final String INVALID_SUBSCRIPT = "type.invalidSubscript";
