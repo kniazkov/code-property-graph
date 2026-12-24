@@ -47,7 +47,7 @@ class CvTypePoolTest {
         assertNotSame(pool.qualify(lpLong, CvQualifiers.CONST).type(), pool.qualify(ilLong, CvQualifiers.CONST).type());
 
         for (final var kind : ComputedType.Kind.values()) {
-            if (kind == ComputedType.Kind.POINTER || kind == ComputedType.Kind.CLASS || kind == ComputedType.Kind.REFERENCE) {
+            if (kind == ComputedType.Kind.POINTER || kind == ComputedType.Kind.CLASS || kind == ComputedType.Kind.REFERENCE || kind == ComputedType.Kind.ARRAY) {
                 continue;
             }
             final var base = pool.builtin(kind, CppTargetDataModel.LP64);
@@ -79,6 +79,27 @@ class CvTypePoolTest {
         assertThrows(IllegalArgumentException.class, () -> pool.qualify(reference, CvQualifiers.CONST));
         assertThrows(IllegalArgumentException.class, () -> pool.reference(reference));
         assertThrows(IllegalArgumentException.class, () -> pool.reference(pool.builtin(ComputedType.Kind.VOID, CppTargetDataModel.LP64)));
+    }
+
+    @Test
+    void arrayBoundAndElementIdentityRemainExactWithoutOwnCvQualification() {
+        final var pool = new TypePool();
+        final var base = pool.builtin(ComputedType.Kind.INT, CppTargetDataModel.LP64);
+        final var bound = java.math.BigInteger.valueOf(3);
+        final var array = pool.array(base, bound);
+        assertSame(array, pool.array(base, java.math.BigInteger.valueOf(3)));
+        assertNotSame(array, pool.array(base, null));
+        assertNotSame(array, pool.array(base, java.math.BigInteger.TWO));
+        assertNotSame(array, pool.array(pool.qualify(base, CvQualifiers.CONST).type(), bound));
+        assertThrows(IllegalArgumentException.class, () -> pool.array(base, java.math.BigInteger.ZERO));
+        assertThrows(IllegalArgumentException.class, () -> pool.array(pool.array(base, null), bound));
+        assertThrows(IllegalArgumentException.class, () -> pool.qualify(array, CvQualifiers.CONST));
+        assertThrows(IllegalArgumentException.class, () -> new ComputedType(ComputedType.Kind.INT, CvQualifiers.NONE, bound));
+        final var builder = ComputedType.TYPE.builder();
+        assertTrue(builder.setProperty(com.kniazkov.cpg.tree.Properties.TYPE_KIND, "ARRAY"));
+        assertTrue(builder.setProperty(com.kniazkov.cpg.tree.Properties.ARRAY_BOUND, bound));
+        assertTrue(builder.valid());
+        assertEquals(bound, assertInstanceOf(ComputedType.class, builder.create()).arrayBound().orElseThrow());
     }
 
     @Test

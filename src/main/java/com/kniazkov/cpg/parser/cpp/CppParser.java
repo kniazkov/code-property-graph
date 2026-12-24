@@ -9,6 +9,7 @@ package com.kniazkov.cpg.parser.cpp;
 import com.kniazkov.cpg.parser.PrecedenceParser;
 import com.kniazkov.cpg.parser.TokenCursor;
 import com.kniazkov.cpg.parser.cpp.CppToken.Kind;
+import com.kniazkov.cpg.tree.ArraySpecifier;
 import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.CharacterLiteral;
 import com.kniazkov.cpg.tree.BooleanLiteral;
@@ -1071,8 +1072,10 @@ public final class CppParser {
             }
             throw failure;
         }
-        final int boundary = tokens.position();
+        final int nameBoundary = tokens.position();
         ParenthesizedDeclarator group = null;
+        List<ArraySpecifier> arrays = declaratorArrays();
+        boolean hasArray = !arrays.isEmpty();
         for (int index = levels.size() - 1; index >= 0; index--) {
             final DeclaratorLevel level = levels.get(index);
             final CppToken close;
@@ -1086,8 +1089,13 @@ public final class CppParser {
                 }
                 throw failure;
             }
-            group = new ParenthesizedDeclarator(span(level.open().fragment(), close.fragment()), level.operators(), group);
+            group = new ParenthesizedDeclarator(span(level.open().fragment(), close.fragment()), level.operators(), group, arrays);
+            arrays = declaratorArrays();
+            hasArray |= !arrays.isEmpty();
         }
+        // A dimension expression precedes the point of declaration of this name.
+        // Keep the historical boundary for existing non-array declarators.
+        final int boundary = hasArray ? tokens.position() : nameBoundary;
         final Fragment directEnd = lastTokenFragment();
         final Expression initializer;
         if (tokens.peek().kind() == Kind.ASSIGN) {
@@ -1098,8 +1106,30 @@ public final class CppParser {
             initializer = null;
         }
         final Fragment end = initializer == null ? directEnd : coordinates.last(initializer);
-        return new Declarator(span(start.fragment(), end), name.nameSpelling(), outer, group, initializer,
+        return new Declarator(span(start.fragment(), end), name.nameSpelling(), outer, group, arrays, initializer,
             new NameOrder(ordinal, boundary));
+    }
+
+    private List<ArraySpecifier> declaratorArrays() {
+        final var arrays = new ArrayList<ArraySpecifier>();
+        while (tokens.peek().kind() == Kind.LEFT_BRACKET) {
+            final CppToken open = tokens.advance();
+            final Expression bound;
+            final CppToken close;
+            try {
+                // Only an immediate closing bracket denotes a genuinely omitted bound.
+                // A failed expression is retained as syntax or a recovery error, never as omission.
+                bound = tokens.peek().kind() == Kind.RIGHT_BRACKET ? null : expression();
+                close = require(Kind.RIGHT_BRACKET);
+            } catch (final SyntaxException failure) {
+                if (failure.code.equals("expectedToken")) {
+                    throw failure.inGrouping();
+                }
+                throw failure;
+            }
+            arrays.add(new ArraySpecifier(span(open.fragment(), close.fragment()), bound));
+        }
+        return List.copyOf(arrays);
     }
 
     private List<DeclaratorOperator> declaratorOperators(final boolean grouped) {

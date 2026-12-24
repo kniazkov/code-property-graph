@@ -36,7 +36,7 @@ import org.junit.jupiter.api.Test;
     "Ordinary-expression nodes and results for &, |, ^ and != (task #527)",
     "Ordinary-expression nodes, type and assignment effects for &=, |= and ^= (after task #445)",
     "Ordinary Boolean literal semantics for the corpus vector true and not false (task #335)",
-    "Ordinary array declaration and subscripting semantics with digraphs (tasks #352 and #357)"
+    "Ordinary array subscripting semantics with digraphs (task #357)"
 })
 class CppAlternativeEquivalenceStatementTest {
     @Test
@@ -210,4 +210,9 @@ class CppAlternativeEquivalenceStatementTest {
         assertEquals(1, targets.size(), relation.name());
         return targets.getFirst();
     }
+    @Test
+    void directArraySuffixAndIndependentType() throws Exception {
+        new CppArrayDeclaratorTest().sharedSpecifiersAndDigraphSuffixesPreserveIndependentDeclarators();
+    }
+
 }

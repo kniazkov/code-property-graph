@@ -10,7 +10,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "3.9.3/1", title = "CV-Qualified Types", missing = {
-    "CV variants of arrays, incomplete and enumeration object types (tasks #352, #354, #385, #387, #422)",
+    "CV variants through array aliases, incomplete and enumeration object types (tasks #354, #385, #387, #422)",
     "Explicit target alignment contract for integral and character representation (task #514)"
 })
 class CppCvQualifiedTypesStatementTest {
@@ -32,6 +32,11 @@ class CppCvQualifiedTypesStatementTest {
     @Test
     void qualifiedPointerLevelsPreserveTheExactPointee() throws Exception {
         new CppCvQualifierTest().perStarQualifiersRetainRawOrderAndCanonicalPointerShapeAcrossGroupsAndHeaders();
+    }
+
+    @Test
+    void directArraySuffixAndIndependentType() throws Exception {
+        new CppArrayDeclaratorTest().sharedSpecifiersAndDigraphSuffixesPreserveIndependentDeclarators();
     }
 
 }

@@ -78,8 +78,8 @@ public final class ComputedDataFlowPass implements Pass {
         for (final Node point : reachable) {
             switch (point) {
                 case Declarator decl -> {
-                    // Binding a reference is not copying a scalar value into a new local slot.
-                    if (!LocalReachingDefinitions.referenceDeclarator(decl)) {
+                    // Reference binding and aggregate initialization are not scalar copies.
+                    if (!LocalReachingDefinitions.referenceDeclarator(decl) && !LocalReachingDefinitions.arrayDeclarator(decl)) {
                         decl.initializer().ifPresent(value -> syntax(facts, value, decl, Relation.DFG_INITIALIZES));
                     }
                 }

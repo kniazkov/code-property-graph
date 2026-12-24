@@ -221,7 +221,7 @@ public final class ExpressionTypePass implements Pass {
             }
             // Reference declarations have a structural referent type, not yet a resolved
             // expression or binding. Do not expose a reference as a scalar object value.
-            return onlyTarget(target, Relation.HAS_TYPE) instanceof ComputedType type && type.kind() != Kind.REFERENCE ? type : null;
+            return onlyTarget(target, Relation.HAS_TYPE) instanceof ComputedType type && type.kind() != Kind.REFERENCE && type.kind() != Kind.ARRAY ? type : null;
         }
 
         private ComputedType dereference(final Dereference node) {

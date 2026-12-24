@@ -10,7 +10,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "3.9.3/2", title = "CV-Qualification of Compound Types", missing = {
-    "Array qualification attaches to its elements, not the array itself (tasks #352, #354)",
+    "Array qualification through aliases (task #354)",
     "Function compound qualification forms (task #372)"
 })
 class CppCompoundCvQualificationStatementTest {
@@ -28,6 +28,11 @@ class CppCompoundCvQualificationStatementTest {
     void referenceOperatorKeepsIndependentDeclaratorTypeAndReferredToCv() throws Exception {
         new CppReferenceDeclaratorTest().exactFixtureHasCanonicalReferenceAndReferenceToPointerWithGrouping();
         new CppReferenceDeclaratorTest().independentReferenceAndPointerOperatorsApplyBaseAndCvAtCorrectLevel();
+    }
+
+    @Test
+    void directArraySuffixAndIndependentType() throws Exception {
+        new CppArrayDeclaratorTest().recursiveArrayPointerReferenceAndCvTypesUseActualOperatorOrder();
     }
 
 }

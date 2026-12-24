@@ -18,7 +18,10 @@ import com.kniazkov.cpg.tree.ComputedType.Kind;
 import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
-import com.kniazkov.cpg.tree.DeclaratorOperator;
+import com.kniazkov.cpg.tree.DeclaratorModifier;
+import com.kniazkov.cpg.tree.ArraySpecifier;
+import com.kniazkov.cpg.tree.Block;
+import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.ReferenceSpecifier;
 import com.kniazkov.cpg.tree.Diagnostic;
 import com.kniazkov.cpg.tree.Function;
@@ -29,6 +32,7 @@ import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.tree.cpp.CppClass;
+import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -96,49 +100,119 @@ public final class DeclarationTypePass implements Pass {
         final ComputedType qualifiedBase = qualify(writer, types,
             base(graph, writer, types, declaration, declaration.typeName(), model),
             CvQualifiers.of(declaration.isConst(), declaration.isVolatile()));
-        return liftOperators(graph, writer, types, qualifiedBase, declarator.operators(), model, reportErrors);
+        final ComputedType computed = liftModifiers(graph, writer, types, qualifiedBase, declarator.modifiers(), model, reportErrors);
+        if (computed != null && computed.kind() == Kind.ARRAY && computed.arrayBound().isEmpty()
+            && reportErrors && definitelyIncompleteDefinition(graph, declarator, declaration)
+            && !declarator.modifiers().isEmpty() && declarator.modifiers().getLast() instanceof ArraySpecifier array) {
+            DiagnosticCollector.publish(graph, writer, array, new Diagnostic(array.fragment().orElse(null),
+                Diagnostic.Phase.SEMANTIC, Diagnostic.Severity.ERROR, DiagnosticCodes.INCOMPLETE_ARRAY_DEFINITION,
+                List.of(declarator.name())));
+        }
+        return computed;
     }
 
-    private static ComputedType liftOperators(final Graph graph, final Writer writer, final TypePool types,
-                                              final ComputedType base, final List<DeclaratorOperator> operators,
-                                              final CppTargetDataModel model, final boolean reportErrors) {
+    private static boolean definitelyIncompleteDefinition(final Graph graph, final Declarator declarator,
+                                                          final Declaration declaration) {
+        if (declarator.initializer().isPresent() || !graph.property(declarator, Properties.DECLARATION_KIND)
+            .filter(com.kniazkov.cpg.graph.DeclarationKind.DEFINITION.name()::equals).isPresent()) {
+            return false;
+        }
+        final Node owner = graph.parent(declaration).orElse(null);
+        if (!(owner instanceof TranslationUnit || owner instanceof Block)) {
+            return false;
+        }
+        final Scope scope = graph.scope(owner).orElse(null);
+        // An earlier declaration can supply the missing bound; actual redeclaration
+        // reconciliation and initializer deduction are later tasks. Only reject an isolated definition.
+        return scope != null && graph.edges(scope).stream().filter(edge -> edge.relation() == Relation.DECLARES)
+            .map(com.kniazkov.cpg.graph.Edge::node).noneMatch(node -> node != declarator
+                && node.property(Properties.NAME).filter(declarator.name()::equals).isPresent());
+    }
+
+    private static ComputedType liftModifiers(final Graph graph, final Writer writer, final TypePool types,
+                                               final ComputedType base, final List<DeclaratorModifier> modifiers,
+                                               final CppTargetDataModel model, final boolean reportErrors) {
         if (base == null) {
             return null;
         }
         Kind current = base.kind();
-        for (final DeclaratorOperator operator : operators) {
-            // Validate the complete prefix sequence before publishing derived type nodes.
-            // The grammar can retain forbidden combinations without inventing their types.
-            // This is the direct operator sequence. Historical alias composition (#367)
-            // must establish its separate referent/cv rules before constructing a reference.
-            final String reason = switch (operator) {
-                case ReferenceSpecifier ignored -> current == Kind.VOID ? "REFERENCE_TO_VOID"
-                    : current == Kind.REFERENCE ? "REFERENCE_TO_REFERENCE" : null;
-                case PointerSpecifier ignored -> current == Kind.REFERENCE ? "POINTER_TO_REFERENCE" : null;
-            };
-            if (reason != null) {
-                if (reportErrors) {
-                    DiagnosticCollector.publish(graph, writer, operator, new Diagnostic(operator.fragment().orElse(null),
-                        Diagnostic.Phase.SEMANTIC, Diagnostic.Severity.ERROR, DiagnosticCodes.INVALID_REFERENCE_DECLARATOR,
-                        List.of(reason)));
+        boolean incomplete = current == Kind.ARRAY && base.arrayBound().isEmpty();
+        final var bounds = new IdentityHashMap<ArraySpecifier, BigInteger>();
+        for (final DeclaratorModifier modifier : modifiers) {
+            // Validate the complete recursive sequence before publishing derived types.
+            // Historical typedef reference composition is not a direct operator sequence.
+            if (modifier instanceof ArraySpecifier array) {
+                final String reason = current == Kind.VOID ? "VOID_ELEMENT" : current == Kind.REFERENCE ? "REFERENCE_ELEMENT"
+                    : current == Kind.ARRAY && incomplete ? "INCOMPLETE_ARRAY_ELEMENT" : null;
+                if (reason != null) {
+                    report(graph, writer, array, array, DiagnosticCodes.INVALID_ARRAY_ELEMENT, reason, reportErrors);
+                    return null;
                 }
-                return null;
+                final var expression = array.bound().orElse(null);
+                final BigInteger bound;
+                if (expression == null) {
+                    bound = null; // Omitted syntax represents a genuine incomplete type.
+                } else {
+                    final var proof = ArrayBoundProof.prove(graph, expression);
+                    if (proof.status() == ArrayBoundProof.Status.UNKNOWN || proof.status() == ArrayBoundProof.Status.CHILD_ERROR) {
+                        // Unsupported constant proof is not a missing bound. Child diagnostics already own their errors.
+                        return null;
+                    }
+                    if (proof.status() != ArrayBoundProof.Status.PROVEN) {
+                        report(graph, writer, array, expression, DiagnosticCodes.INVALID_ARRAY_BOUND, proof.status().name(), reportErrors);
+                        return null;
+                    }
+                    bound = proof.number();
+                    if (bound.signum() <= 0) {
+                        report(graph, writer, array, expression, DiagnosticCodes.INVALID_ARRAY_BOUND,
+                            bound.signum() == 0 ? "ZERO" : "NEGATIVE", reportErrors);
+                        return null;
+                    }
+                }
+                bounds.put(array, bound);
+                current = Kind.ARRAY;
+                incomplete = bound == null;
+            } else {
+                final String reason = modifier instanceof ReferenceSpecifier
+                    ? current == Kind.VOID ? "REFERENCE_TO_VOID" : current == Kind.REFERENCE ? "REFERENCE_TO_REFERENCE" : null
+                    : current == Kind.REFERENCE ? "POINTER_TO_REFERENCE" : null;
+                if (reason != null) {
+                    report(graph, writer, modifier, modifier, DiagnosticCodes.INVALID_REFERENCE_DECLARATOR, reason, reportErrors);
+                    return null;
+                }
+                current = modifier instanceof ReferenceSpecifier ? Kind.REFERENCE : Kind.POINTER;
+                incomplete = false;
             }
-            current = operator instanceof ReferenceSpecifier ? Kind.REFERENCE : Kind.POINTER;
         }
         ComputedType type = base;
-        for (final DeclaratorOperator operator : operators) {
-            if (operator instanceof ReferenceSpecifier) {
-                final ComputedType reference = types.reference(type);
-                writer.addEdge(reference, type, Relation.TYPE_ELEMENT);
-                type = reference;
-            } else if (operator instanceof PointerSpecifier pointer) {
-                final ComputedType qualified = types.pointer(type, model);
-                writer.addEdge(qualified, type, Relation.TYPE_ELEMENT);
-                type = qualify(writer, types, qualified, pointer.qualifiers());
+        for (final DeclaratorModifier modifier : modifiers) {
+            switch (modifier) {
+                case ArraySpecifier array -> {
+                    final ComputedType arrayType = types.array(type, bounds.get(array));
+                    writer.addEdge(arrayType, type, Relation.TYPE_ELEMENT);
+                    type = arrayType;
+                }
+                case ReferenceSpecifier ignored -> {
+                    final ComputedType reference = types.reference(type);
+                    writer.addEdge(reference, type, Relation.TYPE_ELEMENT);
+                    type = reference;
+                }
+                case PointerSpecifier pointer -> {
+                    final ComputedType qualified = types.pointer(type, model);
+                    writer.addEdge(qualified, type, Relation.TYPE_ELEMENT);
+                    type = qualify(writer, types, qualified, pointer.qualifiers());
+                }
             }
         }
         return type;
+    }
+
+    private static void report(final Graph graph, final Writer writer, final Node site, final Node location,
+                               final String code, final String reason, final boolean enabled) {
+        if (enabled) {
+            DiagnosticCollector.publish(graph, writer, site, new Diagnostic(location.fragment().orElse(null),
+                Diagnostic.Phase.SEMANTIC, Diagnostic.Severity.ERROR, code, List.of(reason)));
+        }
     }
 
     private static ComputedType written(final Graph graph, final Writer writer, final TypePool types,

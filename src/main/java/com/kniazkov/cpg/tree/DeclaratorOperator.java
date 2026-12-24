@@ -6,4 +6,4 @@
 package com.kniazkov.cpg.tree;
 
 /** One written prefix operator in a recursively grouped object declarator. */
-public sealed interface DeclaratorOperator extends Node permits PointerSpecifier, ReferenceSpecifier { }
+public sealed interface DeclaratorOperator extends DeclaratorModifier permits PointerSpecifier, ReferenceSpecifier { }

@@ -19,6 +19,12 @@ public final class DiagnosticCodes {
 
     public static final String INVALID_REFERENCE_DECLARATOR = "type.invalidReferenceDeclarator";
 
+    public static final String INVALID_ARRAY_BOUND = "type.invalidArrayBound";
+
+    public static final String INVALID_ARRAY_ELEMENT = "type.invalidArrayElement";
+
+    public static final String INCOMPLETE_ARRAY_DEFINITION = "type.incompleteArrayDefinition";
+
     public static final String UNREPRESENTABLE_INTEGER_LITERAL = "type.unrepresentableIntegerLiteral";
     public static final String UNREPRESENTABLE_FLOATING_LITERAL = "type.unrepresentableFloatingLiteral";
 
