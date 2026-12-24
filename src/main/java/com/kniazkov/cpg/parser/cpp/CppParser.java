@@ -71,6 +71,8 @@ import com.kniazkov.cpg.tree.cpp.Sizeof;
 import com.kniazkov.cpg.tree.cpp.AmbiguousSizeof;
 import com.kniazkov.cpg.tree.cpp.DivergentSizeof;
 import com.kniazkov.cpg.tree.cpp.StaticCast;
+import com.kniazkov.cpg.tree.cpp.NewExpression;
+import com.kniazkov.cpg.tree.cpp.NewInitializer;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 
@@ -1421,6 +1423,10 @@ public final class CppParser {
             // selection/call may be attached.
             return sizeof();
         }
+        if (tokens.peek().kind() == Kind.NEW) {
+            // new is a unary expression, not an ungrouped postfix callee.
+            return newExpression();
+        }
         final Fragment start = tokens.peek().fragment();
         Expression operand = primary();
         while (true) {
@@ -1530,6 +1536,85 @@ public final class CppParser {
             // discards the surrounding sizeof expression as one syntax error.
             throw failure.withPreciseLocation();
         }
+    }
+
+    private Expression newExpression() {
+        try {
+            final int start = tokens.position();
+            final CppToken operator = require(Kind.NEW);
+            if (tokens.peek().kind() != Kind.LEFT_PAREN) {
+                final SyntaxException failure = unexpected(Kind.LEFT_PAREN.name());
+                skipUnsupportedNewTypePrefix();
+                throw failure;
+            }
+            // A group that can be an expression may be a placement operand.
+            // Probe independently before committing any type-id or initializer.
+            final Candidate<Expression> placement = tokens.peek().kind() == Kind.LEFT_PAREN
+                ? probe(CppParser::primary) : null;
+            final CppTypeId target = parenthesizedTypeId();
+            final int typeEnd = tokens.position();
+            NewInitializer initializer = null;
+            if (tokens.peek().kind() == Kind.LEFT_PAREN) {
+                final Candidate<CppTypeId> placementType = placement != null && placement.end() == typeEnd
+                    ? probe(CppParser::parenthesizedTypeId) : null;
+                if (placementType != null) {
+                    final CppToken boundary = tokens.peek();
+                    tokens.restore(placementType.end());
+                    // Both groups can participate in a placement-new form.
+                    // Retain opaque written syntax instead of guessing a target
+                    // or constructor; contextual selection is a separate task.
+                    final var spelling = new ArrayList<String>();
+                    for (int index = start; index < tokens.position(); index++) {
+                        spelling.add(tokens.tokenAt(index).spelling());
+                    }
+                    return coordinates.finish(operator.fragment(), lastTokenFragment(), fragment ->
+                        new ErrorExpression(fragment, com.kniazkov.cpg.analysis.DiagnosticCodes.UNSUPPORTED_NEW_AMBIGUITY,
+                            spelling, List.of(), new ErrorLocation(boundary.fragment()), null, null));
+                }
+                final CppToken open = require(Kind.LEFT_PAREN);
+                final List<Expression> values = arguments();
+                final CppToken close = require(Kind.RIGHT_PAREN);
+                initializer = new NewInitializer(span(open.fragment(), close.fragment()), values);
+            } else if (tokens.peek().kind() == Kind.IDENTIFIER || isBuiltinType(tokens.peek().kind())
+                || isQualifier(tokens.peek().kind())) {
+                // A following bare type belongs to the excluded placement /
+                // new-type-id grammar. Do not commit a misleading prefix.
+                final SyntaxException failure = unexpected("explicit parenthesized new type-id");
+                skipUnsupportedNewTypePrefix();
+                throw failure;
+            }
+            final var writtenInitializer = initializer;
+            return coordinates.finish(operator.fragment(), lastTokenFragment(), fragment ->
+                new NewExpression(fragment, target, writtenInitializer));
+        } catch (final SyntaxException failure) {
+            throw failure.withPreciseLocation();
+        }
+    }
+
+    private void skipUnsupportedNewTypePrefix() {
+        if (!recovering) return;
+        // A proven base/pointer prefix ending at a delimiter belongs to the
+        // excluded bare-new syntax. Skip it only for recovery, so its first
+        // builtin keyword cannot be mistaken for a second declaration.
+        final var trial = new CppParser(tokens.fork(), false, syntaxInput, recoveringArgument, physicalCommentReports, dataModel);
+        try {
+            trial.writtenType();
+            if (switch (trial.tokens.peek().kind()) {
+                case SEMICOLON, LEFT_PAREN, LEFT_BRACKET, COMMA, COLON, RIGHT_PAREN, RIGHT_BRACKET, RIGHT_BRACE, EOF -> true;
+                default -> false;
+            }) {
+                tokens.restore(trial.tokens.position());
+            }
+        } catch (final SyntaxException rejected) {
+            // No proved prefix: keep the ordinary statement recovery boundary.
+        }
+    }
+
+    private CppTypeId parenthesizedTypeId() {
+        require(Kind.LEFT_PAREN);
+        final CppTypeId target = typeId();
+        require(Kind.RIGHT_PAREN);
+        return target;
     }
 
     private Sizeof sizeofType(final CppToken operator) {

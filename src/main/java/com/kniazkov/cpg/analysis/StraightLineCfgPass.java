@@ -281,7 +281,8 @@ public final class StraightLineCfgPass implements Pass {
 
     private static boolean supported(final Expression expression) {
         return !(expression instanceof SyntaxError || expression instanceof com.kniazkov.cpg.tree.cpp.AmbiguousSizeof
-            || expression instanceof com.kniazkov.cpg.tree.cpp.DivergentSizeof)
+            || expression instanceof com.kniazkov.cpg.tree.cpp.DivergentSizeof
+            || expression instanceof com.kniazkov.cpg.tree.cpp.NewExpression)
             && children(expression).stream().allMatch(StraightLineCfgPass::supported);
     }
 

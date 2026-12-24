@@ -262,13 +262,15 @@ public final class ExpressionTypePass implements Pass {
                 ? Kind.UNSIGNED_INT : Kind.UNSIGNED_LONG, expression);
         }
 
-        private boolean nonRuntimeCallContext(final Node node) {
+        private boolean suppressCallPublication(final Node node) {
             Node child = node;
             for (Node parent = graph.parent(child).orElse(null); parent != null; parent = graph.parent(child).orElse(null)) {
                 if (parent instanceof Sizeof || parent instanceof com.kniazkov.cpg.tree.cpp.CppTypeId
+                    || parent instanceof com.kniazkov.cpg.tree.cpp.NewExpression
                     || parent instanceof CaseLabel label && label.expression() == child) {
-                    // A type-id or case label is not a runtime call site.
-                    // Its labeled body remains an ordinary statement context.
+                    // Unevaluated operands and case labels are not runtime call
+                    // sites. Allocation/initialization is instead an unmodeled
+                    // runtime context, not proof that its operands are unevaluated.
                     return true;
                 }
                 child = parent;
@@ -277,8 +279,8 @@ public final class ExpressionTypePass implements Pass {
         }
 
         private ComputedType callResult(final Call call) {
-            final boolean unevaluated = nonRuntimeCallContext(call);
-            if (calls == null || !publishCalls && !unevaluated) {
+            final boolean suppressed = suppressCallPublication(call);
+            if (calls == null || !publishCalls && !suppressed) {
                 return null;
             }
             // Arguments and receiver have already been visited; the result can feed an enclosing call.
@@ -286,7 +288,7 @@ public final class ExpressionTypePass implements Pass {
             if (target == null) {
                 return null;
             }
-            if (!unevaluated) {
+            if (!suppressed) {
                 writer.addEdge(call, target, Relation.CALLS);
             }
             final Node result = onlyTarget(target, Relation.HAS_TYPE);

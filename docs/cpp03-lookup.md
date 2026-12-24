@@ -646,3 +646,43 @@ new postfix syntax or general function-style cast/declaration ambiguity
 java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/contextual-sizeof.cpp --json sizeof.json --svg sizeof.svg
 java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/divergent-sizeof.cpp --json divergent.json --svg divergent.svg
 ```
+
+### Explicit new type-id
+
+The syntax `new (T)` and `new (int*)` retains the actual abstract type-id
+without making an allocation claim. For `typedef int T; void f(){new (T); new (int*);}`
+the first target identifier refers to the visible typedef and the type-id
+receives its canonical type; the second target is the canonical pointer type. CV
+qualifiers, supported recursive abstract declarators, and actual source
+coordinates are retained by the same type-id representation as casts and
+sizeof. A missing type name preserves unresolved syntax without an inferred
+type.
+
+The optional new-initializer is a separate node with its written parentheses
+and arguments, including the distinction between absence, `()`, and
+`(1)`. The new expression is not parsed as a postfix call: constructor
+selection, allocation/result type, lifetime, exception behavior, and runtime
+flow of allocation/initialization are not modeled. An explicit call in an
+initializer retains its own syntax, but no runtime CALLS/CFG/DFG through
+the unmodeled allocation is claimed. This is not a claim that C++
+new-initializers are unevaluated.
+
+If the first parenthesized group can strictly be parsed as an expression and
+the second as a type-id, the parser preserves the full consumed spellings as
+an opaque, explicitly unsupported form, with no guessed name binding or
+target type. For example, `new(T)(x)` and `new(p)(T)` require contextual
+classification before the correct branch can be committed (#601). The
+diagnostic identifies a current implementation limitation, not an ISO rule
+that these forms are always invalid. A non-type second group such as
+`new(T)(1)` or `new(T)()`, or a first group that cannot be a placement
+operand such as `new(const T)(x)`, has no such ambiguity in the currently
+supported grammar. Unparenthesized new-type-id and general placement syntax
+remain outside this task. Function abstract declarators and typeid remain
+separate residuals (#372, #375, #598).
+
+GCC 14.2 and Clang 19.1 accept the following positive fixture with
+`-std=c++03 -pedantic-errors -fsyntax-only`.
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/new-type-id.cpp --json new-type-id.json --svg new-type-id.svg
+```
