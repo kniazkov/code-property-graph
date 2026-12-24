@@ -128,13 +128,28 @@ public final class LocalReachingDefinitions {
         return graph.edges(source).stream().filter(edge -> edge.relation() == relation).map(Edge::node).toList();
     }
 
-    static boolean referenceDeclarator(final Node node) {
-        return node instanceof Declarator declarator && declarator.operators().stream().anyMatch(ReferenceSpecifier.class::isInstance);
+    static boolean referenceDeclarator(final Graph graph, final Node node) {
+        if (!(node instanceof Declarator declarator)) return false;
+        if (declarator.operators().stream().anyMatch(ReferenceSpecifier.class::isInstance)) return true;
+        final var types = targets(graph, declarator, Relation.HAS_TYPE);
+        if (types.size() == 1 && types.getFirst() instanceof ComputedType type) {
+            return type.kind() == ComputedType.Kind.REFERENCE;
+        }
+        // A visible alias may still have an unproved (including historical
+        // reference-qualified) type. Do not treat its initializer as a known scalar copy.
+        if (graph.parent(declarator).orElse(null) instanceof Declaration group) {
+            return group.typeIdentifier().stream().flatMap(name -> targets(graph, name, Relation.REFERS_TO).stream())
+                .anyMatch(alias -> alias instanceof Declarator
+                    && graph.parent(alias).orElse(null) instanceof Declaration definition && definition.isTypedef());
+        }
+        return false;
     }
 
-    static boolean arrayDeclarator(final Node node) {
-        return node instanceof Declarator declarator && !declarator.modifiers().isEmpty()
-            && declarator.modifiers().getLast() instanceof ArraySpecifier;
+    static boolean arrayDeclarator(final Graph graph, final Node node) {
+        if (!(node instanceof Declarator declarator)) return false;
+        if (!declarator.modifiers().isEmpty() && declarator.modifiers().getLast() instanceof ArraySpecifier) return true;
+        final var types = targets(graph, declarator, Relation.HAS_TYPE);
+        return types.size() == 1 && types.getFirst() instanceof ComputedType type && type.kind() == ComputedType.Kind.ARRAY;
     }
 
     record Binding(Graph graph, Node callable, Declarator receiver, Set<Node> addressTaken) {
@@ -157,7 +172,7 @@ public final class LocalReachingDefinitions {
                     continue;
                 }
                 final Expression selected = node instanceof AddressOf address ? address.operand()
-                    : referenceDeclarator(node) ? ((Declarator) node).initializer().orElse(null) : null;
+                    : referenceDeclarator(graph, node) ? ((Declarator) node).initializer().orElse(null) : null;
                 if (selected != null) {
                     // A direct reference initializer may select alias storage; until binding is modeled,
                     // withhold scalar reaching-definition claims for that potentially addressed entity.
@@ -204,7 +219,7 @@ public final class LocalReachingDefinitions {
                 enclosing = graph.parent(enclosing).orElse(null);
             }
             if (enclosing instanceof AddressOf address && address.operand() == addressed
-                || referenceDeclarator(enclosing) && ((Declarator) enclosing).initializer().orElse(null) == addressed) {
+                || referenceDeclarator(graph, enclosing) && ((Declarator) enclosing).initializer().orElse(null) == addressed) {
                 return false; // Selecting a place is not reading the stored scalar value.
             }
             return !(parent instanceof Assignment assign && assign.left() == expression)
@@ -218,8 +233,8 @@ public final class LocalReachingDefinitions {
                 if (isLocal(bound)) {
                     return new StorageLocation.Local(bound);
                 }
-                if (receiver != null && bound instanceof Declarator field
-                    && graph.parent(callable).orElse(null) instanceof CppClass owner
+                if (receiver != null && bound instanceof Declarator field && !referenceDeclarator(graph, field)
+                    && !arrayDeclarator(graph, field) && graph.parent(callable).orElse(null) instanceof CppClass owner
                     && graph.parent(field).flatMap(graph::parent).orElse(null) == owner) {
                     // In a method the resolved unqualified field name uses this call's receiver.
                     return new StorageLocation.Field(receiver, field);
@@ -233,7 +248,8 @@ public final class LocalReachingDefinitions {
                 final var matches = clazz.members().stream().filter(Declaration.class::isInstance)
                     .map(Declaration.class::cast).filter(decl -> !decl.isTypedef())
                     .flatMap(decl -> decl.declarators().stream())
-                    .filter(decl -> decl.name().equals(access.name())).toList();
+                    .filter(decl -> decl.name().equals(access.name()) && !referenceDeclarator(graph, decl)
+                        && !arrayDeclarator(graph, decl)).toList();
                 return matches.size() == 1 ? new StorageLocation.Field(receiver, matches.getFirst()) : null;
             }
             return null;
@@ -273,7 +289,8 @@ public final class LocalReachingDefinitions {
             for (final var init : ctor.initializers()) {
                 if (init.arguments().size() == 1 && init.arguments().getFirst() instanceof IntegerLiteral
                     && singleTarget(init.identifier(), Relation.REFERS_TO) instanceof Declarator field
-                    && graph.parent(field).flatMap(graph::parent).orElse(null) == clazz) {
+                    && graph.parent(field).flatMap(graph::parent).orElse(null) == clazz
+                    && !referenceDeclarator(graph, field) && !arrayDeclarator(graph, field)) {
                     out.put(new StorageLocation.Field(receiver, field), Set.of(init));
                 }
             }
@@ -283,7 +300,7 @@ public final class LocalReachingDefinitions {
             if (!(node instanceof Parameter || node instanceof Declarator)) {
                 return false;
             }
-            if (node instanceof Declarator && (referenceDeclarator(node) || arrayDeclarator(node) || !(graph.parent(node).orElse(null) instanceof Declaration group)
+            if (node instanceof Declarator && (referenceDeclarator(graph, node) || arrayDeclarator(graph, node) || !(graph.parent(node).orElse(null) instanceof Declaration group)
                 || group.isTypedef())) {
                 return false;
             }

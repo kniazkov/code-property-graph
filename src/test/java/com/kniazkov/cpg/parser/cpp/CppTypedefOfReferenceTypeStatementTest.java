@@ -1,0 +1,23 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+package com.kniazkov.cpg.parser.cpp;
+
+import com.kniazkov.cpg.coverage.Statement;
+import org.junit.jupiter.api.Test;
+
+@Statement(corpus = "cpp/03", id = "7.1.3/7", title = "Typedef of a Reference Type", missing = {
+    "Historical union-cv reference-alias composition and distinction from later CWG540 (task #367)",
+    "Canonical equivalence of qualified and repeated typedef references (task #366)"
+})
+class CppTypedefOfReferenceTypeStatementTest {
+    @Test
+    void plainReferenceAliasBindsAndSharesReferenceIdentity() throws Exception {
+        final var evidence = new CppTypedefAliasTest();
+        evidence.referencePointerAndArrayAliasesHaveExactCanonicalCvWithoutLaterReferencePolicy();
+        evidence.exactCorpusAndInvalidTypedefDefinitionRecoverWithNoInventedType();
+        evidence.referenceAndArrayAliasTypesDoNotBecomeIndependentScalarStorage();
+    }
+}

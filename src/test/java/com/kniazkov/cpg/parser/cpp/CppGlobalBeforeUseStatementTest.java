@@ -9,11 +9,17 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "3.4.1/4", title = "Declaration Before Use at Global Scope", missing = {
-    "Global non-expression name lookup, including type names and other declarator contexts (tasks #365, #368, #372, #375)"
+    "Global non-expression lookup in remaining named-type and other declarator contexts (tasks #368, #372, #375)"
 })
 class CppGlobalBeforeUseStatementTest {
     @Test
     void earlierAndLaterGlobalInitializers() throws Exception {
         new CppGlobalVisibilityTest().globalInitializersAndUndefinedNamesDoNotGetLaterOrInventedTargets();
+    }
+    @Test
+    void namedBaseVisibilityUsesDeclarationOrderAndFirstMatchingScope() throws Exception {
+        final var evidence = new CppTypedefAliasTest();
+        evidence.chainNestedScopeAndAmbiguousIncompatibleOrUnknownNamesDoNotGuess();
+        evidence.aliasesRetainMacroIncludeAndTranslationUnitIdentity();
     }
 }

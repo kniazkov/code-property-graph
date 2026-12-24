@@ -534,6 +534,7 @@ public final class CppParser {
         String invalidDeclaration = null;
         final var baseTokens = new ArrayList<CppToken>();
         final var nonTypeTokens = new ArrayList<CppToken>();
+        Identifier typeIdentifier = null;
         while (isQualifier(tokens.peek().kind()) || isBuiltinType(tokens.peek().kind()) || isDeclarationSpecifier(tokens.peek().kind())
             || named == null && words.isEmpty() && tokens.peek().kind() == Kind.IDENTIFIER) {
             final CppToken token = tokens.advance();
@@ -565,7 +566,10 @@ public final class CppParser {
                     repeatedQualifier |= volatileQualified;
                     volatileQualified = true;
                 }
-                case IDENTIFIER -> named = token.nameSpelling();
+                case IDENTIFIER -> {
+                    named = token.nameSpelling();
+                    typeIdentifier = new Identifier(token.fragment(), named, new NameOrder(tokens.position() - 1, null));
+                }
                 default -> words.add(token.kind());
             }
         }
@@ -589,7 +593,7 @@ public final class CppParser {
                 com.kniazkov.cpg.analysis.DiagnosticCodes.INVALID_TYPE_SPECIFIERS,
                 List.of(spelling, repeatedQualifier ? "duplicateQualifier" : "incompatibleTypeSpecifiers"));
         }
-        return new BaseType(normalized, spelling, constQualified, volatileQualified, range, storage, typedef, raw);
+        return new BaseType(normalized, spelling, constQualified, volatileQualified, range, storage, typedef, raw, typeIdentifier);
     }
 
     private SyntaxException invalidDeclarationSpecifiers(final Fragment range, final String spelling, final String reason) {
@@ -691,7 +695,7 @@ public final class CppParser {
     }
 
     private record BaseType(String name, String spelling, boolean constQualified, boolean volatileQualified,
-                            Fragment fragment, StorageClass storage, boolean typedef, String declSpecifierSpelling) {
+                            Fragment fragment, StorageClass storage, boolean typedef, String declSpecifierSpelling, Identifier typeIdentifier) {
         String metadataSpelling() {
             return storage != null || typedef ? declSpecifierSpelling : null;
         }
@@ -1057,7 +1061,7 @@ public final class CppParser {
                 "syntax.invalidConditionDeclaration", List.of("array")).withPreciseLocation();
         }
         return new Declaration(span(start.fragment(), lastTokenFragment()), base.name(), base.spelling(),
-            base.constQualified(), base.volatileQualified(), false, List.of(item));
+            base.constQualified(), base.volatileQualified(), false, List.of(item), null, null, base.typeIdentifier());
     }
 
     private Continue continueStatement() {
@@ -1149,7 +1153,7 @@ public final class CppParser {
         }
         final CppToken end = require(Kind.SEMICOLON);
         return new Declaration(span(first.fragment(), end.fragment()), base.name(), base.spelling(),
-            base.constQualified(), base.volatileQualified(), base.typedef(), declarators, base.storage(), base.metadataSpelling());
+            base.constQualified(), base.volatileQualified(), base.typedef(), declarators, base.storage(), base.metadataSpelling(), base.typeIdentifier());
     }
 
     /** A delimiter belongs to the list, never to its failed element. */

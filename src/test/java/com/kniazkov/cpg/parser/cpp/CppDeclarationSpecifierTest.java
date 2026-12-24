@@ -151,12 +151,20 @@ class CppDeclarationSpecifierTest {
     }
 
     @Test
-    void descriptorBuilderHasOneOrderedChildRoleAndHistoricalSyntaxStillBuilds() {
+    void descriptorBuilderKeepsOrderedDeclaratorsAndOptionalNamedBaseAndHistoricalSyntaxStillBuilds() {
         final var unit = CppParser.parse(CppLexer.lex(new StringSource("static int a,b;")));
         final var group = assertInstanceOf(Declaration.class, unit.declarations().getFirst());
-        assertEquals(1, group.type().children().size());
-        final var descriptor = group.type().children().iterator().next();
+        assertEquals(2, group.type().children().size());
+        final var roles = List.copyOf(group.type().children());
+        final var namedBase = roles.getFirst();
+        assertEquals(com.kniazkov.cpg.tree.Identifiers.TYPE_IDENTIFIER, namedBase.tag());
+        assertSame(com.kniazkov.cpg.tree.Identifier.TYPE, namedBase.type());
+        assertEquals(com.kniazkov.cpg.tree.Cardinality.OPTIONAL, namedBase.cardinality());
+        assertTrue(group.children(namedBase.tag()).isEmpty());
+        final var descriptor = roles.getLast();
         assertEquals("declarator", descriptor.tag());
+        assertSame(com.kniazkov.cpg.tree.InitDeclaratorOccurrenceType.INSTANCE, descriptor.type());
+        assertEquals(com.kniazkov.cpg.tree.Cardinality.LIST, descriptor.cardinality());
         assertSame(group.initDeclarators(), group.children(descriptor.tag()));
         final var builder = group.type().builder();
         group.properties().forEach((property, value) -> copyProperty(builder, property, value));
@@ -167,6 +175,7 @@ class CppDeclarationSpecifierTest {
         assertFalse(group.type().builder().setProperty(Properties.STORAGE_CLASS, "INVALID"));
         final var legacy = new Declaration(null, "int", group.declarators());
         assertTrue(legacy.storageClass().isEmpty());
+        assertTrue(legacy.typeIdentifier().isEmpty());
         assertEquals("int", legacy.declSpecifierSpelling());
     }
 

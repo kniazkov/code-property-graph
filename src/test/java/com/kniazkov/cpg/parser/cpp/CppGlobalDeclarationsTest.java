@@ -214,9 +214,11 @@ class CppGlobalDeclarationsTest {
             final var graph = parser.parse("int a, , b; int f() { return b; }");
             final var unit = (TranslationUnit) graph.root();
             final var declaration = global(graph, 0);
-            final var role = declaration.type().children().iterator().next();
-            assertEquals(Identifiers.DECLARATOR, role.tag());
+            final var role = declaration.type().children().stream()
+                .filter(child -> child.tag().equals(Identifiers.DECLARATOR)).findFirst().orElseThrow();
             assertSame(InitDeclaratorOccurrenceType.INSTANCE, role.type());
+            assertEquals(com.kniazkov.cpg.tree.Cardinality.LIST, role.cardinality());
+            assertTrue(declaration.children(Identifiers.TYPE_IDENTIFIER).isEmpty());
             final var builder = new Declaration.DeclarationBuilder().setTypeName("int")
                 .setInitDeclarators(declaration.initDeclarators());
             assertFalse(builder.setChildren(Identifiers.DECLARATOR, List.of(new IntegerLiteral(null, 2))));

@@ -1,0 +1,23 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+package com.kniazkov.cpg.parser.cpp;
+
+import com.kniazkov.cpg.coverage.Statement;
+import org.junit.jupiter.api.Test;
+
+@Statement(corpus = "cpp/03", id = "7.1.3/1", title = "The typedef Specifier", missing = {
+    "Function typedef declarators and mixed function/alias lists (tasks #372, #375, #551)",
+    "Typedef-name syntax in other named-type contexts and remaining class/enum/elaborated type-specifiers (tasks #368, #370, #389, #422, #547)"
+})
+class CppTypedefSpecifierStatementTest {
+    @Test
+    void twoNamesAndTypedefFunctionDefinitionRejection() throws Exception {
+        final var evidence = new CppTypedefAliasTest();
+        evidence.exactFixtureTwoAliasesAndBareNamesShareCanonicalTypes();
+        evidence.exactCorpusAndInvalidTypedefDefinitionRecoverWithNoInventedType();
+        evidence.chainNestedScopeAndAmbiguousIncompatibleOrUnknownNamesDoNotGuess();
+    }
+}

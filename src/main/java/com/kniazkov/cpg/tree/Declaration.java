@@ -32,6 +32,7 @@ public final class Declaration implements Statement {
     private final boolean typedef;
     private final List<Declarator> declarators;
     private final List<Node> childNodes;
+    private final List<Node> typeIdentifierNodes;
     private final Map<Property<?>, Object> properties;
 
     /**
@@ -73,12 +74,25 @@ public final class Declaration implements Statement {
                        final boolean constQualified, final boolean volatileQualified, final boolean typedef,
                        final List<? extends Node> declarators, final StorageClass storage,
                        final String declSpecifierSpelling) {
+        this(fragment, typeName, typeSpelling, constQualified, volatileQualified, typedef, declarators,
+            storage, declSpecifierSpelling, null);
+    }
+
+    /** A shared named base has one exact identifier occurrence before its independent declarators. */
+    public Declaration(final Fragment fragment, final String typeName, final String typeSpelling,
+                       final boolean constQualified, final boolean volatileQualified, final boolean typedef,
+                       final List<? extends Node> declarators, final StorageClass storage,
+                       final String declSpecifierSpelling, final Identifier typeIdentifier) {
         if (typedef && storage != null) {
             throw new IllegalArgumentException("Typedef has no storage class");
         }
         this.fragment = fragment;
         this.typeName = Objects.requireNonNull(typeName, "typeName");
         this.typeSpelling = Objects.requireNonNull(typeSpelling, "typeSpelling");
+        if (typeIdentifier != null && !typeName.equals(typeIdentifier.name())) {
+            throw new IllegalArgumentException("Type identifier does not match the canonical type name");
+        }
+        this.typeIdentifierNodes = typeIdentifier == null ? List.of() : List.of(typeIdentifier);
         this.constQualified = constQualified;
         this.volatileQualified = volatileQualified;
         this.typedef = typedef;
@@ -118,6 +132,11 @@ public final class Declaration implements Statement {
      */
     public String typeName() {
         return typeName;
+    }
+
+    /** Exact named-base syntax; fundamental names and historical nodes have no such child. */
+    public Optional<Identifier> typeIdentifier() {
+        return typeIdentifierNodes.isEmpty() ? Optional.empty() : Optional.of((Identifier) typeIdentifierNodes.getFirst());
     }
 
     /** Returns the original base type spelling, including any written qualifier. */
@@ -178,6 +197,9 @@ public final class Declaration implements Statement {
         if (Identifiers.DECLARATOR.equals(tag)) {
             return childNodes;
         }
+        if (Identifiers.TYPE_IDENTIFIER.equals(tag)) {
+            return typeIdentifierNodes;
+        }
         return Collections.emptyList();
     }
 
@@ -194,6 +216,7 @@ public final class Declaration implements Statement {
     private static final class DeclarationType implements Type {
 
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
+            .optional(Identifier.TYPE, Identifiers.TYPE_IDENTIFIER)
             .list(InitDeclaratorOccurrenceType.INSTANCE, Identifiers.DECLARATOR)
             .create();
 
@@ -242,6 +265,7 @@ public final class Declaration implements Statement {
         private StorageClass storage;
         private String declSpecifierSpelling;
         private List<Node> declarators;
+        private Identifier typeIdentifier;
 
         /**
          * Sets the declared type name.
@@ -302,6 +326,17 @@ public final class Declaration implements Statement {
 
         @Override
         public boolean setChildren(final String tag, final List<Node> nodes) {
+            if (Identifiers.TYPE_IDENTIFIER.equals(tag)) {
+                if (nodes.isEmpty()) {
+                    typeIdentifier = null;
+                    return true;
+                }
+                if (nodes.size() == 1 && nodes.getFirst() instanceof Identifier identifier) {
+                    typeIdentifier = identifier;
+                    return true;
+                }
+                return false;
+            }
             if (!Identifiers.DECLARATOR.equals(tag)) {
                 return false;
             }
@@ -314,7 +349,8 @@ public final class Declaration implements Statement {
 
         @Override
         public boolean valid() {
-            return typeName != null && declarators != null && !(typedef && storage != null);
+            return typeName != null && declarators != null && !(typedef && storage != null)
+                && (typeIdentifier == null || typeName.equals(typeIdentifier.name()));
         }
 
         @Override
@@ -325,7 +361,7 @@ public final class Declaration implements Statement {
                 );
             }
             return new Declaration(fragment, typeName,
-                typeSpelling == null ? typeName : typeSpelling, constQualified, volatileQualified, typedef, declarators, storage, declSpecifierSpelling);
+                typeSpelling == null ? typeName : typeSpelling, constQualified, volatileQualified, typedef, declarators, storage, declSpecifierSpelling, typeIdentifier);
         }
     }
 }

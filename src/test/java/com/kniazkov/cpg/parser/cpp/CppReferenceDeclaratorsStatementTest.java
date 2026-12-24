@@ -26,7 +26,7 @@ class CppReferenceDeclaratorsStatementTest {
     }
 
     @Test
-    void historicalResearchRetainsUnresolvedAliasUntilComposition() throws Exception {
-        new CppReferenceResearchTest().missingNameAndDirectCvReferenceRecoverWhileHistoricalAliasesRemainUnresolved();
+    void historicalResearchBindsPlainAliasButDefersComposition() throws Exception {
+        new CppReferenceResearchTest().missingNameAndDirectCvReferenceRecoverWhilePlainAliasBindsAndHistoricalCompositionIsDeferred();
     }
 }

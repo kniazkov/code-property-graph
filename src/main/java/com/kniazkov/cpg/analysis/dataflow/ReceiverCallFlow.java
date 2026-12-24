@@ -146,14 +146,17 @@ public final class ReceiverCallFlow {
                 if (member instanceof Declaration declaration && !declaration.isTypedef()) {
                     for (final Declarator field : declaration.declarators()) {
                         // This marker stands for the incoming definition set, not a write in the method.
-                        fields.put(new Field(receiver, field), Set.of(field));
+                        if (!LocalReachingDefinitions.referenceDeclarator(graph, field)
+                            && !LocalReachingDefinitions.arrayDeclarator(graph, field)) {
+                            fields.put(new Field(receiver, field), Set.of(field));
+                        }
                     }
                 }
             }
             final var callee = new Binding(graph, target, receiver);
             final var solved = LocalReachingDefinitions.solve(callee, fields, null);
             final var exit = solved.inputAt(exits.getFirst());
-            if (!exit.reachable() || solved.inputs().keySet().stream().anyMatch(point -> point instanceof Call || point instanceof AddressOf || LocalReachingDefinitions.referenceDeclarator(point))) {
+            if (!exit.reachable() || solved.inputs().keySet().stream().anyMatch(point -> point instanceof Call || point instanceof AddressOf || LocalReachingDefinitions.referenceDeclarator(graph, point))) {
                 return Optional.empty();
             }
             final var writes = new HashMap<Field, Write>();

@@ -141,6 +141,13 @@ final class TypePool {
         return new Key(Kind.ARRAY, new Identity(element), 0, 0, null, null, null, CvQualifiers.NONE, bound);
     }
 
+    /** Internal identity of an already-interned compound element, even before graph publication. */
+    ComputedType element(final ComputedType type) {
+        final Key key = keys.get(type);
+        return key != null && key.identity() != null && key.identity().node() instanceof ComputedType element
+            ? element : null;
+    }
+
     record ArrayShape(ComputedType type, ComputedType element, ComputedType unqualified, ComputedType unqualifiedElement) { }
 
     ComputedType reference(final ComputedType target) {

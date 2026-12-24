@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 @Statement(corpus = "cpp/03", id = "8.3.4/1", title = "Array Declarators", missing = {
     "General integral constant expression bounds, including named constants and promotions (tasks #419, #429, #465)",
     "Reject a proven function or abstract class element type (tasks #372, #375, #563)",
-    "Array qualification through written typedef aliases (tasks #365, #366, #367)",
+    "Array qualification using equivalent repeated typedef declarations (task #366)",
     "Corpus aggregate initializer and remaining size-expression conversion/layout (tasks #475, #477, #514, #465)"
 })
 class CppArrayDeclaratorsStatementTest {
@@ -50,4 +50,8 @@ class CppArrayDeclaratorsStatementTest {
         new CppSubscriptTest().exactTwoDimensionalFixtureRetainsArrayRowAndElementWithTwoConsumerConversions();
     }
 
+    @Test
+    void arrayTypedefBaseHasCanonicalEffectiveElementQualification() throws Exception {
+        new CppTypedefAliasTest().arrayAliasCvVariantsPreserveBoundsElementsAndCanonicalUnqualifiedIdentity();
+    }
 }
