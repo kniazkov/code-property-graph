@@ -64,11 +64,13 @@ public final class NameLookupPass implements Pass {
     private static final class Lookup {
 
         private final Graph graph;
+        private final UnresolvedNameShadows shadows;
         private final Map<Scope, Map<String, List<Node>>> names = new IdentityHashMap<>();
         private final Map<Node, DeclarationTypePass.DeclaratorTypes> aliasMemos = new IdentityHashMap<>();
 
         Lookup(final Graph graph) {
             this.graph = graph;
+            shadows = new UnresolvedNameShadows(graph);
             for (final Node node : graph.nodes()) {
                 if (node instanceof Scope scope) {
                     final Map<String, List<Node>> table = new HashMap<>();
@@ -85,6 +87,7 @@ public final class NameLookupPass implements Pass {
             final var seen = Collections.newSetFromMap(new IdentityHashMap<Scope, Boolean>());
             for (Scope scope = graph.scope(use).orElse(null); scope != null && seen.add(scope);
                  scope = enclosing(scope).orElse(null)) {
+                if (shadows.blocks(scope, use.name(), use)) return Optional.empty();
                 Node target = null;
                 for (final Node candidate : candidates(scope, use.name())) {
                     // A name is not declared until its own array suffix is complete.
@@ -119,7 +122,7 @@ public final class NameLookupPass implements Pass {
             final Node parent = graph.parent(use).orElse(null);
             if (parent instanceof Declaration declaration && declaration.typeIdentifier().orElse(null) == use
                 || parent instanceof Parameter parameter && parameter.typeIdentifier().orElse(null) == use) {
-                return TypeNameLookup.target(graph, use, this::equivalentAliases);
+                return TypeNameLookup.target(graph, use, this::equivalentAliases, shadows);
             }
             return initializerField(use);
         }

@@ -116,7 +116,7 @@ public final class DeclarationTypePass implements Pass {
         final var identifier = parameter.typeIdentifier().orElse(null);
         final ComputedType namedBase;
         if (identifier != null) {
-            final Node target = TypeNameLookup.target(graph, identifier, declarations::equivalentAliases).orElse(null);
+            final Node target = TypeNameLookup.target(graph, identifier, declarations::equivalentAliases, declarations.shadows).orElse(null);
             namedBase = target instanceof Declarator alias ? declarations.resolve(alias)
                 : target instanceof CppClass clazz ? classType(graph, writer, types, clazz) : null;
             // Named array/reference parameter adjustments are separate tasks.
@@ -156,10 +156,12 @@ public final class DeclarationTypePass implements Pass {
         private final Writer writer;
         private final TypePool types;
         private final boolean reportErrors;
+        private final UnresolvedNameShadows shadows;
         private final Map<Declarator, ComputedType> memo = new IdentityHashMap<>();
 
         DeclaratorTypes(final Graph graph, final Writer writer, final TypePool types, final boolean reportErrors) {
             this.graph = graph;
+            shadows = new UnresolvedNameShadows(graph);
             this.writer = writer;
             this.types = types;
             this.reportErrors = reportErrors;
@@ -244,7 +246,7 @@ public final class DeclarationTypePass implements Pass {
                 }
                 final var identifier = group.typeIdentifier().orElse(null);
                 if (identifier != null) {
-                    final Node target = TypeNameLookup.target(graph, identifier, this::equivalentAliases).orElse(null);
+                    final Node target = TypeNameLookup.target(graph, identifier, this::equivalentAliases, shadows).orElse(null);
                     if (target instanceof Declarator alias) {
                         chain.push(current);
                         current = alias;
