@@ -69,7 +69,10 @@ public final class DiagnosticMessages {
         final String controlledRedeclaration = russian ? "Имя {0} повторно объявлено во внешнем теле оператора"
             : "Name {0} redeclared in the outermost controlled statement";
         final String outsideSwitch = russian ? "Метка {0} вне switch" : "Label {0} outside switch";
+        final String typedefConflict = russian ? "Конфликтующий тип повторного typedef {0}"
+            : "Conflicting type in repeated typedef {0}";
         return new DiagnosticMessages(locale, Map.ofEntries(
+            Map.entry(DiagnosticCodes.CONFLICTING_TYPEDEF, typedefConflict),
             Map.entry(DiagnosticCodes.LABEL_OUTSIDE_SWITCH, outsideSwitch),
             Map.entry(DiagnosticCodes.CONDITION_REDECLARATION, conditionRedeclaration),
             Map.entry(DiagnosticCodes.CONTROLLED_REDECLARATION, controlledRedeclaration),

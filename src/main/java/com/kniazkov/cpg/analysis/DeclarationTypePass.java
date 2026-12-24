@@ -37,6 +37,8 @@ import java.math.BigInteger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.Optional;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -70,7 +72,9 @@ public final class DeclarationTypePass implements Pass {
         final var pending = new ArrayDeque<Node>();
         final TypePool types = subtree == null ? new TypePool() : pool;
         final var declarations = new DeclaratorTypes(graph, writer, types, reportErrors);
-        pending.push(subtree == null ? graph.root() : subtree);
+        final Node root = subtree == null ? graph.root() : subtree;
+        declarations.prepareAliases(root);
+        pending.push(root);
         while (!pending.isEmpty()) {
             final Node node = pending.pop();
             final ComputedType type = switch (node) {
@@ -131,7 +135,7 @@ public final class DeclarationTypePass implements Pass {
      * visible in the graph. A memo and iterative dependency chain keep aliases
      * local to this analysis/TU and make a long alias chain stack-safe.
      */
-    private static final class DeclaratorTypes {
+    static final class DeclaratorTypes {
         private final Graph graph;
         private final Writer writer;
         private final TypePool types;
@@ -143,6 +147,63 @@ public final class DeclarationTypePass implements Pass {
             this.writer = writer;
             this.types = types;
             this.reportErrors = reportErrors;
+        }
+
+        void prepareAliases(final Node root) {
+            // Every modern typedef dependency precedes its use in this unit's
+            // translation order. Iterate that order once, rather than trying to
+            // resolve a duplicate from a partially published graph.
+            final var aliases = graph.treeNodes().stream().filter(Declarator.class::isInstance)
+                .map(Declarator.class::cast).filter(node -> TypeNameLookup.isAlias(graph, node)
+                    && within(node, root) && graph.incoming(node, Relation.DECLARES).size() == 1)
+                .sorted(Comparator.comparingInt(node ->
+                    graph.property(node, Properties.DECLARATION_ORDER).orElse(Integer.MAX_VALUE))).toList();
+            for (final var alias : aliases) {
+                final var type = resolve(alias);
+                if (reportErrors && type != null) reportConflict(alias, type);
+            }
+        }
+
+        private boolean within(final Node node, final Node root) {
+            for (Node ancestor = node; ancestor != null; ancestor = graph.parent(ancestor).orElse(null)) {
+                if (ancestor == root) return true;
+            }
+            return false;
+        }
+
+        Optional<Declarator> equivalentAliases(final List<Declarator> aliases) {
+            final ComputedType type = memo.get(aliases.getFirst());
+            if (type == null || aliases.stream().anyMatch(alias -> memo.get(alias) != type)) {
+                return Optional.empty(); // Unknown or unequal canonical type, never just equal width.
+            }
+            final var ordered = aliases.stream()
+                .filter(alias -> graph.property(alias, Properties.DECLARATION_ORDER).isPresent())
+                .sorted(Comparator.comparingInt(alias -> graph.property(alias, Properties.DECLARATION_ORDER).orElseThrow()))
+                .toList();
+            if (ordered.size() != aliases.size() || ordered.size() > 1
+                && graph.property(ordered.get(0), Properties.DECLARATION_ORDER)
+                    .equals(graph.property(ordered.get(1), Properties.DECLARATION_ORDER))) {
+                return Optional.empty(); // No demonstrated earliest declaration in a historical graph.
+            }
+            return Optional.of(ordered.getFirst());
+        }
+
+        private void reportConflict(final Declarator alias, final ComputedType type) {
+            final var owners = graph.incoming(alias, Relation.DECLARES);
+            if (owners.size() != 1 || !(owners.iterator().next() instanceof Scope scope)
+                || TypeNameLookup.classScope(graph, scope)) return;
+            for (final var edge : graph.edges(scope)) {
+                if (edge.relation() != Relation.DECLARES || !(edge.node() instanceof Declarator earlier)
+                    || earlier == alias || !earlier.name().equals(alias.name()) || !TypeNameLookup.isAlias(graph, earlier)
+                    || DeclarationVisibility.at(graph, earlier, alias, false) != DeclarationVisibility.VISIBLE) continue;
+                final ComputedType prior = memo.get(earlier);
+                if (prior != null && prior != type) {
+                    DiagnosticCollector.publish(graph, writer, alias, new Diagnostic(alias.fragment().orElse(null),
+                        Diagnostic.Phase.SEMANTIC, Diagnostic.Severity.ERROR, DiagnosticCodes.CONFLICTING_TYPEDEF,
+                        List.of(alias.name())));
+                    return;
+                }
+            }
         }
 
         ComputedType resolve(final Declarator declarator) {
@@ -167,7 +228,7 @@ public final class DeclarationTypePass implements Pass {
                 }
                 final var identifier = group.typeIdentifier().orElse(null);
                 if (identifier != null) {
-                    final Node target = TypeNameLookup.target(graph, identifier).orElse(null);
+                    final Node target = TypeNameLookup.target(graph, identifier, this::equivalentAliases).orElse(null);
                     if (target instanceof Declarator alias) {
                         chain.push(current);
                         current = alias;

@@ -11,6 +11,8 @@ import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.ArraySpecifier;
 import com.kniazkov.cpg.tree.Constructor;
+import com.kniazkov.cpg.tree.TranslationUnit;
+import com.kniazkov.cpg.tree.Property;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Function;
@@ -63,6 +65,7 @@ public final class NameLookupPass implements Pass {
 
         private final Graph graph;
         private final Map<Scope, Map<String, List<Node>>> names = new IdentityHashMap<>();
+        private final Map<Node, DeclarationTypePass.DeclaratorTypes> aliasMemos = new IdentityHashMap<>();
 
         Lookup(final Graph graph) {
             this.graph = graph;
@@ -115,9 +118,31 @@ public final class NameLookupPass implements Pass {
         Optional<Node> identifier(final Identifier use) {
             if (graph.parent(use).orElse(null) instanceof Declaration declaration
                 && declaration.typeIdentifier().orElse(null) == use) {
-                return TypeNameLookup.target(graph, use);
+                return TypeNameLookup.target(graph, use, this::equivalentAliases);
             }
             return initializerField(use);
+        }
+
+        private Optional<Declarator> equivalentAliases(final List<Declarator> declarations) {
+            Node unit = declarations.getFirst();
+            while (!(unit instanceof TranslationUnit) && graph.parent(unit).isPresent()) {
+                unit = graph.parent(unit).orElseThrow();
+            }
+            // REFERS_TO-only analysis may privately compare type identities. The
+            // same canonical resolver is reused lazily; no HAS_TYPE, diagnostics
+            // or other relations leave this comparison memo.
+            final var memo = aliasMemos.computeIfAbsent(unit, owner -> {
+                final var types = new DeclarationTypePass.DeclaratorTypes(graph, new Writer() {
+                    @Override
+                    public void addEdge(final Node source, final Node target, final Relation relation) { }
+
+                    @Override
+                    public <T> void addProperty(final Node node, final Property<T> key, final T value) { }
+                }, new TypePool(), false);
+                types.prepareAliases(owner);
+                return types;
+            });
+            return memo.equivalentAliases(declarations);
         }
 
         Optional<Node> initializerField(final Identifier name) {

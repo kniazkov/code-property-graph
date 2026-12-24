@@ -47,5 +47,7 @@ public final class DiagnosticCodes {
 
     public static final String LABEL_OUTSIDE_SWITCH = "syntax.labelOutsideSwitch";
 
+    public static final String CONFLICTING_TYPEDEF = "type.conflictingTypedef";
+
     private DiagnosticCodes() { }
 }

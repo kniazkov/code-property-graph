@@ -115,8 +115,8 @@ class CppTypedefAliasTest {
             assertNoType(graph, b);
             refers(graph, baseName(graph, d), outer);
             assertSame(type(graph, outer), type(graph, d));
-            refers(graph, baseName(graph, e), null);
-            assertNoType(graph, e);
+            refers(graph, baseName(graph, e), outer);
+            assertSame(type(graph, outer), type(graph, e)); // #366 proves the repeated typedef equivalent.
             final var z = item(graph, "z");
             refers(graph, baseName(graph, z), null);
             assertNoType(graph, z);
