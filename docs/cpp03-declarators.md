@@ -309,3 +309,28 @@ pointer, not void. Both file and local recovery preserve later declarations.
 Function element rules, member pointers, enum elements, reference binding and
 array indexing/initialization remain separate dependent work; the corpus
 records these unproven portions rather than claiming full conformance.
+
+### CV qualification of arrays (#354)
+
+For the acceptance fixture `extern const int a[2];`, the computed array has
+no independent CV property. Its `TYPE_ELEMENT` refers to `const int`, and its
+`TYPE_UNQUALIFIED` leads to the canonical array of two unqualified ints. The
+unqualified shape has the same exact bound and its own element edge, and is
+identical to the type computed for a written `extern int b[2];`.
+
+Use `Graph.effectiveCvQualifiers(ComputedType)` to obtain the effective set
+for a type. It follows array element edges until the first non-array type,
+then returns that type's qualifier set. A missing, ambiguous or cyclic element
+chain yields no result. Ordering follows `CvQualifiers.includes` (set
+inclusion); all four sets and commuted const/volatile token orders retain
+canonical identities. For multidimensional arrays, each unqualified counterpart
+keeps its exact dimension, including absent (unknown) outer bounds.
+
+An array of const pointers is effectively const; an array of pointers to const
+ints is not. A const pointer to an array is not an array with const elements.
+No extra qualifier property is written on an array, no independent mutable
+array with the same qualified element is fabricated, and no size or alignment
+is guessed. The graph representation and query survive JSON round-trip.
+Qualification via a written typedef alias, aggregate initialization and
+indexing are distinct dependent tasks; the coverage report remains partial for
+those requirements.

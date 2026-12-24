@@ -32,6 +32,7 @@ final class TypePool {
 
     private final ConcurrentMap<Key, ComputedType> types = new ConcurrentHashMap<>();
     private final ConcurrentMap<ComputedType, Key> keys = new ConcurrentHashMap<>();
+    private final ConcurrentMap<ComputedType, ComputedType> arrayBases = new ConcurrentHashMap<>();
 
     static CppTargetDataModel model(final Graph graph, final Node anchor) {
         // Standalone low-level graphs without a translation unit retain the historical default.
@@ -111,13 +112,36 @@ final class TypePool {
     }
 
     ComputedType array(final ComputedType element, final BigInteger bound) {
-        // Only the semantic element identity and exact (possibly absent) bound are known.
+        return arrayShape(element, bound).type();
+    }
+
+    /** Array qualification belongs to its element, recursively across only array layers. */
+    ArrayShape arrayShape(final ComputedType element, final BigInteger bound) {
         if (element.kind() == Kind.VOID || element.kind() == Kind.REFERENCE
             || element.kind() == Kind.ARRAY && element.arrayBound().isEmpty()) {
             throw new IllegalArgumentException("Invalid array element type");
         }
-        return intern(new Key(Kind.ARRAY, new Identity(element), 0, 0, null, null, null, CvQualifiers.NONE, bound));
+        // A previously constructed inner array already has its unqualified shape.
+        // This makes multidimensional construction linear rather than rebuilding the
+        // whole element chain for each successive dimension.
+        final ComputedType unqualifiedElement = element.kind() == Kind.ARRAY
+            ? arrayBases.get(element) : element.qualifiers() == CvQualifiers.NONE
+                ? element : qualify(element, CvQualifiers.NONE).unqualified();
+        if (unqualifiedElement == null) {
+            throw new IllegalArgumentException("Array element was not constructed in this analysis");
+        }
+        final ComputedType type = intern(arrayKey(element, bound));
+        final ComputedType unqualified = unqualifiedElement == element ? type : intern(arrayKey(unqualifiedElement, bound));
+        arrayBases.putIfAbsent(unqualified, unqualified);
+        arrayBases.putIfAbsent(type, unqualified);
+        return new ArrayShape(type, element, unqualified, unqualifiedElement);
     }
+
+    private static Key arrayKey(final ComputedType element, final BigInteger bound) {
+        return new Key(Kind.ARRAY, new Identity(element), 0, 0, null, null, null, CvQualifiers.NONE, bound);
+    }
+
+    record ArrayShape(ComputedType type, ComputedType element, ComputedType unqualified, ComputedType unqualifiedElement) { }
 
     ComputedType reference(final ComputedType target) {
         // A reference denotes its canonical referent. No size, alignment or pointer-like representation is inferred.

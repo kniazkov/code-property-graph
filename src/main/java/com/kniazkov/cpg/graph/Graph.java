@@ -7,6 +7,8 @@
 package com.kniazkov.cpg.graph;
 
 import com.kniazkov.cpg.tree.ChildDescriptor;
+import com.kniazkov.cpg.tree.ComputedType;
+import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.Property;
@@ -177,6 +179,46 @@ public final class Graph {
      */
     public Optional<Node> parent(final Node node) {
         return parents.parent(Objects.requireNonNull(node, "node"));
+    }
+
+    /**
+     * Returns the effective cv-qualification of a computed type in this graph.
+     * Array qualification is that of its element, recursively through array
+     * layers only. The first non-array type contributes its own qualifier set;
+     * in particular, a pointer's pointee does not determine the pointer's cv.
+     * Missing, ambiguous or cyclic element edges yield no conclusion.
+     *
+     * @param type the computed type belonging to this graph
+     * @return the effective set, or empty if the element chain is not established
+     */
+    public Optional<CvQualifiers> effectiveCvQualifiers(final ComputedType type) {
+        Objects.requireNonNull(type, "type");
+        if (!nodes.contains(type)) {
+            return Optional.empty();
+        }
+        final Set<Node> seen = identitySet();
+        ComputedType current = type;
+        while (current.kind() == ComputedType.Kind.ARRAY) {
+            if (!seen.add(current)) {
+                return Optional.empty();
+            }
+            ComputedType element = null;
+            for (final Edge edge : edges(current)) {
+                if (edge.relation() == Relation.TYPE_ELEMENT) {
+                    if (element != null || !(edge.node() instanceof ComputedType item)) {
+                        return Optional.empty();
+                    }
+                    element = item;
+                }
+            }
+            if (element == null || element.kind() == ComputedType.Kind.VOID
+                || element.kind() == ComputedType.Kind.REFERENCE
+                || element.kind() == ComputedType.Kind.ARRAY && element.arrayBound().isEmpty()) {
+                return Optional.empty();
+            }
+            current = element;
+        }
+        return Optional.of(current.qualifiers());
     }
 
     /**

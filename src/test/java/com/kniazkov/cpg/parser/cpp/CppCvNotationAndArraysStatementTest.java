@@ -1,0 +1,40 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+package com.kniazkov.cpg.parser.cpp;
+
+import com.kniazkov.cpg.coverage.Statement;
+import org.junit.jupiter.api.Test;
+
+@Statement(corpus = "cpp/03", id = "3.9.3/5", title = "CV Notation and Arrays", missing = {
+    "Apply cv to an array type named through a written typedef alias (tasks #365, #366, #367)",
+    "Corpus const-element aggregate initializer and indexed result (tasks #477, #357)"
+})
+class CppCvNotationAndArraysStatementTest {
+    @Test
+    void exactConstArrayFixtureRetainsElementQualification() throws Exception {
+        new CppArrayCvTest().exactFixtureAppliesConstToElementAndPublishesCanonicalUnqualifiedArray();
+    }
+
+    @Test
+    void allFourSetsAndRelativeArrayOrderingFollowTheElementSet() throws Exception {
+        new CppArrayCvTest().allFourEffectiveSetsShareTheSameUnqualifiedArrayAndFollowSetInclusion();
+    }
+
+    @Test
+    void multidimensionalAndUnknownBoundArraysHaveCanonicalCounterparts() throws Exception {
+        new CppArrayCvTest().multidimensionalAndUnknownBoundsRetainEveryDimensionWhenUnqualified();
+    }
+
+    @Test
+    void pointerQualificationIsIndependentAndMalformedShapeIsNotEvidence() throws Exception {
+        new CppArrayCvTest().cvNeverLeaksAcrossPointerPointeeOrArrayLayers();
+        new CppArrayCvTest().malformedOrDetachedArrayElementChainIsNotEffectiveQualificationEvidence();
+    }
+    @Test
+    void deepArrayAndInvalidVoidElementPreserveCanonicalShapeAndRecovery() throws Exception {
+        new CppArrayCvTest().longArrayChainAndInvalidQualifiedVoidElementRemainBounded();
+    }
+}
