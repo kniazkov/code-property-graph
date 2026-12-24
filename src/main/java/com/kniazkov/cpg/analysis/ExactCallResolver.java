@@ -13,6 +13,7 @@ import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.ComputedType.Kind;
 import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Expression;
+import com.kniazkov.cpg.tree.ErrorExpression;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.MemberAccessKind;
 import com.kniazkov.cpg.tree.MemberCall;
@@ -39,6 +40,11 @@ final class ExactCallResolver {
 
     Optional<Function> resolve(final Call call,
                                final java.util.function.Function<Expression, ComputedType> typed) {
+        for (Node current = graph.parent(call).orElse(null); current != null; current = graph.parent(current).orElse(null)) {
+            if (current instanceof ErrorExpression error && error.code().startsWith("preprocessing.")) {
+                return Optional.empty(); // Discarded written arguments permit name lookup, never call execution.
+            }
+        }
         final var arguments = call.arguments().stream().map(typed).toList();
         if (arguments.stream().anyMatch(type -> type == null || type.qualifiers() != CvQualifiers.NONE)) {
             return Optional.empty();
@@ -66,7 +72,6 @@ final class ExactCallResolver {
     }
 
     private List<Function> visibleFunctions(final NamedCall call) {
-        final var position = call.fragment().orElse(null);
         final var seen = Collections.newSetFromMap(new IdentityHashMap<Scope, Boolean>());
         for (Scope scope = graph.scope(call).orElse(null); scope != null && seen.add(scope);
              scope = singleTarget(graph, scope, Relation.PARENT_SCOPE) instanceof Scope parent ? parent : null) {
@@ -78,15 +83,11 @@ final class ExactCallResolver {
                     || edge.node().property(Properties.NAME).filter(call.name()::equals).isEmpty()) {
                     continue;
                 }
-                final var offset = graph.property(edge.node(), Properties.DECLARATION_OFFSET);
                 if (!classScope) {
                     // An undisclosed declaration point is not proof that an outer function is visible.
-                    if (position == null || offset.isEmpty()) {
-                        return List.of();
-                    }
-                    if (offset.orElseThrow() > position.begin().offset()) {
-                        continue;
-                    }
+                    final var visibility = DeclarationVisibility.at(graph, edge.node(), call, false);
+                    if (visibility == DeclarationVisibility.UNKNOWN) return List.of();
+                    if (visibility == DeclarationVisibility.LATER) continue;
                 }
                 if (!(edge.node() instanceof Function function)) {
                     return List.of(); // A non-callable name still hides outer overloads.

@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "3.3/1", title = "Declarative Region and Scope", missing = {
-    "Exact preprocessed declaration boundaries and ordinary hiding across incomplete or ambiguous lookup contexts (tasks #361, #362)",
+    "Ordinary hiding across incomplete or ambiguous lookup contexts (task #362)",
     "Additional declarative regions in namespace/template syntax (tasks #395, #550)"
 })
 class CppDeclarativeRegionStatementTest {
@@ -21,5 +21,11 @@ class CppDeclarativeRegionStatementTest {
     @Test
     void pointOfSimpleDeclarationHidingAndOutOfBlockUsesAreConservative() throws Exception {
         new CppBlockScopesTest().pointOfSimpleDeclarationHidingAndOutOfBlockUsesAreConservative();
+    }
+    @Test
+    void preprocessedVisibilityAndHiding() throws Exception {
+        final var evidence = new CppDeclarationVisibilityTest();
+        evidence.identicalPhysicalOffsetsAcrossIncludesAndNamedCallsUseTranslationOrder();
+        evidence.oneMacroInvocationCanContainSeveralOrderedOccurrences();
     }
 }

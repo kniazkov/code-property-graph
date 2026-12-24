@@ -62,6 +62,7 @@ public final class Identifiers {
     public static final String IDENTIFIER_RESERVATION = "identifierReservation";
     public static final String DECLARATION_KIND = "declarationKind";
     public static final String DECLARATION_OFFSET = "declarationOffset";
+    public static final String RECOVERY_ORDINAL = "recoveryOrdinal";
     public static final String TOKEN_ORDINAL = "tokenOrdinal";
     public static final String DECLARATION_ORDER = "declarationOrder";
     public static final String DATA_FLOW_OCCURRENCE = "dataFlowOccurrence";

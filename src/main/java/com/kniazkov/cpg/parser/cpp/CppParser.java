@@ -1387,12 +1387,14 @@ public final class CppParser {
                 yield new com.kniazkov.cpg.tree.PendingMacroExpression(token.fragment(), token.spelling());
             }
             case MACRO_ERROR -> {
+                final int recoveryOrdinal = tokens.position();
                 final var token = tokens.advance();
                 final List<Expression> recovered = new ArrayList<>();
                 for (final Fragment range : syntaxInput == null ? List.<Fragment>of() : syntaxInput.recoveredFor(token)) {
                     recoverMacroArgument(range).ifPresent(recovered::add);
                 }
-                yield new ErrorExpression(token.fragment(), "preprocessing." + token.spelling(), List.of(), recovered);
+                yield new ErrorExpression(token.fragment(), "preprocessing." + token.spelling(), List.of(), recovered,
+                    recoveringArgument || syntaxInput == null ? null : recoveryOrdinal);
             }
             case IDENTIFIER -> {
                 final int ordinal = tokens.position();
