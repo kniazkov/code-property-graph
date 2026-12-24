@@ -11,6 +11,7 @@ import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.ErrorParameters;
 import com.kniazkov.cpg.tree.CharacterCodes;
+import com.kniazkov.cpg.tree.StringPartCodes;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Position;
@@ -236,6 +237,10 @@ public final class GraphSerializer {
             case Long number -> object.addNumber(key.name(), number.longValue());
             case BigInteger number -> object.addNumber(key.name(), number);
             case CharacterCodes codes -> {
+                final JsonArray values = object.createArray(key.name());
+                codes.values().forEach(values::addNumber);
+            }
+            case StringPartCodes codes -> {
                 final JsonArray values = object.createArray(key.name());
                 codes.values().forEach(values::addNumber);
             }

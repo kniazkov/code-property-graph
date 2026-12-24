@@ -121,7 +121,7 @@ class CppNumericEscapesStatementTest {
                 for (final var graph : List.of(original, DirectiveLifecycleChecks.roundTrip(original))) {
                     final var narrow = DirectiveLifecycleChecks.expression(graph, "narrow");
                     final var wide = DirectiveLifecycleChecks.expression(graph, "wide");
-                    assertEquals(model == bmp ? 2 : 1, DiagnosticCollector.collect(graph).size());
+                    assertEquals(model == bmp ? 1 : 0, DiagnosticCollector.collect(graph).size());
                     // Numeric string escapes represent storage units even under ASCII.
                     final var literal = assertInstanceOf(StringLiteral.class, narrow);
                     assertEquals(List.of(255), literal.value().codePoints().boxed().toList());
@@ -132,7 +132,11 @@ class CppNumericEscapesStatementTest {
                     } else {
                         assertEquals(List.of(0x1f600), assertInstanceOf(StringLiteral.class, wide).value().codePoints().boxed().toList());
                     }
-                    CppEscapeSequencesStatementTest.assertError(graph, text, "surrogate", "\\xd800", "\\xd800", "numericEscapeWithoutDecodedProjection");
+                    final var surrogate = assertInstanceOf(StringLiteral.class, DirectiveLifecycleChecks.expression(graph, "surrogate"));
+                    assertTrue(surrogate.decodedValue().isEmpty());
+                    assertEquals(List.of(java.math.BigInteger.valueOf(0xd800), java.math.BigInteger.ZERO),
+                        surrogate.executionCodes().orElseThrow());
+                    assertEquals("L\"\\xd800\"", surrogate.spelling().orElseThrow());
                     assertEquals(4, DirectiveLifecycleChecks.value(graph, "tail").value());
                 }
             }

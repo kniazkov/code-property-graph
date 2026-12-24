@@ -30,7 +30,23 @@ final class CppStringDecoder {
         final boolean wide = token.kind() == CppToken.Kind.WIDE_STRING_LITERAL;
         final var execution = new ExecutionUnits(model, wide);
         final String decoded = decodeText(token.spelling(), wide, '"', model.characterProfile(), execution);
-        return new DecodedToken(StringLiteral.token(token.fragment(), decoded, wide, token.spelling()), execution.codes());
+        final List<BigInteger> units = execution.codes();
+        final StringLiteral literal;
+        if (decoded == null) {
+            // A recovered raw-only token can still expose exact units; only the
+            // whole successful literal is eligible for semantic array typing.
+            final List<BigInteger> terminated;
+            if (units == null) {
+                terminated = null;
+            } else {
+                terminated = new ArrayList<>(units);
+                terminated.add(BigInteger.ZERO);
+            }
+            literal = StringLiteral.rawToken(token.fragment(), wide, token.spelling(), terminated);
+        } else {
+            literal = StringLiteral.token(token.fragment(), decoded, wide, token.spelling());
+        }
+        return new DecodedToken(literal, units);
     }
 
     private static final class ExecutionUnits {
@@ -40,6 +56,7 @@ final class CppStringDecoder {
         private final int rawBits;
         private final List<BigInteger> units = new ArrayList<>();
         private boolean mapped = true;
+        private boolean projectionAvailable = true;
 
         ExecutionUnits(final CppTargetDataModel model, final boolean wide) {
             this.profile = model.characterProfile();
@@ -85,9 +102,18 @@ final class CppStringDecoder {
         }
 
         void raw(final int value) {
+            raw(BigInteger.valueOf(value));
+        }
+
+        void raw(final BigInteger value) {
             if (mapped) {
-                units.add(BigInteger.valueOf(value));
+                units.add(value);
             }
+        }
+
+        void rawWithoutProjection(final BigInteger value) {
+            projectionAvailable = false;
+            raw(value);
         }
 
         List<BigInteger> codes() { return mapped ? List.copyOf(units) : null; }
@@ -181,6 +207,7 @@ final class CppStringDecoder {
                     int result = 0;
                     boolean outOfRange = false;
                     long magnitudeBits = 0;
+                    int firstNonzero = -1;
                     final int bitsPerDigit = octal ? 3 : 4;
                     while (position < end && position - first < max) {
                         final char unit = text.charAt(position);
@@ -191,6 +218,7 @@ final class CppStringDecoder {
                         if (magnitudeBits != 0) {
                             magnitudeBits += bitsPerDigit;
                         } else if (digit != 0) {
+                            firstNonzero = position;
                             magnitudeBits = Integer.SIZE - Integer.numberOfLeadingZeros(digit);
                         }
                         // A hexadecimal escape consumes every digit in this token. Once its
@@ -212,12 +240,16 @@ final class CppStringDecoder {
                             throw new InvalidEscape(text, start, position, "numericEscapeOutOfRange");
                         }
                         if (outOfRange || result >= 0xd800 && result <= 0xdfff) {
-                            // The mandatory legacy decoded String projection
-                            // cannot losslessly express this otherwise fitting raw unit.
-                            throw new InvalidEscape(text, start, position, "numericEscapeWithoutDecodedProjection");
+                            // The target width is already proven. Only now materialize
+                            // a magnitude beyond the Unicode scalar projection, ignoring
+                            // arbitrarily many leading zero digits.
+                            final BigInteger raw = outOfRange
+                                ? new BigInteger(text.substring(firstNonzero, position), radix) : BigInteger.valueOf(result);
+                            execution.rawWithoutProjection(raw);
+                        } else {
+                            value.appendCodePoint(result);
+                            execution.raw(result);
                         }
-                        value.appendCodePoint(result);
-                        execution.raw(result);
                     } else {
                         // Preserve preprocessing and character literal policies exactly.
                         if (outOfRange || encoding != null && !encoding.supports(result)) {
@@ -229,7 +261,7 @@ final class CppStringDecoder {
                 }
             }
         }
-        return value.toString();
+        return execution == null || execution.projectionAvailable ? value.toString() : null;
     }
     private static void appendScalar(final StringBuilder value, final ExecutionUnits execution, final int point) {
         value.appendCodePoint(point);
