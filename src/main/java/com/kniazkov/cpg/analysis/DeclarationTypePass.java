@@ -80,7 +80,7 @@ public final class DeclarationTypePass implements Pass {
             final ComputedType type = switch (node) {
                 case Declarator declarator -> declarations.resolve(declarator);
                 case Parameter parameter -> parameterType(graph, writer, types, declarations, parameter, reportErrors);
-                case CppTypeId typeId -> typeIdType(graph, writer, types, typeId, reportErrors);
+                case CppTypeId typeId -> typeIdType(graph, writer, types, declarations, typeId, reportErrors);
                 case Function function -> written(graph, writer, types, function, function.normalizedReturnType());
                 case CppClass clazz -> classType(graph, writer, types, clazz);
                 default -> null;
@@ -101,12 +101,15 @@ public final class DeclarationTypePass implements Pass {
     }
 
     private static ComputedType typeIdType(final Graph graph, final Writer writer, final TypePool types,
-                                          final CppTypeId typeId, final boolean reportErrors) {
+                                          final DeclaratorTypes declarations, final CppTypeId typeId, final boolean reportErrors) {
         final var model = TypePool.model(graph, typeId);
-        final ComputedType base = qualify(writer, types, base(graph, writer, types, typeId, typeId.typeName(), model),
-            typeId.baseQualifiers());
-        // Unlike a parameter, the abstract type-id is not subject to parameter adjustment.
-        return liftModifiers(graph, writer, types, base,
+        final var identifier = typeId.typeIdentifier().orElse(null);
+        final ComputedType base = identifier == null
+            ? base(graph, writer, types, typeId, typeId.typeName(), model)
+            : declarations.namedBase(identifier);
+        // Unlike a parameter, the abstract type-id is not subject to parameter
+        // adjustment. Reuse the declaration's canonical cv and modifier rules.
+        return qualifyAndLift(graph, writer, types, base, typeId.baseQualifiers(),
             typeId.declarator().map(com.kniazkov.cpg.tree.ParameterDeclarator::modifiers).orElse(List.of()), model, reportErrors);
     }
 
@@ -116,9 +119,7 @@ public final class DeclarationTypePass implements Pass {
         final var identifier = parameter.typeIdentifier().orElse(null);
         final ComputedType namedBase;
         if (identifier != null) {
-            final Node target = TypeNameLookup.target(graph, identifier, declarations::equivalentAliases, declarations.shadows).orElse(null);
-            namedBase = target instanceof Declarator alias ? declarations.resolve(alias)
-                : target instanceof CppClass clazz ? classType(graph, writer, types, clazz) : null;
+            namedBase = declarations.namedBase(identifier);
             // Named array/reference parameter adjustments are separate tasks.
             // A shadowed or missing base must never fall back to class lookup.
             if (namedBase == null || namedBase.kind() == Kind.ARRAY || namedBase.kind() == Kind.REFERENCE) {
@@ -270,35 +271,17 @@ public final class DeclarationTypePass implements Pass {
             return memo.get(declarator);
         }
 
+        private ComputedType namedBase(final com.kniazkov.cpg.tree.Identifier identifier) {
+            final Node target = TypeNameLookup.target(graph, identifier, this::equivalentAliases, shadows).orElse(null);
+            return target instanceof Declarator alias ? resolve(alias)
+                : target instanceof CppClass clazz ? classType(graph, writer, types, clazz) : null;
+        }
+
         private ComputedType fromBase(final Declarator declarator, final Declaration declaration,
                                      final ComputedType base) {
             final var qualifiers = CvQualifiers.of(declaration.isConst(), declaration.isVolatile());
             final var model = TypePool.model(graph, declaration);
-            List<DeclaratorModifier> modifiers = declarator.modifiers();
-            final ComputedType qualifiedBase;
-            if (base != null && base.kind() == Kind.REFERENCE) {
-                // C++03 historical CWG106 / N1638: cv on an alias of a
-                // reference is ignored for a bare declarator; when forming a
-                // reference to that alias, union it with the referent's cv.
-                // This is deliberately not the later CWG540 collapse rule.
-                if (!modifiers.isEmpty() && modifiers.getFirst() instanceof ReferenceSpecifier) {
-                    final ComputedType referent = types.element(base);
-                    if (referent == null) return null;
-                    final var qualifiedReferent = qualifyDeclarationBase(writer, types, referent, qualifiers);
-                    if (qualifiedReferent == null) return null;
-                    qualifiedBase = types.reference(qualifiedReferent);
-                    writer.addEdge(qualifiedBase, qualifiedReferent, Relation.TYPE_ELEMENT);
-                    // Consume only the first alias-mediated reference operator.
-                    // Any additional directly written operator is still validated
-                    // by the ordinary C++03 declarator rules.
-                    modifiers = modifiers.subList(1, modifiers.size());
-                } else {
-                    qualifiedBase = base;
-                }
-            } else {
-                qualifiedBase = qualifyDeclarationBase(writer, types, base, qualifiers);
-            }
-            final ComputedType computed = liftModifiers(graph, writer, types, qualifiedBase, modifiers, model, reportErrors);
+            final ComputedType computed = qualifyAndLift(graph, writer, types, base, qualifiers, declarator.modifiers(), model, reportErrors);
             if (computed != null && computed.kind() == Kind.ARRAY && computed.arrayBound().isEmpty()
                 && reportErrors && definitelyIncompleteDefinition(graph, declarator, declaration)
                 && !declarator.modifiers().isEmpty() && declarator.modifiers().getLast() instanceof ArraySpecifier array) {
@@ -308,6 +291,37 @@ public final class DeclarationTypePass implements Pass {
             }
             return computed;
         }
+    }
+
+    private static ComputedType qualifyAndLift(final Graph graph, final Writer writer, final TypePool types,
+                                               final ComputedType base, final CvQualifiers qualifiers,
+                                               final List<DeclaratorModifier> writtenModifiers,
+                                               final CppTargetDataModel model, final boolean reportErrors) {
+        List<DeclaratorModifier> modifiers = writtenModifiers;
+        final ComputedType qualifiedBase;
+        if (base != null && base.kind() == Kind.REFERENCE) {
+            // C++03 historical CWG106 / N1638: cv on an alias of a
+            // reference is ignored for a bare declarator; when forming a
+            // reference to that alias, union it with the referent's cv.
+            // This is deliberately not the later CWG540 collapse rule.
+            if (!modifiers.isEmpty() && modifiers.getFirst() instanceof ReferenceSpecifier) {
+                final ComputedType referent = types.element(base);
+                if (referent == null) return null;
+                final var qualifiedReferent = qualifyDeclarationBase(writer, types, referent, qualifiers);
+                if (qualifiedReferent == null) return null;
+                qualifiedBase = types.reference(qualifiedReferent);
+                writer.addEdge(qualifiedBase, qualifiedReferent, Relation.TYPE_ELEMENT);
+                // Consume only the first alias-mediated reference operator.
+                // Any additional directly written operator is still validated
+                // by the ordinary C++03 declarator rules.
+                modifiers = modifiers.subList(1, modifiers.size());
+            } else {
+                qualifiedBase = base;
+            }
+        } else {
+            qualifiedBase = qualifyDeclarationBase(writer, types, base, qualifiers);
+        }
+        return liftModifiers(graph, writer, types, qualifiedBase, modifiers, model, reportErrors);
     }
 
     private static ComputedType qualifyDeclarationBase(final Writer writer, final TypePool types,

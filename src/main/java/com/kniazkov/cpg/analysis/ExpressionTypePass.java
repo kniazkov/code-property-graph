@@ -265,8 +265,9 @@ public final class ExpressionTypePass implements Pass {
         private boolean nonRuntimeCallContext(final Node node) {
             Node child = node;
             for (Node parent = graph.parent(child).orElse(null); parent != null; parent = graph.parent(child).orElse(null)) {
-                if (parent instanceof Sizeof || parent instanceof CaseLabel label && label.expression() == child) {
-                    // A case label is a constant-expression context, not a runtime call site.
+                if (parent instanceof Sizeof || parent instanceof com.kniazkov.cpg.tree.cpp.CppTypeId
+                    || parent instanceof CaseLabel label && label.expression() == child) {
+                    // A type-id or case label is not a runtime call site.
                     // Its labeled body remains an ordinary statement context.
                     return true;
                 }

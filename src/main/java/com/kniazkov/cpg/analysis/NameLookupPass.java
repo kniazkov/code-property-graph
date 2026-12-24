@@ -23,6 +23,7 @@ import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.Variable;
 import com.kniazkov.cpg.tree.cpp.CppClass;
+import com.kniazkov.cpg.tree.cpp.CppTypeId;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -121,7 +122,8 @@ public final class NameLookupPass implements Pass {
         Optional<Node> identifier(final Identifier use) {
             final Node parent = graph.parent(use).orElse(null);
             if (parent instanceof Declaration declaration && declaration.typeIdentifier().orElse(null) == use
-                || parent instanceof Parameter parameter && parameter.typeIdentifier().orElse(null) == use) {
+                || parent instanceof Parameter parameter && parameter.typeIdentifier().orElse(null) == use
+                || parent instanceof CppTypeId typeId && typeId.typeIdentifier().orElse(null) == use) {
                 return TypeNameLookup.target(graph, use, this::equivalentAliases, shadows);
             }
             return initializerField(use);
