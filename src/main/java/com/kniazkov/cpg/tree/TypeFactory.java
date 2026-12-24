@@ -76,6 +76,8 @@ public final class TypeFactory {
         register(ExpressionStatement.TYPE);
         register(ErrorExpression.TYPE);
         register(ErrorStatement.TYPE);
+        register(ErrorDeclaration.TYPE);
+        register(ErrorLocation.TYPE);
         register(Diagnostic.TYPE);
         register(com.kniazkov.cpg.tree.cpp.DirectiveOccurrence.TYPE);
         register(com.kniazkov.cpg.tree.cpp.InactiveCode.TYPE);

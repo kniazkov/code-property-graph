@@ -115,9 +115,12 @@ class CppConstructorTest {
     @Test
     void aConstructorNameMustMatchItsEnclosingClass() {
         try (var parser = CppDeclarationTest.syntaxParser()) {
-            assertThrows(CppParser.SyntaxException.class, () -> parser.parse("class X { Y() {} };"));
-            assertThrows(CppParser.SyntaxException.class, () -> parser.parse("class X { X() : {} };"));
-            assertThrows(CppParser.SyntaxException.class, () -> parser.parse("class X { X() : a(0), {} };"));
+            for (final String text : List.of("class X { Y() {} };", "class X { X() : {} };", "class X { X() : a(0), {} };")) {
+                assertThrows(CppParser.SyntaxException.class, () -> CppParser.parse(CppLexer.lex(new StringSource(text))));
+                final var unit = (TranslationUnit) parser.parse(text).root();
+                assertInstanceOf(com.kniazkov.cpg.tree.ErrorDeclaration.class, unit.declarations().getFirst());
+                assertTrue(unit.classes().isEmpty());
+            }
         }
     }
 

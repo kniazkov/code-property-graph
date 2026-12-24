@@ -25,7 +25,11 @@ class CppFunctionQualifiersStatementTest {
         assertEquals("int", header.returnType());
         assertTrue(header.methodConst());
         try (var parser = CppDeclarationTest.syntaxParser()) {
-            assertThrows(CppParser.SyntaxException.class, () -> parser.parse("int f() const;"));
+            final var source = new StringSource("int f() const;");
+            assertThrows(CppParser.SyntaxException.class, () -> CppParser.parse(CppLexer.lex(source)));
+            final var unit = (com.kniazkov.cpg.tree.TranslationUnit) parser.parse(source).root();
+            assertTrue(unit.functions().isEmpty());
+            assertTrue(unit.declarations().getFirst() instanceof com.kniazkov.cpg.tree.ErrorDeclaration);
         }
     }
 }

@@ -151,11 +151,17 @@ class CppClassTest {
     void classRequiresItsSemicolonAndDoesNotAcceptInheritance() {
         try (var parser = CppDeclarationTest.syntaxParser()) {
             final var missing = new StringSource("class X {} int main() {}");
-            final var error = assertThrows(CppParser.SyntaxException.class, () -> parser.parse(missing));
+            final var error = assertThrows(CppParser.SyntaxException.class, () -> CppParser.parse(CppLexer.lex(missing)));
             assertRange(missing, error.fragment(), "int");
             final var inherited = new StringSource("class X : public Y {};");
-            final var inheritance = assertThrows(CppParser.SyntaxException.class, () -> parser.parse(inherited));
+            final var inheritance = assertThrows(CppParser.SyntaxException.class, () -> CppParser.parse(CppLexer.lex(inherited)));
             assertRange(inherited, inheritance.fragment(), ":");
+            for (final var source : List.of(missing, inherited)) {
+                final var graph = parser.parse(source);
+                final var errorNode = assertInstanceOf(com.kniazkov.cpg.tree.ErrorDeclaration.class,
+                    ((TranslationUnit) graph.root()).declarations().getFirst());
+                assertRange(source, errorNode.diagnosticFragment().orElseThrow(), source == missing ? "int" : ":");
+            }
         }
     }
 

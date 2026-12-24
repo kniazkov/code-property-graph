@@ -19,6 +19,7 @@ public abstract class SyntaxError implements Node {
 
     private final List<Expression> recovered;
     private final Fragment fragment;
+    private final ErrorLocation location;
     private final String code;
     private final ErrorParameters parameters;
     private final Map<Property<?>, Object> properties;
@@ -29,7 +30,13 @@ public abstract class SyntaxError implements Node {
 
     SyntaxError(final Fragment fragment, final String code, final List<String> parameters,
                 final List<Expression> recovered) {
+        this(fragment, code, parameters, recovered, null);
+    }
+
+    SyntaxError(final Fragment fragment, final String code, final List<String> parameters,
+                final List<Expression> recovered, final ErrorLocation location) {
         this.fragment = fragment;
+        this.location = location;
         this.recovered = List.copyOf(recovered);
         this.code = Objects.requireNonNull(code, "code");
         this.parameters = new ErrorParameters(parameters);
@@ -51,6 +58,11 @@ public abstract class SyntaxError implements Node {
         return Optional.ofNullable(fragment);
     }
 
+    /** Exact failure site, when distinct from the range occupied by the recovery node. */
+    public final Optional<Fragment> diagnosticFragment() {
+        return location == null ? fragment() : location.fragment();
+    }
+
     @Override
     public final Map<Property<?>, Object> properties() {
         return properties;
@@ -58,6 +70,9 @@ public abstract class SyntaxError implements Node {
 
     @Override
     public final List<Node> children(final String tag) {
+        if (Identifiers.ERROR_LOCATION.equals(tag)) {
+            return location == null ? List.of() : List.of(location);
+        }
         return "recoveredArgument".equals(tag) ? List.copyOf(recovered) : List.of();
     }
 
@@ -68,6 +83,17 @@ public abstract class SyntaxError implements Node {
 
     static Type descriptor(final String name, final AbstractType parent, final boolean arguments,
                            final ArgumentFactory factory) {
+        return descriptor(name, parent, arguments, false, (fragment, code, parameters, recovered, ignored) ->
+            factory.create(fragment, code, parameters, recovered));
+    }
+
+    static Type locationDescriptor(final String name, final AbstractType parent, final LocationFactory factory) {
+        return descriptor(name, parent, false, true, (fragment, code, parameters, ignored, location) ->
+            factory.create(fragment, code, parameters, location));
+    }
+
+    private static Type descriptor(final String name, final AbstractType parent, final boolean arguments,
+                                   final boolean located, final FullFactory factory) {
         return new Type() {
             private final Set<AbstractType> parents = Set.of(parent);
 
@@ -78,6 +104,9 @@ public abstract class SyntaxError implements Node {
 
             @Override
             public Set<ChildDescriptor> children() {
+                if (located) {
+                    return ChildDescriptor.builder().optional(ErrorLocation.TYPE, Identifiers.ERROR_LOCATION).create();
+                }
                 return arguments ? ChildDescriptor.builder().list(ExpressionType.INSTANCE, "recoveredArgument").create()
                     : Set.of();
             }
@@ -99,6 +128,7 @@ public abstract class SyntaxError implements Node {
                     private String code;
                     private List<String> parameters = List.of();
                     private List<Expression> recovered = List.of();
+                    private ErrorLocation location;
 
                     @Override
                     public void setFragment(final Fragment value) {
@@ -119,6 +149,13 @@ public abstract class SyntaxError implements Node {
 
                     @Override
                     public boolean setChildren(final String tag, final List<Node> nodes) {
+                        if (located && Identifiers.ERROR_LOCATION.equals(tag)) {
+                            if (nodes.size() > 1 || nodes.stream().anyMatch(node -> !(node instanceof ErrorLocation))) {
+                                return false;
+                            }
+                            location = nodes.isEmpty() ? null : (ErrorLocation) nodes.getFirst();
+                            return true;
+                        }
                         if (!arguments || !"recoveredArgument".equals(tag)
                             || nodes.stream().anyMatch(node -> !(node instanceof Expression))) {
                             return false;
@@ -137,11 +174,22 @@ public abstract class SyntaxError implements Node {
                         if (!valid()) {
                             throw new IllegalStateException(name + " requires an error code");
                         }
-                        return factory.create(fragment, code, parameters, recovered);
+                        return factory.create(fragment, code, parameters, recovered, location);
                     }
                 };
             }
         };
+    }
+
+    @FunctionalInterface
+    interface LocationFactory {
+        SyntaxError create(Fragment fragment, String code, List<String> parameters, ErrorLocation location);
+    }
+
+    @FunctionalInterface
+    private interface FullFactory {
+        SyntaxError create(Fragment fragment, String code, List<String> parameters,
+                           List<Expression> recovered, ErrorLocation location);
     }
 
     @FunctionalInterface

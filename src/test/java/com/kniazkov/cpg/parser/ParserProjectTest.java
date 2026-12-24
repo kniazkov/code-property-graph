@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.kniazkov.cpg.algorithms.GraphDeserializer;
 import com.kniazkov.cpg.algorithms.GraphSerializer;
-import com.kniazkov.cpg.parser.cpp.CppParser;
+import com.kniazkov.cpg.tree.ErrorDeclaration;
 import com.kniazkov.cpg.tree.Identifiers;
 import com.kniazkov.cpg.tree.Position;
 import com.kniazkov.cpg.tree.Project;
@@ -133,9 +133,12 @@ class ParserProjectTest {
             assertEquals("Source not found: missing.cpp", error.getMessage());
             final var invalid = new StringSource("bad.cpp", "void bad(");
             final var valid = new StringSource("good.cpp", "void good() {}");
-            final var syntax = assertThrows(CppParser.SyntaxException.class,
-                () -> parser.parseProject(List.of(valid, invalid)));
-            assertSame(invalid, syntax.fragment().source());
+            final var partial = (Project) parser.parseProject(List.of(valid, invalid)).root();
+            assertEquals(2, partial.translationUnits().size());
+            assertEquals("good", partial.translationUnits().getFirst().functions().getFirst().name());
+            final var syntax = (ErrorDeclaration) partial.translationUnits().getLast().declarations().getFirst();
+            assertSame(invalid, syntax.fragment().orElseThrow().source());
+            assertSame(invalid, syntax.diagnosticFragment().orElseThrow().source());
 
             final var empty = parser.parseProject(List.of());
             final var restored = GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(empty));

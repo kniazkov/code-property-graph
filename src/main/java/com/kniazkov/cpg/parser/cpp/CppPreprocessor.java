@@ -992,11 +992,11 @@ public final class CppPreprocessor {
         /** Matches an exact committed recovery occurrence, not a same-named source's range. */
         public boolean representedBy(final com.kniazkov.cpg.tree.SyntaxError error) {
             if (!unterminatedComment() || !diagnostic.code().equals(error.code())
-                || !diagnostic.parameters().equals(error.parameters()) || error.fragment().isEmpty()) {
+                || !diagnostic.parameters().equals(error.parameters()) || error.diagnosticFragment().isEmpty()) {
                 return false;
             }
             final var written = diagnostic.fragment().orElseThrow();
-            final var range = error.fragment().orElseThrow();
+            final var range = error.diagnosticFragment().orElseThrow();
             final var source = range.source() instanceof CppSyntaxInput.Occurrence occurrence
                 ? occurrence.physical() : range.source();
             return source == written.source() && range.begin().equals(written.begin()) && range.end().equals(written.end());
