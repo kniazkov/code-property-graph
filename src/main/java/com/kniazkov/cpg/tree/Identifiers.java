@@ -13,6 +13,7 @@ public final class Identifiers {
     public static final String ACCESS = "access";
     public static final String ACCESS_SPECIFIER = "accessSpecifier";
     public static final String ADDITION = "addition";
+    public static final String SUBSCRIPT = "subscript";
     public static final String ADDITION_ASSIGNMENT = "additionAssignment";
     public static final String ARGUMENT = "argument";
     public static final String ASSIGNMENT = "assignment";

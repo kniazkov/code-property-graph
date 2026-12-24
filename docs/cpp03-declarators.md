@@ -399,3 +399,35 @@ Array-bound expression proof and parameter adjustment remain separate.
 For a graph containing sizeof, selected constant analysis obtains the
 necessary operand type evidence; literal-only programs retain their previous
 independent constant-pass contract.
+
+### Built-in subscripting and consumer-local array decay (#357)
+
+```cpp
+int a[2][3]; int f() { return a[1][2]; }
+```
+
+Each written bracket pair creates a `Subscript` expression, keeping the left
+and right occurrences in their source order. For built-in indexing, either
+operand can have array/pointer type and the other must have a proven integral
+type. Thus `a[1]` and `1[a]` have the same row type. The array base retains
+its own `HAS_TYPE`. An array-to-pointer conversion is a separate
+`ImplicitConversion` owned by the consuming subscript (`HAS_CONVERSION`),
+with `CONVERSION_SOURCE` to that operand and `HAS_TYPE` to the canonical
+pointer to its element. A pointer operand does not require this conversion.
+
+One subscript removes exactly the outer dimension: the first result in the
+fixture is the existing array of three ints, the second is int. The second
+consumer may convert that row to a pointer to int, but neither conversion
+produces int** for the original multidimensional array. An array of unknown
+bound still has an element type; its missing bound is not fabricated.
+`sizeof(a[1])` proves the full row size without converting the row result,
+and the type-only inner indexing conversion does not cause execution.
+
+Known invalid integral/address combinations, a void element or a proven
+incomplete pointer element have a diagnostic at the relevant operand.
+Unresolved names, dependent types and possible class operator[] are not
+guessed. Bounds violation is not a new mandatory diagnostic or a claim of
+execution. A subscript retains the element type, including cv, without
+inventing a modifiable-place or element-level alias/storage model. Indexed
+writes remain deferred. General decay contexts, explicit pointer addition
+equivalence, aggregate values and later lvalue semantics are separately tracked.

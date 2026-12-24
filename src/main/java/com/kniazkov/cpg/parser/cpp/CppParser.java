@@ -52,6 +52,7 @@ import com.kniazkov.cpg.tree.Return;
 import com.kniazkov.cpg.tree.ReferenceSpecifier;
 import com.kniazkov.cpg.tree.Statement;
 import com.kniazkov.cpg.tree.StorageClass;
+import com.kniazkov.cpg.tree.Subscript;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.Variable;
 import com.kniazkov.cpg.tree.cpp.ParenthesizedDeclarator;
@@ -1259,6 +1260,7 @@ public final class CppParser {
             final Kind kind = tokens.peek().kind();
             switch (kind) {
                 case LEFT_PAREN -> operand = call(operand);
+                case LEFT_BRACKET -> operand = subscript(operand);
                 case DOT, ARROW -> {
                     tokens.advance();
                     final int ordinal = tokens.position();
@@ -1283,6 +1285,19 @@ public final class CppParser {
                 }
             }
         }
+    }
+
+    private Expression subscript(final Expression base) {
+        require(Kind.LEFT_BRACKET);
+        final Expression index = expression();
+        final CppToken close;
+        try {
+            close = require(Kind.RIGHT_BRACKET);
+        } catch (final SyntaxException failure) {
+            // A missing postfix bracket must not swallow the next independent statement.
+            throw failure.code.equals(EXPECTED_TOKEN) ? failure.inGrouping().withPreciseLocation() : failure;
+        }
+        return coordinates.finish(coordinates.first(base), close.fragment(), fragment -> new Subscript(fragment, base, index));
     }
 
     private Expression sizeof() {

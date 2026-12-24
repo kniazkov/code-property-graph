@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
     "General integral constant expression bounds, including named constants and promotions (tasks #419, #429, #465)",
     "Reject a proven function or abstract class element type (tasks #372, #375, #563)",
     "Array qualification through written typedef aliases (tasks #365, #366, #367)",
-    "Corpus example aggregate initializer, sizeof, and element numbering/selection (tasks #475, #477, #514, #357)"
+    "Corpus aggregate initializer and remaining size-expression conversion/layout (tasks #475, #477, #514, #465)"
 })
 class CppArrayDeclaratorsStatementTest {
     @Test
@@ -43,6 +43,11 @@ class CppArrayDeclaratorsStatementTest {
     @Test
     void canonicalArrayCvQualificationFollowsElement() throws Exception {
         new CppArrayCvTest().multidimensionalAndUnknownBoundsRetainEveryDimensionWhenUnqualified();
+    }
+
+    @Test
+    void subscriptPreservesExactElementTypeAndWrittenContext() throws Exception {
+        new CppSubscriptTest().exactTwoDimensionalFixtureRetainsArrayRowAndElementWithTwoConsumerConversions();
     }
 
 }
