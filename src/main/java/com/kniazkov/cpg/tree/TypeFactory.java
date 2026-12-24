@@ -81,6 +81,7 @@ public final class TypeFactory {
         register(Return.TYPE);
         register(If.TYPE);
         register(For.TYPE);
+        register(While.TYPE);
         register(Continue.TYPE);
         register(ExpressionStatement.TYPE);
         register(AsmDeclaration.TYPE);

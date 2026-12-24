@@ -13,6 +13,7 @@ import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.If;
+import com.kniazkov.cpg.tree.While;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.Statement;
@@ -69,6 +70,11 @@ public final class CppAlternativeResolver {
             case For loop -> {
                 final var local = new Scope(scope);
                 loop.initializer().ifPresent(initializer -> visit(initializer, local));
+                loop.conditionDeclaration().ifPresent(declaration -> visit(declaration, local));
+                visit(loop.body(), new Scope(local));
+            }
+            case While loop -> {
+                final var local = new Scope(scope);
                 loop.conditionDeclaration().ifPresent(declaration -> visit(declaration, local));
                 visit(loop.body(), new Scope(local));
             }

@@ -11,6 +11,7 @@ import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.If;
+import com.kniazkov.cpg.tree.While;
 import com.kniazkov.cpg.tree.Node;
 import java.util.stream.Stream;
 
@@ -28,6 +29,7 @@ final class ControlledScopeRules {
         return switch (control) {
             case If branch -> branch.thenBranch() == statement || branch.elseBranch().orElse(null) == statement;
             case For loop -> loop.body() == statement;
+            case While loop -> loop.body() == statement;
             case null, default -> false;
         };
     }
@@ -53,6 +55,7 @@ final class ControlledScopeRules {
     private static boolean declares(final Node control, final String name) {
         final Stream<Declarator> declarations = switch (control) {
             case If branch -> branch.conditionDeclaration().stream().flatMap(group -> group.declarators().stream());
+            case While loop -> loop.conditionDeclaration().stream().flatMap(group -> group.declarators().stream());
             case For loop -> Stream.concat(initializer(loop),
                 loop.conditionDeclaration().stream().flatMap(group -> group.declarators().stream()));
             case null, default -> Stream.empty();
