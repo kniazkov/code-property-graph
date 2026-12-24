@@ -279,6 +279,10 @@ public final class StraightLineCfgPass implements Pass {
     }
 
     private static List<Expression> children(final Expression expression) {
+        if (expression instanceof com.kniazkov.cpg.tree.cpp.Sizeof) {
+            // A sizeof node may be evaluated, but neither operand role is.
+            return List.of();
+        }
         if (expression instanceof Call call) {
             final var children = new ArrayList<Expression>();
             if (call instanceof MemberCall member) {

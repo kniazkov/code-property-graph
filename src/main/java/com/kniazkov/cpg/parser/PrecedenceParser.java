@@ -42,6 +42,14 @@ public final class PrecedenceParser<T, K, E> {
         return parse(0);
     }
 
+    /** Parses an operand at a supplied binding power, for language-specific unary forms. */
+    public E parseAtLeast(final int minimum) {
+        if (minimum < 0) {
+            throw new IllegalArgumentException("Minimum binding power must be nonnegative");
+        }
+        return parse(minimum);
+    }
+
     private E parse(final int minimum) {
         final Prefix<T, E> prefix = prefixes.get(kind.apply(tokens.peek()));
         E left;

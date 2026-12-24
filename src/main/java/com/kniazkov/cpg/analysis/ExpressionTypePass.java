@@ -47,6 +47,7 @@ import com.kniazkov.cpg.tree.Subtraction;
 import com.kniazkov.cpg.tree.SyntaxError;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.Variable;
+import com.kniazkov.cpg.tree.cpp.Sizeof;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -114,6 +115,7 @@ public final class ExpressionTypePass implements Pass {
         private final TypePool pool;
         private final boolean reportErrors;
         private final ExactCallResolver calls;
+        private final boolean publishCalls;
         private final Map<Expression, ComputedType> resolved = new IdentityHashMap<>();
         // New pointer types can be consumed again before the writer publishes TYPE_ELEMENT.
         private final Map<ComputedType, ComputedType> pointerElements = new IdentityHashMap<>();
@@ -124,7 +126,11 @@ public final class ExpressionTypePass implements Pass {
             this.writer = writer;
             this.pool = pool;
             this.reportErrors = reportErrors;
-            this.calls = resolveCalls ? new ExactCallResolver(graph) : null;
+            this.publishCalls = resolveCalls;
+            // An unevaluated call can still have a known result type. A constants-only
+            // sizeof request must not manufacture executed call relations.
+            this.calls = resolveCalls || graph.treeNodes().stream().anyMatch(Sizeof.class::isInstance)
+                ? new ExactCallResolver(graph) : null;
         }
 
         void add(final Expression expression) {
@@ -145,6 +151,7 @@ public final class ExpressionTypePass implements Pass {
                 }
                 case BinaryOperator binary -> binaryType(binary);
                 case Conditional choice -> conditional(choice);
+                case Sizeof size -> sizeofType(size);
                 case Call call -> callResult(call);
                 default -> null; // Error nodes and unresolved calls do not get guessed types.
             };
@@ -198,8 +205,31 @@ public final class ExpressionTypePass implements Pass {
             return false; // detached historical/synthetic nodes are not source occurrences
         }
 
+        private ComputedType sizeofType(final Sizeof expression) {
+            final var proof = SizeofProof.inspect(graph, expression, resolved::get);
+            if (proof.error() != null && reportErrors) {
+                final Node operand = expression.typeId().<Node>map(type -> type)
+                    .orElseGet(() -> expression.expression().orElseThrow());
+                DiagnosticCollector.publish(graph, writer, expression, new Diagnostic(
+                    operand.fragment().orElse(expression.fragment().orElse(null)), Phase.SEMANTIC, Severity.ERROR,
+                    DiagnosticCodes.INVALID_SIZEOF, List.of(proof.error())));
+            }
+            return proof.resultType() == null ? null : builtin(proof.resultType() == CppIntegralType.UNSIGNED_INT
+                ? Kind.UNSIGNED_INT : Kind.UNSIGNED_LONG, expression);
+        }
+
+        private boolean unevaluated(final Node node) {
+            for (Node parent = graph.parent(node).orElse(null); parent != null; parent = graph.parent(parent).orElse(null)) {
+                if (parent instanceof Sizeof) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private ComputedType callResult(final Call call) {
-            if (calls == null) {
+            final boolean unevaluated = unevaluated(call);
+            if (calls == null || !publishCalls && !unevaluated) {
                 return null;
             }
             // Arguments and receiver have already been visited; the result can feed an enclosing call.
@@ -207,7 +237,9 @@ public final class ExpressionTypePass implements Pass {
             if (target == null) {
                 return null;
             }
-            writer.addEdge(call, target, Relation.CALLS);
+            if (!unevaluated) {
+                writer.addEdge(call, target, Relation.CALLS);
+            }
             final Node result = onlyTarget(target, Relation.HAS_TYPE);
             // Qualified return syntax is known now; the value-level cv rules and
             // function conversions are not yet established by declaration typing.

@@ -59,6 +59,8 @@ import com.kniazkov.cpg.tree.cpp.AccessLabel;
 import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
 import com.kniazkov.cpg.tree.cpp.AsmDeclaration;
 import com.kniazkov.cpg.tree.cpp.CppClass;
+import com.kniazkov.cpg.tree.cpp.CppTypeId;
+import com.kniazkov.cpg.tree.cpp.Sizeof;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 
@@ -866,7 +868,7 @@ public final class CppParser {
         if (failure.code.equals(com.kniazkov.cpg.analysis.DiagnosticCodes.INVALID_TYPE_SPECIFIERS)
             || failure.code.equals(com.kniazkov.cpg.analysis.DiagnosticCodes.INVALID_DECLARATION_SPECIFIERS)
             || failure.code.equals(com.kniazkov.cpg.analysis.DiagnosticCodes.QUALIFIED_REFERENCE)
-            || groupedDeclaration) {
+            || groupedDeclaration || failure.preciseLocation) {
             // As with recovered unit declarations, keep both the whole discarded
             // statement and the exact offending base-specifier sequence.
             return new ErrorStatement(range, failure.code, failure.parameters, new ErrorLocation(failure.fragment));
@@ -1245,6 +1247,11 @@ public final class CppParser {
     }
 
     private Expression postfix() {
+        if (tokens.peek().kind() == Kind.SIZEOF) {
+            // sizeof is unary, not a postfix primary to which an ungrouped
+            // selection/call may be attached.
+            return sizeof();
+        }
         final Fragment start = tokens.peek().fragment();
         Expression operand = primary();
         while (true) {
@@ -1276,6 +1283,47 @@ public final class CppParser {
                 }
             }
         }
+    }
+
+    private Expression sizeof() {
+        try {
+            final CppToken operator = require(Kind.SIZEOF);
+            if (tokens.peek().kind() == Kind.LEFT_PAREN
+                && (isBuiltinType(tokens.peek(1).kind()) || isQualifier(tokens.peek(1).kind()))) {
+                // A builtin/cv prefix is unambiguously a type-id. An identifier
+                // alone remains an expression until typedef/name lookup can decide.
+                tokens.advance();
+                final CppTypeId type = sizeofTypeId();
+                final CppToken close = require(Kind.RIGHT_PAREN);
+                return coordinates.finish(operator.fragment(), close.fragment(), fragment -> new Sizeof(fragment, null, type));
+            }
+            final Expression operand = expressions.parseAtLeast(CppOperators.UNARY);
+            return coordinates.finish(operator.fragment(), coordinates.last(operand), fragment -> new Sizeof(fragment, operand, null));
+        } catch (final SyntaxException failure) {
+            // Keep the operand's exact failure token even if statement recovery
+            // discards the surrounding sizeof expression as one syntax error.
+            throw failure.withPreciseLocation();
+        }
+    }
+
+    private CppTypeId sizeofTypeId() {
+        final WrittenType type = writtenType();
+        if (type.base().storage() != null || type.base().typedef()) {
+            throw invalidDeclarationSpecifiers(type.base().fragment(), type.base().declSpecifierSpelling(), "typeIdStorage");
+        }
+        final var outer = new ArrayList<DeclaratorOperator>(type.pointers());
+        outer.addAll(declaratorOperators(false));
+        final DirectDeclarator direct = directDeclarator(true);
+        if (direct.name() != null) {
+            throw new SyntaxException("A type-id cannot declare a name", direct.name().fragment(),
+                EXPECTED_TOKEN, List.of("abstract declarator", Kind.IDENTIFIER.name()));
+        }
+        final Fragment end = lastTokenFragment();
+        final Fragment range = span(type.fragment(), end);
+        final ParameterDeclarator shape = outer.isEmpty() && direct.group() == null && direct.arrays().isEmpty() ? null
+            : new ParameterDeclarator(span(tokens.tokenAt(type.afterBase()).fragment(), end), outer, direct.group(), direct.arrays());
+        return new CppTypeId(range, type.name(), spell(range, type.firstIndex()),
+            CvQualifiers.of(type.base().constQualified(), type.base().volatileQualified()), shape);
     }
 
     private Expression call(final Expression callee) {
@@ -1612,23 +1660,29 @@ public final class CppParser {
         private final String code;
         private final List<String> parameters;
         private final boolean grouping;
+        private final boolean preciseLocation;
 
         private SyntaxException(final String message, final Fragment fragment, final String code,
                                 final List<String> parameters) {
-            this(message, fragment, code, parameters, false);
+            this(message, fragment, code, parameters, false, false);
         }
 
         private SyntaxException(final String message, final Fragment fragment, final String code,
-                                final List<String> parameters, final boolean grouping) {
+                                final List<String> parameters, final boolean grouping, final boolean preciseLocation) {
             super(message);
             this.fragment = fragment;
             this.code = code;
             this.parameters = parameters;
             this.grouping = grouping;
+            this.preciseLocation = preciseLocation;
         }
 
         private SyntaxException inGrouping() {
-            return new SyntaxException(getMessage(), fragment, code, parameters, true);
+            return new SyntaxException(getMessage(), fragment, code, parameters, true, preciseLocation);
+        }
+
+        private SyntaxException withPreciseLocation() {
+            return new SyntaxException(getMessage(), fragment, code, parameters, grouping, true);
         }
 
         /** Returns the offending token or an empty range at unexpected EOF. */
