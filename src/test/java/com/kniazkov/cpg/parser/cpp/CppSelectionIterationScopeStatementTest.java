@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "3.3.2/4", title = "Names Declared in Selection and Iteration Statements", missing = {
-    "Declaration-condition scope and controlled-body redeclaration for while and switch (tasks #585, #586)",
+    "Declaration-condition scope and controlled-body redeclaration for switch (task #586)",
     "Type-dependent ambiguous named-type declaration conditions (task #369)"
 })
 class CppSelectionIterationScopeStatementTest {
@@ -32,5 +32,14 @@ class CppSelectionIterationScopeStatementTest {
     @Test
     void malformedConditionAndExclusiveSyntaxRoles() throws Exception {
         new CppConditionScopeTest().malformedConditionShapeDoesNotCreateAnUninitializedOrMultipleDeclaration();
+    }
+    @Test
+    void whileDeclarationAndExpressionConditions() throws Exception {
+        final var evidence = new CppWhileScopeTest();
+        evidence.exactFixtureHasDeclarationConditionAndBodyReferenceWithoutInventedFlow();
+        evidence.nestedShadowUnbracedBodyAndOuterNameRestorationAreDistinct();
+        evidence.directControlledRedeclarationReportsConflictAndDoesNotChooseAnInvalidShadow();
+        evidence.malformedConditionRecoveryAndExclusiveBuilderRoles();
+        evidence.generatedDeclarationConditionPreservesTokenOrderAndProvenance();
     }
 }

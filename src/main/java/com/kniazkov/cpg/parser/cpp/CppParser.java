@@ -28,6 +28,7 @@ import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.ExpressionCall;
 import com.kniazkov.cpg.tree.ExpressionStatement;
 import com.kniazkov.cpg.tree.For;
+import com.kniazkov.cpg.tree.While;
 import com.kniazkov.cpg.tree.FloatingLiteral;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Function;
@@ -748,6 +749,7 @@ public final class CppParser {
                 case RETURN -> returnStatement();
                 case IF -> ifStatement(preserveElse);
                 case FOR -> forStatement(preserveElse);
+                case WHILE -> whileStatement(preserveElse);
                 case CONTINUE -> continueStatement();
                 default -> declarationOrExpression();
             };
@@ -803,7 +805,7 @@ public final class CppParser {
             }
             // A new well-formed declaration/statement must not be consumed by a missing terminator.
             if (nesting == 0 && (kind == Kind.ASM || kind == Kind.CLASS || kind == Kind.RETURN || kind == Kind.IF
-                || kind == Kind.FOR || kind == Kind.CONTINUE || kind == Kind.LEFT_BRACE
+                || kind == Kind.FOR || kind == Kind.WHILE || kind == Kind.CONTINUE || kind == Kind.LEFT_BRACE
                 || isBuiltinType(kind) || restartsDeclaration())) {
                 break;
             }
@@ -823,7 +825,7 @@ public final class CppParser {
         }
 
         final Kind initial = tokens.tokenAt(start).kind();
-        final boolean groupedDeclaration = failure.grouping && initial != Kind.FOR && initial != Kind.IF;
+        final boolean groupedDeclaration = failure.grouping && initial != Kind.FOR && initial != Kind.IF && initial != Kind.WHILE;
         if (groupedDeclaration) {
             // These unmatched parentheses belong to the direct declarator, not an
             // enclosing expression or control header. Its semicolon is a safe boundary.
@@ -897,7 +899,7 @@ public final class CppParser {
 
     private static boolean restartsStatement(final Kind kind, final int nesting) {
         return switch (kind) {
-            case LEFT_BRACE, RETURN, IF, FOR, CONTINUE -> true;
+            case LEFT_BRACE, RETURN, IF, FOR, WHILE, CONTINUE -> true;
             default -> nesting == 0 && (isBuiltinType(kind) || isQualifier(kind) || isDeclarationSpecifier(kind));
         };
     }
@@ -950,6 +952,18 @@ public final class CppParser {
         return condition instanceof Declaration declaration
             ? For.withDeclaration(range, initializer, declaration, step, body)
             : new For(range, initializer, (Expression) condition, step, body);
+    }
+
+    private While whileStatement(final boolean preserveElse) {
+        final CppToken start = require(Kind.WHILE);
+        require(Kind.LEFT_PAREN);
+        final Node condition = controlCondition(Kind.RIGHT_PAREN);
+        require(Kind.RIGHT_PAREN);
+        final Statement body = statement(preserveElse);
+        final Fragment range = span(start.fragment(), lastTokenFragment());
+        return condition instanceof Declaration declaration
+            ? While.withDeclaration(range, declaration, body)
+            : new While(range, (Expression) condition, body);
     }
 
     /** A declaration-condition has one initialized declarator and no statement semicolon. */

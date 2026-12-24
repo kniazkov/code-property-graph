@@ -13,6 +13,7 @@ import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.If;
+import com.kniazkov.cpg.tree.While;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Scope;
@@ -59,6 +60,7 @@ public final class ScopePass implements Pass {
         return node instanceof TranslationUnit || node instanceof CppClass || node instanceof Function
             || node instanceof Constructor || node instanceof Block || node instanceof For
             || node instanceof If branch && branch.conditionDeclaration().isPresent()
+            || node instanceof While loop && loop.conditionDeclaration().isPresent()
             || ControlledScopeRules.controlledDeclaration(graph, node);
     }
 

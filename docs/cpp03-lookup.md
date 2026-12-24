@@ -226,3 +226,38 @@ This is scope evidence, not a claim of complete selection or iteration
 semantics. While and switch condition scopes remain #585 and #586.
 Type-dependent syntax such as `T *x = p` in a condition remains #369;
 the current parser does not guess that an unknown identifier is a type.
+
+### While declaration conditions
+
+Fixture: `src/test/resources/fixtures/cpp/03/lookup/while-condition.cpp`
+
+```cpp
+int f(int k) { while (int v = k) { return v; } return 0; }
+```
+
+The `While` node has the same exclusive expression and initialized
+declaration condition roles as the preceding selection statements. It
+requires exactly one of them and a written body. In the fixture, the
+initializer refers to parameter `k`, and the body returns the named
+condition object `v`. The condition name is local to the while,
+including an unbraced controlled statement. An outermost controlled
+redeclaration yields `scope.controlledRedeclaration`; a nested block
+may shadow the condition name, while the name is no longer visible
+after the loop. An ordinary expression condition has no declaration
+child. Invalid condition syntax retains its concrete diagnostic
+location and parsing resumes at the following statements.
+
+The scope graph does not imply a loop execution, repeated initialization,
+or reaching definitions: while is a conservative CFG boundary for both
+condition forms. The public Parser and CLI preserve the AST, scope and
+type relations through JSON and Graphviz, e.g.
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/while-condition.cpp --json while.json --svg while.svg
+```
+
+Strict C++03 GCC 14.2.0 and Clang 19.1.7 syntax controls cover the
+positive fixture, legal nested shadow, direct-body redeclaration,
+and missing initializer. The remaining coverage of selection and
+iteration statement names is switch (#586) and named-type ambiguous
+condition syntax (#369); this is not complete loop semantics.

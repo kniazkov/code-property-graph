@@ -99,6 +99,7 @@ public final class Identifiers {
     public static final String CPP_TYPE_ID = "cpp.typeId";
     public static final String EXPRESSION_STATEMENT = "expressionStatement";
     public static final String FOR = "for";
+    public static final String WHILE = "while";
     public static final String FLOATING_LITERAL = "floatingLiteral";
     public static final String FLOATING_MANTISSA = "floatingMantissa";
     public static final String FLOATING_EXPONENT = "floatingExponent";
