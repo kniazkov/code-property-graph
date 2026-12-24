@@ -14,6 +14,7 @@ import com.kniazkov.cpg.tree.CharacterLiteral;
 import com.kniazkov.cpg.tree.BooleanLiteral;
 import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.Continue;
+import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.ErrorExpression;
@@ -294,7 +295,7 @@ public final class CppParser {
         }
         while (look.peek().kind() == Kind.STAR) {
             look.advance();
-            if (look.peek().kind() == Kind.CONST) {
+            while (isQualifier(look.peek().kind())) {
                 look.advance();
             }
         }
@@ -562,11 +563,13 @@ public final class CppParser {
             normalized.append(" volatile");
         }
         while (tokens.peek().kind() == Kind.STAR) {
-            tokens.advance();
+            final WrittenPointer pointer = writtenPointer();
             normalized.append(" *");
-            if (tokens.peek().kind() == Kind.CONST) {
-                tokens.advance();
+            if (pointer.qualifiers().isConst()) {
                 normalized.append(" const");
+            }
+            if (pointer.qualifiers().isVolatile()) {
+                normalized.append(" volatile");
             }
         }
         final Fragment range = span(first.fragment(), lastTokenFragment());
@@ -586,6 +589,30 @@ public final class CppParser {
             written = base.spelling() + " " + spell(overlap ? null : pointers, afterBase);
         }
         return new WrittenType(base.name(), written, normalized.toString(), range, base);
+    }
+
+    private record WrittenPointer(Fragment fragment, CvQualifiers qualifiers) {
+    }
+
+    /** Consumes the cv-qualifier sequence belonging to one star, in written order. */
+    private WrittenPointer writtenPointer() {
+        final int start = tokens.position();
+        final CppToken star = require(Kind.STAR);
+        CvQualifiers qualifiers = CvQualifiers.NONE;
+        boolean repeated = false;
+        while (isQualifier(tokens.peek().kind())) {
+            final Kind token = tokens.advance().kind();
+            final CvQualifiers item = token == Kind.CONST ? CvQualifiers.CONST : CvQualifiers.VOLATILE;
+            repeated |= qualifiers.includes(item);
+            qualifiers = qualifiers.union(item);
+        }
+        final Fragment range = span(star.fragment(), lastTokenFragment());
+        if (repeated) {
+            throw new SyntaxException("Invalid C++03 pointer qualifiers", range == null ? lastTokenFragment() : range,
+                com.kniazkov.cpg.analysis.DiagnosticCodes.INVALID_TYPE_SPECIFIERS,
+                List.of(spell(range, start), "duplicateQualifier"));
+        }
+        return new WrittenPointer(range, qualifiers);
     }
 
     private static boolean isQualifier(final Kind kind) {
@@ -945,11 +972,9 @@ public final class CppParser {
         final CppToken start = tokens.peek();
         final var pointers = new ArrayList<PointerSpecifier>();
         while (tokens.peek().kind() == Kind.STAR) {
-            final CppToken star = tokens.advance();
-            // A const after a star belongs to this pointer level, not the base or its siblings.
-            final boolean qualified = tokens.peek().kind() == Kind.CONST;
-            final CppToken end = qualified ? tokens.advance() : star;
-            pointers.add(new PointerSpecifier(span(star.fragment(), end.fragment()), qualified));
+            // Each star and its possibly empty qualifier set is one independent occurrence.
+            final WrittenPointer pointer = writtenPointer();
+            pointers.add(new PointerSpecifier(pointer.fragment(), pointer.qualifiers()));
         }
         final int ordinal = tokens.position();
         final CppToken name = require(Kind.IDENTIFIER);

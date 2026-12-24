@@ -15,6 +15,7 @@ import com.kniazkov.cpg.parser.Language;
 import com.kniazkov.cpg.parser.Parser;
 import com.kniazkov.cpg.parser.ParserConfiguration;
 import com.kniazkov.cpg.tree.ComputedType;
+import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.ErrorDeclaration;
 import com.kniazkov.cpg.tree.ErrorDeclarator;
@@ -104,7 +105,11 @@ class CppDeclarationSpecifierTest {
                 for (final var item : qualified.declarators()) {
                     assertEquals(Boolean.TRUE, graph.property(item, Properties.BASE_CONST).orElseThrow());
                     assertEquals(Boolean.TRUE, graph.property(item, Properties.BASE_VOLATILE).orElseThrow());
-                    assertTrue(DirectiveLifecycleChecks.targets(graph, item, Relation.HAS_TYPE).isEmpty());
+                    final var actual = CppGlobalDeclarationsTest.type(graph, item);
+                    final var base = item.pointers().isEmpty() ? actual
+                        : assertInstanceOf(ComputedType.class, CppFunctionMacroExpansionStatementTest.only(graph, actual, Relation.TYPE_ELEMENT));
+                    assertEquals(CvQualifiers.CONST_VOLATILE, base.qualifiers());
+                    assertEquals(item.pointers().isEmpty() ? CvQualifiers.CONST_VOLATILE : CvQualifiers.NONE, actual.qualifiers());
                 }
                 final var unit = (TranslationUnit) graph.root();
                 final var f = unit.functions().getFirst();

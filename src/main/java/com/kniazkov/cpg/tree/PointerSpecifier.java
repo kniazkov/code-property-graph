@@ -19,20 +19,35 @@ public final class PointerSpecifier implements Node {
     /** The shared syntax type of this node. */
     public static final Type TYPE = new PointerSpecifierType();
 
-    private static final Map<Property<?>, Object> QUALIFIED = Map.of(Properties.CONST, true);
+    private static final Map<Property<?>, Object> CONST_PROPERTIES = Map.of(Properties.CONST, true);
+    private static final Map<Property<?>, Object> VOLATILE_PROPERTIES = Map.of(Properties.VOLATILE, true);
+    private static final Map<Property<?>, Object> BOTH_PROPERTIES = Map.of(Properties.CONST, true, Properties.VOLATILE, true);
 
     private final Fragment fragment;
-    private final boolean constQualified;
+    private final CvQualifiers qualifiers;
 
     /** Creates a pointer level and records whether this particular star is const-qualified. */
     public PointerSpecifier(final Fragment fragment, final boolean constQualified) {
+        this(fragment, CvQualifiers.of(constQualified, false));
+    }
+
+    /** Creates one written pointer level with its own qualifier set. */
+    public PointerSpecifier(final Fragment fragment, final CvQualifiers qualifiers) {
         this.fragment = fragment;
-        this.constQualified = constQualified;
+        this.qualifiers = Objects.requireNonNull(qualifiers, "qualifiers");
     }
 
     /** Returns whether this pointer level is const-qualified. */
     public boolean isConst() {
-        return constQualified;
+        return qualifiers.isConst();
+    }
+
+    public boolean isVolatile() {
+        return qualifiers.isVolatile();
+    }
+
+    public CvQualifiers qualifiers() {
+        return qualifiers;
     }
 
     @Override
@@ -47,7 +62,12 @@ public final class PointerSpecifier implements Node {
 
     @Override
     public Map<Property<?>, Object> properties() {
-        return constQualified ? QUALIFIED : Collections.emptyMap();
+        return switch (qualifiers) {
+            case NONE -> Collections.emptyMap();
+            case CONST -> CONST_PROPERTIES;
+            case VOLATILE -> VOLATILE_PROPERTIES;
+            case CONST_VOLATILE -> BOTH_PROPERTIES;
+        };
     }
 
     @Override
@@ -58,7 +78,7 @@ public final class PointerSpecifier implements Node {
     private static final class PointerSpecifierType implements Type {
 
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
-        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.CONST);
+        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.CONST, Properties.VOLATILE);
 
         @Override
         public String name() {
@@ -85,6 +105,7 @@ public final class PointerSpecifier implements Node {
             return new Builder() {
                 private Fragment fragment;
                 private boolean constQualified;
+                private boolean volatileQualified;
 
                 @Override
                 public void setFragment(final Fragment value) {
@@ -93,10 +114,16 @@ public final class PointerSpecifier implements Node {
 
                 @Override
                 public <T> boolean setProperty(final Property<T> key, final T value) {
-                    if (!Properties.CONST.equals(key) || !(value instanceof Boolean qualifier)) {
+                    if (!(value instanceof Boolean qualifier)) {
                         return false;
                     }
-                    constQualified = qualifier;
+                    if (Properties.CONST.equals(key)) {
+                        constQualified = qualifier;
+                    } else if (Properties.VOLATILE.equals(key)) {
+                        volatileQualified = qualifier;
+                    } else {
+                        return false;
+                    }
                     return true;
                 }
 
@@ -112,7 +139,7 @@ public final class PointerSpecifier implements Node {
 
                 @Override
                 public Node create() {
-                    return new PointerSpecifier(fragment, constQualified);
+                    return new PointerSpecifier(fragment, CvQualifiers.of(constQualified, volatileQualified));
                 }
             };
         }

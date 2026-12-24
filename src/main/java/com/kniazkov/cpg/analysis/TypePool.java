@@ -14,6 +14,7 @@ import com.kniazkov.cpg.parser.cpp.CppExecutionEncoding;
 import com.kniazkov.cpg.parser.cpp.CppFloatingFormat;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.ComputedType.Kind;
+import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.util.Collections;
@@ -29,6 +30,7 @@ import java.util.concurrent.ConcurrentMap;
 final class TypePool {
 
     private final ConcurrentMap<Key, ComputedType> types = new ConcurrentHashMap<>();
+    private final ConcurrentMap<ComputedType, Key> keys = new ConcurrentHashMap<>();
 
     static CppTargetDataModel model(final Graph graph, final Node anchor) {
         // Standalone low-level graphs without a translation unit retain the historical default.
@@ -47,6 +49,20 @@ final class TypePool {
     ComputedType clazz(final CppClass declaration, final CppTargetDataModel model) {
         // Class layout may depend on the entire model; equal spelling is never declaration identity.
         return intern(new Key(Kind.CLASS, new Identity(declaration), 0, 0, model, null, null));
+    }
+
+    /** Returns the canonical merged cv version and its exact unqualified representation. */
+    Qualification qualify(final ComputedType type, final CvQualifiers addition) {
+        final Key key = keys.get(type);
+        if (key == null) {
+            throw new IllegalArgumentException("Cannot qualify a type not interned in this analysis");
+        }
+        final CvQualifiers merged = key.qualifiers().union(addition);
+        return new Qualification(intern(key.withQualifiers(merged)), intern(key.withQualifiers(CvQualifiers.NONE)),
+            key.identity() == null ? null : key.identity().node());
+    }
+
+    record Qualification(ComputedType type, ComputedType unqualified, Node related) {
     }
 
     /**
@@ -81,7 +97,8 @@ final class TypePool {
         }
         candidates.forEach((key, type) -> {
             if (!ambiguous.contains(key)) {
-                types.putIfAbsent(key, type);
+                final ComputedType previous = types.putIfAbsent(key, type);
+                keys.putIfAbsent(previous == null ? type : previous, key);
             }
         });
     }
@@ -106,7 +123,20 @@ final class TypePool {
                 current = element;
             }
         }
-        return current.kind() == Kind.CLASS ? null : current;
+        if (current.kind() == Kind.CLASS) {
+            return null;
+        }
+        if (current.qualifiers() != CvQualifiers.NONE) {
+            // A qualified leaf must never be seeded as an unqualified builtin.
+            final var bases = graph.edges(current).stream()
+                .filter(edge -> edge.relation() == Relation.TYPE_UNQUALIFIED).toList();
+            if (bases.size() != 1 || !(bases.getFirst().node() instanceof ComputedType base)
+                || base.kind() != current.kind() || base.qualifiers() != CvQualifiers.NONE) {
+                return null;
+            }
+            current = base;
+        }
+        return current;
     }
 
     private static Key builtinKey(final Kind kind, final CppTargetDataModel model) {
@@ -136,11 +166,23 @@ final class TypePool {
     }
 
     private ComputedType intern(final Key key) {
-        return types.computeIfAbsent(key, value -> new ComputedType(value.kind()));
+        final ComputedType type = types.computeIfAbsent(key, value -> new ComputedType(value.kind(), value.qualifiers()));
+        keys.putIfAbsent(type, key);
+        return type;
     }
 
     private record Key(Kind kind, Identity identity, int charBits, int width, CppTargetDataModel classModel,
-                       CharacterIdentity characterIdentity, CppFloatingFormat floatingFormat) {
+                       CharacterIdentity characterIdentity, CppFloatingFormat floatingFormat, CvQualifiers qualifiers) {
+        Key(final Kind kind, final Identity identity, final int charBits, final int width,
+            final CppTargetDataModel classModel, final CharacterIdentity characterIdentity,
+            final CppFloatingFormat floatingFormat) {
+            this(kind, identity, charBits, width, classModel, characterIdentity, floatingFormat, CvQualifiers.NONE);
+        }
+
+        Key withQualifiers(final CvQualifiers value) {
+            // No target representation field or related type identity changes.
+            return new Key(kind, identity, charBits, width, classModel, characterIdentity, floatingFormat, value);
+        }
     }
 
     /** Only the relevant character representation participates in type identity. */

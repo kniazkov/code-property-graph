@@ -11,6 +11,7 @@ import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Call;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.ComputedType.Kind;
+import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.MemberAccessKind;
@@ -39,7 +40,7 @@ final class ExactCallResolver {
     Optional<Function> resolve(final Call call,
                                final java.util.function.Function<Expression, ComputedType> typed) {
         final var arguments = call.arguments().stream().map(typed).toList();
-        if (arguments.stream().anyMatch(type -> type == null)) {
+        if (arguments.stream().anyMatch(type -> type == null || type.qualifiers() != CvQualifiers.NONE)) {
             return Optional.empty();
         }
         if (call instanceof NamedCall named) {
@@ -53,7 +54,7 @@ final class ExactCallResolver {
             }
             final var receiver = member.access() == MemberAccessKind.ARROW && type.kind() == Kind.POINTER
                 ? singleTarget(graph, type, Relation.TYPE_ELEMENT) : member.access() == MemberAccessKind.DOT ? type : null;
-            if (!(receiver instanceof ComputedType owner) || owner.kind() != Kind.CLASS
+            if (!(receiver instanceof ComputedType owner) || owner.kind() != Kind.CLASS || owner.qualifiers() != CvQualifiers.NONE
                 || !(singleTarget(graph, owner, Relation.TYPE_DECLARATION) instanceof CppClass clazz)) {
                 return Optional.empty();
             }
@@ -126,7 +127,7 @@ final class ExactCallResolver {
 
     static Optional<Function> exact(final Graph graph, final List<Function> candidates,
                                     final List<ComputedType> arguments) {
-        if (arguments.stream().anyMatch(type -> type == null)) {
+        if (arguments.stream().anyMatch(type -> type == null || type.qualifiers() != CvQualifiers.NONE)) {
             return Optional.empty();
         }
         Function result = null;
@@ -138,7 +139,9 @@ final class ExactCallResolver {
             boolean unknown = false;
             for (int index = 0; index < arguments.size(); index++) {
                 final Node param = singleTarget(graph, candidate.parameters().get(index), Relation.HAS_TYPE);
-                if (!(param instanceof ComputedType type)) {
+                if (!(param instanceof ComputedType type) || type.qualifiers() != CvQualifiers.NONE) {
+                    // Top-level by-value parameter qualification is a signature
+                    // adjustment, not exact identity for overload choice.
                     unknown = true;
                 } else if (type != arguments.get(index)) {
                     mismatch = true;

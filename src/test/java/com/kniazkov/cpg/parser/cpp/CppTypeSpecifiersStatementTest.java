@@ -20,13 +20,18 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "7.1.5/1", title = "Type Specifiers", missing = {
     "Class/enum/elaborated/typename specifier contexts and their combination restrictions (tasks #389, #391, #422, #547)",
-    "Redundant cv introduced through typedef or template arguments (tasks #345, #366, #547)"
+    "Redundant cv from actual typedef and template uses (tasks #365, #366, #547)"
 })
 class CppTypeSpecifiersStatementTest {
     @Test
+    void canonicalQualifierSetsDoNotDuplicateAlreadyPresentQualifiers() {
+        new CppCvQualifierTest().allQualifierSetsHavePartialOrderingAndCanonicalUnionAtTheSameLevel();
+    }
+
+    @Test
     void permittedFundamentalCombinationsAndCvArePreserved() throws Exception {
         new CppBaseTypeSpecifierTest().exactIssueExampleKeepsThreeDeclarationsAndActualTargetTypes();
-        new CppBaseTypeSpecifierTest().baseQualifiersRemainSyntaxWithoutGuessingQualifiedTypeAndReplacementKeepsMetadata();
+        new CppBaseTypeSpecifierTest().baseQualifiersComputeQualifiedTypeAndReplacementKeepsMetadata();
     }
 
     @Test

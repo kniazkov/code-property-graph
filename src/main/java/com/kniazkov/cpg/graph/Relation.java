@@ -82,6 +82,9 @@ public enum Relation {
     /** A pointer type points at its canonical element type. */
     TYPE_ELEMENT,
 
+    /** A cv-qualified type points to the unqualified type of the same level and representation. */
+    TYPE_UNQUALIFIED,
+
     /** A class type points at the declaration that identifies it. */
     TYPE_DECLARATION,
 

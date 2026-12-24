@@ -126,8 +126,9 @@ syntax (including pointer levels already supported). The optional
 macro-expanded spelling, across tree replacements and JSON. Historical
 nodes without it retain their original spelling. A local declaration's
 `const` and `volatile` flags and header normalized spelling preserve
-base qualifiers; qualified semantic types and per-level volatile handling
-are deferred to #345 and no unqualified HAS_TYPE is invented.
+base qualifiers. Qualified semantic types and per-level volatile handling
+were deferred in #339 and are now implemented in #345 below. No unqualified
+HAS_TYPE is substituted for a qualified declaration.
 
 Unrelated specifiers, duplicate fundamental words, direct duplicate CV
 qualifiers, and later-standard `long long` are rejected by this C++03
@@ -152,7 +153,7 @@ not general declaration grammar, name lookup, qualified type identity,
 or integral promotion analysis.
 
 The dependent residual checks are tracked separately: #389/#391/#422/#547
-for broader specifiers, #345/#366/#547 for alias/template-qualified syntax,
+for broader specifiers, #365/#366/#547 for alias/template-qualified syntax,
 #440/#441/#548 for conversion/destructor exceptions, #365/#368/#389/#422
 for named types, and #341/#549 for interleaving other declaration
 specifiers and bit-field signedness. None is treated as complete here.
@@ -248,9 +249,8 @@ with the written sequence and a stable reason. Recovered declarations/statements
 retain the complete discarded span and a separate precise diagnostic location.
 Storage requires a valid init-declarator in the supported object form.
 No storage duration, linkage, context-specific storage restrictions, friend or
-function-specifier rules, anonymous-union exception, or complete recursive
-qualified type semantics are inferred by this step. Those remain subsequent
-contract tasks.
+function-specifier rules, anonymous-union exception, or full recursive type semantics are inferred by this step. The CV subset is
+implemented in #345 below; other aspects remain separate contract tasks.
 
 ### Declaration versus definition
 
@@ -343,8 +343,8 @@ Selecting just `AnalysisResult.HAS_TYPE` computes the chain without running
 control-flow, data-flow or call-target analysis. The common storage-class
 property remains on each declared entity, not on a pointer type.
 Written base qualifiers and individual pointer qualifiers remain separate;
-qualified computed type identity is a subsequent task, so the present pass
-does not invent an unqualified type for a qualified declarator. A malformed
+qualified computed type identity was added by #345 below. A qualified
+declarator never receives an invented unqualified type. A malformed
 pointer slot receives no invented type and does not affect valid siblings.
 
 This verifies plain and recursively unqualified pointer declarators, not
@@ -352,3 +352,54 @@ general grouped, reference, array or function declarator semantics. The
 address-of initializer `int* p = &x;` from the corpus awaits the address-of
 expression task; a supported pointer-variable initializer already retains
 its own syntax and type association.
+
+### CV-qualification of each type level
+
+```cpp
+int f() { const int x = 1; volatile int v; int const y = 2; return x; }
+```
+
+With the public parser, the `HAS_TYPE` targets of `x` and `y` are the
+same canonical `ComputedType` with `kind() == INT` and
+`qualifiers() == CvQualifiers.CONST`. The `VOLATILE` version for `v`
+and the `NONE` version for the function result are distinct. Each qualified
+type has a `TYPE_UNQUALIFIED` edge to the canonical unqualified type of
+the same level. For integer and character types the layout reconstructed
+for an occurrence in ILP32 or LP64 has unchanged width and signedness.
+The type pool retains the same representation key and related type/declaration
+identity, changing just the qualifier set. It does not invent numeric alignment
+values unavailable from the target profile.
+
+`CvQualifiers` represents exactly four immutable sets. `includes(other)`
+implements reflexive set inclusion: const and volatile each include NONE
+but neither includes the other; CONST_VOLATILE includes both.
+`union(other)` is idempotent and independent of ordering. A spelling
+`volatile const` and `const volatile` therefore produces the same type.
+Direct repetition in source remains a syntax error, unlike semantic
+reapplication of an existing qualifier set.
+
+For `const int *volatile p`, the outer pointer has VOLATILE and its
+`TYPE_ELEMENT` points to CONST int; the pointer's unqualified counterpart
+is still a pointer to CONST int, not to unqualified int. Each written
+`PointerSpecifier` preserves its own const/volatile set and physical range,
+including macro spelling; header type spelling preserves original order while
+the normalized spelling uses const then volatile at each level. Qualified
+class types retain their defining declaration and qualified void is supported.
+Only true cv flags are serialized on the computed type; historical JSON without
+those fields still describes an unqualified type. The separate
+`TYPE_UNQUALIFIED` edge and canonical shared targets survive new JSON.
+
+An empty cv init-declarator list such as `const int;`, or a directly
+repeated qualifier such as `int *volatile volatile p;`, is recovered
+with its exact existing error code and range, without creating an entity or
+type for the failed slot. A valid sibling keeps its own type. Unnamed
+parameter syntax is not an empty init-declarator list.
+
+Declaration typing does not establish generalized qualification conversion,
+overload matching, or lvalue mutability. The existing expression passes
+remain conservative: no typed modifying result for a const target, and no
+speculative exact call through an unresolved top-level cv signature or
+cv-qualified receiver. Actual typedef/alias and template qualification,
+arrays, incomplete object types, enums, and explicit alignment remain
+dependent work; the declaration-level identity and set inclusion are
+available now.

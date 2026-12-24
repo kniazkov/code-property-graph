@@ -18,6 +18,7 @@ import com.kniazkov.cpg.parser.Parser;
 import com.kniazkov.cpg.parser.ParserConfiguration;
 import com.kniazkov.cpg.parser.TranslationUnitOptions;
 import com.kniazkov.cpg.tree.ComputedType;
+import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.ErrorDeclaration;
 import com.kniazkov.cpg.tree.ErrorStatement;
@@ -133,7 +134,7 @@ class CppBaseTypeSpecifierTest {
     }
 
     @Test
-    void headerCvIsPreservedEvenThroughMacroButHasNoUnqualifiedComputedType() throws Exception {
+    void headerCvIsPreservedEvenThroughMacroAndComputesQualifiedType() throws Exception {
         final String text = "#define CV const volatile\nCV unsigned long f(CV int p) { return 0; }";
         try (var parser = new Parser(Language.CPP03)) {
             final var original = parser.parse(text);
@@ -144,8 +145,12 @@ class CppBaseTypeSpecifierTest {
                 final var p = fn.parameters().getFirst();
                 assertEquals("CV int", p.typeSpelling());
                 assertEquals("int const volatile", p.normalizedType());
-                assertTrue(DirectiveLifecycleChecks.targets(graph, fn, Relation.HAS_TYPE).isEmpty());
-                assertTrue(DirectiveLifecycleChecks.targets(graph, p, Relation.HAS_TYPE).isEmpty());
+                final var result = CppGlobalDeclarationsTest.type(graph, fn);
+                final var parameter = CppGlobalDeclarationsTest.type(graph, p);
+                assertEquals(ComputedType.Kind.UNSIGNED_LONG, result.kind());
+                assertEquals(ComputedType.Kind.INT, parameter.kind());
+                assertEquals(CvQualifiers.CONST_VOLATILE, result.qualifiers());
+                assertEquals(CvQualifiers.CONST_VOLATILE, parameter.qualifiers());
                 assertTrue(DiagnosticCollector.collect(graph).isEmpty());
             }
         }
@@ -211,7 +216,7 @@ class CppBaseTypeSpecifierTest {
     }
 
     @Test
-    void baseQualifiersRemainSyntaxWithoutGuessingQualifiedTypeAndReplacementKeepsMetadata() throws Exception {
+    void baseQualifiersComputeQualifiedTypeAndReplacementKeepsMetadata() throws Exception {
         final String text = "int f() { const volatile unsigned long n; return 0; }";
         try (var parser = new Parser(Language.CPP03)) {
             final var original = parser.parse(text);
@@ -221,7 +226,9 @@ class CppBaseTypeSpecifierTest {
                 assertEquals("const volatile unsigned long", declaration.typeSpelling());
                 assertTrue(declaration.isConst());
                 assertTrue(declaration.isVolatile());
-                assertTrue(DirectiveLifecycleChecks.targets(graph, declaration.declarators().getFirst(), Relation.HAS_TYPE).isEmpty());
+                final var qualified = CppGlobalDeclarationsTest.type(graph, declaration.declarators().getFirst());
+                assertEquals(ComputedType.Kind.UNSIGNED_LONG, qualified.kind());
+                assertEquals(CvQualifiers.CONST_VOLATILE, qualified.qualifiers());
                 final var originalName = declaration.declarators().getFirst();
                 final var replacement = new com.kniazkov.cpg.tree.Declarator(null, "changed", List.of(), null);
                 final var changed = assertInstanceOf(Declaration.class, NodeReplacer.replace(declaration, Map.of(originalName, replacement)).orElseThrow());

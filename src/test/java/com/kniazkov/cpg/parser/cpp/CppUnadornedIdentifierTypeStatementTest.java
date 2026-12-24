@@ -10,9 +10,14 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3/5", title = "Unadorned Identifier Type", missing = {
-    "Qualified, alias, elaborated and enumeration base types (tasks #345, #365, #368, #389, #422)"
+    "Alias, elaborated and enumeration base types (tasks #365, #368, #389, #422)"
 })
 class CppUnadornedIdentifierTypeStatementTest {
+    @Test
+    void cvQualifiedBaseOfBareDeclaratorRetainsTypeIdentity() throws Exception {
+        new CppCvQualifierTest().exactIssueExampleCanonicalizesConstAndVolatileWithoutChangingRepresentation();
+    }
+
     @Test
     void bareIdentifierInSharedGroupHasUnmodifiedBaseType() throws Exception {
         new CppIndependentDeclaratorTypesTest().exactIssueFixtureHasThreeIndependentSyntaxShapesAndCanonicalRecursiveTypes();

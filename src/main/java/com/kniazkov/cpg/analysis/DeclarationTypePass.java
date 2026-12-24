@@ -15,6 +15,7 @@ import com.kniazkov.cpg.parser.cpp.CppTargetDataModel;
 import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.ComputedType.Kind;
+import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Function;
@@ -79,13 +80,14 @@ public final class DeclarationTypePass implements Pass {
 
     private static ComputedType declaratorType(final Graph graph, final Writer writer, final TypePool types,
                                               final Declarator declarator) {
-        if (!(graph.parent(declarator).orElse(null) instanceof Declaration declaration)
-            || declaration.isConst() || declaration.isVolatile() || declarator.pointers().stream().anyMatch(PointerSpecifier::isConst)) {
+        if (!(graph.parent(declarator).orElse(null) instanceof Declaration declaration)) {
             return null;
         }
         final var model = TypePool.model(graph, declaration);
-        return lift(writer, types, base(graph, writer, types, declaration, declaration.typeName(), model),
-            declarator.pointers().size(), model);
+        final ComputedType qualifiedBase = qualify(writer, types,
+            base(graph, writer, types, declaration, declaration.typeName(), model),
+            CvQualifiers.of(declaration.isConst(), declaration.isVolatile()));
+        return lift(writer, types, qualifiedBase, declarator.pointers().stream().map(PointerSpecifier::qualifiers).toList(), model);
     }
 
     private static ComputedType written(final Graph graph, final Writer writer, final TypePool types,
@@ -100,29 +102,54 @@ public final class DeclarationTypePass implements Pass {
         int index = 0;
         final var words = new ArrayList<CppToken.Kind>();
         String named = null;
-        if (tokens.getFirst().kind() == CppToken.Kind.IDENTIFIER) {
-            named = tokens.getFirst().nameSpelling();
-            index++;
-        } else {
-            while (CppBaseTypeSpecifiers.fundamental(tokens.get(index).kind())) {
-                words.add(tokens.get(index++).kind());
+        CvQualifiers baseQualifiers = CvQualifiers.NONE;
+        while (CppBaseTypeSpecifiers.fundamental(tokens.get(index).kind()) || qualifier(tokens.get(index).kind()) != CvQualifiers.NONE
+            || named == null && words.isEmpty() && tokens.get(index).kind() == CppToken.Kind.IDENTIFIER) {
+            final CppToken token = tokens.get(index++);
+            final CvQualifiers item = qualifier(token.kind());
+            if (item != CvQualifiers.NONE) {
+                if (baseQualifiers.includes(item)) {
+                    return null; // malformed legacy written syntax is not type evidence
+                }
+                baseQualifiers = baseQualifiers.union(item);
+            } else if (token.kind() == CppToken.Kind.IDENTIFIER) {
+                named = token.nameSpelling();
+            } else {
+                words.add(token.kind());
             }
         }
-        final String name = named == null ? CppBaseTypeSpecifiers.fundamentalName(words).orElse(null) : named;
+        final String name = named == null ? CppBaseTypeSpecifiers.fundamentalName(words).orElse(null)
+            : words.isEmpty() ? named : null;
         if (name == null) {
             return null;
         }
-        int pointers = 0;
-        for (; index < tokens.size() - 1; index++) {
-            // Qualified semantic type identity belongs to #345. Never guess an
-            // unqualified type just because the underlying name was recognized.
-            if (tokens.get(index).kind() != CppToken.Kind.STAR) {
+        final List<CvQualifiers> pointers = new ArrayList<>();
+        while (index < tokens.size() - 1) {
+            if (tokens.get(index++).kind() != CppToken.Kind.STAR) {
                 return null;
             }
-            pointers++;
+            CvQualifiers qualifiers = CvQualifiers.NONE;
+            CvQualifiers item;
+            while ((item = qualifier(tokens.get(index).kind())) != CvQualifiers.NONE) {
+                if (qualifiers.includes(item)) {
+                    return null;
+                }
+                qualifiers = qualifiers.union(item);
+                index++;
+            }
+            pointers.add(qualifiers);
         }
         final var model = TypePool.model(graph, anchor);
-        return lift(writer, types, base(graph, writer, types, anchor, name, model), pointers, model);
+        final ComputedType qualifiedBase = qualify(writer, types, base(graph, writer, types, anchor, name, model), baseQualifiers);
+        return lift(writer, types, qualifiedBase, pointers, model);
+    }
+
+    private static CvQualifiers qualifier(final CppToken.Kind kind) {
+        return switch (kind) {
+            case CONST -> CvQualifiers.CONST;
+            case VOLATILE -> CvQualifiers.VOLATILE;
+            default -> CvQualifiers.NONE;
+        };
     }
 
     private static String lexerSpelling(final Node anchor, final String spelling) {
@@ -144,14 +171,35 @@ public final class DeclarationTypePass implements Pass {
     }
 
     private static ComputedType lift(final Writer writer, final TypePool types,
-                                     final ComputedType base, final int levels, final CppTargetDataModel model) {
+                                     final ComputedType base, final List<CvQualifiers> levels, final CppTargetDataModel model) {
         ComputedType type = base;
-        for (int level = 0; type != null && level < levels; level++) {
+        for (final CvQualifiers level : levels) {
+            if (type == null) {
+                break;
+            }
             final ComputedType pointer = types.pointer(type, model);
             writer.addEdge(pointer, type, Relation.TYPE_ELEMENT);
-            type = pointer;
+            type = qualify(writer, types, pointer, level);
         }
         return type;
+    }
+
+    private static ComputedType qualify(final Writer writer, final TypePool types,
+                                        final ComputedType base, final CvQualifiers qualifiers) {
+        if (base == null || qualifiers == CvQualifiers.NONE) {
+            return base;
+        }
+        final var result = types.qualify(base, qualifiers);
+        final ComputedType qualified = result.type();
+        // Same semantic shape and target representation, with a different
+        // cv set at this one level. The pointee may itself remain qualified.
+        writer.addEdge(qualified, result.unqualified(), Relation.TYPE_UNQUALIFIED);
+        if (qualified.kind() == Kind.POINTER) {
+            writer.addEdge(qualified, result.related(), Relation.TYPE_ELEMENT);
+        } else if (qualified.kind() == Kind.CLASS) {
+            writer.addEdge(qualified, result.related(), Relation.TYPE_DECLARATION);
+        }
+        return qualified;
     }
 
     private static ComputedType base(final Graph graph, final Writer writer, final TypePool types,
