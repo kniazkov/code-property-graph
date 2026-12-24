@@ -36,6 +36,9 @@ import com.kniazkov.cpg.tree.DefaultLabel;
 import com.kniazkov.cpg.tree.FloatingLiteral;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.FunctionSuffix;
+import com.kniazkov.cpg.tree.VoidParameterClause;
+import com.kniazkov.cpg.tree.Ellipsis;
 import com.kniazkov.cpg.tree.Grouping;
 import com.kniazkov.cpg.tree.Identifier;
 import com.kniazkov.cpg.tree.If;
@@ -382,8 +385,7 @@ public final class CppParser {
     private Constructor constructor() {
         final int ordinal = tokens.position();
         final Identifier name = identifier();
-        final List<Parameter> parameters = parameters();
-        require(Kind.RIGHT_PAREN);
+        final FunctionSuffix suffix = functionSuffix();
         final int boundary = tokens.position();
         final var initializers = new ArrayList<MemberInitializer>();
         if (tokens.peek().kind() == Kind.COLON) {
@@ -400,7 +402,7 @@ public final class CppParser {
         }
         final Block body = block();
         return new Constructor(span(name.fragment().orElseThrow(), lastTokenFragment()),
-            name, parameters, initializers, body, new NameOrder(ordinal, boundary));
+            name, suffix, initializers, body, new NameOrder(ordinal, boundary));
     }
 
     private Identifier identifier() {
@@ -424,7 +426,7 @@ public final class CppParser {
             end = lastTokenFragment();
         }
         return new Function(span(start, end), header.name(), header.returnType(),
-            header.parameters(), header.methodConst(), body, new NameOrder(parsed.ordinal(), boundary), header.normalizedReturnType(), header.storage(), header.declSpecifierSpelling());
+            header.suffix(), header.methodConst(), body, new NameOrder(parsed.ordinal(), boundary), header.normalizedReturnType(), header.storage(), header.declSpecifierSpelling());
     }
 
     /** Shared by top-level functions and member declarations. Does not consume the body or semicolon. */
@@ -443,29 +445,45 @@ public final class CppParser {
         }
         final int ordinal = tokens.position();
         final CppToken name = require(Kind.IDENTIFIER);
-        final List<Parameter> parameters = parameters();
-        final CppToken close = require(Kind.RIGHT_PAREN);
+        final FunctionSuffix suffix = functionSuffix();
+        final Fragment close = lastTokenFragment();
         final boolean methodConst = member && tokens.peek().kind() == Kind.CONST;
-        final Fragment end = methodConst ? tokens.advance().fragment() : close.fragment();
+        final Fragment end = methodConst ? tokens.advance().fragment() : close;
         return new ParsedHeader(new FunctionHeader(span(start, end), name.nameSpelling(), result.spelling(),
-            parameters, methodConst, result.normalized(), result.base().storage(), result.base().metadataSpelling()), ordinal);
+            suffix.parameters(), methodConst, result.normalized(), result.base().storage(), result.base().metadataSpelling(), suffix), ordinal);
     }
 
-    // The caller consumes the closing parenthesis to retain its exact end position.
-    private List<Parameter> parameters() {
+    /** C++03 permits an ellipsis with a comma, without a comma, or alone. */
+    private FunctionSuffix functionSuffix() {
+        final int start = tokens.position();
         final CppToken opening = require(Kind.LEFT_PAREN);
         final var parameters = new ArrayList<Parameter>();
+        VoidParameterClause writtenVoid = null;
+        Ellipsis ellipsis = null;
         if (tokens.peek().kind() == Kind.VOID && tokens.peek(1).kind() == Kind.RIGHT_PAREN) {
-            // A sole unadorned void denotes an empty parameter list, not one unnamed parameter.
-            tokens.advance();
+            writtenVoid = new VoidParameterClause(tokens.advance().fragment());
+        } else if (tokens.peek().kind() == Kind.ELLIPSIS) {
+            ellipsis = new Ellipsis(tokens.advance().fragment(), false);
         } else if (tokens.peek().kind() != Kind.RIGHT_PAREN) {
             parameters.add(parameterInHeader(opening));
             while (tokens.peek().kind() == Kind.COMMA) {
                 tokens.advance();
+                if (tokens.peek().kind() == Kind.ELLIPSIS) {
+                    ellipsis = new Ellipsis(tokens.advance().fragment(), true);
+                    break;
+                }
                 parameters.add(parameterInHeader(opening));
             }
+            if (ellipsis == null && tokens.peek().kind() == Kind.ELLIPSIS) {
+                ellipsis = new Ellipsis(tokens.advance().fragment(), false);
+            }
         }
-        return parameters;
+        if (ellipsis != null && tokens.peek().kind() != Kind.RIGHT_PAREN) {
+            throw new SyntaxException("Unexpected token following ellipsis", tokens.peek().fragment(),
+                "syntax.invalidParameterEllipsis", List.of(tokens.peek().kind().name())).withPreciseLocation();
+        }
+        require(Kind.RIGHT_PAREN);
+        return new FunctionSuffix(physicalGroupSpan(start, tokens.position()), parameters, writtenVoid, ellipsis);
     }
 
     private Parameter parameterInHeader(final CppToken opening) {
@@ -491,6 +509,15 @@ public final class CppParser {
         final CppToken name = direct.name();
         final boolean structural = direct.group() != null || !direct.arrays().isEmpty();
         if (!structural) {
+            if (type.base().name().equals("void") && outer.isEmpty()) {
+                // A sole plain void is consumed by the clause parser. A named or
+                // qualified direct void parameter, or void in a list, is invalid.
+                throw new SyntaxException("Invalid direct void parameter",
+                    type.fragment() == null ? tokens.tokenAt(type.firstIndex()).fragment() : type.fragment(),
+                    "syntax.invalidVoidParameter", List.of(name != null ? "named" :
+                        type.base().constQualified() || type.base().volatileQualified() ? "qualified" : "notSole"))
+                    .withPreciseLocation();
+            }
             final Fragment range = name == null ? type.fragment() : span(type.fragment(), name.fragment());
             // Keep historical simple parameter metadata and JSON exactly as before.
             return new Parameter(range, type.name(), type.spelling(), name == null ? null : name.nameSpelling(),
@@ -716,7 +743,7 @@ public final class CppParser {
 
     /** The immutable written header, before binding names or interpreting types. */
     public record FunctionHeader(Fragment fragment, String name, String returnType, List<Parameter> parameters,
-                                 boolean methodConst, String normalizedReturnType, StorageClass storage, String declSpecifierSpelling) {
+                                 boolean methodConst, String normalizedReturnType, StorageClass storage, String declSpecifierSpelling, FunctionSuffix suffix) {
 
         public FunctionHeader(final Fragment fragment, final String name, final String returnType,
                               final List<Parameter> parameters, final boolean methodConst) {
@@ -728,11 +755,20 @@ public final class CppParser {
             this(fragment, name, returnType, parameters, methodConst, normalizedReturnType, null, null);
         }
 
+        public FunctionHeader(final Fragment fragment, final String name, final String returnType,
+                              final List<Parameter> parameters, final boolean methodConst, final String normalizedReturnType,
+                              final StorageClass storage, final String declSpecifierSpelling) {
+            this(fragment, name, returnType, parameters, methodConst, normalizedReturnType, storage, declSpecifierSpelling, null);
+        }
+
         public FunctionHeader {
             Objects.requireNonNull(name, "name");
             Objects.requireNonNull(returnType, "returnType");
             Objects.requireNonNull(normalizedReturnType, "normalizedReturnType");
             parameters = List.copyOf(parameters);
+            if (suffix != null && !parameters.equals(suffix.parameters())) {
+                throw new IllegalArgumentException("Inconsistent parameter projection");
+            }
         }
     }
 
@@ -1128,6 +1164,37 @@ public final class CppParser {
     }
 
     private Statement declarationOrExpression() {
+        // A complete simple function header followed by a braced definition is
+        // forbidden in a block. Probe strictly, never consume a following sibling.
+        if (restartsDeclaration()) {
+            final var tentative = new CppParser(tokens.fork(), false, syntaxInput, false, physicalCommentReports, dataModel);
+            try {
+                tentative.parsedHeader(false);
+                if (tentative.tokens.peek().kind() == Kind.LEFT_BRACE) {
+                    final Fragment spot = tentative.tokens.peek().fragment();
+                    final var failure = new SyntaxException("Function definition inside a block", spot,
+                        "syntax.blockFunctionDefinition", List.of()).withPreciseLocation();
+                    if (!recovering) throw failure;
+                    int braces = 0;
+                    do {
+                        final CppToken token = tentative.tokens.peek();
+                        if (token.kind() == Kind.EOF || token.fragment().source() != spot.source()) break;
+                        final Kind kind = tentative.tokens.advance().kind();
+                        if (kind == Kind.LEFT_BRACE) braces++;
+                        else if (kind == Kind.RIGHT_BRACE) braces--;
+                    } while (braces > 0);
+                    if (braces == 0) {
+                        final Fragment begin = tokens.peek().fragment();
+                        tokens.restore(tentative.tokens.position());
+                        return new ErrorStatement(span(begin, lastTokenFragment()), failure.code,
+                            failure.parameters, new ErrorLocation(spot));
+                    }
+                }
+            } catch (final SyntaxException failure) {
+                if (failure.code.equals("syntax.blockFunctionDefinition")) throw failure;
+                // Not a complete simple function header; keep existing statement grammar.
+            }
+        }
         final Kind first = tokens.peek().kind();
         final Kind next = tokens.peek(1).kind();
         if (first == Kind.IDENTIFIER && next == Kind.STAR) {

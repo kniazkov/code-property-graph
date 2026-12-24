@@ -82,6 +82,9 @@ public final class DiagnosticMessages {
         final String typedefConflict = russian ? "Конфликтующий тип повторного typedef {0}"
             : "Conflicting type in repeated typedef {0}";
         return new DiagnosticMessages(locale, Map.ofEntries(
+            Map.entry(DiagnosticCodes.INVALID_VOID_PARAMETER, russian ? "Недопустимый параметр void ({0})" : "Invalid void parameter ({0})"),
+            Map.entry(DiagnosticCodes.INVALID_PARAMETER_ELLIPSIS, russian ? "Недопустимый токен {0} после многоточия" : "Invalid token {0} after ellipsis"),
+            Map.entry(DiagnosticCodes.BLOCK_FUNCTION_DEFINITION, russian ? "Определение функции внутри блока" : "Function definition inside a block"),
             Map.entry(DiagnosticCodes.CONFLICTING_TYPEDEF, typedefConflict),
             Map.entry(DiagnosticCodes.LABEL_OUTSIDE_SWITCH, outsideSwitch),
             Map.entry(DiagnosticCodes.CONDITION_REDECLARATION, conditionRedeclaration),

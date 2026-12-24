@@ -98,7 +98,8 @@ class CppNestedAmbiguitySnapshotTest {
         try (var syntax = new Parser(ParserConfiguration.builder(Language.CPP03).syntaxOnly().build());
              var workers = Executors.newSingleThreadExecutor()) {
             final int base = syntax.parse(HEAD + TAIL).treeNodes().size();
-            assertEquals(7, base);
+            // The actual function header now owns one additional parameter-clause node.
+            assertEquals(8, base);
             for (final int count : List.of(10, 100, 1000)) {
                 final String source = HEAD + BLOCK.repeat(count) + TAIL;
                 final Graph input = syntax.parse(new StringSource("independent.cpp", source));

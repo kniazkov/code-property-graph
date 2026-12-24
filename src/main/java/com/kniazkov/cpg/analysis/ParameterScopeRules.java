@@ -11,6 +11,7 @@ import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.FunctionSuffix;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
 import java.util.List;
@@ -19,6 +20,11 @@ import java.util.List;
 final class ParameterScopeRules {
 
     private ParameterScopeRules() { }
+
+    static Node callableOwner(final Graph graph, final Node parameter) {
+        final Node owner = graph.parent(parameter).orElse(null);
+        return owner instanceof FunctionSuffix ? graph.parent(owner).orElse(null) : owner;
+    }
 
     static List<Parameter> parameters(final Node owner) {
         return switch (owner) {

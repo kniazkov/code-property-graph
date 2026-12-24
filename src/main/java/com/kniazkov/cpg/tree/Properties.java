@@ -11,6 +11,9 @@ import java.math.BigInteger;
 /** Canonical typed property keys shared by the built-in tree nodes. */
 public final class Properties {
 
+    /** Whether the written ellipsis follows a parameter-separating comma. */
+    public static final Property<Boolean> PRECEDED_BY_COMMA = new Property<>(Identifiers.PRECEDED_BY_COMMA, Boolean.class);
+
     /** The name written for a declaration, function, or reference. */
     /** A selected syntax occurrence may disappear if a skipped header becomes available. */
     public static final Property<Boolean> MAY_BE_ABSENT = new Property<>("mayBeAbsent", Boolean.class);

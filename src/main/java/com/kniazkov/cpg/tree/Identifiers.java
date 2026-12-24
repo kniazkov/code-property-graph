@@ -133,6 +133,10 @@ public final class Identifiers {
     public static final String CPP_DOUBLE_FORMAT = "cppDoubleFormat";
     public static final String CPP_LONG_DOUBLE_FORMAT = "cppLongDoubleFormat";
     public static final String FUNCTION = "function";
+    public static final String FUNCTION_SUFFIX = "functionSuffix";
+    public static final String VOID_PARAMETER_CLAUSE = "voidParameterClause";
+    public static final String ELLIPSIS = "ellipsis";
+    public static final String PRECEDED_BY_COMMA = "precededByComma";
     public static final String GREATER_THAN = "greaterThan";
     public static final String GROUPING = "grouping";
     public static final String IDENTIFIER = "identifier";

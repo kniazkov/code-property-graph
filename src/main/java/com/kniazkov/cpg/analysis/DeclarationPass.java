@@ -197,7 +197,7 @@ public final class DeclarationPass implements Pass {
                 ? DeclarationKind.DEFINITION : DeclarationKind.DECLARATION_ONLY;
             case Constructor ignored -> DeclarationKind.DEFINITION;
             case CppClass ignored -> DeclarationKind.TYPE_DEFINITION;
-            case Parameter ignored -> parameterKind(input.parent(node).orElse(null), damaged);
+            case Parameter ignored -> parameterKind(ParameterScopeRules.callableOwner(input, node), damaged);
             case Declarator declarator -> objectKind(input, declarator);
             default -> null;
         };

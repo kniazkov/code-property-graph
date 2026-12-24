@@ -83,8 +83,11 @@ class CppCtorInitializerStatementTest {
                 final var field = assertInstanceOf(Declaration.class, members.getFirst()).declarators().getFirst();
                 final var other = assertInstanceOf(Declaration.class, members.get(1)).declarators().getFirst();
                 final var parameter = ctor.parameters().getFirst();
-                assertEquals(List.of(parameter), ctor.children(Identifiers.PARAMETER));
-                assertSame(ctor, graph.parent(parameter).orElseThrow());
+                final var suffix = ctor.suffix().orElseThrow();
+                assertTrue(ctor.children(Identifiers.PARAMETER).isEmpty());
+                assertEquals(List.of(parameter), suffix.children(Identifiers.PARAMETER));
+                assertSame(ctor, graph.parent(suffix).orElseThrow());
+                assertSame(suffix, graph.parent(parameter).orElseThrow());
 
                 // Source order differs from declaration order, and the parameter shadows the field in arguments only.
                 assertEquals(List.of("other", "value"), ctor.initializers().stream().map(MemberInitializer::name).toList());

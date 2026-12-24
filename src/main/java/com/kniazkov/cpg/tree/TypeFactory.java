@@ -88,6 +88,9 @@ public final class TypeFactory {
         register(Parameter.TYPE);
         register(ParameterDeclarator.TYPE);
         register(Function.TYPE);
+        register(FunctionSuffix.TYPE);
+        register(VoidParameterClause.TYPE);
+        register(Ellipsis.TYPE);
         register(Block.TYPE);
         register(Return.TYPE);
         register(If.TYPE);

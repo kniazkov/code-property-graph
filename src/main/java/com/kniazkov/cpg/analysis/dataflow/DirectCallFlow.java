@@ -6,6 +6,8 @@
 
 package com.kniazkov.cpg.analysis.dataflow;
 
+import com.kniazkov.cpg.analysis.CallableClauseProof;
+
 import com.kniazkov.cpg.graph.Edge;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
@@ -130,7 +132,8 @@ public final class DirectCallFlow {
             }
             final var calls = targets(call, Relation.CALLS);
             if (calls.size() != 1 || !(calls.getFirst() instanceof Function target) || stack.contains(target)
-                || target.bodyOptional().isEmpty() || target.parameters().size() != call.arguments().size()
+                || target.bodyOptional().isEmpty() || target.isVariadic() || CallableClauseProof.possibleVoidAlias(graph, target.parameters())
+                || target.parameters().size() != call.arguments().size()
                 || targets(target, Relation.HAS_ENTRY).size() != 1) {
                 return Optional.empty();
             }

@@ -23,6 +23,7 @@ public final class Constructor implements Node {
     private final List<Node> identifierNodes;
     private final List<Parameter> parameters;
     private final List<Node> parameterNodes;
+    private final List<Node> suffixNodes;
     private final List<MemberInitializer> initializers;
     private final List<Node> initializerNodes;
     private final List<Node> bodyNodes;
@@ -40,11 +41,26 @@ public final class Constructor implements Node {
                        final List<? extends Parameter> parameters,
                        final List<? extends MemberInitializer> initializers, final Block body,
                        final NameOrder order) {
+        this(fragment, identifier, parameters, initializers, body, order, null);
+    }
+
+    /** Creates a constructor owning one written parameter clause. */
+    public Constructor(final Fragment fragment, final Identifier identifier, final FunctionSuffix suffix,
+                       final List<? extends MemberInitializer> initializers, final Block body,
+                       final NameOrder order) {
+        this(fragment, identifier, List.of(), initializers, body, order, Objects.requireNonNull(suffix));
+    }
+
+    private Constructor(final Fragment fragment, final Identifier identifier,
+                        final List<? extends Parameter> parameters,
+                        final List<? extends MemberInitializer> initializers, final Block body,
+                        final NameOrder order, final FunctionSuffix suffix) {
         this.fragment = fragment;
         this.identifier = Objects.requireNonNull(identifier, "identifier");
         this.identifierNodes = List.of(identifier);
-        this.parameters = List.copyOf(parameters);
-        this.parameterNodes = List.copyOf(parameters);
+        this.parameters = suffix == null ? List.copyOf(parameters) : suffix.parameters();
+        this.parameterNodes = suffix == null ? List.copyOf(parameters) : List.of();
+        this.suffixNodes = suffix == null ? List.of() : List.of(suffix);
         this.initializers = List.copyOf(initializers);
         this.initializerNodes = List.copyOf(initializers);
         this.bodyNodes = List.of(body);
@@ -64,6 +80,14 @@ public final class Constructor implements Node {
     /** Returns parameters in source order. */
     public List<Parameter> parameters() {
         return parameters;
+    }
+
+    public Optional<FunctionSuffix> suffix() {
+        return suffixNodes.isEmpty() ? Optional.empty() : Optional.of((FunctionSuffix) suffixNodes.getFirst());
+    }
+
+    public boolean isVariadic() {
+        return suffix().flatMap(FunctionSuffix::ellipsis).isPresent();
     }
 
     /** Returns initializers in written order, not semantic initialization order. */
@@ -96,6 +120,7 @@ public final class Constructor implements Node {
         return switch (tag) {
             case Identifiers.IDENTIFIER -> identifierNodes;
             case Identifiers.PARAMETER -> parameterNodes;
+            case Identifiers.FUNCTION_SUFFIX -> suffixNodes;
             case Identifiers.INITIALIZER -> initializerNodes;
             case Identifiers.BODY -> bodyNodes;
             case null, default -> List.of();
@@ -109,6 +134,7 @@ public final class Constructor implements Node {
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
             .required(Identifier.TYPE, Identifiers.IDENTIFIER)
             .list(Parameter.TYPE, Identifiers.PARAMETER)
+            .optional(FunctionSuffix.TYPE, Identifiers.FUNCTION_SUFFIX)
             .list(MemberInitializer.TYPE, Identifiers.INITIALIZER)
             .required(Block.TYPE, Identifiers.BODY)
             .create();
@@ -140,6 +166,7 @@ public final class Constructor implements Node {
                 private Fragment fragment;
                 private Identifier identifier;
                 private List<Parameter> parameters = List.of();
+                private FunctionSuffix suffix;
                 private List<MemberInitializer> initializers = List.of();
                 private Block body;
 
@@ -161,6 +188,9 @@ public final class Constructor implements Node {
                     } else if (Identifiers.PARAMETER.equals(tag)
                         && nodes.stream().allMatch(Parameter.class::isInstance)) {
                         parameters = nodes.stream().map(Parameter.class::cast).toList();
+                    } else if (Identifiers.FUNCTION_SUFFIX.equals(tag)
+                        && (nodes.isEmpty() || nodes.size() == 1 && nodes.getFirst() instanceof FunctionSuffix)) {
+                        suffix = nodes.isEmpty() ? null : (FunctionSuffix) nodes.getFirst();
                     } else if (Identifiers.INITIALIZER.equals(tag)
                         && nodes.stream().allMatch(MemberInitializer.class::isInstance)) {
                         initializers = nodes.stream().map(MemberInitializer.class::cast).toList();
@@ -175,12 +205,12 @@ public final class Constructor implements Node {
 
                 @Override
                 public boolean valid() {
-                    return identifier != null && body != null && order.valid();
+                    return identifier != null && body != null && order.valid() && (suffix == null || parameters.isEmpty());
                 }
 
                 @Override
                 public Node create() {
-                    return new Constructor(fragment, identifier, parameters, initializers, body, order.create());
+                    return new Constructor(fragment, identifier, parameters, initializers, body, order.create(), suffix);
                 }
             };
         }
