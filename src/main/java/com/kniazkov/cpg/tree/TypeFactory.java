@@ -8,6 +8,7 @@ package com.kniazkov.cpg.tree;
 
 import com.kniazkov.cpg.tree.cpp.AccessLabel;
 import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
+import com.kniazkov.cpg.tree.cpp.AsmDeclaration;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.util.Collections;
 import java.util.HashMap;
@@ -74,6 +75,7 @@ public final class TypeFactory {
         register(For.TYPE);
         register(Continue.TYPE);
         register(ExpressionStatement.TYPE);
+        register(AsmDeclaration.TYPE);
         register(ErrorExpression.TYPE);
         register(ErrorStatement.TYPE);
         register(ErrorDeclaration.TYPE);

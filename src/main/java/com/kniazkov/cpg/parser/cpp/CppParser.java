@@ -52,6 +52,7 @@ import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.Variable;
 import com.kniazkov.cpg.tree.cpp.AccessLabel;
 import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
+import com.kniazkov.cpg.tree.cpp.AsmDeclaration;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -192,6 +193,8 @@ public final class CppParser {
                 if (physicalCommentReports && commentMarker(tokens.peek())) {
                     // A source-ending block comment is reported by the physical scan.
                     tokens.advance();
+                } else if (tokens.peek().kind() == Kind.ASM) {
+                    declarations.add(asmDeclaration());
                 } else if (tokens.peek().kind() == Kind.CLASS) {
                     declarations.add(classDeclaration());
                 } else if (restartsDeclaration()) {
@@ -220,6 +223,9 @@ public final class CppParser {
     /** Discard one damaged declaration without treating its class/body members as unit declarations. */
     private ErrorDeclaration recoverDeclaration(final int start, final SyntaxException failure) {
         final CppToken first = tokens.tokenAt(start);
+        if (first.kind() == Kind.ASM) {
+            return new ErrorDeclaration(recoverAsm(start), failure.code, failure.parameters, new ErrorLocation(failure.fragment));
+        }
         int braces = 0;
         boolean bodyClosed = false;
         for (int cursor = start; cursor < tokens.position(); cursor++) {
@@ -683,6 +689,7 @@ public final class CppParser {
         final int start = tokens.position();
         try {
             return switch (tokens.peek().kind()) {
+                case ASM -> asmDeclaration();
                 case LEFT_BRACE -> block();
                 case RETURN -> returnStatement();
                 case IF -> ifStatement(preserveElse);
@@ -694,8 +701,64 @@ public final class CppParser {
             if (!recovering) {
                 throw failure;
             }
+            if (tokens.tokenAt(start).kind() == Kind.ASM) {
+                return new ErrorStatement(recoverAsm(start), failure.code, failure.parameters, new ErrorLocation(failure.fragment));
+            }
             return recoverStatement(start, preserveElse, failure);
         }
+    }
+
+    private AsmDeclaration asmDeclaration() {
+        final CppToken first = require(Kind.ASM);
+        require(Kind.LEFT_PAREN);
+        if (tokens.peek().kind() == Kind.WIDE_STRING_LITERAL) {
+            throw new SyntaxException("The asm profile requires a narrow string", tokens.peek().fragment(),
+                "syntax.unsupportedAsmOperand", List.of("wideString"));
+        }
+        if (tokens.peek().kind() != Kind.STRING_LITERAL) {
+            throw unexpected(Kind.STRING_LITERAL.name());
+        }
+        final Expression expression = stringLiteral();
+        if (expression instanceof ErrorExpression error) {
+            throw new SyntaxException("Invalid asm string", error.fragment().orElse(first.fragment()),
+                error.code(), error.parameters());
+        }
+        require(Kind.RIGHT_PAREN);
+        final CppToken end = require(Kind.SEMICOLON);
+        return new AsmDeclaration(span(first.fragment(), end.fragment()), (StringLiteral) expression);
+    }
+
+    /** A standard asm has no nested statement; its semicolon bounds even a missing parenthesis. */
+    private Fragment recoverAsm(final int start) {
+        final CppToken first = tokens.tokenAt(start);
+        int nesting = 0;
+        for (int index = start; index < tokens.position(); index++) {
+            nesting = updateNesting(nesting, tokens.tokenAt(index).kind());
+        }
+        while (true) {
+            final CppToken token = tokens.peek();
+            final Kind kind = token.kind();
+            if (kind == Kind.EOF || kind == Kind.RIGHT_BRACE || kind == Kind.ELSE
+                || token.fragment().source() != first.fragment().source()
+                || physicalCommentReports && commentMarker(token)) {
+                break;
+            }
+            if (kind == Kind.SEMICOLON) {
+                tokens.advance();
+                break;
+            }
+            // A new well-formed declaration/statement must not be consumed by a missing terminator.
+            if (nesting == 0 && (kind == Kind.ASM || kind == Kind.CLASS || kind == Kind.RETURN || kind == Kind.IF
+                || kind == Kind.FOR || kind == Kind.CONTINUE || kind == Kind.LEFT_BRACE
+                || isBuiltinType(kind) || restartsDeclaration())) {
+                break;
+            }
+            nesting = updateNesting(nesting, tokens.advance().kind());
+        }
+        if (tokens.peek().kind() == Kind.EOF) {
+            reportedEndOfInput = true;
+        }
+        return span(first.fragment(), tokens.tokenAt(tokens.position() - 1).fragment());
     }
 
     private ErrorStatement recoverStatement(final int start, final boolean preserveElse,

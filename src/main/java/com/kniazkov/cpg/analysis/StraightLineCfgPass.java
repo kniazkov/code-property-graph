@@ -33,6 +33,7 @@ import com.kniazkov.cpg.tree.SyntaxError;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.UnorderedEvaluation;
 import com.kniazkov.cpg.tree.cpp.CppClass;
+import com.kniazkov.cpg.tree.cpp.AsmDeclaration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -137,6 +138,11 @@ public final class StraightLineCfgPass implements Pass {
                     connect(writer, incoming, jump);
                     continues.addAll(after(jump));
                 }
+                yield List.of();
+            }
+            case AsmDeclaration asm -> {
+                // Reach the opaque boundary, but do not prove fallthrough or purity.
+                connect(writer, incoming, asm);
                 yield List.of();
             }
             case Declaration declaration -> {

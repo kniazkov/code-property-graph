@@ -78,6 +78,7 @@ public final class Identifiers {
     public static final String ERROR_STATEMENT = "errorStatement";
     public static final String EXPRESSION = "expression";
     public static final String EXPRESSION_CALL = "expressionCall";
+    public static final String CPP_ASM_DECLARATION = "cpp.asmDeclaration";
     public static final String EXPRESSION_STATEMENT = "expressionStatement";
     public static final String FOR = "for";
     public static final String FLOATING_LITERAL = "floatingLiteral";
