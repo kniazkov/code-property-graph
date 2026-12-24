@@ -9,6 +9,7 @@ package com.kniazkov.cpg.analysis;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.AlternativeNode;
+import com.kniazkov.cpg.tree.Assignment;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.ComputedType.Kind;
 import com.kniazkov.cpg.tree.CvQualifiers;
@@ -20,7 +21,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Records int-to-double initializer conversions from existing type facts. */
+/** Records proven initializer and direct object-address conversions from existing type facts. */
 public final class InitializerConversionPass implements Pass {
 
     @Override
@@ -31,6 +32,10 @@ public final class InitializerConversionPass implements Pass {
             final Node node = pending.pop();
             if (node instanceof Declarator declarator) {
                 declarator.initializer().ifPresent(source -> record(graph, writer, declarator, source));
+            } else if (node instanceof Assignment assignment && AddressCompatibility.address(assignment.right())
+                && knownType(graph, assignment) != null) {
+                // A valid modifiable target was established by expression typing.
+                recordAddress(graph, writer, assignment, knownType(graph, assignment.left()), assignment.right());
             }
             final List<? extends Node> rejected = node instanceof AlternativeNode choice
                 ? choice.alternatives() : List.of();
@@ -47,6 +52,10 @@ public final class InitializerConversionPass implements Pass {
     private static void record(final Graph graph, final Writer writer, final Declarator site,
                                final Expression source) {
         final ComputedType target = knownType(graph, site);
+        if (AddressCompatibility.address(source)) {
+            recordAddress(graph, writer, site, target, source);
+            return;
+        }
         final ComputedType original = knownType(graph, source);
         if (target == null || original == null || target.kind() != Kind.DOUBLE || original.kind() != Kind.INT
             || target.qualifiers() != CvQualifiers.NONE || original.qualifiers() != CvQualifiers.NONE) {
@@ -60,6 +69,28 @@ public final class InitializerConversionPass implements Pass {
         writer.addEdge(site, conversion, Relation.HAS_CONVERSION);
         writer.addEdge(conversion, source, Relation.CONVERSION_SOURCE);
         writer.addEdge(conversion, target, Relation.HAS_TYPE);
+    }
+
+    private static void recordAddress(final Graph graph, final Writer writer, final Node site,
+                                      final ComputedType target, final Expression source) {
+        final ComputedType original = knownType(graph, source);
+        final var result = AddressCompatibility.compare(target, original,
+            type -> AddressCompatibility.related(graph, type, Relation.TYPE_ELEMENT),
+            type -> AddressCompatibility.unqualified(graph, type));
+        if (result != AddressCompatibility.Result.ADD_CV) {
+            return; // Identity initialization is not an invented conversion; unknown/rejected forms have no conversion.
+        }
+        final ComputedType valueType = AddressCompatibility.unqualified(graph, target);
+        if (valueType == null || graph.edges(site).stream().filter(edge -> edge.relation() == Relation.HAS_CONVERSION)
+            .map(com.kniazkov.cpg.graph.Edge::node).anyMatch(existing -> existing instanceof ImplicitConversion
+                && graph.edges(existing).stream().anyMatch(edge -> edge.relation() == Relation.CONVERSION_SOURCE && edge.node() == source)
+                && graph.edges(existing).stream().anyMatch(edge -> edge.relation() == Relation.HAS_TYPE && edge.node() == valueType))) {
+            return;
+        }
+        final var conversion = new ImplicitConversion(source.fragment().orElse(null));
+        writer.addEdge(site, conversion, Relation.HAS_CONVERSION);
+        writer.addEdge(conversion, source, Relation.CONVERSION_SOURCE);
+        writer.addEdge(conversion, valueType, Relation.HAS_TYPE);
     }
 
     private static ComputedType knownType(final Graph graph, final Node node) {

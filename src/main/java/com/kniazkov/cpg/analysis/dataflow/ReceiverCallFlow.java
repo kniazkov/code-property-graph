@@ -11,6 +11,7 @@ import com.kniazkov.cpg.analysis.dataflow.ReachingDefinitions.State;
 import com.kniazkov.cpg.analysis.dataflow.StorageLocation.Field;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
+import com.kniazkov.cpg.tree.AddressOf;
 import com.kniazkov.cpg.tree.AdditionAssignment;
 import com.kniazkov.cpg.tree.Assignment;
 import com.kniazkov.cpg.tree.Call;
@@ -128,6 +129,7 @@ public final class ReceiverCallFlow {
             final Graph graph = caller.graph();
             if (call.access() != MemberAccessKind.DOT || !(call.receiver() instanceof Variable)
                 || !(caller.singleTarget(call.receiver(), Relation.REFERS_TO) instanceof Declarator receiver)
+                || caller.addressTaken().contains(receiver)
                 || !(caller.objectClass(receiver) instanceof CppClass owner)
                 || !(caller.singleTarget(call, Relation.CALLS) instanceof Function target)
                 || target == caller.callable() || graph.parent(target).orElse(null) != owner
@@ -151,7 +153,7 @@ public final class ReceiverCallFlow {
             final var callee = new Binding(graph, target, receiver);
             final var solved = LocalReachingDefinitions.solve(callee, fields, null);
             final var exit = solved.inputAt(exits.getFirst());
-            if (!exit.reachable() || solved.inputs().keySet().stream().anyMatch(Call.class::isInstance)) {
+            if (!exit.reachable() || solved.inputs().keySet().stream().anyMatch(point -> point instanceof Call || point instanceof AddressOf)) {
                 return Optional.empty();
             }
             final var writes = new HashMap<Field, Write>();
@@ -210,7 +212,8 @@ public final class ReceiverCallFlow {
                 if (position >= 0) {
                     final Expression actual = call.arguments().get(position);
                     final StorageLocation slot = caller.location(actual);
-                    result.addAll(slot == null ? Set.of(actual) : in.definitionsAt(slot));
+                    // An addressed actual may have been modified through an unmodeled alias.
+                    result.addAll(slot == null || caller.aliased(slot) ? Set.of(actual) : in.definitionsAt(slot));
                 } else if (origin instanceof Declarator field
                     && caller.graph().parent(field).flatMap(caller.graph()::parent).orElse(null)
                         == caller.graph().parent(summary.target()).orElse(null)) {
@@ -240,6 +243,9 @@ public final class ReceiverCallFlow {
             return Set.of();
         }
         try {
+            if (point instanceof AddressOf) {
+                return Set.of(point);
+            }
             if (point instanceof Variable || point instanceof MemberAccess) {
                 final StorageLocation location = binding.location(point);
                 if (location != null) {

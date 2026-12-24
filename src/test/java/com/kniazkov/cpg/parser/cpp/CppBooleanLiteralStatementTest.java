@@ -27,8 +27,7 @@ import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "2.13.5/0", title = "Boolean Literals",
-    missing = {"T3: diagnose address-of true as a non-lvalue (task #350)"})
+@Statement(corpus = "cpp/03", id = "2.13.5/0", title = "Boolean Literals")
 class CppBooleanLiteralStatementTest {
 
     @Test
@@ -125,6 +124,11 @@ class CppBooleanLiteralStatementTest {
         assertTrue(builder.setProperty(Properties.BOOLEAN_VALUE, false));
         assertTrue(builder.valid());
         assertFalse(assertInstanceOf(BooleanLiteral.class, builder.create()).value());
+    }
+
+    @Test
+    void booleanLiteralIsNotAnAddressableLvalue() throws Exception {
+        new CppAddressOfTest().invalidAddressOfLiteralRetainsSyntaxPhysicalRangeProvenanceAndFollowingExpression();
     }
 
     static BooleanLiteral literal(final Graph graph, final String name, final boolean value) {

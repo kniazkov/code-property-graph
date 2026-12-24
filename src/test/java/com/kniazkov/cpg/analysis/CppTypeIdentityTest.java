@@ -18,6 +18,7 @@ import com.kniazkov.cpg.parser.Parser;
 import com.kniazkov.cpg.parser.ParserConfiguration;
 import com.kniazkov.cpg.parser.TranslationUnitOptions;
 import com.kniazkov.cpg.parser.cpp.CppTargetDataModel;
+import com.kniazkov.cpg.tree.AddressOf;
 import com.kniazkov.cpg.tree.Addition;
 import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Dereference;
@@ -156,6 +157,36 @@ class CppTypeIdentityTest {
                     final var facts = checkComplex(recomputed, unit);
                     assertSame(type(prepared, unit.functions().getFirst(), Kind.INT), facts.integer());
                 }
+            }
+        }
+    }
+
+    @Test
+    void addressesReusePointerIdentityWithinButNotAcrossIncompatibleTargetModels() throws Exception {
+        final var source = new StringSource("addresses.cpp", "int x; int* p=&x;");
+        final var models = List.of(CppTargetDataModel.ILP32, CppTargetDataModel.LP64, CppTargetDataModel.ILP32);
+        try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03).analysis(AnalysisResult.HAS_TYPE)
+            .maxWorkers(2).build()); var workers = Executors.newSingleThreadExecutor()) {
+            final var original = parser.parseProjectUnits(models.stream().map(model -> new Parser.ProjectInput(source, options(model))).toList());
+            final var restored = snapshot(original);
+            final var retyped = GraphPassGroup.run(restored, List.of(new ExpressionTypePass()), workers);
+            for (final var graph : List.of(original, restored, retyped)) {
+                final var pointerTypes = new java.util.ArrayList<ComputedType>();
+                final var integerTypes = new java.util.ArrayList<ComputedType>();
+                for (final var unit : ((Project) graph.root()).translationUnits()) {
+                    final var x = assertInstanceOf(Declaration.class, unit.declarations().getFirst()).declarators().getFirst();
+                    final var p = assertInstanceOf(Declaration.class, unit.declarations().getLast()).declarators().getFirst();
+                    final var address = assertInstanceOf(AddressOf.class, p.initializer().orElseThrow());
+                    final var pointer = type(graph, p, Kind.POINTER);
+                    assertSame(pointer, type(graph, address, Kind.POINTER));
+                    assertEquals(List.of(x), graph.edges(address.operand()).stream().filter(edge -> edge.relation() == Relation.REFERS_TO)
+                        .map(com.kniazkov.cpg.graph.Edge::node).toList());
+                    pointerTypes.add(pointer);
+                    integerTypes.add(type(graph, x, Kind.INT));
+                }
+                assertSame(pointerTypes.get(0), pointerTypes.get(2));
+                assertNotSame(pointerTypes.get(0), pointerTypes.get(1));
+                assertSame(integerTypes.get(0), integerTypes.get(1));
             }
         }
     }

@@ -43,7 +43,61 @@ final class TypePool {
 
     ComputedType pointer(final ComputedType target, final CppTargetDataModel model) {
         // Equal pointees do not identify pointers in different address-size models.
-        return intern(new Key(Kind.POINTER, new Identity(target), model.charBits(), model.pointerBits(), null, null, null));
+        return intern(pointerKey(target, model));
+    }
+
+    private static Key pointerKey(final ComputedType target, final CppTargetDataModel model) {
+        return new Key(Kind.POINTER, new Identity(target), model.charBits(), model.pointerBits(), null, null, null);
+    }
+
+    /** Reuse unambiguous, source-anchored pointer identities in a standalone expression pass. */
+    void seedPointers(final Graph graph) {
+        final Map<Key, ComputedType> candidates = new HashMap<>();
+        final Map<ComputedType, Key> owners = new IdentityHashMap<>();
+        final Set<Key> ambiguous = new HashSet<>();
+        for (final Node anchor : graph.treeNodes()) {
+            for (final var edge : graph.edges(anchor)) {
+                if (edge.relation() != Relation.HAS_TYPE || !(edge.node() instanceof ComputedType root)
+                    || root.kind() != Kind.POINTER) {
+                    continue;
+                }
+                final var model = model(graph, anchor);
+                final Set<ComputedType> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+                final Map<ComputedType, Key> chain = new IdentityHashMap<>();
+                ComputedType current = root;
+                while (current != null && current.kind() == Kind.POINTER && seen.add(current)) {
+                    final ComputedType element = AddressCompatibility.related(graph, current, Relation.TYPE_ELEMENT);
+                    final ComputedType base = AddressCompatibility.unqualified(graph, current);
+                    if (element == null || base == null || AddressCompatibility.related(graph, base, Relation.TYPE_ELEMENT) != element) {
+                        current = null;
+                        break;
+                    }
+                    chain.put(base, pointerKey(element, model));
+                    current = element;
+                }
+                // Incomplete, cyclic or ambiguous predecessor data is not type identity evidence.
+                if (current == null || current.kind() == Kind.POINTER) {
+                    continue;
+                }
+                chain.forEach((type, key) -> {
+                    final Key oldKey = owners.putIfAbsent(type, key);
+                    if (oldKey != null && !oldKey.equals(key)) {
+                        ambiguous.add(oldKey);
+                        ambiguous.add(key);
+                    }
+                    final ComputedType previous = candidates.putIfAbsent(key, type);
+                    if (previous != null && previous != type) {
+                        ambiguous.add(key);
+                    }
+                });
+            }
+        }
+        candidates.forEach((key, type) -> {
+            if (!ambiguous.contains(key)) {
+                final ComputedType previous = types.putIfAbsent(key, type);
+                keys.putIfAbsent(previous == null ? type : previous, key);
+            }
+        });
     }
 
     ComputedType clazz(final CppClass declaration, final CppTargetDataModel model) {

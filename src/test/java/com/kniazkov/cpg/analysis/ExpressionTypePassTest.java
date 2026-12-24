@@ -17,6 +17,7 @@ import com.kniazkov.cpg.parser.DiagnosticLevel;
 import com.kniazkov.cpg.parser.Language;
 import com.kniazkov.cpg.parser.Parser;
 import com.kniazkov.cpg.parser.ParserConfiguration;
+import com.kniazkov.cpg.tree.AddressOf;
 import com.kniazkov.cpg.tree.Addition;
 import com.kniazkov.cpg.tree.AdditionAssignment;
 import com.kniazkov.cpg.tree.Block;
@@ -63,6 +64,33 @@ class ExpressionTypePassTest {
             }
             assertTrue(type(result, failure).isEmpty());
             assertTrue(type(prepared, sum).isEmpty());
+        }
+    }
+
+    @Test
+    void standaloneAddressPassReusesPreparedPointerAndTypesNewNestedPointerBeforeCommit() throws Exception {
+        final var x = new Declarator(null, "x");
+        final var p = new Declarator(null, "p");
+        final var xUse = new Variable(null, "x");
+        final var pUse = new Variable(null, "p");
+        final var address = new AddressOf(null, xUse);
+        final var nested = new AddressOf(null, pUse);
+        final var dereference = new Dereference(null, nested);
+        final var root = new Block(null, List.of(new Declaration(null, "int", List.of(x, p)),
+            new ExpressionStatement(null, address), new ExpressionStatement(null, dereference)));
+        final var scalar = new ComputedType(Kind.INT);
+        final var pointer = new ComputedType(Kind.POINTER);
+        final var prepared = Graph.builder().setRoot(root).addEdge(x, scalar, Relation.HAS_TYPE)
+            .addEdge(p, pointer, Relation.HAS_TYPE).addEdge(pointer, scalar, Relation.TYPE_ELEMENT)
+            .addEdge(xUse, x, Relation.REFERS_TO).addEdge(pUse, p, Relation.REFERS_TO).create();
+        try (var workers = Executors.newSingleThreadExecutor()) {
+            final var graph = GraphPassGroup.run(prepared, List.of(new ExpressionTypePass()), workers);
+            assertSame(pointer, type(graph, address).orElseThrow());
+            assertSame(pointer, type(graph, dereference).orElseThrow());
+            final var created = type(graph, nested).orElseThrow();
+            assertEquals(Kind.POINTER, created.kind());
+            assertEquals(List.of(pointer), graph.edges(created).stream().filter(edge -> edge.relation() == Relation.TYPE_ELEMENT)
+                .map(com.kniazkov.cpg.graph.Edge::node).toList());
         }
     }
 

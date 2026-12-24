@@ -11,6 +11,10 @@ public final class DiagnosticCodes {
 
     public static final String INVALID_DEREFERENCE = "type.invalidDereference";
 
+    public static final String INVALID_ADDRESS_OF = "type.invalidAddressOf";
+
+    public static final String INVALID_ADDRESS_CONVERSION = "type.invalidAddressConversion";
+
     public static final String UNREPRESENTABLE_INTEGER_LITERAL = "type.unrepresentableIntegerLiteral";
     public static final String UNREPRESENTABLE_FLOATING_LITERAL = "type.unrepresentableFloatingLiteral";
 

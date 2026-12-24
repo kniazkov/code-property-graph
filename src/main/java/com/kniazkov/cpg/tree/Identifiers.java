@@ -64,6 +64,7 @@ public final class Identifiers {
     public static final String DECLARATOR = "declarator";
     public static final String CPP_PARENTHESIZED_DECLARATOR = "cpp.parenthesizedDeclarator";
     public static final String DEREFERENCE = "dereference";
+    public static final String ADDRESS_OF = "addressOf";
     public static final String DIAGNOSTIC = "diagnostic";
     public static final String DIAGNOSTIC_PHASE = "diagnosticPhase";
     public static final String DIAGNOSTIC_SEVERITY = "diagnosticSeverity";
