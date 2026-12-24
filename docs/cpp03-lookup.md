@@ -592,3 +592,40 @@ the typedef and a pointer to a reference alias.
 ```sh
 java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/static-cast.cpp --json cast.json --svg cast.svg
 ```
+
+### Contextual named sizeof operands (#596)
+
+`typedef int T; int f() { return sizeof(T*) + static_cast<int>(2); }`
+retains a definite named pointer type-id in sizeof, and an explicit
+cast target and operand under the same addition. A bare `sizeof(T)`
+can instead have two independent same-span forms, represented by
+`cpp.ambiguousSizeof` in syntax-only or incomplete context. Context
+selects the type form for a visible typedef/class category, the
+expression form for a visible value. The selected type-id then resolves
+its actual base and type. Type validation is not a reason to retry the
+expression alternative: for example a typedef in `sizeof(T[0])`
+keeps the type operand and its invalid-bound diagnostic.
+
+The category resolver examines initializers after their declarator
+boundary, array suffixes before the new name, earlier parameters,
+global order including actual headers, nested expressions and
+controlled clauses. Selected nested syntax is rebuilt before its
+owner. Missing headers and unknown names do not produce guessed types,
+values, calls, or CFG through an unresolved alternative. Neither
+committed sizeof operand is executed. Raw discarded macro argument
+recovery still has no invented translation ordinal, and physical
+macro/include provenance remains attached where source ranges exist.
+
+When the expression operand extends beyond the type candidate's closing
+parenthesis (such as `sizeof(T)[1]`), it retains the complete unary
+expression rather than truncating to impose equal spans. GCC 14.2 and
+Clang 19 with `-std=c++03 -pedantic-errors -fsyntax-only` accept the
+issue example, value-shadowing example and this postfix form with a
+pointer value. Both reject the zero-bound type and the postfix form
+with a typedef. That divergent-span typedef form remains unresolved in
+CPG, without a guessed value or size; full context-sensitive trailing
+postfix error recovery is separate (#599).
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/contextual-sizeof.cpp --json sizeof.json --svg sizeof.svg
+```

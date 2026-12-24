@@ -13,6 +13,12 @@ import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.Declaration;
+import com.kniazkov.cpg.tree.Declarator;
+import com.kniazkov.cpg.tree.ExpressionStatement;
+import com.kniazkov.cpg.tree.Return;
+import com.kniazkov.cpg.tree.Identifiers;
+import com.kniazkov.cpg.tree.SyntaxError;
+import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.If;
@@ -26,6 +32,8 @@ import com.kniazkov.cpg.tree.Statement;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
+import com.kniazkov.cpg.tree.cpp.AmbiguousSizeof;
+import com.kniazkov.cpg.tree.cpp.Sizeof;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Set;
@@ -33,7 +41,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Commits the C++03 local declaration-or-product ambiguity before downstream passes run. */
+/** Commits supported C++03 name-dependent syntax alternatives before downstream passes run. */
 public final class CppAlternativeResolver {
 
     private final Map<Node, Node> replacements = new IdentityHashMap<>();
@@ -55,10 +63,11 @@ public final class CppAlternativeResolver {
     private void visitBodies(final Node node) {
         switch (node) {
             case TranslationUnit unit -> unit(unit);
-            case Function function -> body(function, new Scope(null));
-            case Constructor ctor -> body(ctor.body(), ctor.parameters(), new Scope(null));
+            case Function function -> body(function, new Scope(null), true);
+            case Constructor ctor -> constructor(ctor, new Scope(null));
             case CppClass clazz -> classBodies(clazz, new Scope(null));
             case Statement statement -> visit(statement, new Scope(null));
+            case Expression expression -> inspect(expression, new Scope(null));
             default -> node.type().children().forEach(role -> node.children(role.tag()).forEach(this::visitBodies));
         }
     }
@@ -71,12 +80,8 @@ public final class CppAlternativeResolver {
         for (final Node occurrence : unit.declarations()) {
             final Scope visible = unit.declarationSequenceKnown() ? global : new Scope(null);
             switch (occurrence) {
-                case Declaration declaration -> declare(declaration, visible, declaration.isTypedef()
-                    ? NameKind.TYPE : NameKind.VALUE);
-                case Function function -> {
-                    visible.declare(function.name(), NameKind.VALUE);
-                    body(function, visible);
-                }
+                case Declaration declaration -> declaration(declaration, visible);
+                case Function function -> body(function, visible, true);
                 case CppClass clazz -> {
                     visible.declare(clazz.name(), NameKind.TYPE);
                     classBodies(clazz, visible);
@@ -88,43 +93,121 @@ public final class CppAlternativeResolver {
 
     private void classBodies(final CppClass clazz, final Scope enclosing) {
         final var scope = new Scope(enclosing);
+        final Map<String, Integer> memberCounts = new HashMap<>();
         // Existing value lookup supports complete-class member visibility.
         // For a later type alias, that lookup is not yet established: stop
         // rather than guessing an outer meaning before the alias is reached.
         for (final Node member : clazz.members()) {
             switch (member) {
                 case Declaration declaration -> {
+                    declaration.declarators().forEach(d -> memberCounts.merge(d.name(), 1, Integer::sum));
                     if (declaration.isTypedef()) {
                         declaration.declarators().forEach(d -> scope.pendingTypes.add(d.name()));
                     } else {
                         declare(declaration, scope, NameKind.VALUE);
                     }
                 }
-                case Function method -> scope.declare(method.name(), NameKind.VALUE);
-                case Constructor ctor -> scope.declare(ctor.name(), NameKind.UNKNOWN);
+                case Function method -> {
+                    memberCounts.merge(method.name(), 1, Integer::sum);
+                    scope.declare(method.name(), NameKind.VALUE);
+                }
+                case Constructor ctor -> {
+                    memberCounts.merge(ctor.name(), 1, Integer::sum);
+                    scope.declare(ctor.name(), NameKind.UNKNOWN);
+                }
                 default -> { }
             }
         }
         for (final Node member : clazz.members()) {
             switch (member) {
-                case Declaration declaration when declaration.isTypedef() -> declare(declaration, scope, NameKind.TYPE);
-                case Function method -> body(method, scope);
-                case Constructor ctor -> body(ctor.body(), ctor.parameters(), scope);
+                case Declaration declaration when declaration.isTypedef() -> declaration(declaration, scope);
+                case Declaration declaration -> {
+                    // Complete-class value lookup has one exception: an
+                    // object's own array suffix precedes its declaration.
+                    for (final Declarator item : declaration.declarators()) {
+                        final var before = new Scope(scope.parent);
+                        before.names.putAll(scope.names);
+                        before.pendingTypes.addAll(scope.pendingTypes);
+                        if (memberCounts.getOrDefault(item.name(), 0) == 1) {
+                            before.names.remove(item.name());
+                        } else {
+                            before.names.put(item.name(), NameKind.UNKNOWN);
+                        }
+                        declaratorShape(item, before);
+                        item.initializer().ifPresent(value -> inspect(value, scope));
+                    }
+                }
+                case Function method -> body(method, scope, false);
+                case Constructor ctor -> constructor(ctor, scope);
                 default -> { }
             }
         }
     }
 
-    private void body(final Function function, final Scope enclosing) {
-        function.bodyOptional().ifPresent(body -> body(body, function.parameters(), enclosing));
+    private void body(final Function function, final Scope enclosing, final boolean declareFunction) {
+        final var scope = parameters(function.parameters(), enclosing);
+        // A namespace-scope function's own name starts after the complete
+        // header, not inside a parameter's preceding abstract declarator.
+        if (declareFunction) enclosing.declare(function.name(), NameKind.VALUE);
+        function.bodyOptional().ifPresent(body -> visitBody(body, scope));
     }
 
-    private void body(final Block body, final List<Parameter> parameters, final Scope enclosing) {
+    private void constructor(final Constructor ctor, final Scope enclosing) {
+        final var scope = parameters(ctor.parameters(), enclosing);
+        ctor.initializers().forEach(initializer -> initializer.arguments().forEach(value -> inspect(value, scope)));
+        visitBody(ctor.body(), scope);
+    }
+
+    private Scope parameters(final List<Parameter> parameters, final Scope enclosing) {
         final var scope = new Scope(enclosing);
-        parameters.forEach(parameter -> parameter.name().ifPresent(name -> scope.declare(name, NameKind.VALUE)));
+        for (final Parameter parameter : parameters) {
+            parameter.declarator().ifPresent(shape -> inspect(shape, scope));
+            parameter.name().ifPresent(name -> scope.declare(name, NameKind.VALUE));
+        }
+        return scope;
+    }
+
+    private void visitBody(final Block body, final Scope scope) {
         // The outermost function body cannot legally redeclare a parameter.
         // They share the category inventory; an inner block still shadows it.
         body.statements().forEach(statement -> visit(statement, scope));
+    }
+
+    private void declaration(final Declaration declaration, final Scope scope) {
+        final NameKind kind = declaration.isTypedef() ? NameKind.TYPE : NameKind.VALUE;
+        for (final Declarator item : declaration.declarators()) {
+            // Each array bound precedes its complete declarator boundary;
+            // the initializer instead sees the newly introduced name.
+            declaratorShape(item, scope);
+            scope.declare(item.name(), kind);
+            item.initializer().ifPresent(value -> inspect(value, scope));
+        }
+    }
+
+    private void declaratorShape(final Declarator item, final Scope scope) {
+        for (final var role : item.type().children()) {
+            if (!Identifiers.INITIALIZER.equals(role.tag())) {
+                item.children(role.tag()).forEach(child -> inspect(child, scope));
+            }
+        }
+    }
+
+    private void inspect(final Node node, final Scope scope) {
+        if (node instanceof AmbiguousSizeof choice) {
+            final NameKind kind = scope.lookup(choice.typeAlternative().typeId().orElseThrow().typeName());
+            final Sizeof selected = switch (kind) {
+                case TYPE -> choice.typeAlternative();
+                case VALUE -> choice.expressionAlternative();
+                case UNKNOWN -> null;
+            };
+            if (selected != null) {
+                inspect(selected, scope);
+                replacements.put(choice, rebuilt(selected));
+            }
+            return;
+        }
+        if (node instanceof AlternativeNode || node instanceof SyntaxError) return;
+        node.type().children().forEach(role -> node.children(role.tag()).forEach(child -> inspect(child, scope)));
     }
 
     private void visit(final Statement statement, final Scope scope) {
@@ -134,20 +217,23 @@ public final class CppAlternativeResolver {
                 // Update visibility only after visiting a statement, in written order.
                 block.statements().forEach(child -> visit(child, local));
             }
-            case Declaration declaration -> declare(declaration, scope, declaration.isTypedef()
-                ? NameKind.TYPE : NameKind.VALUE);
+            case Declaration declaration -> declaration(declaration, scope);
+            case ExpressionStatement expression -> expression.expression().ifPresent(value -> inspect(value, scope));
+            case Return returned -> returned.expression().ifPresent(value -> inspect(value, scope));
             case AmbiguousStatement choice -> choose(choice, scope);
             case For loop -> {
                 final var local = new Scope(scope);
                 loop.initializer().ifPresent(initializer -> visit(initializer, local));
                 loop.conditionDeclaration().ifPresent(declaration -> visit(declaration, local));
+                loop.condition().ifPresent(value -> inspect(value, local));
                 final Node selected = select(loop.conditionAmbiguity().orElse(null), local);
+                loop.step().ifPresent(value -> inspect(value, local));
                 visit(loop.body(), new Scope(local));
                 if (selected != null) {
                     final var initializer = rebuild(loop.initializer().orElse(null));
                     final var body = rebuild(loop.body());
                     final var range = loop.fragment().orElse(null);
-                    final var step = loop.step().orElse(null);
+                    final var step = (Expression) rebuilt(loop.step().orElse(null));
                     replacements.put(loop, selected instanceof Declaration declaration
                         ? For.withDeclaration(range, initializer, declaration, step, body)
                         : new For(range, initializer, (Expression) selected, step, body));
@@ -156,6 +242,7 @@ public final class CppAlternativeResolver {
             case Switch branch -> {
                 final var local = new Scope(scope);
                 branch.conditionDeclaration().ifPresent(declaration -> visit(declaration, local));
+                branch.conditionExpression().ifPresent(value -> inspect(value, local));
                 final Node selected = select(branch.conditionAmbiguity().orElse(null), local);
                 visit(branch.body(), new Scope(local));
                 if (selected != null) {
@@ -166,11 +253,15 @@ public final class CppAlternativeResolver {
                         : new Switch(range, (Expression) selected, body));
                 }
             }
-            case CaseLabel label -> visit(label.body(), scope);
+            case CaseLabel label -> {
+                inspect(label.expression(), scope);
+                visit(label.body(), scope);
+            }
             case DefaultLabel label -> visit(label.body(), scope);
             case While loop -> {
                 final var local = new Scope(scope);
                 loop.conditionDeclaration().ifPresent(declaration -> visit(declaration, local));
+                loop.conditionExpression().ifPresent(value -> inspect(value, local));
                 final Node selected = select(loop.conditionAmbiguity().orElse(null), local);
                 visit(loop.body(), new Scope(local));
                 if (selected != null) {
@@ -184,6 +275,7 @@ public final class CppAlternativeResolver {
             case If branch -> {
                 final var local = new Scope(scope);
                 branch.conditionDeclaration().ifPresent(declaration -> visit(declaration, local));
+                branch.conditionExpression().ifPresent(value -> inspect(value, local));
                 final Node selected = select(branch.conditionAmbiguity().orElse(null), local);
                 visit(branch.thenBranch(), new Scope(local));
                 branch.elseBranch().ifPresent(other -> visit(other, new Scope(local)));
@@ -208,9 +300,12 @@ public final class CppAlternativeResolver {
         return switch (scope.lookup(declaration.typeName())) {
             case TYPE -> {
                 visit(declaration, scope);
-                yield declaration;
+                yield rebuilt(declaration);
             }
-            case VALUE -> choice.expression();
+            case VALUE -> {
+                inspect(choice.expression(), scope);
+                yield rebuilt(choice.expression());
+            }
             case UNKNOWN -> {
                 // A possible condition-local name hides an outer category
                 // only within the controlled region. It is not a declaration.
@@ -223,7 +318,11 @@ public final class CppAlternativeResolver {
     private Statement rebuild(final Statement statement) {
         // A replacement of the owner skips its old descendants. Assemble all
         // already selected nested alternatives into the new owner first.
-        return statement == null ? null : (Statement) NodeReplacer.replace(statement, replacements).orElseThrow();
+        return (Statement) rebuilt(statement);
+    }
+
+    private Node rebuilt(final Node node) {
+        return node == null ? null : NodeReplacer.replace(node, replacements).orElseThrow();
     }
 
     private void choose(final AmbiguousStatement choice, final Scope scope) {
@@ -233,10 +332,13 @@ public final class CppAlternativeResolver {
         switch (scope.lookup(declaration.typeName())) {
             case TYPE -> {
                 // Classification is final. Type validation is not a reason to retry the expression.
-                replacements.put(choice, declaration);
                 visit(declaration, scope);
+                replacements.put(choice, rebuilt(declaration));
             }
-            case VALUE -> replacements.put(choice, choice.expression());
+            case VALUE -> {
+                visit(choice.expression(), scope);
+                replacements.put(choice, rebuilt(choice.expression()));
+            }
             case UNKNOWN -> {
                 // A possible declaration does not introduce a binding, but it can hide an outer one.
                 declare(declaration, scope, NameKind.UNKNOWN);
