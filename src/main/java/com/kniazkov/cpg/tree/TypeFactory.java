@@ -82,6 +82,9 @@ public final class TypeFactory {
         register(If.TYPE);
         register(For.TYPE);
         register(While.TYPE);
+        register(Switch.TYPE);
+        register(CaseLabel.TYPE);
+        register(DefaultLabel.TYPE);
         register(Continue.TYPE);
         register(ExpressionStatement.TYPE);
         register(AsmDeclaration.TYPE);

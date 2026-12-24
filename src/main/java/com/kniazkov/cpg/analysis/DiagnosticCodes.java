@@ -45,5 +45,7 @@ public final class DiagnosticCodes {
 
     public static final String CONTROLLED_REDECLARATION = "scope.controlledRedeclaration";
 
+    public static final String LABEL_OUTSIDE_SWITCH = "syntax.labelOutsideSwitch";
+
     private DiagnosticCodes() { }
 }

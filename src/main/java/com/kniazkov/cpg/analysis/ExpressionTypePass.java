@@ -15,6 +15,7 @@ import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.Assignment;
 import com.kniazkov.cpg.tree.BinaryOperator;
 import com.kniazkov.cpg.tree.Call;
+import com.kniazkov.cpg.tree.CaseLabel;
 import com.kniazkov.cpg.tree.CharacterLiteral;
 import com.kniazkov.cpg.tree.BooleanLiteral;
 import com.kniazkov.cpg.tree.ComputedType;
@@ -261,17 +262,21 @@ public final class ExpressionTypePass implements Pass {
                 ? Kind.UNSIGNED_INT : Kind.UNSIGNED_LONG, expression);
         }
 
-        private boolean unevaluated(final Node node) {
-            for (Node parent = graph.parent(node).orElse(null); parent != null; parent = graph.parent(parent).orElse(null)) {
-                if (parent instanceof Sizeof) {
+        private boolean nonRuntimeCallContext(final Node node) {
+            Node child = node;
+            for (Node parent = graph.parent(child).orElse(null); parent != null; parent = graph.parent(child).orElse(null)) {
+                if (parent instanceof Sizeof || parent instanceof CaseLabel label && label.expression() == child) {
+                    // A case label is a constant-expression context, not a runtime call site.
+                    // Its labeled body remains an ordinary statement context.
                     return true;
                 }
+                child = parent;
             }
             return false;
         }
 
         private ComputedType callResult(final Call call) {
-            final boolean unevaluated = unevaluated(call);
+            final boolean unevaluated = nonRuntimeCallContext(call);
             if (calls == null || !publishCalls && !unevaluated) {
                 return null;
             }
