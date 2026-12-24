@@ -555,3 +555,33 @@ in strict C++03 with its default UTF-8 execution charset both produced
 the expected raw values (Clang rejects the ASCII flag itself).
 Both rejected narrow 0x100, wide 0x100000000 and UCN surrogate.
 These are compiler controls, not a universal implementation claim.
+
+### String literal identity and direct const writes
+
+Two written string literals with equal decoded text or equal execution units
+remain two syntax occurrences. They may share the same canonical computed
+array type; this is not a shared storage or address identity. No value about
+pointer equality is inferred from matching text or differing syntax nodes.
+The C++03 choice whether equal literals share storage is implementation-defined.
+
+The fixture `int f() { log("a","a"); "a"[0] = 'b'; return 1; }` retains both
+call arguments, the separate literal in the subscript, its const CHAR element
+type and the following return. In full analysis, a direct assignment,
+supported compound addition assignment or prefix increment on a proven
+const string-literal element produces `type.invalidStringLiteralWrite`
+at the underlying subscript, including grouped and commuted index forms.
+Its stable parameters are the operation (ASSIGNMENT, ADDITION_ASSIGNMENT
+or PRE_INCREMENT) and element kind. No result type or write-flow evidence
+is invented for the failed operation. Reads retain their type and any proven
+literal unit. The same written array bound and mutable declaration
+`char a[2] = "a"; a[0] = 'b';` is not the source literal: its element type
+is unqualified and it receives no literal-write diagnostic. Actual copying
+into a mutable array (#475) and general modifiable-place analysis (#445)
+remain separate.
+
+This is the direct const type error, not a mandatory diagnostic of
+undefined behavior after qualification has been removed. Following a
+proved string-literal origin through a cast and distinguishing the later
+access is deferred to #370/#447. General array-to-pointer conversion and
+pointer comparison (#444) must preserve the unresolved storage-sharing
+choice.
