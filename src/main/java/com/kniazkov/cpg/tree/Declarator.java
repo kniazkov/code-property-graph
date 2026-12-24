@@ -112,7 +112,7 @@ public final class Declarator implements Node {
             .list(PointerSpecifier.TYPE, Identifiers.POINTER)
             .optional(ExpressionType.INSTANCE, Identifiers.INITIALIZER)
             .create();
-        private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
+        private static final Set<AbstractType> PARENTS = Set.of(InitDeclaratorOccurrenceType.INSTANCE);
         private static final Set<Property<?>> PROPERTIES = Set.of(Properties.NAME, Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER);
 
         @Override

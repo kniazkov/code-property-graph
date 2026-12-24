@@ -156,3 +156,62 @@ for broader specifiers, #345/#366/#547 for alias/template-qualified syntax,
 #440/#441/#548 for conversion/destructor exceptions, #365/#368/#389/#422
 for named types, and #341/#549 for interleaving other declaration
 specifiers and bit-field signedness. None is treated as complete here.
+
+## Unit-scope init-declarator lists (#340)
+
+```cpp
+int a = 1, b = 2; int f() { return b; }
+```
+
+Parse this with `Language.CPP03` or the packaged CLI
+`--language cpp03 --json graph.json global-objects.cpp`. The translation
+unit contains two structural children: one `Declaration` with the shared
+base `int` and two ordered init-declarators `a = 1`, `b = 2`, and then
+a separate function definition `f`. Each valid declarator has its own
+name, physical range, token ordinal and initializer. Analysis declares
+both names in the unit's scope; the return-use of `b` refers to the
+second declarator and has the same computed type. No unit-scope
+execution or local reaching-definition fact for global storage is
+invented by this task. A prototype/definition prefix is recognized before
+parsing a simple object list; existing function and local declaration
+forms and the base-specifier normalization from #339 remain intact.
+
+`Declaration.initDeclarators()` is the authoritative immutable list in
+the single `declarator` child role. Valid entries are `Declarator`
+instances; recoverable malformed or missing unit-scope entries are
+`ErrorDeclarator` instances of the common abstract
+`initDeclaratorOccurrence` type. The legacy `declarators()` query
+projects only valid named declarators, in their original order, with
+the same instances. It never invents a name for an error slot.
+Old JSON containing only valid declarators still reads unchanged.
+The typed builder accepts the ordered mixed list through
+`setInitDeclarators`; `NodeReplacer` can replace one error slot while
+retaining the valid siblings, the following function, and the old tree.
+
+For `int *p, x=call(1,2), *q;` pointer levels belong to the particular
+declarator, and the comma inside the call does not divide the list.
+For `int a=1,, * , bad+2, b=3, ;` the two valid names remain in order;
+the three other malformed/missing middle slots and trailing missing slot
+carry their own diagnostics. A missing slot has an empty occupied range,
+with the actual comma or semicolon retained as its error location.
+Recovery consumes through the next list delimiter only when outside
+nested parentheses/brackets/braces, and leaves the delimiter for the
+surrounding list. An outer semicolon bounds a malformed unclosed
+parenthesis; a recognizable following function or physical source
+boundary is not swallowed. A missing initializer can remain an
+`ErrorExpression` under a valid named declarator. If the sole element
+cannot declare any name, the damaged unit declaration may instead be
+the existing `ErrorDeclaration`; an unrecognizable declaration
+terminator belongs to #338 recovery, not to a fabricated named slot.
+The strict parser still rejects the malformed inputs.
+
+These changes do not parse mixed object/function/alias declarators in
+one group or complete recursive declarator and storage-specifier
+semantics. Corpus §7/1 remains partial pending namespaces (#395),
+linkage specifications (#483) and narrow template declaration/
+specialization/instantiation syntax (#550, without semantic
+instantiation). §7/4 remains partial pending recursive/qualified
+declarators and complete type associations (#344/#349/#351/#352/#372/
+#375/#409/#551). §8/1 remains partial pending shared declaration
+specifiers and mixed or function/type declarator shapes
+(#341/#365/#372/#375/#377/#551).

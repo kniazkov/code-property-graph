@@ -6,7 +6,6 @@
 
 package com.kniazkov.cpg.tree;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -45,35 +44,38 @@ public final class Declaration implements Statement {
     public Declaration(
         final Fragment fragment,
         final String typeName,
-        final List<Declarator> declarators
+        final List<? extends Node> declarators
     ) {
         this(fragment, typeName, typeName, false, declarators);
     }
 
     /** Creates a declaration keeping the parsed name and physical type spelling separately. */
     public Declaration(final Fragment fragment, final String typeName, final String typeSpelling,
-                       final boolean constQualified, final List<Declarator> declarators) {
+                       final boolean constQualified, final List<? extends Node> declarators) {
         this(fragment, typeName, typeSpelling, constQualified, false, declarators);
     }
 
     /** Creates a written declaration, optionally marked with the typedef specifier. */
     public Declaration(final Fragment fragment, final String typeName, final String typeSpelling,
-                       final boolean constQualified, final boolean typedef, final List<Declarator> declarators) {
+                       final boolean constQualified, final boolean typedef, final List<? extends Node> declarators) {
         this(fragment, typeName, typeSpelling, constQualified, false, typedef, declarators);
     }
 
     /** Creates a declaration with both written base qualifiers, without computing a qualified type. */
     public Declaration(final Fragment fragment, final String typeName, final String typeSpelling,
                        final boolean constQualified, final boolean volatileQualified, final boolean typedef,
-                       final List<Declarator> declarators) {
+                       final List<? extends Node> declarators) {
         this.fragment = fragment;
         this.typeName = Objects.requireNonNull(typeName, "typeName");
         this.typeSpelling = Objects.requireNonNull(typeSpelling, "typeSpelling");
         this.constQualified = constQualified;
         this.volatileQualified = volatileQualified;
         this.typedef = typedef;
-        this.declarators = List.copyOf(declarators);
-        this.childNodes = List.copyOf(this.declarators);
+        this.childNodes = List.copyOf(declarators);
+        if (!validOccurrences(childNodes)) {
+            throw new IllegalArgumentException("Invalid init-declarator occurrence");
+        }
+        this.declarators = childNodes.stream().filter(Declarator.class::isInstance).map(Declarator.class::cast).toList();
         // Older JSON needs neither a duplicate spelling nor an explicit false qualifier.
         final Map<Property<?>, Object> values = new HashMap<>();
         values.put(Properties.TYPE_NAME, typeName);
@@ -118,11 +120,13 @@ public final class Declaration implements Statement {
         return typedef;
     }
 
-    /**
-     * Returns the declarators.
-     *
-     * @return an immutable list of declarators
-     */
+    /** The full written list, including explicitly recovered invalid slots. */
+    public List<Node> initDeclarators() {
+        return childNodes;
+    }
+
+    /** The declared names, retaining the original instances and order. */
+
     public List<Declarator> declarators() {
         return declarators;
     }
@@ -150,16 +154,23 @@ public final class Declaration implements Statement {
         return Collections.emptyList();
     }
 
+    private static boolean validOccurrences(final List<? extends Node> items) {
+        // Historical syntax constructors allow a shared subtree for tree cloning;
+        // attaching such a tree to a graph still requires one structural parent.
+        return items.stream().allMatch(item -> item != null
+            && item.type().isSubtypeOf(InitDeclaratorOccurrenceType.INSTANCE));
+    }
+
     /**
      * The type descriptor of a declaration statement.
      */
     private static final class DeclarationType implements Type {
 
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
-            .list(Declarator.TYPE, Identifiers.DECLARATOR)
+            .list(InitDeclaratorOccurrenceType.INSTANCE, Identifiers.DECLARATOR)
             .create();
 
-        private static final Set<AbstractType> PARENTS = Set.of(StatementType.INSTANCE);
+        private static final Set<AbstractType> PARENTS = Set.of(StatementType.INSTANCE, DeclarationOccurrenceType.INSTANCE);
         private static final Set<Property<?>> PROPERTIES = Set.of(
             Properties.TYPE_NAME, Properties.TYPE_SPELLING, Properties.CONST, Properties.VOLATILE, Properties.TYPEDEF);
 
@@ -200,7 +211,7 @@ public final class Declaration implements Statement {
         private boolean constQualified;
         private boolean volatileQualified;
         private boolean typedef;
-        private List<Declarator> declarators;
+        private List<Node> declarators;
 
         /**
          * Sets the declared type name.
@@ -220,7 +231,14 @@ public final class Declaration implements Statement {
          * @return this builder
          */
         public DeclarationBuilder setDeclarators(final List<Declarator> declarators) {
-            this.declarators = List.copyOf(Objects.requireNonNull(declarators, "declarators"));
+            return setInitDeclarators(declarators);
+        }
+
+        public DeclarationBuilder setInitDeclarators(final List<? extends Node> items) {
+            if (!validOccurrences(items)) {
+                throw new IllegalArgumentException("Invalid init-declarator occurrence");
+            }
+            this.declarators = List.copyOf(items);
             return this;
         }
 
@@ -252,14 +270,10 @@ public final class Declaration implements Statement {
             if (!Identifiers.DECLARATOR.equals(tag)) {
                 return false;
             }
-            final List<Declarator> result = new ArrayList<>(nodes.size());
-            for (final Node node : nodes) {
-                if (!(node instanceof Declarator declarator)) {
-                    return false;
-                }
-                result.add(declarator);
+            if (!validOccurrences(nodes)) {
+                return false;
             }
-            this.declarators = List.copyOf(result);
+            this.declarators = List.copyOf(nodes);
             return true;
         }
 
