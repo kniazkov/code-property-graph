@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.1/1", title = "Type Names", missing = {
-    "Context-dependent dual-group named new type-id versus placement syntax (task #601), typeid (task #598), and function abstract declarators (tasks #372, #375)"
+    "Typeid (task #598), and function abstract declarators (tasks #372, #375)"
 })
 class CppTypeNamesStatementTest {
     @Test
@@ -28,10 +28,20 @@ class CppTypeNamesStatementTest {
     void explicitNewTypeIdAndInitializerPreserveSyntaxOnly() throws Exception {
         final var evidence = new CppNewTypeIdTest();
         evidence.explicitNewTargetsPreserveTypeIdAndInitializerShapeAcrossProducts();
-        evidence.potentialPlacementRemainsOpaqueWithoutTypeOrRuntimeFacts();
+        evidence.potentialPlacementKeepsIndependentSyntaxOrProvedCategoryWithoutRuntimeFacts();
         evidence.unmodeledInitializationDoesNotPublishAllocationOrCallFlow();
         evidence.unknownMacroAndIncludedTypeIdKeepRealNameAndPhysicalRanges();
         evidence.damagedExplicitFormsAndUnsupportedBareNewRecoverFollowingStatements();
+    }
+
+    @Test
+    void contextualNewSelectsActualCategoryAndPreservesDifferingEndpoints() throws Exception {
+        final var evidence = new CppContextualNewTest();
+        evidence.typeOnlyAndLongerPlacementKeepActualPrefixAndPreciseDiagnostic();
+        evidence.unknownKeepsActualIndependentCandidateRangesAndNoSemanticFacts();
+        evidence.valuePlacementRetainsGroupMetadataAcrossMacroAndInclude();
+        evidence.malformedThirdKeepsBoundedRecoveryAndNextSyntax();
+        evidence.discardedMacroArgumentsNeverCommitTrialOrdinalsOrPlacementSemantics();
     }
 
     @Test

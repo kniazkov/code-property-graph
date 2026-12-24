@@ -34,6 +34,7 @@ import com.kniazkov.cpg.tree.cpp.CppClass;
 import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
 import com.kniazkov.cpg.tree.cpp.AmbiguousSizeof;
 import com.kniazkov.cpg.tree.cpp.DivergentSizeof;
+import com.kniazkov.cpg.tree.cpp.AmbiguousNew;
 import com.kniazkov.cpg.tree.cpp.Sizeof;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -194,6 +195,23 @@ public final class CppAlternativeResolver {
     }
 
     private void inspect(final Node node, final Scope scope) {
+        if (node instanceof AmbiguousNew choice) {
+            final NameKind kind = scope.lookup(choice.typePrefix().target().typeName());
+            switch (kind) {
+                case TYPE -> {
+                    // Resolve any nested syntax only within the proved type branch.
+                    inspect(choice.typePrefix(), scope);
+                    replacements.put(choice, rebuilt(choice.typeAlternative()));
+                }
+                case VALUE -> {
+                    // Placement syntax is recognized but not semantically modeled.
+                    // Its actual group metadata survives, not speculative operands.
+                    replacements.put(choice, choice.placementAlternative().opaqueError());
+                }
+                case UNKNOWN -> { }
+            }
+            return;
+        }
         if (node instanceof DivergentSizeof choice) {
             final NameKind kind = scope.lookup(choice.typePrefix().typeId().orElseThrow().typeName());
             switch (kind) {

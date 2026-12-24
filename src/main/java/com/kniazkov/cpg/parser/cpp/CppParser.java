@@ -73,6 +73,10 @@ import com.kniazkov.cpg.tree.cpp.DivergentSizeof;
 import com.kniazkov.cpg.tree.cpp.StaticCast;
 import com.kniazkov.cpg.tree.cpp.NewExpression;
 import com.kniazkov.cpg.tree.cpp.NewInitializer;
+import com.kniazkov.cpg.tree.cpp.AmbiguousNew;
+import com.kniazkov.cpg.tree.cpp.PlacementNewCandidate;
+import com.kniazkov.cpg.tree.cpp.OpaquePlacementNew;
+import com.kniazkov.cpg.tree.cpp.PlacementGroup;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 
@@ -1547,34 +1551,20 @@ public final class CppParser {
                 skipUnsupportedNewTypePrefix();
                 throw failure;
             }
+            final int firstGroupStart = tokens.position();
             // A group that can be an expression may be a placement operand.
             // Probe independently before committing any type-id or initializer.
-            final Candidate<Expression> placement = tokens.peek().kind() == Kind.LEFT_PAREN
-                ? probe(CppParser::primary) : null;
+            final Candidate<Expression> placement = probe(CppParser::primary);
             final CppTypeId target = parenthesizedTypeId();
             final int typeEnd = tokens.position();
             NewInitializer initializer = null;
             if (tokens.peek().kind() == Kind.LEFT_PAREN) {
                 final Candidate<CppTypeId> placementType = placement != null && placement.end() == typeEnd
                     ? probe(CppParser::parenthesizedTypeId) : null;
-                if (placementType != null) {
-                    final CppToken boundary = tokens.peek();
-                    tokens.restore(placementType.end());
-                    // Both groups can participate in a placement-new form.
-                    // Retain opaque written syntax instead of guessing a target
-                    // or constructor; contextual selection is a separate task.
-                    final var spelling = new ArrayList<String>();
-                    for (int index = start; index < tokens.position(); index++) {
-                        spelling.add(tokens.tokenAt(index).spelling());
-                    }
-                    return coordinates.finish(operator.fragment(), lastTokenFragment(), fragment ->
-                        new ErrorExpression(fragment, com.kniazkov.cpg.analysis.DiagnosticCodes.UNSUPPORTED_NEW_AMBIGUITY,
-                            spelling, List.of(), new ErrorLocation(boundary.fragment()), null, null));
+                if (placementType != null && placement.node() instanceof Grouping group) {
+                    return contextualNew(start, firstGroupStart, typeEnd, operator, target, group, placementType);
                 }
-                final CppToken open = require(Kind.LEFT_PAREN);
-                final List<Expression> values = arguments();
-                final CppToken close = require(Kind.RIGHT_PAREN);
-                initializer = new NewInitializer(span(open.fragment(), close.fragment()), values);
+                initializer = newInitializer();
             } else if (tokens.peek().kind() == Kind.IDENTIFIER || isBuiltinType(tokens.peek().kind())
                 || isQualifier(tokens.peek().kind())) {
                 // A following bare type belongs to the excluded placement /
@@ -1588,6 +1578,148 @@ public final class CppParser {
                 new NewExpression(fragment, target, writtenInitializer));
         } catch (final SyntaxException failure) {
             throw failure.withPreciseLocation();
+        }
+    }
+
+    private NewInitializer newInitializer() {
+        final CppToken open = require(Kind.LEFT_PAREN);
+        final List<Expression> values = arguments();
+        final CppToken close = require(Kind.RIGHT_PAREN);
+        return new NewInitializer(span(open.fragment(), close.fragment()), values);
+    }
+
+    private record InitializerTrial(NewInitializer node, int end, SyntaxException failure) { }
+
+    private InitializerTrial trialNewInitializer() {
+        final var trial = new CppParser(tokens.fork(), false, syntaxInput, recoveringArgument, physicalCommentReports, dataModel);
+        try {
+            final NewInitializer initializer = trial.newInitializer();
+            return new InitializerTrial(initializer, trial.tokens.position(), null);
+        } catch (final SyntaxException rejected) {
+            return new InitializerTrial(null, trial.tokens.position(), rejected);
+        }
+    }
+
+    private Expression contextualNew(final int start, final int firstGroupStart, final int secondStart,
+                                     final CppToken operator, final CppTypeId target, final Grouping placement,
+                                     final Candidate<CppTypeId> placementType) {
+        final int secondEnd = placementType.end();
+        if (recoveringArgument) {
+            // Discarded macro arguments have no true translation-token ordinals.
+            // Keep their historical opaque recovery, never attach trial syntax.
+            final CppToken boundary = tokens.peek();
+            tokens.restore(secondEnd);
+            return coordinates.finish(operator.fragment(), lastTokenFragment(), fragment ->
+                new ErrorExpression(fragment, com.kniazkov.cpg.analysis.DiagnosticCodes.UNSUPPORTED_NEW_AMBIGUITY,
+                    tokenSpellings(start, secondEnd), List.of(), new ErrorLocation(boundary.fragment()), null, null));
+        }
+        final InitializerTrial typeInitializer = trialNewInitializer();
+        // Preserve the actual type endpoint even when the optional placement
+        // initializer makes the other parse consume more tokens.
+        final int typeEnd = typeInitializer.node() == null ? secondStart : typeInitializer.end();
+        final var typePrefix = new NewExpression(physicalGroupSpan(start, typeEnd),
+            target, typeInitializer.node());
+        tokens.restore(secondEnd);
+        NewInitializer third = null;
+        SyntaxException thirdFailure = null;
+        int placementEnd = secondEnd;
+        if (tokens.peek().kind() == Kind.LEFT_PAREN) {
+            final InitializerTrial thirdTrial = trialNewInitializer();
+            if (thirdTrial.node() != null) {
+                third = thirdTrial.node();
+                placementEnd = thirdTrial.end();
+            } else {
+                final int boundedEnd = closedNewGroup(secondEnd);
+                if (boundedEnd < 0) {
+                    // No proven group boundary. Ordinary statement recovery
+                    // owns the remaining tokens and preserves its primary site.
+                    throw thirdTrial.failure();
+                }
+                thirdFailure = thirdTrial.failure();
+                placementEnd = boundedEnd;
+                final Fragment range = physicalGroupSpan(secondEnd, placementEnd);
+                final var failed = new ErrorExpression(range, AmbiguousNew.INVALID_INITIALIZER_CODE,
+                    tokenSpellings(secondEnd, placementEnd), List.of(), new ErrorLocation(thirdFailure.fragment), null, null);
+                third = new NewInitializer(range, List.of(failed));
+            }
+        }
+        final int end = Math.max(typeEnd, placementEnd);
+        tokens.restore(end);
+        final NewInitializer placementInitializer = third;
+        final SyntaxException placementFailure = thirdFailure;
+        final int actualPlacementEnd = placementEnd;
+        return coordinates.finish(operator.fragment(), lastTokenFragment(), envelope -> {
+            // Do not present a single source range for a mixed-source new form.
+            final Fragment fragment = physicalGroupSpan(start, end);
+            final Expression typeAlternative;
+            if (typeInitializer.node() == null) {
+                typeAlternative = new ErrorExpression(fragment, AmbiguousNew.INVALID_INITIALIZER_CODE,
+                    tokenSpellings(secondStart, end), List.of(typePrefix),
+                    new ErrorLocation(typeInitializer.failure().fragment), null, null);
+            } else if (typeEnd != end) {
+                final Fragment first = tokens.tokenAt(typeEnd).fragment();
+                final Fragment suffix = physicalGroupSpan(typeEnd, end);
+                typeAlternative = new ErrorExpression(fragment, AmbiguousNew.TYPE_POSTFIX_CODE,
+                    tokenSpellings(typeEnd, end), List.of(typePrefix), new ErrorLocation(first), null,
+                    suffix == null ? null : new ErrorLocation(suffix));
+            } else {
+                typeAlternative = typePrefix;
+            }
+            final var groups = new ArrayList<PlacementGroup>();
+            groups.add(new PlacementGroup(physicalGroupSpan(firstGroupStart, secondStart)));
+            groups.add(new PlacementGroup(physicalGroupSpan(secondStart, secondEnd)));
+            if (placementInitializer != null) groups.add(new PlacementGroup(physicalGroupSpan(secondEnd, actualPlacementEnd)));
+            final var opaque = new OpaquePlacementNew(fragment, groups);
+            final Fragment location = placementFailure == null
+                ? target.typeIdentifier().flatMap(Node::fragment).orElse(tokens.tokenAt(firstGroupStart).fragment())
+                : placementFailure.fragment;
+            final var error = new ErrorExpression(fragment, placementFailure == null ? PlacementNewCandidate.UNSUPPORTED_CODE
+                : AmbiguousNew.INVALID_INITIALIZER_CODE, tokenSpellings(start, end), List.of(opaque),
+                new ErrorLocation(location), null, null);
+            final Fragment placementRange = physicalGroupSpan(start, actualPlacementEnd);
+            final var candidate = new PlacementNewCandidate(placementRange, placement, placementType.node(), placementInitializer, error);
+            return new AmbiguousNew(fragment, typeAlternative, candidate);
+        });
+    }
+
+    /** An exact logical token sequence, even when a physical envelope cannot be represented. */
+    private List<String> tokenSpellings(final int first, final int end) {
+        final var spellings = new ArrayList<String>();
+        for (int index = first; index < end; index++) spellings.add(tokens.tokenAt(index).spelling());
+        return List.copyOf(spellings);
+    }
+
+    private Fragment physicalGroupSpan(final int first, final int end) {
+        final Fragment begin = tokens.tokenAt(first).fragment();
+        final Fragment last = tokens.tokenAt(end - 1).fragment();
+        final Fragment range = span(begin, last);
+        if (range == null) return null;
+        // The physical envelope must cover every token, not just the endpoints.
+        for (int index = first; index < end; index++) {
+            final Fragment token = tokens.tokenAt(index).fragment();
+            if (token.source() != range.source() || token.begin().offset() < range.begin().offset()
+                || token.end().offset() > range.end().offset()) return null;
+        }
+        return range;
+    }
+
+    /** Returns an actual balanced third-group endpoint, never crossing a statement boundary. */
+    private int closedNewGroup(final int start) {
+        final var nesting = new ArrayList<Kind>();
+        for (int index = start; ; index++) {
+            final Kind kind = tokens.tokenAt(index).kind();
+            switch (kind) {
+                case LEFT_PAREN, LEFT_BRACKET -> nesting.add(kind);
+                case RIGHT_PAREN, RIGHT_BRACKET -> {
+                    final Kind expected = kind == Kind.RIGHT_PAREN ? Kind.LEFT_PAREN : Kind.LEFT_BRACKET;
+                    if (nesting.isEmpty() || nesting.removeLast() != expected) return -1;
+                    if (nesting.isEmpty()) return index + 1;
+                }
+                case EOF, SEMICOLON, LEFT_BRACE, RIGHT_BRACE, RETURN, IF, ELSE, FOR, WHILE, SWITCH, CASE, DEFAULT, CONTINUE -> {
+                    return -1;
+                }
+                default -> { }
+            }
         }
     }
 

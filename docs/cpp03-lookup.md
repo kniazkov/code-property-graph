@@ -667,13 +667,33 @@ initializer retains its own syntax, but no runtime CALLS/CFG/DFG through
 the unmodeled allocation is claimed. This is not a claim that C++
 new-initializers are unevaluated.
 
-If the first parenthesized group can strictly be parsed as an expression and
-the second as a type-id, the parser preserves the full consumed spellings as
-an opaque, explicitly unsupported form, with no guessed name binding or
-target type. For example, `new(T)(x)` and `new(p)(T)` require contextual
-classification before the correct branch can be committed (#601). The
-diagnostic identifies a current implementation limitation, not an ISO rule
-that these forms are always invalid. A non-type second group such as
+If the first parenthesized group can strictly be parsed both as an
+expression and as a type-id, and the second as a type-id, the parser keeps
+independent explicit-type and placement-shaped candidates. With
+`typedef int T; int x; void f(){new(T)(x);}`, the actual type category
+selects the type-id and expression initializer, and the initializer name
+binds normally. With `void *p; typedef int T; void f(){new(p)(T);}`, the
+actual value category selects opaque unsupported placement syntax, not a
+type-id naming p. Unknown names keep both candidates without diagnostic,
+semantic binding or flow. The placement candidate retains its real
+parenthesized expression, type-id, and optional third initializer until
+selection; the committed opaque error instead stores all consumed token
+spellings and only metadata for each physical group. A group that spans
+sources is present but rangeless, not fabricated or confused with absence
+of the third group. The diagnostic for recognized placement names the
+implementation limitation, not an ISO error.
+
+The type branch may end sooner: in `new(T)(int*)` with a proven T type,
+the second group is not an initializer, and the valid `new(T)` prefix is
+retained with the exact initializer failure location. In
+`new(T)(x)(1)+2` the third group is not a postfix on ungrouped new;
+the prefix and all consumed suffix spellings are retained and the
+enclosing `+2` survives. In neither case does a type proof fall back to
+placement. A balanced malformed third group is retained with its actual
+failure; when there is no proved closing boundary, ordinary bounded
+statement recovery applies. These are syntax proofs, not allocation or
+general initializer-validity checks: an initializer naming a typedef as a
+value remains a separate lookup/diagnostic issue (#439). A non-type second group such as
 `new(T)(1)` or `new(T)()`, or a first group that cannot be a placement
 operand such as `new(const T)(x)`, has no such ambiguity in the currently
 supported grammar. Unparenthesized new-type-id and general placement syntax
@@ -685,4 +705,14 @@ GCC 14.2 and Clang 19.1 accept the following positive fixture with
 
 ```sh
 java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/new-type-id.cpp --json new-type-id.json --svg new-type-id.svg
+```
+
+Additional C++03 controls: GCC 14.2 and Clang 19.1 accept the named
+type initializer and valid placement forms (with `<new>`), reject the
+type-only initializer and trailing third postfix after a proved type.
+The array initialization and typedef-as-value error policies remain
+outside these syntactic decisions. An actual graph can be inspected with:
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/contextual-new.cpp --json contextual-new.json --svg contextual-new.svg
 ```
