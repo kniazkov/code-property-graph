@@ -8,9 +8,7 @@ package com.kniazkov.cpg.parser.cpp;
 import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
-@Statement(corpus = "cpp/03", id = "3.3.7/5", title = "Visibility of Names", missing = {
-    "General ordinary lookup stopping at the first matching scope, including incompatible or ambiguous candidates (task #362)"
-})
+@Statement(corpus = "cpp/03", id = "3.3.7/5", title = "Visibility of Names")
 class CppVisibilityOfNamesStatementTest {
     @Test
     void identicalPhysicalOffsetsAcrossIncludesAndNamedCallsUseTranslationOrder() throws Exception {
@@ -26,5 +24,11 @@ class CppVisibilityOfNamesStatementTest {
     @Test
     void discardedArgumentsUseActualErrorPlaceholderNotInventedOrdinals() throws Exception {
         new CppDeclarationVisibilityTest().discardedArgumentsUseActualErrorPlaceholderNotInventedOrdinals();
+    }
+    @Test
+    void firstMatchingScopeBlocksOuterCandidatesAndRestoresVisibility() throws Exception {
+        new CppGlobalVisibilityTest().firstMatchingScopeStopsEvenForIncompatibleOrAmbiguousCandidates();
+        new CppGlobalVisibilityTest().failedTypeCheckDoesNotRetryOuterLookupAndLaterUseRecovers();
+        new CppGlobalVisibilityTest().exactFixtureAndHeaderPlacementPreserveOnlyVisibleTargets();
     }
 }

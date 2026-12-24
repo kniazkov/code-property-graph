@@ -90,3 +90,44 @@ CLI uses the same source fixture:
 ```sh
 java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/point-of-declaration.cpp --json point.json
 ```
+
+## First matching scope and global visibility
+
+Fixture: `src/test/resources/fixtures/cpp/03/lookup/global-visibility.cpp`
+
+```cpp
+int n; int f() { int x = n; int n = 4; return x + n; }
+```
+
+The first initializer's name refers to the global declaration, while the
+return reads the separate local declarations. Moving `int n;` into a
+header included before the function preserves its binding even when the
+physical name offset in the header is greater than the offset at the use.
+Including the same header after the function leaves the first use unresolved.
+The root scope is the implicit global namespace of this translation unit;
+no other unit's root or candidate is visible through it.
+
+A matching inner typedef or an ambiguous same-name inner declaration
+set prevents fallback to the outer value. A local non-callable name also
+hides an outer function. A local `int n;` hides a global `int *n;` even
+when dereferencing the local is invalid: the graph retains the local
+`REFERS_TO`, emits `type.invalidDereference` at that dereference, and
+subsequently resolves the outer pointer after leaving the block.
+No guessed edge is supplied for an undeclared name or an incomplete
+context. These checks use graph node identity and physical fragments before
+and after JSON reconstruction, not the numbering of serialized nodes.
+
+In the strict GCC 14.2.0 C++03 syntax control
+(`g++ -std=c++03 -pedantic-errors -fsyntax-only FILE`), the positive
+corpus inputs 3.3.5/3, 3.4.1/1 and 3.4.1/4 compile; the missing name
+and global initializer before declaration fail. CPG does not yet diagnose
+every unresolved name: a complete-context name error is #439. Global
+type-name and other declarator lookup (#365, #368, #372, #375), function
+candidate sets (#380), class contexts (#393), namespaces and using
+(#395, #400) and inherited lookup (#417) remain separate. The CPG
+corpus parser uses a minimal in-memory `cassert` declaration; the GCC
+control uses the real header.
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/global-visibility.cpp --json global.json
+```
