@@ -133,7 +133,16 @@ final class ExactCallResolver {
         }
         Function result = null;
         for (final Function candidate : candidates) {
-            if (candidate.parameters().size() != arguments.size()) {
+            // A viable variadic competitor needs overload and ellipsis conversion rules.
+            // Until those rules exist, neither it nor a fixed alternative is a proven target.
+            if (CallableClauseProof.possibleVoidAlias(graph, candidate.parameters()) && arguments.size() <= 1) {
+                // A sole alias to void may denote no parameters, not one void-valued argument.
+                return Optional.empty();
+            }
+            if (candidate.isVariadic() && candidate.parameters().size() <= arguments.size()) {
+                return Optional.empty();
+            }
+            if (candidate.isVariadic() || candidate.parameters().size() != arguments.size()) {
                 continue;
             }
             boolean mismatch = false;

@@ -6,6 +6,7 @@
 
 package com.kniazkov.cpg.analysis.dataflow;
 
+import com.kniazkov.cpg.analysis.CallableClauseProof;
 import com.kniazkov.cpg.graph.Edge;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
@@ -287,8 +288,11 @@ public final class LocalReachingDefinitions {
                 return;
             }
             final var constructors = clazz.members().stream().filter(Constructor.class::isInstance)
-                .map(Constructor.class::cast).filter(ctor -> ctor.parameters().isEmpty()).toList();
-            if (constructors.size() != 1 || !constructors.getFirst().body().statements().isEmpty()) {
+                .map(Constructor.class::cast).filter(ctor -> ctor.parameters().isEmpty()
+                    || CallableClauseProof.possibleVoidAlias(graph, ctor.parameters())).toList();
+            if (constructors.size() != 1 || constructors.getFirst().isVariadic()
+                || !constructors.getFirst().parameters().isEmpty()
+                || !constructors.getFirst().body().statements().isEmpty()) {
                 return;
             }
             final var ctor = constructors.getFirst();

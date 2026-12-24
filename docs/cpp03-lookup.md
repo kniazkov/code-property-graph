@@ -795,6 +795,8 @@ allocations or a universal elapsed-time/memory guarantee. JSON reload and
 fresh semantic passes are also checked for 10 and 100 blocks, comparing
 actual references by identity within each graph and source coordinates.
 
+The table records #371. Since #605 the written parameter clause is also a syntax node: the common skeleton has eight nodes, so the corresponding syntax/resolved totals are 328/178, 3208/1708 and 32008/17008. The per-block counts remain exactly 32/17.
+
 A mixed nested fixture combines declaration-vs-expression conditions,
 sizeof, typeid, and named new. Speculative properties, reference edges and
 diagnostics deliberately attached to discarded and selected candidate

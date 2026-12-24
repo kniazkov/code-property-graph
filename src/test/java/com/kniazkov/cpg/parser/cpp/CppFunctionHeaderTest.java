@@ -55,9 +55,12 @@ class CppFunctionHeaderTest {
                 assertEquals(List.of(Optional.of("x"), Optional.of("y")),
                     named.parameters().stream().map(Parameter::name).toList());
                 assertEquals(List.of("int", "int"), named.parameters().stream().map(Parameter::typeName).toList());
-                assertEquals(named.parameters(), named.children(Identifiers.PARAMETER));
-                assertSame(named, graph.parent(named.parameters().getFirst()).orElseThrow());
-                assertSame(named, graph.parent(named.parameters().getLast()).orElseThrow());
+                final var suffix = named.suffix().orElseThrow();
+                assertTrue(named.children(Identifiers.PARAMETER).isEmpty());
+                assertEquals(named.parameters(), suffix.children(Identifiers.PARAMETER));
+                assertSame(named, graph.parent(suffix).orElseThrow());
+                assertSame(suffix, graph.parent(named.parameters().getFirst()).orElseThrow());
+                assertSame(suffix, graph.parent(named.parameters().getLast()).orElseThrow());
                 assertRange(source, named, "int f(int x, int y);");
                 assertRange(source, named.parameters().getFirst(), "int x");
                 assertRange(source, named.parameters().getLast(), "int y");

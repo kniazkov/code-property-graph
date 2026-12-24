@@ -39,6 +39,38 @@ class ReceiverCallFlowTest {
         """;
 
     @Test
+    void variadicDefaultConstructorCandidatesDoNotFabricateReceiverFieldOrigins() {
+        final String source = """
+            class C { int n; public: C():n(1){} C(...):n(2){} int get()const{return n;} };
+            class D { int n; public: D(...):n(3){} int get()const{return n;} };
+            typedef void V; typedef int I;
+            class A { int n; public: A():n(5){} A(V):n(6){} int get()const{return n;} };
+            class B { int n; public: B():n(7){} B(Unknown):n(8){} int get()const{return n;} };
+            class E { int n; public: E():n(4){} E(I):n(9){} int get()const{return n;} };
+            int run(){ C c; D d; A a; B b; E e; c.get(); d.get(); a.get(); b.get(); return e.get(); }
+            """;
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse(source);
+            final var unit = (TranslationUnit) graph.root();
+            final var function = unit.functions().getFirst();
+            final var effects = ReceiverCallFlow.analyze(graph, function);
+            final var body = function.body().statements();
+            final var c = (MemberCall) ((ExpressionStatement) body.get(5)).expression().orElseThrow();
+            final var d = (MemberCall) ((ExpressionStatement) body.get(6)).expression().orElseThrow();
+            final var a = (MemberCall) ((ExpressionStatement) body.get(7)).expression().orElseThrow();
+            final var b = (MemberCall) ((ExpressionStatement) body.get(8)).expression().orElseThrow();
+            final var e = (MemberCall) ((Return) body.getLast()).expression().orElseThrow();
+            final var init = unit.classes().getLast().members().stream().filter(Constructor.class::isInstance)
+                .map(Constructor.class::cast).findFirst().orElseThrow().initializers().getFirst();
+            assertTrue(effects.get(c).returnSources().isEmpty());
+            assertTrue(effects.get(d).returnSources().isEmpty());
+            assertTrue(effects.get(a).returnSources().isEmpty());
+            assertTrue(effects.get(b).returnSources().isEmpty());
+            assertEquals(Set.of(init), effects.get(e).returnSources());
+        }
+    }
+
+    @Test
     void conditionalAddKeepsPreviousSourcesAndNeverWritesToTheOtherReceiver() throws Exception {
         try (var parser = new Parser(Language.CPP03)) {
             for (final String order : List.of("a, b", "b, a")) {

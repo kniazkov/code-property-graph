@@ -76,10 +76,16 @@ class SubtreesIT extends CliTestSupport {
         var input = source("int main() { return 7; }");
         for (var depth : List.of("0", "2")) {
             var doc = view(input, "subtrees", "--svg-max-depth", depth, "--svg-relations", "none");
-            assertEquals(depth.equals("0") ? 1 : 3, doc.nodes.size());
+            assertEquals(depth.equals("0") ? 1 : 4, doc.nodes.size());
             assertEquals(doc.nodes.size() - 1, doc.edges.size());
             doc.one("translationUnit");
-            if (depth.equals("2")) { doc.one("function"); doc.one("block"); }
+            if (depth.equals("2")) {
+                final var function = doc.one("function");
+                assertTrue(doc.connects(doc.one("translationUnit"), function, "declaration"));
+                assertTrue(doc.connects(function, doc.one("block"), "body"));
+                assertTrue(doc.connects(function, doc.one("functionSuffix"), "functionSuffix"));
+                assertTrue(doc.matching("return").isEmpty());
+            }
         }
         var whole = view(input, "subtrees", "--svg-relations", "none");
         whole.one("return"); whole.one("value: 7");

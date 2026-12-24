@@ -27,6 +27,7 @@ public final class Function implements Node {
     private final Block body;
     private final List<Parameter> parameters;
     private final List<Node> parameterNodes;
+    private final List<Node> suffixNodes;
     private final boolean methodConst;
     private final Map<Property<?>, Object> properties;
     private final List<Node> bodyNodes;
@@ -68,11 +69,30 @@ public final class Function implements Node {
                     final List<Parameter> parameters, final boolean methodConst, final Block body,
                     final NameOrder order, final String normalizedType, final StorageClass storage,
                     final String declSpecifierSpelling) {
+        this(fragment, name, returnTypeName, parameters, methodConst, body, order, normalizedType, storage,
+            declSpecifierSpelling, null);
+    }
+
+    /** Creates a function with one actual structural parameter clause. Legacy constructors omit it. */
+    public Function(final Fragment fragment, final String name, final String returnTypeName,
+                    final FunctionSuffix suffix, final boolean methodConst, final Block body,
+                    final NameOrder order, final String normalizedType, final StorageClass storage,
+                    final String declSpecifierSpelling) {
+        this(fragment, name, returnTypeName, List.of(), methodConst, body, order, normalizedType, storage,
+            declSpecifierSpelling, Objects.requireNonNull(suffix));
+    }
+
+    private Function(final Fragment fragment, final String name, final String returnTypeName,
+                     final List<Parameter> parameters, final boolean methodConst, final Block body,
+                     final NameOrder order, final String normalizedType, final StorageClass storage,
+                     final String declSpecifierSpelling, final FunctionSuffix suffix) {
         this.fragment = fragment;
         this.name = Objects.requireNonNull(name, "name");
         this.returnTypeName = Objects.requireNonNull(returnTypeName, "returnTypeName");
-        this.parameters = List.copyOf(parameters);
-        this.parameterNodes = List.copyOf(this.parameters);
+        this.parameters = suffix == null ? List.copyOf(parameters) : suffix.parameters();
+        // Legacy direct children remain readable; a new parameter has exactly one structural parent.
+        this.parameterNodes = suffix == null ? List.copyOf(this.parameters) : List.of();
+        this.suffixNodes = suffix == null ? List.of() : List.of(suffix);
         this.methodConst = methodConst;
         this.body = body;
         // A trailing method qualifier is not part of the result type.
@@ -124,6 +144,15 @@ public final class Function implements Node {
         return parameters;
     }
 
+    /** Written parameter clause, absent in a historical direct-parameter node. */
+    public Optional<FunctionSuffix> suffix() {
+        return suffixNodes.isEmpty() ? Optional.empty() : Optional.of((FunctionSuffix) suffixNodes.getFirst());
+    }
+
+    public boolean isVariadic() {
+        return suffix().flatMap(FunctionSuffix::ellipsis).isPresent();
+    }
+
     /** Returns whether this header ends in the method const qualifier. */
     public boolean isMethodConst() {
         return methodConst;
@@ -153,6 +182,9 @@ public final class Function implements Node {
 
     @Override
     public List<Node> children(final String tag) {
+        if (Identifiers.FUNCTION_SUFFIX.equals(tag)) {
+            return suffixNodes;
+        }
         if (Identifiers.PARAMETER.equals(tag)) {
             return parameterNodes;
         }
@@ -172,7 +204,8 @@ public final class Function implements Node {
     private static final class FunctionType implements Type {
 
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
-            .list(Parameter.TYPE, Identifiers.PARAMETER).optional(Block.TYPE, Identifiers.BODY).create();
+            .list(Parameter.TYPE, Identifiers.PARAMETER).optional(FunctionSuffix.TYPE, Identifiers.FUNCTION_SUFFIX)
+            .optional(Block.TYPE, Identifiers.BODY).create();
         private static final Set<AbstractType> PARENTS = Set.of(DeclarationOccurrenceType.INSTANCE);
         private static final Set<Property<?>> PROPERTIES = Set.of(
             Properties.NAME, Properties.RETURN_TYPE_NAME, Properties.METHOD_CONST, Properties.NORMALIZED_TYPE_SPELLING,
@@ -217,6 +250,7 @@ public final class Function implements Node {
         private String declSpecifierSpelling;
         private Block body;
         private List<Parameter> parameters = Collections.emptyList();
+        private FunctionSuffix suffix;
         private boolean methodConst;
 
         /** Sets the declared function name. */
@@ -296,6 +330,17 @@ public final class Function implements Node {
                 setParameters(parsed);
                 return true;
             }
+            if (Identifiers.FUNCTION_SUFFIX.equals(tag)) {
+                if (nodes.isEmpty()) {
+                    suffix = null;
+                    return true;
+                }
+                if (nodes.size() == 1 && nodes.getFirst() instanceof FunctionSuffix clause) {
+                    suffix = clause;
+                    return true;
+                }
+                return false;
+            }
             if (!Identifiers.BODY.equals(tag)) {
                 return false;
             }
@@ -312,7 +357,7 @@ public final class Function implements Node {
 
         @Override
         public boolean valid() {
-            return name != null && returnTypeName != null && order.valid();
+            return name != null && returnTypeName != null && order.valid() && (suffix == null || parameters.isEmpty());
         }
 
         @Override
@@ -320,7 +365,7 @@ public final class Function implements Node {
             if (!valid()) {
                 throw new IllegalStateException("Function requires a name and a written return type");
             }
-            return new Function(fragment, name, returnTypeName, parameters, methodConst, body, order.create(), normalizedType, storage, declSpecifierSpelling);
+            return new Function(fragment, name, returnTypeName, parameters, methodConst, body, order.create(), normalizedType, storage, declSpecifierSpelling, suffix);
         }
     }
 }

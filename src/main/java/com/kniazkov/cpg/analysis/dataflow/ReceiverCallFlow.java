@@ -6,6 +6,8 @@
 
 package com.kniazkov.cpg.analysis.dataflow;
 
+import com.kniazkov.cpg.analysis.CallableClauseProof;
+
 import com.kniazkov.cpg.analysis.dataflow.LocalReachingDefinitions.Binding;
 import com.kniazkov.cpg.analysis.dataflow.ReachingDefinitions.State;
 import com.kniazkov.cpg.analysis.dataflow.StorageLocation.Field;
@@ -133,6 +135,7 @@ public final class ReceiverCallFlow {
                 || !(caller.objectClass(receiver) instanceof CppClass owner)
                 || !(caller.singleTarget(call, Relation.CALLS) instanceof Function target)
                 || target == caller.callable() || graph.parent(target).orElse(null) != owner
+                || target.isVariadic() || CallableClauseProof.possibleVoidAlias(graph, target.parameters())
                 || target.parameters().size() != call.arguments().size()
                 || !call.arguments().stream().allMatch(Session::simpleArgument)) {
                 return Optional.empty();
