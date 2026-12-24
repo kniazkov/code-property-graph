@@ -37,7 +37,13 @@ class CppReferenceResearchIT extends CliTestSupport {
         assertEquals(ComputedType.Kind.POINTER, pointer.kind());
         assertEquals(ComputedType.Kind.CHAR, assertInstanceOf(ComputedType.class, graph.edges(pointer).stream()
             .filter(edge -> edge.relation() == Relation.TYPE_ELEMENT).findFirst().orElseThrow().node()).kind());
-        assertTrue(graph.edges(parameter).stream().noneMatch(edge -> edge.relation() == Relation.HAS_TYPE));
+        assertEquals(java.util.List.of(alias), graph.edges(parameter.typeIdentifier().orElseThrow()).stream()
+            .filter(edge -> edge.relation() == Relation.REFERS_TO).map(edge -> edge.node()).toList());
+        final var parameterType = assertInstanceOf(ComputedType.class, graph.edges(parameter).stream()
+            .filter(edge -> edge.relation() == Relation.HAS_TYPE).findFirst().orElseThrow().node());
+        assertEquals(com.kniazkov.cpg.tree.CvQualifiers.CONST, parameterType.qualifiers());
+        assertSame(pointer, graph.edges(parameterType).stream().filter(edge -> edge.relation() == Relation.TYPE_UNQUALIFIED)
+            .findFirst().orElseThrow().node());
         Files.copy(fixtures.resolve("direct.cpp"), temp.resolve("direct.cpp"));
         final var direct = run("--language", "cpp03", "direct.cpp", "--json", "direct.json");
         assertEquals(0, direct.status(), direct.error());

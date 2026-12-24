@@ -10,7 +10,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3/5", title = "Unadorned Identifier Type", missing = {
-    "Remaining named-type contexts, elaborated and enumeration base types (tasks #368, #389, #422)"
+    "Remaining named-type contexts, elaborated and enumeration base types (tasks #372, #375, #389, #422)"
 })
 class CppUnadornedIdentifierTypeStatementTest {
     @Test
@@ -31,5 +31,9 @@ class CppUnadornedIdentifierTypeStatementTest {
     @Test
     void actualTypedefBasePreservesAliasSemantics() throws Exception {
         new CppTypedefAliasTest().exactFixtureTwoAliasesAndBareNamesShareCanonicalTypes();
+    }
+    @Test
+    void actualNamedParameterBasePreservesTypeAndNameBoundary() throws Exception {
+        new CppNamedParameterTest().parameterNameBoundaryAndNearestActualAliasAreIndependent();
     }
 }

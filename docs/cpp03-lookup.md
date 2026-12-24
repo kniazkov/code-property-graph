@@ -347,10 +347,29 @@ As of #367, the explicit historical policy distinguishes
 `const RI` (ignore top-level cv) from `const RI&` (referent cv union);
 CWG106 vs later CWG540 is not assumed from a modern compiler, and
 the exact ISO 2003 text was not established in #348.
-Repeated typedef reconciliation is #366, other named-type contexts
-including function parameter `const Pc p` and specifier selection
-are #368/#370 and subsequent declarator tasks. No reference lifetime
-or actual alias storage effect is inferred.
+Repeated typedef reconciliation is #366. As of #368, in
+`typedef char *Pc; void f(const Pc p) { *p = 'a'; }` the
+parameter contains the actual named base identifier `Pc` (with its own
+physical fragment and translation ordinal), while `p` is the declared
+name. The identifier resolves to the visible typedef, and its type is
+the canonical const pointer to unqualified char; `*p='a'` has char
+type and a write fact, whereas `p=&c` for a local char c reports
+`type.invalidAddressConversion CONST_POINTER`. A positively known
+const pointer reassignment does not create a write or replace a reaching
+definition. The same applies with cv reordered; `const int Pc` treats
+Pc as the declarator, and a preceding parameter named Pc hides an outer
+alias. `static Pc;` retains its missing-identifier diagnostic and
+recovery. Missing or ambiguous type evidence does not select another
+candidate. Named array/reference parameter adjustment, named result
+types and further recursive declarators remain #370/#372/#374/#375.
+No general lvalue/conversion or reference lifetime analysis is inferred.
+GCC 14.2 and Clang 19 accept the positive 7.1/2 fixture and reject
+both missing declaration name and const-pointer reassignment with
+`-std=c++03 -pedantic-errors -fsyntax-only`.
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/declarators/research/pc.cpp --json pc.json
+```
 
 GCC 14.2.0 and Clang 19.1.7 strict C++03 syntax controls accept the
 fixture, the three positive corpus examples 7.1.3/1, 8.1/2 and 7.1.3/7,

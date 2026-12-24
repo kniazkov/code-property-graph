@@ -116,8 +116,9 @@ public final class NameLookupPass implements Pass {
         }
 
         Optional<Node> identifier(final Identifier use) {
-            if (graph.parent(use).orElse(null) instanceof Declaration declaration
-                && declaration.typeIdentifier().orElse(null) == use) {
+            final Node parent = graph.parent(use).orElse(null);
+            if (parent instanceof Declaration declaration && declaration.typeIdentifier().orElse(null) == use
+                || parent instanceof Parameter parameter && parameter.typeIdentifier().orElse(null) == use) {
                 return TypeNameLookup.target(graph, use, this::equivalentAliases);
             }
             return initializerField(use);

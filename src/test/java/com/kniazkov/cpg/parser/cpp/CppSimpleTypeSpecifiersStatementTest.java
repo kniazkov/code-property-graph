@@ -19,7 +19,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "7.1.5.2/1", title = "Simple Type Specifiers", missing = {
-    "Other named-type declaration contexts and visibility (tasks #368, #389, #422)",
+    "Other named-type declaration contexts and visibility (tasks #372, #375, #389, #422)",
     "Signedness of actual bit-fields (task #549), and other dependent declaration specifiers (tasks #432, #462)"
 })
 class CppSimpleTypeSpecifiersStatementTest {
@@ -55,5 +55,9 @@ class CppSimpleTypeSpecifiersStatementTest {
     @Test
     void actualTypedefBasePreservesAliasSemantics() throws Exception {
         new CppTypedefAliasTest().exactFixtureTwoAliasesAndBareNamesShareCanonicalTypes();
+    }
+    @Test
+    void actualNamedParameterBasePreservesTypeAndNameBoundary() throws Exception {
+        new CppNamedParameterTest().parameterNameBoundaryAndNearestActualAliasAreIndependent();
     }
 }

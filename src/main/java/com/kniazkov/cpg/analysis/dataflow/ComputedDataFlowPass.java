@@ -86,7 +86,8 @@ public final class ComputedDataFlowPass implements Pass {
                         decl.initializer().ifPresent(value -> syntax(facts, value, decl, Relation.DFG_INITIALIZES));
                     }
                 }
-                case Assignment assign when !indexedTarget(assign.left()) -> syntax(facts, assign.right(), assign, Relation.DFG_WRITE);
+                case Assignment assign when !indexedTarget(assign.left())
+                    && !LocalReachingDefinitions.constPointerTarget(graph, assign.left()) -> syntax(facts, assign.right(), assign, Relation.DFG_WRITE);
                 case AdditionAssignment assign when !indexedTarget(assign.left()) -> {
                     syntax(facts, assign.left(), assign, Relation.DFG_WRITE);
                     syntax(facts, assign.right(), assign, Relation.DFG_WRITE);

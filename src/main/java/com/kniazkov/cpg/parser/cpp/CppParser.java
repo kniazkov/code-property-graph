@@ -483,7 +483,7 @@ public final class CppParser {
             // Keep historical simple parameter metadata and JSON exactly as before.
             return new Parameter(range, type.name(), type.spelling(), name == null ? null : name.nameSpelling(),
                 name == null ? NameOrder.ABSENT : new NameOrder(direct.ordinal(), tokens.position()), type.normalized(),
-                type.base().storage(), type.base().metadataSpelling());
+                type.base().storage(), type.base().metadataSpelling(), null, CvQualifiers.NONE, type.base().typeIdentifier());
         }
         final Fragment end = lastTokenFragment();
         final Fragment range = span(type.fragment(), end);
@@ -517,7 +517,7 @@ public final class CppParser {
         return new Parameter(range, type.name(), written.toString(), name == null ? null : name.nameSpelling(),
             name == null ? NameOrder.ABSENT : new NameOrder(direct.ordinal(), tokens.position()), normalized.toString(),
             type.base().storage(), type.base().metadataSpelling(), shape,
-            CvQualifiers.of(type.base().constQualified(), type.base().volatileQualified()));
+            CvQualifiers.of(type.base().constQualified(), type.base().volatileQualified()), type.base().typeIdentifier());
     }
 
     /** Parses one shared base sequence in local declarations, function results and parameters. */
