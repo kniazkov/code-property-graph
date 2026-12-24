@@ -74,15 +74,7 @@ public final class Declarator implements Node {
         this.groupNodes = group == null ? List.of() : List.of(group);
         this.arrays = List.copyOf(arrays);
         this.arrayNodes = List.copyOf(this.arrays);
-        final var semantic = new ArrayList<DeclaratorModifier>(local.operators());
-        // In each level the rightmost suffix applies to the base first;
-        // grouping then moves interpretation to the next inner level.
-        semantic.addAll(this.arrays.reversed());
-        for (ParenthesizedDeclarator current = group; current != null; current = current.group().orElse(null)) {
-            semantic.addAll(current.operators());
-            semantic.addAll(current.arrays().reversed());
-        }
-        this.modifiers = List.copyOf(semantic);
+        this.modifiers = DeclaratorModifiers.flatten(local.operators(), group, this.arrays);
         // Each prefix applies to the incoming base before the nested form. Flatten only
         // the public semantic projection, never the structural child roles.
         if (group == null) {

@@ -71,7 +71,7 @@ public final class DeclarationTypePass implements Pass {
             final Node node = pending.pop();
             final ComputedType type = switch (node) {
                 case Declarator declarator -> declaratorType(graph, writer, types, declarator, reportErrors);
-                case Parameter parameter -> written(graph, writer, types, parameter, parameter.normalizedType());
+                case Parameter parameter -> parameterType(graph, writer, types, parameter, reportErrors);
                 case Function function -> written(graph, writer, types, function, function.normalizedReturnType());
                 case CppClass clazz -> classType(graph, writer, types, clazz);
                 default -> null;
@@ -89,6 +89,26 @@ public final class DeclarationTypePass implements Pass {
                 }
             }
         }
+    }
+
+    private static ComputedType parameterType(final Graph graph, final Writer writer, final TypePool types,
+                                             final Parameter parameter, final boolean reportErrors) {
+        final var declarator = parameter.declarator().orElse(null);
+        if (declarator == null) {
+            return written(graph, writer, types, parameter, parameter.normalizedType());
+        }
+        final var modifiers = declarator.modifiers();
+        // Direct array parameters need adjustment, and reference parameter forms
+        // have a separate grammar/semantic contract. Do not publish an unadjusted
+        // or speculative parameter type before those tasks.
+        if (!modifiers.isEmpty() && (modifiers.getLast() instanceof ArraySpecifier
+            || modifiers.getLast() instanceof ReferenceSpecifier)) {
+            return null;
+        }
+        final var model = TypePool.model(graph, parameter);
+        final ComputedType base = qualify(writer, types, base(graph, writer, types, parameter, parameter.typeName(), model),
+            parameter.structuralBaseQualifiers());
+        return liftModifiers(graph, writer, types, base, modifiers, model, reportErrors);
     }
 
     private static ComputedType declaratorType(final Graph graph, final Writer writer, final TypePool types,

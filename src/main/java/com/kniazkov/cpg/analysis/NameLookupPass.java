@@ -127,14 +127,14 @@ public final class NameLookupPass implements Pass {
         }
 
         private boolean ownArrayBound(final Node candidate, final Variable use) {
-            if (!(candidate instanceof Declarator)) {
+            if (!(candidate instanceof Declarator || candidate instanceof Parameter)) {
                 return false;
             }
             boolean array = false;
             for (Node parent = graph.parent(use).orElse(null); parent != null;
                  parent = graph.parent(parent).orElse(null)) {
                 array |= parent instanceof ArraySpecifier;
-                if (parent instanceof Declarator) {
+                if (parent instanceof Declarator || parent instanceof Parameter) {
                     return array && parent == candidate;
                 }
             }

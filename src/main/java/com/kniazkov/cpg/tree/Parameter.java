@@ -23,6 +23,7 @@ public final class Parameter implements Node {
     private final String typeName;
     private final String typeSpelling;
     private final String name;
+    private final List<Node> declaratorNodes;
     private final Map<Property<?>, Object> properties;
 
     /** Creates a parameter with its base name, full type spelling and optional parameter name. */
@@ -46,6 +47,18 @@ public final class Parameter implements Node {
     public Parameter(final Fragment fragment, final String typeName, final String typeSpelling,
                      final String name, final NameOrder order, final String normalizedType,
                      final StorageClass storage, final String declSpecifierSpelling) {
+        this(fragment, typeName, typeSpelling, name, order, normalizedType, storage, declSpecifierSpelling, null, CvQualifiers.NONE);
+    }
+
+    /** Recursive form; its name remains on the parameter, not on the structural child. */
+    public Parameter(final Fragment fragment, final String typeName, final String typeSpelling,
+                     final String name, final NameOrder order, final String normalizedType,
+                     final StorageClass storage, final String declSpecifierSpelling,
+                     final ParameterDeclarator declarator, final CvQualifiers baseQualifiers) {
+        Objects.requireNonNull(baseQualifiers, "baseQualifiers");
+        if (declarator == null && baseQualifiers != CvQualifiers.NONE) {
+            throw new IllegalArgumentException("Structural base qualifiers require a declarator");
+        }
         if (name == null && order.ordinal() != null) {
             throw new IllegalArgumentException("An unnamed parameter has no name token");
         }
@@ -53,8 +66,15 @@ public final class Parameter implements Node {
         this.typeName = Objects.requireNonNull(typeName, "typeName");
         this.typeSpelling = Objects.requireNonNull(typeSpelling, "typeSpelling");
         this.name = name;
+        this.declaratorNodes = declarator == null ? List.of() : List.of(declarator);
         final Map<Property<?>, Object> values = new HashMap<>();
         values.put(Properties.TYPE_NAME, typeName);
+        if (baseQualifiers.isConst()) {
+            values.put(Properties.CONST, true);
+        }
+        if (baseQualifiers.isVolatile()) {
+            values.put(Properties.VOLATILE, true);
+        }
         if (!typeName.equals(typeSpelling)) {
             values.put(Properties.TYPE_SPELLING, typeSpelling);
         }
@@ -101,6 +121,16 @@ public final class Parameter implements Node {
         return Optional.ofNullable(name);
     }
 
+    /** Optional recursive syntax, absent from legacy simple parameters. */
+    public Optional<ParameterDeclarator> declarator() {
+        return declaratorNodes.isEmpty() ? Optional.empty() : Optional.of((ParameterDeclarator) declaratorNodes.getFirst());
+    }
+
+    /** Base qualifiers explicitly recorded for the structural form only. */
+    public CvQualifiers structuralBaseQualifiers() {
+        return CvQualifiers.of(property(Properties.CONST).orElse(false), property(Properties.VOLATILE).orElse(false));
+    }
+
     @Override
     public Type type() {
         return TYPE;
@@ -118,7 +148,7 @@ public final class Parameter implements Node {
 
     @Override
     public List<Node> children(final String tag) {
-        return List.of();
+        return Identifiers.PARAMETER_DECLARATOR.equals(tag) ? declaratorNodes : List.of();
     }
 
     private static final class ParameterType implements Type {
@@ -126,7 +156,9 @@ public final class Parameter implements Node {
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
         private static final Set<Property<?>> KEYS = Set.of(Properties.TYPE_NAME, Properties.TYPE_SPELLING, Properties.NORMALIZED_TYPE_SPELLING, Properties.NAME,
             Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER,
-            Properties.STORAGE_CLASS, Properties.DECL_SPECIFIER_SPELLING);
+            Properties.STORAGE_CLASS, Properties.DECL_SPECIFIER_SPELLING, Properties.CONST, Properties.VOLATILE);
+        private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
+            .optional(ParameterDeclarator.TYPE, Identifiers.PARAMETER_DECLARATOR).create();
 
         @Override
         public String name() {
@@ -145,7 +177,7 @@ public final class Parameter implements Node {
 
         @Override
         public Set<ChildDescriptor> children() {
-            return Set.of();
+            return CHILDREN;
         }
 
         @Override
@@ -159,6 +191,9 @@ public final class Parameter implements Node {
                 private StorageClass storage;
                 private String declSpecifierSpelling;
                 private String name;
+                private ParameterDeclarator declarator;
+                private boolean constQualified;
+                private boolean volatileQualified;
 
                 @Override
                 public void setFragment(final Fragment value) {
@@ -168,6 +203,14 @@ public final class Parameter implements Node {
                 @Override
                 public <T> boolean setProperty(final Property<T> key, final T value) {
                     if (order.set(key, value)) {
+                        return true;
+                    }
+                    if (Properties.CONST.equals(key) && value instanceof Boolean flag) {
+                        constQualified = flag;
+                        return true;
+                    }
+                    if (Properties.VOLATILE.equals(key) && value instanceof Boolean flag) {
+                        volatileQualified = flag;
                         return true;
                     }
                     if (!(value instanceof String text)) {
@@ -194,12 +237,24 @@ public final class Parameter implements Node {
 
                 @Override
                 public boolean setChildren(final String tag, final List<Node> nodes) {
-                    return false;
+                    if (!Identifiers.PARAMETER_DECLARATOR.equals(tag)) {
+                        return false;
+                    }
+                    if (nodes.isEmpty()) {
+                        declarator = null;
+                        return true;
+                    }
+                    if (nodes.size() != 1 || !(nodes.getFirst() instanceof ParameterDeclarator shape)) {
+                        return false;
+                    }
+                    declarator = shape;
+                    return true;
                 }
 
                 @Override
                 public boolean valid() {
-                    return typeName != null && order.valid() && (name != null || order.create().ordinal() == null);
+                    return typeName != null && order.valid() && (name != null || order.create().ordinal() == null)
+                        && (declarator != null || !constQualified && !volatileQualified);
                 }
 
                 @Override
@@ -207,7 +262,8 @@ public final class Parameter implements Node {
                     if (!valid()) {
                         throw new IllegalStateException("Parameter requires a written type");
                     }
-                    return new Parameter(fragment, typeName, spelling == null ? typeName : spelling, name, order.create(), normalizedType, storage, declSpecifierSpelling);
+                    return new Parameter(fragment, typeName, spelling == null ? typeName : spelling, name, order.create(), normalizedType, storage, declSpecifierSpelling,
+                        declarator, CvQualifiers.of(constQualified, volatileQualified));
                 }
             };
         }

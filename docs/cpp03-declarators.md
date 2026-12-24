@@ -334,3 +334,32 @@ is guessed. The graph representation and query survive JSON round-trip.
 Qualification via a written typedef alias, aggregate initialization and
 indexing are distinct dependent tasks; the coverage report remains partial for
 those requirements.
+
+### Named and abstract parameter declarators (#355)
+
+```cpp
+void f(int (*p)[3], int (*)[3]);
+```
+
+The same direct-declarator grammar parses the named and abstract forms.
+A recursive parameter has an optional `ParameterDeclarator` structural child
+with the ordinary prefix operators, array suffixes and grouping nodes.
+Its name, when present, belongs to the enclosing `Parameter` only. The
+abstract form has no invented identifier, name coordinates or `DECLARES` edge;
+both parameters nevertheless have the same canonical pointer → array of
+three → int type. A named recursive parameter becomes visible after the
+complete declarator, not before its own dimension expression.
+
+For a recursive type with an embedded name, a contiguous type-only physical
+substring would be misleading. `typeSpelling()` therefore retains the ordered
+preprocessed token spellings with only that name (and non-type specifiers)
+removed; the full parameter and modifier fragments preserve the physical
+source. The structural base CV set is recorded independently. Legacy simple
+named/unnamed parameters and simple pointer types retain their historical
+property and JSON representation.
+
+The parser does not accept an omitted required base type or reinterpret an
+empty pair of parentheses as an empty abstract declarator. Unadjusted direct
+array parameters and reference-parameter semantics are not guessed; functional
+suffixes and parameter adjustment belong to later tasks. Malformed recursive
+headers retain the diagnostic range and recover later declarations.

@@ -202,6 +202,12 @@ public final class DeclarationPass implements Pass {
         if (range == null || !(range.source() instanceof StringSource source)) {
             return Optional.empty();
         }
+        if (node instanceof Parameter parameter && parameter.declarator().isPresent()) {
+            // A grouped name is not necessarily the last token. Its point of
+            // declaration follows the complete direct-declarator, not a name
+            // guessed by re-lexing the physical text.
+            return Optional.of(range.end().offset());
+        }
         // Reuse the same physical token coordinates even when a name spans a line splice.
         final List<CppToken> tokens = cache.computeIfAbsent(source, input -> CppLexer.lex(input).tokens());
         final int start = firstToken(tokens, range.begin().offset());
