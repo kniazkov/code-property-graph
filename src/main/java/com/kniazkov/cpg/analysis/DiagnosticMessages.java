@@ -58,6 +58,8 @@ public final class DiagnosticMessages {
         final String literalWrite = russian ? "Нельзя изменить константный элемент строкового литерала ({0}; {1})"
             : "Cannot modify a const string literal element ({0}; {1})";
         final String sizeof = russian ? "Недопустимый операнд sizeof ({0})" : "Invalid sizeof operand ({0})";
+        final String sizeofPostfix = russian ? "Недопустимый оператор {0} после sizeof(type-id)"
+            : "Invalid operator {0} after sizeof(type-id)";
         final String arrayBound = russian ? "Недопустимая граница массива ({0})" : "Invalid array bound ({0})";
         final String arrayElement = russian ? "Недопустимый элемент массива ({0})" : "Invalid array element ({0})";
         final String incomplete = russian ? "В определении массива {0} отсутствует граница" : "Array definition {0} has no bound";
@@ -89,6 +91,7 @@ public final class DiagnosticMessages {
             Map.entry(DiagnosticCodes.INVALID_REFERENCE_DECLARATOR, referenceDeclarator),
             Map.entry(DiagnosticCodes.INVALID_ARRAY_BOUND, arrayBound),
             Map.entry(DiagnosticCodes.INVALID_SIZEOF, sizeof),
+            Map.entry(DiagnosticCodes.SIZEOF_TYPE_POSTFIX, sizeofPostfix),
             Map.entry(DiagnosticCodes.INVALID_SUBSCRIPT, subscript),
             Map.entry(DiagnosticCodes.INVALID_STRING_LITERAL_WRITE, literalWrite),
             Map.entry(DiagnosticCodes.INVALID_ARRAY_ELEMENT, arrayElement),

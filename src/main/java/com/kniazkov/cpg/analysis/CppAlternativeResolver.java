@@ -33,6 +33,7 @@ import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
 import com.kniazkov.cpg.tree.cpp.AmbiguousSizeof;
+import com.kniazkov.cpg.tree.cpp.DivergentSizeof;
 import com.kniazkov.cpg.tree.cpp.Sizeof;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -193,6 +194,23 @@ public final class CppAlternativeResolver {
     }
 
     private void inspect(final Node node, final Scope scope) {
+        if (node instanceof DivergentSizeof choice) {
+            final NameKind kind = scope.lookup(choice.typePrefix().typeId().orElseThrow().typeName());
+            switch (kind) {
+                case TYPE -> {
+                    // Only the valid prefix is committed syntax; the consumed
+                    // suffix survives as error data, not executable expressions.
+                    inspect(choice.typePrefix(), scope);
+                    replacements.put(choice, rebuilt(choice.typeAlternative()));
+                }
+                case VALUE -> {
+                    inspect(choice.expressionAlternative(), scope);
+                    replacements.put(choice, rebuilt(choice.expressionAlternative()));
+                }
+                case UNKNOWN -> { }
+            }
+            return;
+        }
         if (node instanceof AmbiguousSizeof choice) {
             final NameKind kind = scope.lookup(choice.typeAlternative().typeId().orElseThrow().typeName());
             final Sizeof selected = switch (kind) {

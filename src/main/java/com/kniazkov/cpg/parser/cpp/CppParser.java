@@ -69,6 +69,7 @@ import com.kniazkov.cpg.tree.cpp.CppClass;
 import com.kniazkov.cpg.tree.cpp.CppTypeId;
 import com.kniazkov.cpg.tree.cpp.Sizeof;
 import com.kniazkov.cpg.tree.cpp.AmbiguousSizeof;
+import com.kniazkov.cpg.tree.cpp.DivergentSizeof;
 import com.kniazkov.cpg.tree.cpp.StaticCast;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -1483,9 +1484,36 @@ public final class CppParser {
                         return coordinates.finish(operator.fragment(), lastTokenFragment(), fragment ->
                             new AmbiguousSizeof(fragment, typed.node(), evaluated.node()));
                     }
-                    // A postfix operator after the closing parenthesis may
-                    // belong to the unary expression operand. Do not silently
-                    // truncate it to force a pair with different extents.
+                    // The type-id cannot absorb the remaining postfix operators.
+                    // Keep every consumed token, but commit its syntax error only
+                    // if the surrounding scope proves that the name is a type.
+                    if (typed != null && evaluated != null && typed.end() < evaluated.end()) {
+                        final CppToken firstSuffix = tokens.tokenAt(typed.end());
+                        final var suffix = new ArrayList<String>();
+                        final Fragment firstRange = firstSuffix.fragment();
+                        final Fragment lastRange = tokens.tokenAt(evaluated.end() - 1).fragment();
+                        boolean onePhysicalOccurrence = true;
+                        for (int index = typed.end(); index < evaluated.end(); index++) {
+                            final var token = tokens.tokenAt(index);
+                            suffix.add(token.spelling());
+                            final Fragment physical = token.fragment();
+                            onePhysicalOccurrence &= physical.source() == firstRange.source()
+                                && physical.begin().offset() >= firstRange.begin().offset()
+                                && physical.end().offset() <= lastRange.end().offset();
+                        }
+                        // Checking every token is necessary when a suffix starts
+                        // and ends in the same source but includes another file,
+                        // or macro expansion reorders distinct physical ranges.
+                        final Fragment suffixRange = onePhysicalOccurrence ? span(firstRange, lastRange) : null;
+                        tokens.restore(evaluated.end());
+                        return coordinates.finish(operator.fragment(), lastTokenFragment(), fragment -> {
+                            final var rejected = new ErrorExpression(fragment,
+                                DivergentSizeof.POSTFIX_ERROR_CODE,
+                                suffix, List.of(typed.node()), new ErrorLocation(firstSuffix.fragment()), null,
+                                suffixRange == null ? null : new ErrorLocation(suffixRange));
+                            return new DivergentSizeof(fragment, rejected, evaluated.node());
+                        });
+                    }
                     if (evaluated != null) {
                         tokens.restore(evaluated.end());
                         return coordinates.finish(operator.fragment(), lastTokenFragment(), fragment -> evaluated.node());

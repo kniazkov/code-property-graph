@@ -9,7 +9,6 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.2/2", title = "Function-Style Cast versus Type-Id", missing = {
-    "Differing-span sizeof type-id versus unary/postfix operand (task #599)",
     "Function-style cast and recursive function declaration/type-id ambiguity contexts (tasks #372, #378, #464)"
 })
 class CppFunctionStyleCastTypeIdStatementTest {
@@ -35,6 +34,13 @@ class CppFunctionStyleCastTypeIdStatementTest {
                 CppCvQualifierTest.type(graph, size.typeId().orElseThrow()).kind());
             org.junit.jupiter.api.Assertions.assertTrue(com.kniazkov.cpg.analysis.DiagnosticCollector.collect(graph).isEmpty());
         }
+    }
+    @Test
+    void t3DifferentSizeofEndpointsKeepContextAndConsumedSyntax() throws Exception {
+        final var evidence = new CppContextualSizeofTest();
+        evidence.divergentUnknownAndSyntaxOnlyKeepBothExactIndependentParses();
+        evidence.divergentProvedCategoriesPreserveNestedSuffixAndFollowingExpressions();
+        evidence.divergentMacroAndHeaderKeepActualFirstSuffixLocation();
     }
     @Test
     void t2NamedTypeIdSelectionRespectsVisibleCategory() throws Exception {

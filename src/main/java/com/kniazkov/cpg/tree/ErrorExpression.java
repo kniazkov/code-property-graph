@@ -31,6 +31,13 @@ public final class ErrorExpression extends SyntaxError implements Expression {
         super(fragment, code, parameters, recovered, null, recoveryOrdinal);
     }
 
+    /** Also retains a separately consumed physical recovery range, if one exists. */
+    public ErrorExpression(final Fragment fragment, final String code, final List<String> parameters,
+                           final List<Expression> recovered, final ErrorLocation location, final Integer recoveryOrdinal,
+                           final ErrorLocation recoveryRange) {
+        super(fragment, code, parameters, recovered, location, recoveryOrdinal, recoveryRange);
+    }
+
     @Override
     public Type type() {
         return TYPE;
