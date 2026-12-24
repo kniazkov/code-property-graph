@@ -559,3 +559,36 @@ not unsupported switch or general lvalue semantics.
 ```sh
 java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/ambiguous-condition.cpp --json condition.json --svg condition.svg
 ```
+
+### Explicit named type-id and static_cast (#595)
+
+`typedef int T; int f() { return static_cast<T>(2); }` retains the
+explicit `cpp.staticCast` target and original operand as distinct children.
+The `CppTypeId` target stores the actual named base identifier, when
+present, with its own physical fragment and translation ordinal.
+It resolves using the same nearest-scope, point-sensitive alias lookup
+and canonical cv/abstract-declarator type construction as a declaration.
+Fundamental and older spelling-only JSON nodes remain compatible. For
+example, `sizeof(const T*)` is a definite type-id form and uses the
+canonical pointer to const int, rather than treating T as a value.
+
+A static_cast target may have a proven type even though no conversion,
+result type, or constant value of the cast is inferred. A shadowed or
+unknown type stays unresolved and cannot fall back to a value expression.
+A type-id's abstract dimensions are not executed; ordinary source
+operand calls retain their normal call behavior. Invalid abstract
+declarators retain the diagnostic or recovery at the actual failing
+token. Historic reference-alias composition uses the explicit #367
+project policy, not a new language mode or general conversion rule.
+
+Contextual `sizeof(T)` selection is #596; function abstract declarators
+#372/#375, new/typeid type-id syntax #597/#598, and actual conversion
+semantics #443/#465 remain separate. No general function-style cast,
+new allocation, or RTTI semantics is inferred here. GCC 14.2 and
+Clang 19 with `-std=c++03 -pedantic-errors -fsyntax-only` accept
+the issue and 8.1/1 corpus examples, and reject a value shadowing
+the typedef and a pointer to a reference alias.
+
+```sh
+java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/static-cast.cpp --json cast.json --svg cast.svg
+```

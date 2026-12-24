@@ -98,6 +98,7 @@ public final class Identifiers {
     public static final String EXPRESSION_CALL = "expressionCall";
     public static final String CPP_ASM_DECLARATION = "cpp.asmDeclaration";
     public static final String CPP_SIZEOF = "cpp.sizeof";
+    public static final String CPP_STATIC_CAST = "cpp.staticCast";
     public static final String CPP_TYPE_ID = "cpp.typeId";
     public static final String EXPRESSION_STATEMENT = "expressionStatement";
     public static final String FOR = "for";

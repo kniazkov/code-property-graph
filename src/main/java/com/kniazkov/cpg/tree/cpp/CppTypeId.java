@@ -11,6 +11,7 @@ import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Identifiers;
+import com.kniazkov.cpg.tree.Identifier;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.NodeType;
 import com.kniazkov.cpg.tree.ParameterDeclarator;
@@ -32,10 +33,17 @@ public final class CppTypeId implements Node {
     private final String spelling;
     private final CvQualifiers qualifiers;
     private final List<Node> declaratorNodes;
+    private final List<Node> typeIdentifierNodes;
     private final Map<Property<?>, Object> properties;
 
     public CppTypeId(final Fragment fragment, final String typeName, final String spelling,
                      final CvQualifiers qualifiers, final ParameterDeclarator declarator) {
+        this(fragment, typeName, spelling, qualifiers, declarator, null);
+    }
+
+    /** The named base has its own actual token, not an invented declarator name. */
+    public CppTypeId(final Fragment fragment, final String typeName, final String spelling,
+                     final CvQualifiers qualifiers, final ParameterDeclarator declarator, final Identifier typeIdentifier) {
         this.fragment = fragment;
         this.typeName = Objects.requireNonNull(typeName, "typeName");
         this.spelling = Objects.requireNonNull(spelling, "spelling");
@@ -43,7 +51,11 @@ public final class CppTypeId implements Node {
         if (typeName.isEmpty()) {
             throw new IllegalArgumentException("A type-id requires a base type");
         }
+        if (typeIdentifier != null && !typeName.equals(typeIdentifier.name())) {
+            throw new IllegalArgumentException("Type-id identifier disagrees with the base name");
+        }
         this.declaratorNodes = declarator == null ? List.of() : List.of(declarator);
+        this.typeIdentifierNodes = typeIdentifier == null ? List.of() : List.of(typeIdentifier);
         final Map<Property<?>, Object> values = new HashMap<>();
         values.put(Properties.TYPE_NAME, typeName);
         if (!typeName.equals(spelling)) {
@@ -60,6 +72,10 @@ public final class CppTypeId implements Node {
 
     public String typeName() { return typeName; }
     public String spelling() { return spelling; }
+    /** Absent for fundamental types and historical nodes that carry only spelling. */
+    public Optional<Identifier> typeIdentifier() {
+        return typeIdentifierNodes.isEmpty() ? Optional.empty() : Optional.of((Identifier) typeIdentifierNodes.getFirst());
+    }
     public CvQualifiers baseQualifiers() { return qualifiers; }
     public Optional<ParameterDeclarator> declarator() {
         return declaratorNodes.isEmpty() ? Optional.empty() : Optional.of((ParameterDeclarator) declaratorNodes.getFirst());
@@ -68,14 +84,16 @@ public final class CppTypeId implements Node {
     @Override public Optional<Fragment> fragment() { return Optional.ofNullable(fragment); }
     @Override public Map<Property<?>, Object> properties() { return properties; }
     @Override public List<Node> children(final String tag) {
-        return Identifiers.PARAMETER_DECLARATOR.equals(tag) ? declaratorNodes : List.of();
+        return Identifiers.TYPE_IDENTIFIER.equals(tag) ? typeIdentifierNodes
+            : Identifiers.PARAMETER_DECLARATOR.equals(tag) ? declaratorNodes : List.of();
     }
 
     private static final class Descriptor implements Type {
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
         private static final Set<Property<?>> PROPERTIES = Set.of(Properties.TYPE_NAME, Properties.TYPE_SPELLING, Properties.CONST, Properties.VOLATILE);
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
-            .optional(ParameterDeclarator.TYPE, Identifiers.PARAMETER_DECLARATOR).create();
+            .optional(ParameterDeclarator.TYPE, Identifiers.PARAMETER_DECLARATOR)
+            .optional(Identifier.TYPE, Identifiers.TYPE_IDENTIFIER).create();
 
         @Override public String name() { return Identifiers.CPP_TYPE_ID; }
         @Override public Set<AbstractType> parents() { return PARENTS; }
@@ -89,6 +107,7 @@ public final class CppTypeId implements Node {
                 private boolean constant;
                 private boolean volatileQualified;
                 private ParameterDeclarator declarator;
+                private Identifier typeIdentifier;
                 @Override public void setFragment(final Fragment value) { fragment = Objects.requireNonNull(value); }
                 @Override public <T> boolean setProperty(final Property<T> key, final T value) {
                     if (Properties.TYPE_NAME.equals(key) && value instanceof String text) {
@@ -110,6 +129,17 @@ public final class CppTypeId implements Node {
                     return false;
                 }
                 @Override public boolean setChildren(final String tag, final List<Node> nodes) {
+                    if (Identifiers.TYPE_IDENTIFIER.equals(tag)) {
+                        if (nodes.isEmpty()) {
+                            typeIdentifier = null;
+                            return true;
+                        }
+                        if (nodes.size() == 1 && nodes.getFirst() instanceof Identifier identifier) {
+                            typeIdentifier = identifier;
+                            return true;
+                        }
+                        return false;
+                    }
                     if (!Identifiers.PARAMETER_DECLARATOR.equals(tag)) {
                         return false;
                     }
@@ -123,10 +153,10 @@ public final class CppTypeId implements Node {
                     declarator = shape;
                     return true;
                 }
-                @Override public boolean valid() { return name != null && !name.isEmpty(); }
+                @Override public boolean valid() { return name != null && !name.isEmpty() && (typeIdentifier == null || name.equals(typeIdentifier.name())); }
                 @Override public Node create() {
                     return new CppTypeId(fragment, name, spelling == null ? name : spelling,
-                        CvQualifiers.of(constant, volatileQualified), declarator);
+                        CvQualifiers.of(constant, volatileQualified), declarator, typeIdentifier);
                 }
             };
         }

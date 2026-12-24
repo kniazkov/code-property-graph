@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "7.1/2", title = "Longest Decl-Specifier Sequence", missing = {
-    "Named result types and other recursive function declarator contexts (tasks #372, #375), and named type-id contexts (task #370)"
+    "Named result types and other recursive function declarator contexts (tasks #372, #375), and contextual named type-id selection (task #596)"
 })
 class CppLongestDeclSpecifierStatementTest {
     @Test
@@ -27,5 +27,10 @@ class CppLongestDeclSpecifierStatementTest {
     @Test
     void actualScopeAndSpecifierOrder() throws Exception {
         new CppNamedParameterTest().parameterNameBoundaryAndNearestActualAliasAreIndependent();
+    }
+    @Test
+    void namedExplicitTypeIdRetainsTheActualBaseToken() throws Exception {
+        new CppExplicitTypeIdTest().aliasCvAndAbstractModifiersReuseCanonicalTypes();
+        new CppExplicitTypeIdTest().shadowedMissingAndConflictingTypeEvidenceNeverFallsBackToValue();
     }
 }

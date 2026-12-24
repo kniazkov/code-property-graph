@@ -10,6 +10,7 @@ import com.kniazkov.cpg.tree.cpp.AccessLabel;
 import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
 import com.kniazkov.cpg.tree.cpp.AsmDeclaration;
 import com.kniazkov.cpg.tree.cpp.Sizeof;
+import com.kniazkov.cpg.tree.cpp.StaticCast;
 import com.kniazkov.cpg.tree.cpp.CppTypeId;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.util.Collections;
@@ -89,6 +90,7 @@ public final class TypeFactory {
         register(ExpressionStatement.TYPE);
         register(AsmDeclaration.TYPE);
         register(Sizeof.TYPE);
+        register(StaticCast.TYPE);
         register(CppTypeId.TYPE);
         register(ErrorExpression.TYPE);
         register(ErrorStatement.TYPE);

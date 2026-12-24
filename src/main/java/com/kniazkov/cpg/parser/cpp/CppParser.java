@@ -68,6 +68,7 @@ import com.kniazkov.cpg.tree.cpp.AsmDeclaration;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import com.kniazkov.cpg.tree.cpp.CppTypeId;
 import com.kniazkov.cpg.tree.cpp.Sizeof;
+import com.kniazkov.cpg.tree.cpp.StaticCast;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 
@@ -1472,7 +1473,7 @@ public final class CppParser {
                 // A builtin/cv prefix is unambiguously a type-id. An identifier
                 // alone remains an expression until typedef/name lookup can decide.
                 tokens.advance();
-                final CppTypeId type = sizeofTypeId();
+                final CppTypeId type = typeId();
                 final CppToken close = require(Kind.RIGHT_PAREN);
                 return coordinates.finish(operator.fragment(), close.fragment(), fragment -> new Sizeof(fragment, null, type));
             }
@@ -1485,7 +1486,7 @@ public final class CppParser {
         }
     }
 
-    private CppTypeId sizeofTypeId() {
+    private CppTypeId typeId() {
         final WrittenType type = writtenType();
         if (type.base().storage() != null || type.base().typedef()) {
             throw invalidDeclarationSpecifiers(type.base().fragment(), type.base().declSpecifierSpelling(), "typeIdStorage");
@@ -1502,7 +1503,24 @@ public final class CppParser {
         final ParameterDeclarator shape = outer.isEmpty() && direct.group() == null && direct.arrays().isEmpty() ? null
             : new ParameterDeclarator(span(tokens.tokenAt(type.afterBase()).fragment(), end), outer, direct.group(), direct.arrays());
         return new CppTypeId(range, type.name(), spell(range, type.firstIndex()),
-            CvQualifiers.of(type.base().constQualified(), type.base().volatileQualified()), shape);
+            CvQualifiers.of(type.base().constQualified(), type.base().volatileQualified()), shape, type.base().typeIdentifier());
+    }
+
+    private Expression staticCast() {
+        try {
+            final CppToken start = require(Kind.STATIC_CAST);
+            require(Kind.LESS);
+            final CppTypeId target = typeId();
+            require(Kind.GREATER);
+            require(Kind.LEFT_PAREN);
+            final Expression operand = expression();
+            final CppToken close = require(Kind.RIGHT_PAREN);
+            return coordinates.finish(start.fragment(), close.fragment(), fragment -> new StaticCast(fragment, target, operand));
+        } catch (final SyntaxException failure) {
+            // Keep the failing delimiter/type token, rather than reinterpreting
+            // an explicitly written target as an ordinary expression.
+            throw failure.withPreciseLocation();
+        }
     }
 
     private Expression call(final Expression callee) {
@@ -1538,6 +1556,7 @@ public final class CppParser {
         return switch (tokens.peek().kind()) {
             case DECIMAL_INTEGER -> integer();
             case FLOATING_LITERAL -> floatingLiteral();
+            case STATIC_CAST -> staticCast();
             case TRUE, FALSE -> {
                 final CppToken token = tokens.advance();
                 yield new BooleanLiteral(token.fragment(), token.kind() == Kind.TRUE);
