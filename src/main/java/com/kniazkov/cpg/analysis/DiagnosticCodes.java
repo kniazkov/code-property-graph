@@ -49,6 +49,8 @@ public final class DiagnosticCodes {
 
     public static final String INVALID_VOID_PARAMETER = "syntax.invalidVoidParameter";
     public static final String INVALID_PARAMETER_ELLIPSIS = "syntax.invalidParameterEllipsis";
+    public static final String FUNCTION_ALIAS_DEFINITION = "syntax.functionAliasDefinition";
+    public static final String FUNCTION_ALIAS_INITIALIZER = "syntax.functionAliasInitializer";
     public static final String BLOCK_FUNCTION_DEFINITION = "syntax.blockFunctionDefinition";
 
     public static final String INVALID_DECLARATION_SPECIFIERS = "syntax.invalidDeclarationSpecifiers";

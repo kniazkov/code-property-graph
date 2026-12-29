@@ -695,3 +695,47 @@ one canonical signature, an alias prototype and a written definition;
 the repeated-name call remains unproved until those and
 [#379](https://github.com/kniazkov/code-property-graph/issues/379) /
 [#380](https://github.com/kniazkov/code-property-graph/issues/380).
+
+## Rejected definitions and initializers through a function alias (#637)
+
+```cpp
+typedef int F(int); F bad {} int tail();
+```
+
+Run the C++03 CLI with JSON and SVG as before. The parser retains a balanced
+bare two-name header as an ErrorDeclaration (or ErrorStatement in a block).
+Its `rejectedAliasHeader` child records the actual type and declarator name
+tokens and the complete braced span. There is no body AST, declaration of
+bad, or copied typedef parameter list. Before semantic proof the diagnostic
+is the generic expected-token error on the opening brace.
+
+After the ordinary lexical and canonical alias proof, a proved FUNCTION
+alias changes that error to `syntax.functionAliasDefinition [F, bad]`
+on the whole braced span. The error still occupies the original header/body,
+and tail remains an independent function declaration. The same proof works
+for a supported class member, a direct block declaration and a typedef
+chain. Unknown, later, conflicting and shadowed names retain the generic
+syntax error, not a function-alias diagnosis. Actual token ordinals and
+physical ranges survive JSON round-trip. A balanced range is required;
+qualified, grouped, mixed or unbalanced headers keep the prior recovery
+boundary.
+
+`typedef int F(int); F bad=1;` is instead rejected with
+`syntax.functionAliasInitializer [F, bad]` on the written initializer,
+only after the same type proof. This invalid declaration is replaced by
+an error, not a function, typed object or executable initializer. Ordinary
+object and function-pointer initializers remain intact; unresolved bases
+receive no new error. Already damaged or unresolved initializer syntax
+keeps its old recovery, rather than hiding an earlier diagnostic. The precise source range of the rejected declaration
+is preserved. No CALLS for the rejected name or implicit function decay is
+introduced.
+
+The original [8.3.5/7](../specifications/cpp/03/statements/8.3.5-7.md) T2
+is the literal Markdown vector `F f { }`, tested without changing it
+(only the typedef context is supplied). There is no separate T2 .cpp file.
+GCC and Clang in strict C++03 mode independently reject that vector and the
+exact issue fixture; the unchanged original T1 source is a positive
+compile/run control. The sole corpus group and addresses/calls through
+proved alias declarations remain [#638](https://github.com/kniazkov/code-property-graph/issues/638).
+The class-key, mixed declarator and function-cv residuals of the previous
+stage are unchanged.
