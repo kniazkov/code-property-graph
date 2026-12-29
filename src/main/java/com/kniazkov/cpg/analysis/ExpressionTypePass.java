@@ -18,6 +18,8 @@ import com.kniazkov.cpg.tree.Call;
 import com.kniazkov.cpg.tree.CaseLabel;
 import com.kniazkov.cpg.tree.CharacterLiteral;
 import com.kniazkov.cpg.tree.BooleanLiteral;
+import com.kniazkov.cpg.tree.Block;
+import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.ComputedType.Kind;
 import com.kniazkov.cpg.tree.CvQualifiers;
@@ -308,6 +310,11 @@ public final class ExpressionTypePass implements Pass {
 
         private ComputedType variableType(final Variable variable) {
             final Node target = onlyTarget(variable, Relation.REFERS_TO);
+            if (target instanceof Function function) {
+                // A function designator is proved only in its explicit address
+                // context. A bare function use must not imply pointer decay.
+                return explicitAddressOperand(variable) ? addressableFunction(function) : null;
+            }
             if (!(target instanceof Declarator || target instanceof Parameter)) {
                 return null;
             }
@@ -319,6 +326,25 @@ public final class ExpressionTypePass implements Pass {
             // Preserve the original array type at the actual subscript operand.
             // Other value/decay contexts retain the deferred array contract.
             return type.kind() != Kind.ARRAY || subscriptOperand(variable) ? type : null;
+        }
+
+        private boolean explicitAddressOperand(final Variable variable) {
+            Node operand = variable;
+            Node parent = graph.parent(operand).orElse(null);
+            while (parent instanceof Grouping) {
+                operand = parent;
+                parent = graph.parent(operand).orElse(null);
+            }
+            return parent instanceof AddressOf address && address.operand() == operand;
+        }
+
+        private ComputedType addressableFunction(final Function function) {
+            final Node owner = graph.parent(function).orElse(null);
+            // A non-static member has pointer-to-member semantics, not an
+            // ordinary function address. Member and qualified lookup remain
+            // separate even if their written signature is known.
+            if (!(owner instanceof TranslationUnit || owner instanceof Block)) return null;
+            return graph.functionType(function).orElse(null);
         }
 
         private boolean subscriptOperand(final Expression expression) {
@@ -429,7 +455,7 @@ public final class ExpressionTypePass implements Pass {
         }
 
         private AddressCompatibility.Result addressCompatibility(final ComputedType target, final ComputedType source) {
-            return AddressCompatibility.compare(target, source, this::typeElement,
+            return AddressCompatibility.compare(graph, target, source, this::typeElement,
                 type -> AddressCompatibility.unqualified(graph, type));
         }
 
@@ -447,7 +473,10 @@ public final class ExpressionTypePass implements Pass {
                 return null;
             }
             // Class operator& and expressions with unresolved value category are not proven builtin addresses.
-            if (operand.kind() == Kind.CLASS || operand.kind() == Kind.VOID || !addressable(place)) {
+            if (operand.kind() == Kind.CLASS || operand.kind() == Kind.VOID || !addressable(place)
+                || operand.kind() == Kind.FUNCTION && !(place instanceof Variable variable
+                    && onlyTarget(variable, Relation.REFERS_TO) instanceof Function function
+                    && addressableFunction(function) == operand)) {
                 return null;
             }
             final ComputedType pointer = pool.pointer(operand, TypePool.model(graph, address));
@@ -465,6 +494,7 @@ public final class ExpressionTypePass implements Pass {
                 return false;
             }
             final Node target = onlyTarget(variable, Relation.REFERS_TO);
+            if (target instanceof Function function) return addressableFunction(function) != null;
             // A typedef name is not an object even if its declaration carries a computed type.
             return target instanceof Parameter || target instanceof Declarator
                 && graph.parent(target).orElse(null) instanceof Declaration declaration && !declaration.isTypedef();

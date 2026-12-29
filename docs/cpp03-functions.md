@@ -340,3 +340,46 @@ The exact input intentionally contains an uninitialized reference object;
 GCC/Clang reject it without an initializer. The external positive control
 uses `extern int (&ref)(int);`. The CPG result is a type-structure claim,
 not proof of successful object initialization.
+
+## Explicit function address and fixed pointer initialization (#621)
+
+```cpp
+int f(int x); int (*fp)(int) = &f; int *g(int);
+```
+
+Run the same CLI with JSON and SVG. The operand of the explicit address
+expression has REFERS_TO to the unique visible function occurrence and
+HAS_TYPE equal to its HAS_FUNCTION_TYPE, not its legacy result. The
+address's HAS_TYPE is a canonical pointer whose TYPE_ELEMENT is that
+function type, identical to the type of fp. Grouping around the address
+or its operand retains the same identity. A named function's result
+and its address remain different types; the address of a variable uses
+its actual object type as before.
+
+When two proved fixed signatures differ in arity, result, ordered
+parameters, nested pointer/reference/array structure or qualification,
+the initializer retains its original expression and the existing
+type.invalidAddressConversion diagnostic identifies the address range
+with DIFFERENT_POINTEE. Object and function pointers are distinct;
+identity initialization does not create an implicit conversion.
+A missing type or an unresolved or incomplete signature is not proof
+of incompatibility. Distinct type-node identities from an imported
+graph do not by themselves establish a mismatch; actual components
+must provide the evidence.
+
+Name lookup must establish one declaration occurrence, not merely
+equivalent prototypes. Overloaded and repeated visible function
+declarations, unavailable names, member-function addresses and
+function-reference expressions remain deferred. A bare function name
+does not acquire an implicit pointer conversion. The written calls
+`fp(1)` and `(*fp)(1)` do not imply a CALLS edge or result type;
+ordinary proved direct calls retain their own target and result.
+Overloads/redeclarations and indirect calls remain #379/#380/#381.
+
+A local object with a proved function-pointer type and a type-compatible
+initializer can have ordinary scalar DFG_INITIALIZES and DFG_READ
+edges. Selecting the function address is not a read of function storage.
+An unknown or incompatible initializer does not establish a reaching
+definition, and an unproved write cannot preserve a stale definition.
+This is storage/value-flow information, not evidence that an indirect
+call targets the function or that a reference has been bound.

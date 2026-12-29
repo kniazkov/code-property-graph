@@ -14,9 +14,12 @@ import com.kniazkov.cpg.tree.ComputedType.Kind;
 import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.Grouping;
+import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.util.function.Function;
+import java.util.ArrayDeque;
+import java.util.HashSet;
 
-/** The proven subset of pointer compatibility for a directly formed object address. */
+/** The proven subset of pointer compatibility for a directly formed address. */
 final class AddressCompatibility {
     enum Result {
         SAME, ADD_CV, REMOVE_CV, DIFFERENT_POINTEE, UNKNOWN;
@@ -37,7 +40,7 @@ final class AddressCompatibility {
 
     static boolean address(final Expression expression) { return ungroup(expression) instanceof AddressOf; }
 
-    static Result compare(final ComputedType target, final ComputedType source,
+    static Result compare(final Graph graph, final ComputedType target, final ComputedType source,
                           final Function<ComputedType, ComputedType> element,
                           final Function<ComputedType, ComputedType> unqualified) {
         if (target == null || source == null || target.kind() != Kind.POINTER || source.kind() != Kind.POINTER) {
@@ -47,6 +50,16 @@ final class AddressCompatibility {
         final ComputedType actual = element.apply(source);
         if (wanted == null || actual == null) {
             return Result.UNKNOWN;
+        }
+        if (wanted.kind() == Kind.FUNCTION || actual.kind() == Kind.FUNCTION) {
+            // Function pointers do not have the object-pointer void* or
+            // qualification conversions. Distinct noncanonical function
+            // nodes alone, however, are not proof of incompatible signatures.
+            if (wanted.kind() == Kind.FUNCTION && graph.functionSignature(wanted).isEmpty()
+                || actual.kind() == Kind.FUNCTION && graph.functionSignature(actual).isEmpty()) return Result.UNKNOWN;
+            if (wanted.kind() != actual.kind()) return Result.DIFFERENT_POINTEE;
+            if (wanted == actual) return Result.SAME;
+            return differentSignatures(graph, wanted, actual) ? Result.DIFFERENT_POINTEE : Result.UNKNOWN;
         }
         if (wanted == actual) {
             return Result.SAME; // Top-level cv on the destination pointer is not pointee cv.
@@ -66,6 +79,62 @@ final class AddressCompatibility {
             return Result.UNKNOWN;
         }
         return wanted.kind() != actual.kind() ? Result.DIFFERENT_POINTEE : Result.UNKNOWN;
+    }
+
+    private record TypePair(ComputedType left, ComputedType right) { }
+
+    /** Positive mismatch evidence from ordered, complete fixed signatures. */
+    private static boolean differentSignatures(final Graph graph, final ComputedType left, final ComputedType right) {
+        final var pending = new ArrayDeque<TypePair>();
+        final var visited = new HashSet<TypePair>();
+        pending.push(new TypePair(left, right));
+        while (!pending.isEmpty()) {
+            final var pair = pending.pop();
+            final var a = pair.left();
+            final var b = pair.right();
+            if (a == b || !visited.add(pair) || !knownShape(graph, a) || !knownShape(graph, b)) continue;
+            if (a.kind() != b.kind() || a.qualifiers() != b.qualifiers()) return true;
+            if (a.kind() == Kind.FUNCTION) {
+                final var first = graph.functionSignature(a).orElse(null);
+                final var second = graph.functionSignature(b).orElse(null);
+                if (first == null || second == null) continue;
+                if (first.parameters().size() != second.parameters().size()) return true;
+                pending.push(new TypePair(first.result(), second.result()));
+                for (int index = 0; index < first.parameters().size(); index++) {
+                    pending.push(new TypePair(first.parameters().get(index), second.parameters().get(index)));
+                }
+            } else if (a.kind() == Kind.POINTER || a.kind() == Kind.REFERENCE || a.kind() == Kind.ARRAY) {
+                final var first = related(graph, a, Relation.TYPE_ELEMENT);
+                final var second = related(graph, b, Relation.TYPE_ELEMENT);
+                if (first == null || second == null) continue;
+                if (a.kind() == Kind.ARRAY && a.arrayBound().isPresent() && b.arrayBound().isPresent()
+                    && !a.arrayBound().equals(b.arrayBound())) return true;
+                pending.push(new TypePair(first, second));
+            } else if (a.kind() == Kind.CLASS) {
+                final var first = classDeclaration(graph, a);
+                final var second = classDeclaration(graph, b);
+                // Differently named proved classes cannot be one parameter
+                // type even when a value-level inheritance conversion exists.
+                if (first != null && second != null && !first.name().equals(second.name())) return true;
+            }
+            // Distinct same-kind leaves (especially imported or unresolved
+            // same-name class declarations) are not mismatch evidence.
+        }
+        return false;
+    }
+
+    private static boolean knownShape(final Graph graph, final ComputedType type) {
+        return switch (type.kind()) {
+            case FUNCTION -> graph.functionSignature(type).isPresent();
+            case POINTER, REFERENCE, ARRAY -> related(graph, type, Relation.TYPE_ELEMENT) != null;
+            case CLASS -> classDeclaration(graph, type) != null;
+            default -> true;
+        };
+    }
+
+    private static CppClass classDeclaration(final Graph graph, final ComputedType type) {
+        final var edges = graph.edges(type).stream().filter(edge -> edge.relation() == Relation.TYPE_DECLARATION).toList();
+        return edges.size() == 1 && edges.getFirst().node() instanceof CppClass clazz ? clazz : null;
     }
 
     static ComputedType related(final Graph graph, final ComputedType type, final Relation relation) {

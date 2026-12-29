@@ -17,8 +17,8 @@ import com.kniazkov.cpg.tree.NamedCall;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "5.2.2/1", title = "Function Call Expressions", missing = {
-    "Check function and pointer-to-function operand requirements and language linkage.",
-    "Check implicit and pointer-to-member calls, overload resolution and virtual dispatch."
+    "Full pointer-to-function operand validity, indirect target resolution and language linkage (task #381).",
+    "Implicit and pointer-to-member calls, overload resolution and virtual dispatch (tasks #379, #380, #381)."
 })
 class CppCallGrammarStatementTest {
 
@@ -36,5 +36,10 @@ class CppCallGrammarStatementTest {
             assertInstanceOf(ExpressionCall.class,
                 CppCallTest.expression(parser.parse(CppCallTest.source("(*fp)(x)"))));
         }
+    }
+
+    @Test
+    void explicitFunctionAddressAndIndirectCallBoundary() throws Exception {
+        new CppFunctionAddressTest().groupedAddressOtherPointersAndDirectCallRemainDistinctFromIndirectSyntax();
     }
 }

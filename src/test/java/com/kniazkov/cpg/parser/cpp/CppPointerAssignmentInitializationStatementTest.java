@@ -29,4 +29,9 @@ class CppPointerAssignmentInitializationStatementTest {
     void provenImmediatePointeeQualificationAddsButNeverDropsCv() throws Exception {
         new CppAddressOfTest().constQualificationIsOnPointeeAndOnlyProvenImmediateCvAdditionConverts();
     }
+
+    @Test
+    void explicitFunctionAddressAndIndirectCallBoundary() throws Exception {
+        new CppFunctionAddressTest().fixedMismatchHasPreciseDiagnosticsButUnknownAndAmbiguousAreNotMismatch();
+    }
 }
