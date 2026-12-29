@@ -120,8 +120,14 @@ class CppArrayParameterRestrictionsTest {
                     final var run = function(graph,"run");
                     for (final var statement : run.body().statements()) {
                         if (statement instanceof ExpressionStatement item && item.expression().orElse(null) instanceof NamedCall call) {
-                            assertTrue(targets(graph,call,Relation.CALLS).isEmpty(),call.name());
-                            assertTrue(targets(graph,call,Relation.HAS_TYPE).isEmpty(),call.name());
+                            if (call.name().equals("same")) {
+                                assertEquals(same,graph.callLookup(call).orElseThrow().candidates());
+                                assertEquals(List.of(same.getLast()),targets(graph,call,Relation.CALLS));
+                                assertSame(type(graph,same.getLast()),type(graph,call));
+                            } else {
+                                assertTrue(targets(graph,call,Relation.CALLS).isEmpty(),call.name());
+                                assertTrue(targets(graph,call,Relation.HAS_TYPE).isEmpty(),call.name());
+                            }
                         }
                     }
                     final var call = assertInstanceOf(NamedCall.class,CppFunctionTypeTest.returned(run));

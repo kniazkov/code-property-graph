@@ -68,10 +68,16 @@ class CppObjectEntityTest {
         final String negative = Files.readString(CORPUS.resolve("t_3_3_4_002.fail.cpp"));
         try (var parser = new Parser(Language.CPP03);
              var selected = new Parser(ParserConfiguration.builder(Language.CPP03)
+                 .analysis(AnalysisResult.HAS_TYPE,AnalysisResult.REFERS_TO).build());
+             var calls = new Parser(ParserConfiguration.builder(Language.CPP03)
                  .analysis(AnalysisResult.CALLS,AnalysisResult.HAS_TYPE,AnalysisResult.REFERS_TO).build())) {
             final var before = selected.parse(positive);
+            final var selectedCalls = calls.parse(positive);
             final var raw = parser.parse(positive);
-            for (final var graph : List.of(raw,CppFunctionTypeTest.roundTrip(raw))) {
+            // CALLS now consumes the entity product even on a unit with no
+            // calls. The independent type/reference plan still excludes it.
+            for (final var graph : List.of(raw,CppFunctionTypeTest.roundTrip(raw),
+                    selectedCalls,CppFunctionTypeTest.roundTrip(selectedCalls))) {
                 final var value = occurrences(graph,"value");
                 assertEquals(List.of(DeclarationKind.DEFINITION,DeclarationKind.DECLARATION_ONLY),
                     value.stream().map(item -> graph.declarationKind(item).orElseThrow()).toList());

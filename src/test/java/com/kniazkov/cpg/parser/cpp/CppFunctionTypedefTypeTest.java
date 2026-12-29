@@ -231,7 +231,7 @@ class CppFunctionTypedefTypeTest {
     }
 
     @Test
-    void exactOriginalCorpusAliasPrototypeAndDefinitionAgreeButCallRemainsDeferred() throws Exception {
+    void exactOriginalCorpusAliasPrototypeAndDefinitionAgreeAndSelectVisibleDefinition() throws Exception {
         final Path file = Path.of("specifications/cpp/03/tests/8.3.5-7/t_8_3_5_7_001.cpp");
         final String source = Files.readString(file);
         final var config = ParserConfiguration.builder(Language.CPP03)
@@ -258,8 +258,9 @@ class CppFunctionTypedefTypeTest {
                 final var call = graph.treeNodes().stream().filter(NamedCall.class::isInstance).map(NamedCall.class::cast)
                     .filter(n -> n.name().equals("f")).findFirst().orElseThrow();
                 assertEquals("f(2)",text(source,call));
-                assertTrue(targets(graph,call,Relation.CALLS).isEmpty()); // No speculative choice between equivalent occurrences before #379/#380.
-                assertTrue(targets(graph,call,Relation.HAS_TYPE).isEmpty());
+                assertEquals(occurrences,graph.callLookup(call).orElseThrow().candidates());
+                assertEquals(List.of(defined),targets(graph,call,Relation.CALLS));
+                assertSame(type(graph,defined),type(graph,call));
                 assertEquals(ComputedType.Kind.INT,type(graph,function(graph,"main")).kind());
                 assertTrue(DiagnosticCollector.collect(graph).isEmpty());
             }

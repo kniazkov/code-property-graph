@@ -96,7 +96,7 @@ class CppParenthesizedParameterStatementTest {
     void independentRuleWitnessesCoverLexicalChoiceAndAbstractTypeId() throws Exception {
         final var evidence = new CppParenthesizedParameterTest();
         evidence.exactIssueHasTwoActualSyntaxAlternativesAndOneCommittedFunctionParameter();
-        evidence.knownTypeExtraGroupingPrototypeAndDefinitionShareSignatureWithoutGuessingDuplicateCall();
+        evidence.knownTypeExtraGroupingPrototypeAndDefinitionShareSignatureAndSelectVisibleDefinition();
         evidence.valueAbsentLaterAndEarlierParameterNamesChooseGroupedDeclaration();
         evidence.conflictingCategoryRetainsAlternativesAndPossibleNameShadowsWithoutFakeType();
         evidence.macroRangeAndSelectiveReferencesKeepRealInnerTypeName();

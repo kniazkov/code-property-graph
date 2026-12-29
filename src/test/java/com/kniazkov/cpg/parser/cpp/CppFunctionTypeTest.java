@@ -140,11 +140,13 @@ class CppFunctionTypeTest {
                     assertInstanceOf(ExpressionStatement.class, run.body().statements().getFirst()).expression().orElseThrow());
                 assertEquals(List.of(first), targets(graph, valid, Relation.CALLS));
                 assertSame(integer, target(graph, valid, Relation.HAS_TYPE));
-                final var ambiguous = assertInstanceOf(NamedCall.class, returned(run));
-                assertEquals("prototype", ambiguous.name());
-                // Canonical type equality does not merge declaration occurrences or resolve their overload set.
-                assertTrue(targets(graph, ambiguous, Relation.CALLS).isEmpty());
-                assertTrue(targets(graph, ambiguous, Relation.HAS_TYPE).isEmpty());
+                final var call = assertInstanceOf(NamedCall.class, returned(run));
+                assertEquals("prototype", call.name());
+                // Both actual occurrences remain in lookup. Exact selection
+                // now uses their proved entity and the visible definition.
+                assertEquals(prototypes,graph.callLookup(call).orElseThrow().candidates());
+                assertEquals(List.of(prototypes.getLast()),targets(graph,call,Relation.CALLS));
+                assertSame(integer,target(graph,call,Relation.HAS_TYPE));
                 assertTrue(DiagnosticCollector.collect(graph).isEmpty());
             }
         }

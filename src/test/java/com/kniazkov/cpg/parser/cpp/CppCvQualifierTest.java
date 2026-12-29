@@ -337,8 +337,11 @@ class CppCvQualifierTest {
             assertTrue(DirectiveLifecycleChecks.targets(graph, assignments.getFirst(), Relation.HAS_TYPE).isEmpty());
             assertTrue(DirectiveLifecycleChecks.targets(graph, increments.getFirst(), Relation.HAS_TYPE).isEmpty());
             final var call = assertInstanceOf(Return.class, g.body().statements().getLast()).expression().orElseThrow();
-            assertTrue(DirectiveLifecycleChecks.targets(graph, call, Relation.CALLS).isEmpty());
-            assertTrue(DirectiveLifecycleChecks.targets(graph, call, Relation.HAS_TYPE).isEmpty());
+            final var redeclarations = unit.functions().stream().filter(fn -> fn.name().equals("constParam")).toList();
+            assertEquals(2,redeclarations.size());
+            assertEquals(redeclarations,graph.callLookup(assertInstanceOf(com.kniazkov.cpg.tree.NamedCall.class,call)).orElseThrow().candidates());
+            assertEquals(List.of(redeclarations.getFirst()),DirectiveLifecycleChecks.targets(graph,call,Relation.CALLS));
+            assertSame(type(graph,redeclarations.getFirst()),type(graph,call));
         }
     }
 

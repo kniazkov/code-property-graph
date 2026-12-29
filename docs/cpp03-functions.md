@@ -803,15 +803,15 @@ is PARTIAL. T1 is the actual
 unchanged including its include; CPG uses a controlled analysis stub for
 cassert, while GCC and Clang compile and execute the original with the
 real standard header. The two separate f occurrences have the same type;
-the original f(2) call syntax survives without choosing either occurrence
-until [#379](https://github.com/kniazkov/code-property-graph/issues/379) and
-[#380](https://github.com/kniazkov/code-property-graph/issues/380).
+the original f(2) call syntax originally survived without choosing
+either occurrence in #638; the accepted entity index #379 and exact
+visible selection #651 now establish the visible definition (see below).
 T2 is the literal Markdown vector `F f { }` (there is no second .cpp);
 it is independently rejected with `syntax.functionAliasDefinition`
 after proof of the supplied typedef context. Both external compilers
 reject it in strict C++03 mode, without requiring identical diagnostics.
-Separate positive and negative controls prove the direct CALLS/address
-behavior that T1's duplicate name cannot prove.
+Separate positive and negative controls also prove explicit address
+behavior and the remaining unsupported indirect/decay boundaries.
 
 The statement also restricts cv-qualified functional typedef contexts.
 These remain missing for non-static member types and further cv aliases
@@ -1121,3 +1121,63 @@ entities across translation units (#486), or overload conversions.
 No target is inferred for these unproved semantic cases. The exact
 3.4.1/3 corpus is assessed only in #652; #650 changes no statement
 coverage group.
+
+## Exact selection by visible function entity (#651, second part of #380)
+
+```cpp
+int f(int); int f(double); int f(int); int g() { return f(1); }
+```
+
+The ordinary CALL_LOOKUP result still has all three written occurrences,
+their ranges and declaration order. The two int declarations have one
+proved FUNCTION entity and the double declaration has another. Exact
+selection uses the two distinct proved entities, not three competing
+occurrences. The call resolves to a single CALLS edge to the earliest
+visible `f(int)` declaration; its computed result is int. There is
+no data-flow boundary to a missing definition, no new REFERS_TO
+edge, no copied syntax and no change to CALL_CANDIDATE.
+
+For a compatible prototype and definition, selection chooses the
+unique **visible** definition if present, otherwise the earliest
+visible declaration. A definition written later in the same
+translation unit is not a candidate at an earlier call; the early
+call has its proved result type but no body-dependent DFG. A later
+call may use the now-visible actual definition and the existing DFG
+mechanism. Multiple visible definitions are competing occurrences:
+selection never invents one body. A single visible definition can
+be selected before a later duplicate; the global unique-definition
+fact remains absent for that ill-formed program. This is not a claim
+of whole-program ODR validity.
+
+Entity deduplication requires the validated FUNCTION membership and
+consistent definition facts. Unsupported or unknown declarations without
+a proved entity keep the existing exact occurrence-level comparison,
+including possible competitors. Malformed membership or missing or
+contradictory imported definition facts do not enable a speculative
+target. Return-only conflicts, damaged/unknown competing occurrences,
+unknown argument types, local nonfunction hiding, later overloads,
+ambiguous conversion and variadic candidates retain their previous
+boundaries. Block/class and cross-unit identities are not invented;
+member/receiver selection is unchanged.
+
+Selected CALLS (and DFG through CALLS) now requests the independent
+declaration-entity and lookup products before expression typing.
+A type-only unevaluated sizeof call may also use these products
+without an executed CALLS edge. Standalone CALL_LOOKUP still emits
+no computed types, entities, references, call targets or flow;
+standalone DECLARATION_ENTITIES still emits no lookup or call
+targets. Historical low-level graphs without lookup facts retain
+their old exact occurrence-level behavior.
+
+In the exact original 8.3.5/7 T1, the alias prototype and written
+definition now share a proved entity, the original `f(2)` has one
+CALLS target (the visible definition), and its result type is int.
+The real original program executes in GCC and Clang independently;
+CPG does not evaluate it. Explicit address-of of a repeated name
+still has no new REFERS_TO or type evidence because this task
+only selects direct calls. Function decay, indirect calls (#381),
+reference binding, ADL (#435–#437), language linkage (#455/#456/#486),
+member-pointer/qualified forms and the general conversion order of
+§13 remain outside this exact subset. The 3.4.1/3 corpus is accepted
+only by #652. Previous 8.3.5/7 and 3.3/4 remain PARTIAL with
+narrowed missing text, not new coverage.
