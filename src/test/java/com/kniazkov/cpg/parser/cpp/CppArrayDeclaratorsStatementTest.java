@@ -66,4 +66,9 @@ class CppArrayDeclaratorsStatementTest {
     void canonicalFunctionPointerObjectsAndIndependentDeclarators() throws Exception {
         new CppFunctionPointerObjectTest().incompleteSignaturesInvalidArrayAndBadBoundDoNotInventTypes();
     }
+
+    @Test
+    void canonicalComplexResultAndFunctionReferenceLayers() throws Exception {
+        new CppComplexFunctionResultTest().invalidDirectFunctionArrayOrReferenceToVoidLeavesFollowingResultAvailable();
+    }
 }

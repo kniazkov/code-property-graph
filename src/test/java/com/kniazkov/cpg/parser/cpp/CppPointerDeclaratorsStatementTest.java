@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3.1/1", title = "Pointer Declarators", missing = {
     "Complete modifiable-lvalue semantics (task #445)",
-    "Qualified function results and remaining function qualifiers and derived-form legality (tasks #624, #376)"
+    "Qualified function results and remaining function qualifiers and derived-form legality (task #376)"
 })
 class CppPointerDeclaratorsStatementTest {
 
@@ -53,5 +53,10 @@ class CppPointerDeclaratorsStatementTest {
     @Test
     void canonicalFunctionPointerObjectsAndIndependentDeclarators() throws Exception {
         new CppFunctionPointerObjectTest().exactIssueDistinguishesFunctionObjectArrayAndQualifiedPointer();
+    }
+
+    @Test
+    void canonicalComplexResultAndFunctionReferenceLayers() throws Exception {
+        new CppComplexFunctionResultTest().exactIssueSeparatesReferenceObjectReferenceResultAndNestedFunctionPointer();
     }
 }

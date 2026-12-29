@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3/6", title = "Parenthesized Declarators", missing = {
-    "Canonical function declarator binding differences under parentheses (tasks #373, #375, #376)",
+    "Remaining illegal function declarator forms and function qualifiers (task #376)",
     "Actual binding of reference-to-pointer and subsequent dereference in the example (tasks #448, #449)"
 })
 class CppParenthesizedDeclaratorsStatementTest {
@@ -31,5 +31,10 @@ class CppParenthesizedDeclaratorsStatementTest {
     @Test
     void recursiveFunctionSuffixSyntaxRemainsIndependentOfCanonicalTypes() throws Exception {
         new CppRecursiveFunctionDeclaratorTest().namedRecursiveFunctionAndArrayLayersKeepWrittenOrderAndOneName();
+    }
+
+    @Test
+    void canonicalComplexResultAndFunctionReferenceLayers() throws Exception {
+        new CppComplexFunctionResultTest().exactIssueSeparatesReferenceObjectReferenceResultAndNestedFunctionPointer();
     }
 }

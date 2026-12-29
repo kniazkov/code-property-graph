@@ -157,7 +157,7 @@ public final class DeclarationTypePass implements Pass {
 
     private static boolean fixedComponent(final ComputedType type, final boolean result) {
         return type != null && type.qualifiers() == CvQualifiers.NONE && switch (type.kind()) {
-            case ARRAY, REFERENCE, FUNCTION -> false;
+            case ARRAY, FUNCTION -> false;
             case VOID -> result;
             default -> true;
         };
@@ -166,14 +166,43 @@ public final class DeclarationTypePass implements Pass {
     private static ComputedType functionResult(final Graph graph, final Writer writer, final TypePool types,
                                                final DeclaratorTypes declarations, final Function function) {
         final String result = function.normalizedReturnType();
-        if (result == null) return null;
         final var identifier = function.typeIdentifier().orElse(null);
-        final ComputedType base = identifier == null ? null : declarations.knownBase(identifier);
-        // A named base must be proved in the scope at its actual token. Do not
-        // fall back to an unrelated class after a shadow or infer array/reference
-        // return legality from an alias before canonical function construction.
-        if (identifier != null && (base == null || base.kind() == Kind.ARRAY || base.kind() == Kind.REFERENCE)) return null;
-        return written(graph, writer, types, function, result, base);
+        final ComputedType namedBase = identifier == null ? null : declarations.knownBase(identifier);
+        if (identifier != null && namedBase == null) return null;
+        if (result != null) {
+            // Preserve the historical simple spelling path and its conservative
+            // alias boundary. No pointer to a reference or array-valued result
+            // is fabricated by lifting the legacy string.
+            if (namedBase != null && namedBase.kind() == Kind.ARRAY) return null;
+            if (namedBase != null && namedBase.kind() == Kind.REFERENCE) {
+                // A bare alias of an existing reference is a valid result.
+                // An additional pointer layer would instead be ill-formed;
+                // its generalized diagnostic is #376.
+                return function.declarator().filter(shape -> shape.modifiers().size() == 1).isPresent()
+                    ? namedBase : null;
+            }
+            return written(graph, writer, types, function, result, namedBase);
+        }
+        final var header = function.declarator().orElse(null);
+        if (header == null || function.baseName().isEmpty()) return null;
+        // Historical recursive JSON did not retain expanded base qualifiers.
+        // Even matching raw spelling cannot exclude a macro that supplied cv.
+        // Preserve such graphs and abstain from creating new type facts.
+        final var qualifiers = function.baseQualifiers().orElse(null);
+        if (qualifiers == null) return null;
+        final var model = TypePool.model(graph, function);
+        final var base = identifier == null ? base(graph, writer, types, function, function.baseName().orElseThrow(), model) : namedBase;
+        final var modifiers = header.modifiers();
+        if (modifiers.isEmpty() || modifiers.getLast() != function.suffix().orElse(null)) return null;
+        // The last suffix names this callable, not its result. The preceding
+        // modifiers can include a different, nested prototype clause and are
+        // already dependency-proved by the shared resolver.
+        final var resultModifiers = modifiers.subList(0, modifiers.size() - 1);
+        if (!resultModifiers.isEmpty() && (resultModifiers.getLast() instanceof ArraySpecifier
+            || resultModifiers.getLast() instanceof FunctionSuffix)) return null;
+        final var type = qualifyAndLift(graph, writer, types, base, qualifiers, resultModifiers, model,
+            declarations.reportErrors, declarations.normalizedParameters);
+        return type == null || type.kind() == Kind.ARRAY || type.kind() == Kind.FUNCTION ? null : type;
     }
 
     private static ComputedType typeIdType(final Graph graph, final Writer writer, final TypePool types,
@@ -211,9 +240,10 @@ public final class DeclarationTypePass implements Pass {
             return written(graph, writer, types, parameter, parameter.normalizedType(), namedBase);
         }
         final var modifiers = declarator.modifiers();
-        // Reference parameter binding and functional reference contexts remain
-        // deferred. Arrays and functions have a distinct written and adjusted type.
-        if (!modifiers.isEmpty() && modifiers.getLast() instanceof ReferenceSpecifier) return null;
+        // A grouped reference to a proved function is a structural type, not
+        // parameter binding. Other reference parameter contexts stay deferred.
+        if (!modifiers.isEmpty() && modifiers.getLast() instanceof ReferenceSpecifier
+            && modifiers.stream().noneMatch(FunctionSuffix.class::isInstance)) return null;
         final var model = TypePool.model(graph, parameter);
         final ComputedType base = qualifyDeclarationBase(writer, types, namedBase == null
             ? base(graph, writer, types, parameter, parameter.typeName(), model) : namedBase,
@@ -437,11 +467,10 @@ public final class DeclarationTypePass implements Pass {
                                                final List<DeclaratorModifier> writtenModifiers,
                                                final CppTargetDataModel model, final boolean reportErrors,
                                                final Map<Parameter, ComputedType> normalizedParameters) {
-        // This stage proves pointer-containing function types; a bare function
-        // alias, direct array-of-function or reference layer is not evidence yet.
-        if (writtenModifiers.stream().anyMatch(FunctionSuffix.class::isInstance)
-            && (writtenModifiers.getLast() instanceof FunctionSuffix
-                || writtenModifiers.stream().anyMatch(ReferenceSpecifier.class::isInstance))) return null;
+        // A bare function alias/type-id is not an object type; its separate
+        // declaration rules remain #377. Pointer and reference wrappers keep
+        // their own distinct identities.
+        if (!writtenModifiers.isEmpty() && writtenModifiers.getLast() instanceof FunctionSuffix) return null;
         List<DeclaratorModifier> modifiers = writtenModifiers;
         final ComputedType qualifiedBase;
         if (base != null && base.kind() == Kind.REFERENCE) {
@@ -524,10 +553,11 @@ public final class DeclarationTypePass implements Pass {
             // Validate the complete recursive sequence before publishing derived types.
             // Historical typedef reference composition is not a direct operator sequence.
             if (modifier instanceof FunctionSuffix function) {
-                // No direct array/function/reference result or unproved cv
-                // return is invented. Their legality/qualification is #375/#376.
+                // A reference is a valid result type, not a direct function
+                // or array return. Remaining function cv/variadic and illegal
+                // derived-form diagnostics are separate tasks.
                 if (function.ellipsis().isPresent() || currentCv != CvQualifiers.NONE
-                    || current == Kind.ARRAY || current == Kind.FUNCTION || current == Kind.REFERENCE) return null;
+                    || current == Kind.ARRAY || current == Kind.FUNCTION) return null;
                 final var clause = fixedParameters(function.parameters(), normalizedParameters);
                 if (clause == null) return null;
                 clauses.put(function, clause);

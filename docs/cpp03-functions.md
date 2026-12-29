@@ -289,3 +289,54 @@ The exact written example intentionally exercises type structure even without
 an initializer on `cv`. GCC and Clang in strict C++03 mode reject that
 uninitialized const pointer; adding `= 0` makes the compiler control valid.
 This stage does not claim to diagnose missing object initialization.
+
+## Complex results and function references (#624)
+
+```cpp
+int (&ref)(int); int &returns(int); int (*factory())(int);
+```
+
+Use the same CLI with JSON and Graphviz output. The declaration `ref`
+is an object declaration with a REFERENCE type whose TYPE_ELEMENT is
+the fixed FUNCTION returning int and accepting int. The named function
+`returns` has a REFERENCE result whose TYPE_ELEMENT is int instead.
+The named function `factory` has a POINTER result whose TYPE_ELEMENT is
+the same fixed FUNCTION as the referent of `ref`. Its own signature has
+no parameters. For a recursive header the last base-to-name function
+suffix is the named callable, while any earlier function suffix belongs
+to the result type; the independent prototype scopes and indexed
+TYPE_PARAMETER positions are retained.
+
+HAS_TYPE on a named callable remains the computed **result**, and
+HAS_FUNCTION_TYPE denotes the entire function. The old simple written
+result accessor remains null when the recursive header has no simple
+spelling; it is not replaced by a fabricated type name. The base CV
+flags of a complex header are explicitly preserved from expanded tokens,
+including those supplied by a macro. Historical recursive JSON lacking
+those flags still reads and round-trips, but reanalysis does not guess
+new complex result facts from possibly macro-obscured spelling.
+Existing simple-header JSON remains compatible.
+
+Equal complex results and parameters produce one canonical signature
+for separately retained prototypes and definitions. References to functions,
+pointers to functions, functions returning references or pointers, and
+the corresponding pointer-to-array result forms have different
+structural identities. A bare alias of a proved reference can be a
+function result. A direct function-shaped reference parameter is a
+structural signature component, but no reference binding is inferred
+from that type. Reference-returning calls do not acquire a reference
+expression HAS_TYPE, and a reference parameter does not become an
+exact overload/argument match based only on its type identity.
+
+A direct array or function result, unknown signature component,
+unproved cv-qualified function result or variadic function identity
+is withheld. Existing diagnostics retain exact spans for invalid
+reference-to-void and array-of-reference forms; general derived-form
+legality remains #376. Address-taking and function-to-pointer conversion
+are separate (#621/#381), as are reference binding and its data-flow
+semantics (#448/#449), function typedef declaration semantics (#377),
+and repeated declarations/overload selection (#379/#380).
+The exact input intentionally contains an uninitialized reference object;
+GCC/Clang reject it without an initializer. The external positive control
+uses `extern int (&ref)(int);`. The CPG result is a type-structure claim,
+not proof of successful object initialization.

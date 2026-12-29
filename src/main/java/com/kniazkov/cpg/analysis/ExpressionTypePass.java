@@ -299,10 +299,11 @@ public final class ExpressionTypePass implements Pass {
             // a value type; old snapshots without the new relation still work.
             if (graph.edges(target).stream().anyMatch(edge -> edge.relation() == Relation.HAS_FUNCTION_TYPE)
                 && graph.functionType(target).isEmpty()) return null;
-            // Qualified return syntax is known now; the value-level cv rules and
-            // function conversions are not yet established by declaration typing.
+            // A reference result is a complete structural signature component,
+            // not a proved reference expression or binding. Qualified result
+            // value rules and function conversions also remain deferred.
             return result instanceof ComputedType type && type.qualifiers() == CvQualifiers.NONE
-                && type.kind() != Kind.FUNCTION ? type : null;
+                && type.kind() != Kind.FUNCTION && type.kind() != Kind.REFERENCE ? type : null;
         }
 
         private ComputedType variableType(final Variable variable) {

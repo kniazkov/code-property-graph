@@ -161,9 +161,11 @@ final class ExactCallResolver {
             for (int index = 0; index < arguments.size(); index++) {
                 final Node param = normalized == null ? singleTarget(graph, candidate.parameters().get(index), Relation.HAS_TYPE)
                     : normalized.parameters().get(index);
-                if (!(param instanceof ComputedType type) || type.qualifiers() != CvQualifiers.NONE) {
-                    // Top-level by-value parameter qualification is a signature
-                    // adjustment, not exact identity for overload choice.
+                if (!(param instanceof ComputedType type) || type.qualifiers() != CvQualifiers.NONE
+                    || type.kind() == ComputedType.Kind.REFERENCE) {
+                    // A canonical reference component is not proof of binding.
+                    // Top-level by-value qualification and reference binding
+                    // must not be treated as exact argument identity.
                     unknown = true;
                 } else if (type != arguments.get(index)) {
                     mismatch = true;

@@ -10,7 +10,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8/2", title = "Specifiers and Declarators", missing = {
-    "Complex function results and references; mixed declaration forms (tasks #624, #551)"
+    "Remaining function qualifiers and mixed declaration forms (tasks #376, #551)"
 })
 class CppSpecifiersAndDeclaratorsStatementTest {
     @Test
@@ -53,5 +53,10 @@ class CppSpecifiersAndDeclaratorsStatementTest {
     @Test
     void canonicalFunctionPointerObjectsAndIndependentDeclarators() throws Exception {
         new CppFunctionPointerObjectTest().aliasesAndNestedParametersShareCanonicalTypesEvenInReferencesOnlyMode();
+    }
+
+    @Test
+    void canonicalComplexResultAndFunctionReferenceLayers() throws Exception {
+        new CppComplexFunctionResultTest().aliasesNestedParametersComplexPrototypesAndIndependentModifiersStayCanonical();
     }
 }

@@ -16,7 +16,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8/1", title = "Declarators", missing = {
-    "Complex function results and references, function typedefs, and mixed function/object/alias init-declarator lists (tasks #624, #377, #551)"
+    "Remaining function typedefs, illegal derived forms and mixed function/object/alias init-declarator lists (tasks #376, #377, #551)"
 })
 class CppDeclaratorsStatementTest {
     @Test
@@ -59,5 +59,10 @@ class CppDeclaratorsStatementTest {
     @Test
     void canonicalFunctionPointerObjectsAndIndependentDeclarators() throws Exception {
         new CppFunctionPointerObjectTest().exactIssueDistinguishesFunctionObjectArrayAndQualifiedPointer();
+    }
+
+    @Test
+    void canonicalComplexResultAndFunctionReferenceLayers() throws Exception {
+        new CppComplexFunctionResultTest().exactIssueSeparatesReferenceObjectReferenceResultAndNestedFunctionPointer();
     }
 }
