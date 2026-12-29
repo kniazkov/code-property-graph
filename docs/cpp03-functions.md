@@ -1181,3 +1181,35 @@ member-pointer/qualified forms and the general conversion order of
 §13 remain outside this exact subset. The 3.4.1/3 corpus is accepted
 only by #652. Previous 8.3.5/7 and 3.3/4 remain PARTIAL with
 narrowed missing text, not new coverage.
+
+## Called-name lookup corpus acceptance (#652, final part of #380)
+
+The exact issue fixture `src/test/resources/fixtures/cpp/03/functions/call-lookup.cpp`
+retains three visible occurrences, two canonical function entities and precisely
+one CALLS target. The independent lookup product retains all candidates even
+when no selection is requested. The integration checks compare prototype and
+visible definition types, source ranges, JSON readback, local hiding, late
+candidates, unknown arguments, malformed/competing definitions, diagnostic
+ranges and recovery of later valid calls. The original fixture requires no Goat
+runtime; it is the literal text printed by the issue's Goat example.
+
+The original §3.4.1/3 T1 file `t_3_4_1_3_001.cpp` is parsed unchanged with a
+controlled `cassert` declaration. CPG reports `expectedToken(type name, STRUCT)`
+at `struct`, retains `f(3)` as syntax with HIDDEN lookup, no selected target,
+result type or call flow, and recovers the final `return 0`. Both real C++03
+compilers separately compile and execute the original with their genuine
+standard headers. This is a tested recovery boundary, not support for
+callable objects or `operator()` (#385/#440).
+
+T2 has only a textual vector, not a separate corpus file. Independent
+`int f; int main(){return f(1);}` is rejected by GCC/Clang, and CPG retains the
+written call shape but has HIDDEN lookup and no CALLS or result/flow evidence.
+`int f; int main(){return f;}` independently proves ordinary variable reference
+with no call syntax. Full semantic parse reclassification is not established.
+A separate legal namespace/associated-argument witness is accepted by both
+compilers; CPG preserves its written `f(x)` but recovers unsupported namespace
+syntax with NOT_FOUND lookup, no guessed target. ADL and qualified lookup
+(#435–#437), templates (#550), and general overload order (§13) remain separate.
+
+Only §3.4.1/3 becomes PARTIAL; four corpus acceptance tests document the exact
+supported subset and explicit missing requirements, not FULL coverage.
