@@ -156,11 +156,41 @@ public final class LocalReachingDefinitions {
 
     static boolean unprovedFunctionDeclarator(final Graph graph, final Node node) {
         return switch (node) {
-            case Declarator declarator -> declarator.modifiers().stream().anyMatch(FunctionSuffix.class::isInstance);
+            case Declarator declarator -> {
+                final var pointer = functionPointee(graph, declarator);
+                if (pointer != null) {
+                    // A pointer object is scalar storage, but an unknown or
+                    // incompatible initializer is not a reaching definition.
+                    // The same rule applies to a pointer typedef alias.
+                    yield declarator.initializer().filter(source -> functionPointee(graph, source) != pointer).isPresent();
+                }
+                yield declarator.modifiers().stream().anyMatch(FunctionSuffix.class::isInstance);
+            }
             case Parameter parameter -> parameter.declarator().stream().flatMap(shape -> shape.modifiers().stream())
                 .anyMatch(FunctionSuffix.class::isInstance)
                 && !provedPointerParameter(graph, parameter);
             case null, default -> false;
+        };
+    }
+
+    private static ComputedType functionPointee(final Graph graph, final Node node) {
+        final var types = targets(graph, node, Relation.HAS_TYPE);
+        if (types.size() != 1 || !(types.getFirst() instanceof ComputedType pointer)
+            || pointer.kind() != ComputedType.Kind.POINTER) return null;
+        final var elements = targets(graph, pointer, Relation.TYPE_ELEMENT);
+        return elements.size() == 1 && elements.getFirst() instanceof ComputedType function
+            && graph.functionSignature(function).isPresent() ? function : null;
+    }
+
+    static boolean unprovedFunctionPointerWrite(final Graph graph, final Node point) {
+        return switch (point) {
+            case Assignment assignment -> {
+                final var wanted = functionPointee(graph, assignment.left());
+                yield wanted != null && functionPointee(graph, assignment) != wanted;
+            }
+            case AdditionAssignment assignment -> functionPointee(graph, assignment.left()) != null;
+            case PreIncrement increment -> functionPointee(graph, increment.operand()) != null;
+            default -> false;
         };
     }
 
@@ -329,9 +359,9 @@ public final class LocalReachingDefinitions {
                 return false;
             }
             if (unprovedFunctionDeclarator(graph, node)) {
-                // Function-shaped objects or unproved recursive parameters
-                // still lack a demonstrated storage identity. Adjusted pointer
-                // parameters, however, are real local parameter variables.
+                // Unproved function shapes or initializers cannot establish
+                // scalar reaching definitions. Proved pointer objects and
+                // adjusted pointer parameters are actual local storage.
                 return false;
             }
             if (node instanceof Declarator && (referenceDeclarator(graph, node) || arrayDeclarator(graph, node) || !(graph.parent(node).orElse(null) instanceof Declaration group)
@@ -368,7 +398,11 @@ public final class LocalReachingDefinitions {
                 return in;
             }
             final var after = new HashMap<>(in.definitions());
-            if (point instanceof Declarator decl && decl.initializer().isEmpty()) {
+            if (unprovedFunctionPointerWrite(graph, point)) {
+                // An unproved write cannot establish a new definition or
+                // preserve a stale one across a potentially changed pointer.
+                after.remove(written);
+            } else if (point instanceof Declarator decl && decl.initializer().isEmpty()) {
                 // Re-entering an uninitialized declaration starts a new lifetime, not a scalar definition.
                 after.remove(written);
                 initializeFields(decl, after);

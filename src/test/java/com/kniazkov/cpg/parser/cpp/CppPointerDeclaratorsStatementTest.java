@@ -59,4 +59,9 @@ class CppPointerDeclaratorsStatementTest {
     void canonicalComplexResultAndFunctionReferenceLayers() throws Exception {
         new CppComplexFunctionResultTest().exactIssueSeparatesReferenceObjectReferenceResultAndNestedFunctionPointer();
     }
+
+    @Test
+    void explicitFunctionAddressAndIndirectCallBoundary() throws Exception {
+        new CppFunctionAddressTest().exactIssueAddressRefersToFunctionAndHasCanonicalPointerType();
+    }
 }

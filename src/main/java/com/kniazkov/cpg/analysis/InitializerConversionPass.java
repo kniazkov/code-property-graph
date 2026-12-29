@@ -21,7 +21,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Records proven initializer and direct object-address conversions from existing type facts. */
+/** Records proven initializer and direct address conversions from existing type facts. */
 public final class InitializerConversionPass implements Pass {
 
     @Override
@@ -74,7 +74,7 @@ public final class InitializerConversionPass implements Pass {
     private static void recordAddress(final Graph graph, final Writer writer, final Node site,
                                       final ComputedType target, final Expression source) {
         final ComputedType original = knownType(graph, source);
-        final var result = AddressCompatibility.compare(target, original,
+        final var result = AddressCompatibility.compare(graph, target, original,
             type -> AddressCompatibility.related(graph, type, Relation.TYPE_ELEMENT),
             type -> AddressCompatibility.unqualified(graph, type));
         if (result != AddressCompatibility.Result.ADD_CV) {
