@@ -224,9 +224,11 @@ class CppComplexFunctionResultTest {
                 final var result = type(graph, function(graph, "tail"));
                 assertEquals(ComputedType.Kind.FUNCTION, element(graph, result).kind());
                 final var errors = DiagnosticCollector.collect(graph);
-                assertEquals(List.of("type.invalidReferenceDeclarator", "type.invalidArrayElement"),
+                assertEquals(List.of("type.invalidFunctionResult", "type.invalidFunctionResult", "type.invalidReferenceDeclarator", "type.invalidArrayElement"),
                     errors.stream().map(Diagnostic::code).toList());
-                assertEquals(List.of("&", "[2]"), errors.stream().map(n -> text(source, n)).toList());
+                assertEquals(List.of(List.of("ARRAY_RESULT"), List.of("FUNCTION_RESULT"), List.of("REFERENCE_TO_VOID"), List.of("REFERENCE_ELEMENT")),
+                    errors.stream().map(Diagnostic::parameters).toList());
+                assertEquals(List.of("[2]", "(int)", "&", "[2]"), errors.stream().map(n -> text(source, n)).toList());
             }
         }
     }

@@ -173,13 +173,28 @@ public final class DeclarationTypePass implements Pass {
             // Preserve the historical simple spelling path and its conservative
             // alias boundary. No pointer to a reference or array-valued result
             // is fabricated by lifting the legacy string.
-            if (namedBase != null && namedBase.kind() == Kind.ARRAY) return null;
+            if (namedBase != null && (namedBase.kind() == Kind.ARRAY || namedBase.kind() == Kind.FUNCTION)) {
+                final var header = function.declarator().orElse(null);
+                if (header == null) return null;
+                if (header.modifiers().size() == 1) {
+                    reportFunctionRestriction(graph, writer, function, function, identifier,
+                        DiagnosticCodes.INVALID_FUNCTION_RESULT, resultReason(namedBase.kind()), declarations.reportErrors);
+                    return null;
+                }
+                // A pointer to an array alias is not a direct array result.
+                // The simple legacy spelling already captures the pointer
+                // prefix and its qualifiers.
+            }
             if (namedBase != null && namedBase.kind() == Kind.REFERENCE) {
-                // A bare alias of an existing reference is a valid result.
-                // An additional pointer layer would instead be ill-formed;
-                // its generalized diagnostic is #376.
-                return function.declarator().filter(shape -> shape.modifiers().size() == 1).isPresent()
-                    ? namedBase : null;
+                // A bare alias of an existing reference is a valid result,
+                // but a written pointer on top of it is not.
+                final var header = function.declarator().orElse(null);
+                if (header == null) return null;
+                if (header.modifiers().size() == 1) return namedBase;
+                final var pointer = header.modifiers().getFirst();
+                reportFunctionRestriction(graph, writer, function, function, pointer,
+                    DiagnosticCodes.INVALID_REFERENCE_DECLARATOR, "POINTER_TO_REFERENCE", declarations.reportErrors);
+                return null;
             }
             return written(graph, writer, types, function, result, namedBase);
         }
@@ -198,11 +213,8 @@ public final class DeclarationTypePass implements Pass {
         // modifiers can include a different, nested prototype clause and are
         // already dependency-proved by the shared resolver.
         final var resultModifiers = modifiers.subList(0, modifiers.size() - 1);
-        if (!resultModifiers.isEmpty() && (resultModifiers.getLast() instanceof ArraySpecifier
-            || resultModifiers.getLast() instanceof FunctionSuffix)) return null;
-        final var type = qualifyAndLift(graph, writer, types, base, qualifiers, resultModifiers, model,
-            declarations.reportErrors, declarations.normalizedParameters);
-        return type == null || type.kind() == Kind.ARRAY || type.kind() == Kind.FUNCTION ? null : type;
+        return qualifyAndLift(graph, writer, types, base, qualifiers, resultModifiers, model,
+            declarations.reportErrors, declarations.normalizedParameters, function, true);
     }
 
     private static ComputedType typeIdType(final Graph graph, final Writer writer, final TypePool types,
@@ -215,7 +227,8 @@ public final class DeclarationTypePass implements Pass {
         // Unlike a parameter, the abstract type-id is not subject to parameter
         // adjustment. Reuse the declaration's canonical cv and modifier rules.
         return qualifyAndLift(graph, writer, types, base, typeId.baseQualifiers(),
-            typeId.declarator().map(com.kniazkov.cpg.tree.ParameterDeclarator::modifiers).orElse(List.of()), model, reportErrors, declarations.normalizedParameters);
+            typeId.declarator().map(com.kniazkov.cpg.tree.ParameterDeclarator::modifiers).orElse(List.of()), model, reportErrors,
+            declarations.normalizedParameters, typeId, false);
     }
 
     private static ComputedType parameterType(final Graph graph, final Writer writer, final TypePool types,
@@ -248,7 +261,7 @@ public final class DeclarationTypePass implements Pass {
         final ComputedType base = qualifyDeclarationBase(writer, types, namedBase == null
             ? base(graph, writer, types, parameter, parameter.typeName(), model) : namedBase,
             parameter.structuralBaseQualifiers());
-        return liftModifiers(graph, writer, types, base, modifiers, model, reportErrors, normalizedParameters);
+        return liftModifiers(graph, writer, types, base, modifiers, model, reportErrors, normalizedParameters, parameter, false);
     }
 
     /**
@@ -450,7 +463,7 @@ public final class DeclarationTypePass implements Pass {
                                      final ComputedType base) {
             final var qualifiers = CvQualifiers.of(declaration.isConst(), declaration.isVolatile());
             final var model = TypePool.model(graph, declaration);
-            final ComputedType computed = qualifyAndLift(graph, writer, types, base, qualifiers, declarator.modifiers(), model, reportErrors, normalizedParameters);
+            final ComputedType computed = qualifyAndLift(graph, writer, types, base, qualifiers, declarator.modifiers(), model, reportErrors, normalizedParameters, declarator, false);
             if (computed != null && computed.kind() == Kind.ARRAY && computed.arrayBound().isEmpty()
                 && reportErrors && definitelyIncompleteDefinition(graph, declarator, declaration)
                 && !declarator.modifiers().isEmpty() && declarator.modifiers().getLast() instanceof ArraySpecifier array) {
@@ -466,11 +479,12 @@ public final class DeclarationTypePass implements Pass {
                                                final ComputedType base, final CvQualifiers qualifiers,
                                                final List<DeclaratorModifier> writtenModifiers,
                                                final CppTargetDataModel model, final boolean reportErrors,
-                                               final Map<Parameter, ComputedType> normalizedParameters) {
+                                               final Map<Parameter, ComputedType> normalizedParameters,
+                                               final Node occurrence, final boolean functionResult) {
         // A bare function alias/type-id is not an object type; its separate
         // declaration rules remain #377. Pointer and reference wrappers keep
         // their own distinct identities.
-        if (!writtenModifiers.isEmpty() && writtenModifiers.getLast() instanceof FunctionSuffix) return null;
+        if (!functionResult && !writtenModifiers.isEmpty() && writtenModifiers.getLast() instanceof FunctionSuffix) return null;
         List<DeclaratorModifier> modifiers = writtenModifiers;
         final ComputedType qualifiedBase;
         if (base != null && base.kind() == Kind.REFERENCE) {
@@ -495,7 +509,8 @@ public final class DeclarationTypePass implements Pass {
         } else {
             qualifiedBase = qualifyDeclarationBase(writer, types, base, qualifiers);
         }
-        return liftModifiers(graph, writer, types, qualifiedBase, modifiers, model, reportErrors, normalizedParameters);
+        return liftModifiers(graph, writer, types, qualifiedBase, modifiers, model, reportErrors, normalizedParameters,
+            occurrence, functionResult);
     }
 
     private static ComputedType qualifyDeclarationBase(final Writer writer, final TypePool types,
@@ -540,7 +555,8 @@ public final class DeclarationTypePass implements Pass {
     private static ComputedType liftModifiers(final Graph graph, final Writer writer, final TypePool types,
                                                final ComputedType base, final List<DeclaratorModifier> modifiers,
                                                final CppTargetDataModel model, final boolean reportErrors,
-                                               final Map<Parameter, ComputedType> normalizedParameters) {
+                                               final Map<Parameter, ComputedType> normalizedParameters,
+                                               final Node occurrence, final boolean functionResult) {
         if (base == null) {
             return null;
         }
@@ -549,6 +565,8 @@ public final class DeclarationTypePass implements Pass {
         boolean incomplete = current == Kind.ARRAY && base.arrayBound().isEmpty();
         final var bounds = new IdentityHashMap<ArraySpecifier, BigInteger>();
         final var clauses = new IdentityHashMap<FunctionSuffix, List<ComputedType>>();
+        Node previous = null;
+        boolean uninternable = false;
         for (final DeclaratorModifier modifier : modifiers) {
             // Validate the complete recursive sequence before publishing derived types.
             // Historical typedef reference composition is not a direct operator sequence.
@@ -556,19 +574,35 @@ public final class DeclarationTypePass implements Pass {
                 // A reference is a valid result type, not a direct function
                 // or array return. Remaining function cv/variadic and illegal
                 // derived-form diagnostics are separate tasks.
-                if (function.ellipsis().isPresent() || currentCv != CvQualifiers.NONE
-                    || current == Kind.ARRAY || current == Kind.FUNCTION) return null;
+                if (current == Kind.ARRAY || current == Kind.FUNCTION) {
+                    reportFunctionRestriction(graph, writer, occurrence, function,
+                        previous == null ? baseLocation(graph, occurrence, function) : previous,
+                        DiagnosticCodes.INVALID_FUNCTION_RESULT, resultReason(current), reportErrors);
+                    return null;
+                }
+                if (currentCv != CvQualifiers.NONE) return null;
                 final var clause = fixedParameters(function.parameters(), normalizedParameters);
                 if (clause == null) return null;
-                clauses.put(function, clause);
+                if (function.ellipsis().isPresent()) {
+                    // Ellipsis proves the function layer, although its full
+                    // type identity has not been implemented. Continue only
+                    // the shape validation, never publish a fixed signature.
+                    uninternable = true;
+                } else {
+                    clauses.put(function, clause);
+                }
                 current = Kind.FUNCTION;
                 incomplete = false;
             } else if (modifier instanceof ArraySpecifier array) {
-                if (current == Kind.FUNCTION) return null; // Derived function legality is #376, not a new guess.
+                if (current == Kind.FUNCTION) {
+                    reportFunctionRestriction(graph, writer, occurrence, array, array,
+                        DiagnosticCodes.INVALID_ARRAY_ELEMENT, "FUNCTION_ELEMENT", reportErrors);
+                    return null;
+                }
                 final String reason = current == Kind.VOID ? "VOID_ELEMENT" : current == Kind.REFERENCE ? "REFERENCE_ELEMENT"
                     : current == Kind.ARRAY && incomplete ? "INCOMPLETE_ARRAY_ELEMENT" : null;
                 if (reason != null) {
-                    report(graph, writer, array, array, DiagnosticCodes.INVALID_ARRAY_ELEMENT, reason, reportErrors);
+                    reportFunctionRestriction(graph, writer, occurrence, array, array, DiagnosticCodes.INVALID_ARRAY_ELEMENT, reason, reportErrors);
                     return null;
                 }
                 final var expression = array.bound().orElse(null);
@@ -582,12 +616,12 @@ public final class DeclarationTypePass implements Pass {
                         return null;
                     }
                     if (proof.status() != ArrayBoundProof.Status.PROVEN) {
-                        report(graph, writer, array, expression, DiagnosticCodes.INVALID_ARRAY_BOUND, proof.status().name(), reportErrors);
+                        reportFunctionRestriction(graph, writer, occurrence, array, expression, DiagnosticCodes.INVALID_ARRAY_BOUND, proof.status().name(), reportErrors);
                         return null;
                     }
                     bound = proof.number();
                     if (bound.signum() <= 0) {
-                        report(graph, writer, array, expression, DiagnosticCodes.INVALID_ARRAY_BOUND,
+                        reportFunctionRestriction(graph, writer, occurrence, array, expression, DiagnosticCodes.INVALID_ARRAY_BOUND,
                             bound.signum() == 0 ? "ZERO" : "NEGATIVE", reportErrors);
                         return null;
                     }
@@ -601,14 +635,24 @@ public final class DeclarationTypePass implements Pass {
                     ? current == Kind.VOID ? "REFERENCE_TO_VOID" : current == Kind.REFERENCE ? "REFERENCE_TO_REFERENCE" : null
                     : current == Kind.REFERENCE ? "POINTER_TO_REFERENCE" : null;
                 if (reason != null) {
-                    report(graph, writer, modifier, modifier, DiagnosticCodes.INVALID_REFERENCE_DECLARATOR, reason, reportErrors);
+                    reportFunctionRestriction(graph, writer, occurrence, modifier, modifier, DiagnosticCodes.INVALID_REFERENCE_DECLARATOR, reason, reportErrors);
                     return null;
                 }
                 current = modifier instanceof ReferenceSpecifier ? Kind.REFERENCE : Kind.POINTER;
                 currentCv = modifier instanceof PointerSpecifier pointer ? pointer.qualifiers() : CvQualifiers.NONE;
                 incomplete = false;
             }
+            previous = modifier;
         }
+        // Validate the completed result before creating derived graph nodes.
+        // An unknown bound/component would already have stopped construction.
+        if (functionResult && (current == Kind.ARRAY || current == Kind.FUNCTION)) {
+            reportFunctionRestriction(graph, writer, occurrence, occurrence,
+                previous == null ? baseLocation(graph, occurrence, occurrence) : previous,
+                DiagnosticCodes.INVALID_FUNCTION_RESULT, resultReason(current), reportErrors);
+            return null;
+        }
+        if (uninternable) return null;
         ComputedType type = base;
         for (final DeclaratorModifier modifier : modifiers) {
             switch (modifier) {
@@ -629,6 +673,31 @@ public final class DeclarationTypePass implements Pass {
             }
         }
         return type;
+    }
+
+    private static String resultReason(final Kind kind) {
+        return kind == Kind.ARRAY ? "ARRAY_RESULT" : "FUNCTION_RESULT";
+    }
+
+    private static Node baseLocation(final Graph graph, final Node occurrence, final Node fallback) {
+        final Identifier identifier = switch (occurrence) {
+            case Function function -> function.typeIdentifier().orElse(null);
+            case Parameter parameter -> parameter.typeIdentifier().orElse(null);
+            case CppTypeId id -> id.typeIdentifier().orElse(null);
+            case Declarator declarator -> graph.parent(declarator).filter(Declaration.class::isInstance)
+                .map(Declaration.class::cast).flatMap(Declaration::typeIdentifier).orElse(null);
+            default -> null;
+        };
+        return identifier == null ? fallback : identifier;
+    }
+
+    private static void reportFunctionRestriction(final Graph graph, final Writer writer, final Node occurrence,
+                                                  final Node site, final Node location, final String code,
+                                                  final String reason, final boolean reportErrors) {
+        // Call resolution must see positive invalidity even when the user
+        // chooses not to materialize diagnostics. Unknown types do not set it.
+        if (occurrence instanceof Function) writer.addProperty(occurrence, Properties.INVALID_FUNCTION_TYPE, true);
+        report(graph, writer, site, location, code, reason, reportErrors);
     }
 
     private static ComputedType array(final Writer writer, final TypePool types, final ComputedType element,

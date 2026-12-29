@@ -105,7 +105,16 @@ class CppRecursiveFunctionDeclaratorTest {
                             assertTrue(shape.group().stream().allMatch(g -> g.property(Properties.NAME).isEmpty()));
                         }
                     }
-                    assertTrue(DiagnosticCollector.collect(graph).isEmpty(), source);
+                    final var errors = DiagnosticCollector.collect(graph);
+                    if (config.analysisMode() == ParserConfiguration.AnalysisMode.SYNTAX_ONLY) {
+                        assertTrue(errors.isEmpty(), source);
+                    } else {
+                        assertEquals(List.of("type.invalidFunctionResult", "type.invalidArrayElement", "type.invalidFunctionResult"),
+                            errors.stream().map(Diagnostic::code).toList());
+                        assertEquals(List.of(List.of("ARRAY_RESULT"), List.of("FUNCTION_ELEMENT"), List.of("ARRAY_RESULT")),
+                            errors.stream().map(Diagnostic::parameters).toList());
+                        assertEquals(List.of("[3]", "[2]", "[2]"), errors.stream().map(n -> text(source,n)).toList());
+                    }
                     if (config.analysisMode() != ParserConfiguration.AnalysisMode.SYNTAX_ONLY) {
                         assertEquals("DECLARATION_ONLY", graph.property(good, Properties.DECLARATION_KIND).orElseThrow());
                         assertEquals("TYPE_ALIAS", graph.property(alias, Properties.DECLARATION_KIND).orElseThrow());

@@ -151,6 +151,12 @@ final class ExactCallResolver {
             if (candidate.isVariadic() || candidate.parameters().size() != arguments.size()) {
                 continue;
             }
+            if (graph.property(candidate, Properties.INVALID_FUNCTION_TYPE).orElse(false)) {
+                // A proved-invalid declaration is not a callable target.
+                // Do not reinterpret it as an eliminated overload and select
+                // a different candidate on this incomplete overload model.
+                return Optional.empty();
+            }
             boolean mismatch = false;
             boolean unknown = false;
             // Compare a proved signature, not top-level cv on the parameter
