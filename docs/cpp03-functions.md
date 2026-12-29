@@ -1019,3 +1019,54 @@ Separate blocks/classes and different translation units are not
 unified, even if their types are identical. REFERS_TO and CALLS are
 still the original occurrence-level results; entity-aware callable
 selection is #380, not part of this change.
+
+## Corpus acceptance of declaration entities (#646, final part of #379)
+
+The original 3.3/4 statement, "Declarations of the Same Unqualified
+Name", is separate from the original implementation issue and each
+test vector. T1 is the actual `3.3-4/t_3_3_4_001.cpp`: the two object
+occurrences `int value;` and `extern int value;` share one OBJECT
+entity with the first declarator as the unique definition. T2 is
+the actual `3.3-4/t_3_3_4_002.fail.cpp`: the later `double value;`
+has a proved conflicting type, precisely anchored at its own declarator;
+there is no entity for either occurrence, and main remains available.
+Run the CLI on both files independently with JSON and SVG output.
+The exact original T1 executable succeeds and T2 is rejected by both
+independent C++03 compilers.
+
+T3 is textual in the corpus, not a third .cpp file. The independent
+legal witness is `class Hidden {}; int Hidden; int main(){return 0;}`.
+The graph retains the class and object with distinct roles, ranges
+and types, no invented conflict or common entity. This demonstrates
+coexistence only; it does not prove the hidden-name lookup rule.
+An independent compiler control uses `class Hidden item;` and
+the object name in an expression to demonstrate the actual language
+rule, while the elaborated-name/hiding graph implementation remains
+[#389](https://github.com/kniazkov/code-property-graph/issues/389) and
+[#390](https://github.com/kniazkov/code-property-graph/issues/390).
+Enum and enumerator cases remain [#422](https://github.com/kniazkov/code-property-graph/issues/422)
+and [#424](https://github.com/kniazkov/code-property-graph/issues/424);
+narrow template syntax is [#550](https://github.com/kniazkov/code-property-graph/issues/550),
+not full template semantic analysis. Linkage, storage, type compatibility
+and array completion, cross-unit identity and entity-aware callable selection
+remain #455/#456/#461/#486 and #380. Thus 3.3/4 is **PARTIAL**,
+not FULL.
+
+The existing 3.1/1 Declarations group uses its own actual
+`3.1-1/t_3_1_1_001.cpp`, even though its contents equal the 3.3/4 T1
+file. T2 demonstrates that the compatible repeated declaration
+and definition now have one entity, separate AST and declaration
+classification, exact source file/ranges and type identity after JSON.
+An independent damaged declarator control has no entity, while a
+subsequent compatible pair still establishes its own definition.
+Unresolved or other unsupported same-region declarations and cross-unit
+identity are not promoted. 3.1/1 remains **PARTIAL** with narrowed
+missing requirements (#455/#456/#461/#486).
+
+The original #379 fixture, normalized array/function/typedef parameter
+controls, separate arities and scopes, return-only conflict, exact
+object type conflict, prototype/definition and malformed membership
+controls remain verified. A syntactic call and its CALLS target count
+are separate: this stage does not choose an arbitrary occurrence even
+if its entity has a unique known definition. No previous name-reference,
+call or data-flow semantics are replaced by the new entity index.
