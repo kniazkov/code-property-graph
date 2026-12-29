@@ -119,6 +119,7 @@ public final class Properties {
     public static final Property<String> IDENTIFIER_RESERVATION = new Property<>(Identifiers.IDENTIFIER_RESERVATION, String.class);
 
     public static final Property<String> DECLARATION_KIND = new Property<>(Identifiers.DECLARATION_KIND, String.class);
+    public static final Property<String> ENTITY_KIND = new Property<>(Identifiers.ENTITY_KIND, String.class);
 
     public static final Property<Integer> DECLARATION_OFFSET =
         new Property<>(Identifiers.DECLARATION_OFFSET, Integer.class);

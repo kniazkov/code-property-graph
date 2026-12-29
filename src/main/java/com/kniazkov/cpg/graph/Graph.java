@@ -8,11 +8,14 @@ package com.kniazkov.cpg.graph;
 
 import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.ComputedType;
+import com.kniazkov.cpg.tree.DeclarationEntity;
+import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.FunctionTypeParameter;
 import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Scope;
+import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.Property;
 import com.kniazkov.cpg.tree.Properties;
 import java.math.BigInteger;
@@ -315,6 +318,80 @@ public final class Graph {
             if (edge.relation() != relation) continue;
             if (result != null || !(edge.node() instanceof ComputedType target)) return Optional.empty();
             result = target;
+        }
+        return Optional.ofNullable(result);
+    }
+
+    /** The same-region entity of an actual declaration occurrence, if its membership is proved. */
+    public Optional<DeclarationEntity> declarationEntity(final Node occurrence) {
+        if (!treeNodes().contains(Objects.requireNonNull(occurrence))) return Optional.empty();
+        return uniqueEntityTarget(occurrence, Relation.HAS_ENTITY, DeclarationEntity.class)
+            .filter(entity -> entityOccurrences(entity).stream().anyMatch(node -> node == occurrence));
+    }
+
+    /** Returns the declaration scope of the detached entity, not the function's own scope. */
+    public Optional<Scope> entityScope(final DeclarationEntity entity) {
+        return detachedEntity(entity) ? uniqueEntityTarget(entity, Relation.ENTITY_SCOPE, Scope.class) : Optional.empty();
+    }
+
+    /** Returns the entity's canonical type, conventionally a full signature for a function. */
+    public Optional<ComputedType> entityType(final DeclarationEntity entity) {
+        return detachedEntity(entity) ? uniqueComputedTarget(entity, Relation.ENTITY_TYPE) : Optional.empty();
+    }
+
+    /**
+     * Returns the distinct written occurrences in preprocessed declaration order.
+     * Reject conflicting imported memberships rather than projecting a partial
+     * group as a complete entity.
+     */
+    public List<Node> entityOccurrences(final DeclarationEntity entity) {
+        final var scope = entityScope(entity).orElse(null);
+        final var type = entityType(entity).orElse(null);
+        if (scope == null || type == null) return List.of();
+        final var owners = incoming(scope, Relation.HAS_SCOPE);
+        if (owners.size() != 1 || !(owners.iterator().next() instanceof TranslationUnit unit)
+            || !unit.declarationSequenceKnown()) return List.of();
+        final var ordinals = new java.util.HashSet<Integer>();
+        final var result = new ArrayList<Node>();
+        for (final Node occurrence : incoming(entity, Relation.HAS_ENTITY)) {
+            if (parent(occurrence).orElse(null) != unit
+                || uniqueEntityTarget(occurrence, Relation.HAS_ENTITY, DeclarationEntity.class).orElse(null) != entity
+                || incoming(occurrence, Relation.DECLARES).size() != 1
+                || !incoming(occurrence, Relation.DECLARES).contains(scope)) return List.of();
+            final Integer ordinal = occurrence.property(Properties.TOKEN_ORDINAL).orElse(null);
+            if (ordinal == null || !ordinals.add(ordinal)
+                || !occurrence.property(Properties.NAME).filter(entity.name()::equals).isPresent()) return List.of();
+            final var role = declarationKind(occurrence).orElse(null);
+            if (role != DeclarationKind.DECLARATION_ONLY && role != DeclarationKind.DEFINITION) return List.of();
+            if (entity.kind() == DeclarationEntity.Kind.FUNCTION
+                && (!(occurrence instanceof Function function)
+                    || role != (function.bodyOptional().isPresent() ? DeclarationKind.DEFINITION : DeclarationKind.DECLARATION_ONLY)
+                    || functionType(function).orElse(null) != type)) return List.of();
+            result.add(occurrence);
+        }
+        result.sort(java.util.Comparator.comparingInt(node -> node.property(Properties.TOKEN_ORDINAL).orElseThrow()));
+        return List.copyOf(result);
+    }
+
+    /** Returns a definition only if the published entity contains exactly one proved definition. */
+    public Optional<Node> entityDefinition(final DeclarationEntity entity) {
+        final var definitions = entityOccurrences(entity).stream()
+            .filter(node -> declarationKind(node).orElse(null) == DeclarationKind.DEFINITION).toList();
+        if (definitions.size() != 1) return Optional.empty();
+        return uniqueEntityTarget(entity, Relation.ENTITY_DEFINITION, Node.class)
+            .filter(node -> node == definitions.getFirst());
+    }
+
+    private boolean detachedEntity(final DeclarationEntity entity) {
+        return nodes.contains(Objects.requireNonNull(entity)) && !treeNodes().contains(entity);
+    }
+
+    private <T extends Node> Optional<T> uniqueEntityTarget(final Node source, final Relation relation, final Class<T> kind) {
+        T result = null;
+        for (final Edge edge : edges(source)) {
+            if (edge.relation() != relation) continue;
+            if (result != null || !kind.isInstance(edge.node())) return Optional.empty();
+            result = kind.cast(edge.node());
         }
         return Optional.ofNullable(result);
     }

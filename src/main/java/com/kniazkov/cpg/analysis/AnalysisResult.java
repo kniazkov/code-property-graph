@@ -27,6 +27,8 @@ public enum AnalysisResult {
     DFG,
     /** Direct declarations in each lexical scope and their points of declaration. */
     DECLARATIONS,
+    /** Compatible declaration occurrences and their proved same-region semantic identities. */
+    DECLARATION_ENTITIES,
     /** Constant values for supported integer expressions and Boolean or floating literals. */
     CONSTANTS
 }

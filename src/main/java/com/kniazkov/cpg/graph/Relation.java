@@ -16,6 +16,18 @@ public enum Relation {
      */
     DECLARES,
 
+    /** One written occurrence refers to its proved same-region semantic entity. */
+    HAS_ENTITY,
+
+    /** A semantic entity is indexed in this exact lexical declaration scope. */
+    ENTITY_SCOPE,
+
+    /** A semantic entity has this proved canonical type. */
+    ENTITY_TYPE,
+
+    /** The only proved definition occurrence of an entity, when unique. */
+    ENTITY_DEFINITION,
+
     /**
      * A name use refers to the declaration resolved by name lookup.
      */

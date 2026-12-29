@@ -37,6 +37,10 @@ public final class AnalysisPipeline {
     private static final AnalysisProduct DECLARATIONS = new AnalysisProduct(
         "declarations", Set.of(Relation.DECLARES), Set.of(Properties.DECLARATION_OFFSET, Properties.DECLARATION_KIND, Properties.IDENTIFIER_RESERVATION, Properties.STORAGE_CLASS, Properties.TYPEDEF, Properties.BASE_CONST, Properties.BASE_VOLATILE));
 
+    private static final AnalysisProduct DECLARATION_ENTITIES = new AnalysisProduct("declaration-entities",
+        Set.of(Relation.HAS_ENTITY, Relation.ENTITY_SCOPE, Relation.ENTITY_TYPE, Relation.ENTITY_DEFINITION,
+            Relation.HAS_DIAGNOSTIC), Set.of());
+
     private static final AnalysisProduct REFERENCES =
         new AnalysisProduct("name-references", Set.of(Relation.REFERS_TO), Set.of());
 
@@ -67,7 +71,7 @@ public final class AnalysisPipeline {
             Relation.FLOW_CALL, Relation.FLOW_RECEIVER), Set.of());
 
     private static final Set<AnalysisResult> CPP03_RESULTS = Set.of(AnalysisResult.DIAGNOSTICS, AnalysisResult.SCOPES,
-        AnalysisResult.DECLARATIONS, AnalysisResult.REFERS_TO, AnalysisResult.HAS_TYPE, AnalysisResult.CALLS,
+        AnalysisResult.DECLARATIONS, AnalysisResult.DECLARATION_ENTITIES, AnalysisResult.REFERS_TO, AnalysisResult.HAS_TYPE, AnalysisResult.CALLS,
         AnalysisResult.CONSTANTS, AnalysisResult.CFG, AnalysisResult.DFG);
 
     private final BiFunction<Graph, ParserConfiguration, Catalog> catalog;
@@ -160,6 +164,12 @@ public final class AnalysisPipeline {
             contracts.add(new PassContract("type-declarations", List.of(declarations), List.of(result),
                 new DeclarationTypePass(pool, unit, configuration.diagnosticLevel().accepts(Severity.ERROR))));
         }
+        // Entity indexing observes canonical declaration types, not resolved
+        // call sites. It is independently selectable and has no effect on
+        // the existing occurrence-level lookup or expression analysis.
+        final var entities = new ScopedResult(DECLARATION_ENTITIES, graph.root());
+        contracts.add(new PassContract("index-declaration-entities", typed, List.of(entities),
+            new DeclarationEntityPass(configuration.diagnosticLevel().accepts(Severity.ERROR))));
         final var expressionTypes = new ScopedResult(EXPRESSION_TYPES, graph.root());
         // The declaration and reference products must be visible before inspecting expressions.
         final var prerequisites = new ArrayList<>(typed);
@@ -191,7 +201,8 @@ public final class AnalysisPipeline {
             new ComputedDataFlowPass()));
         return new Catalog(contracts, Map.of(
             AnalysisResult.DIAGNOSTICS, List.of(output), AnalysisResult.SCOPES, List.of(scopes),
-            AnalysisResult.DECLARATIONS, List.of(declarations), AnalysisResult.REFERS_TO, List.of(references),
+            AnalysisResult.DECLARATIONS, List.of(declarations), AnalysisResult.DECLARATION_ENTITIES, List.of(entities),
+            AnalysisResult.REFERS_TO, List.of(references),
             AnalysisResult.HAS_TYPE, List.of(conversions), AnalysisResult.CALLS, List.of(calls),
             AnalysisResult.CONSTANTS, List.of(constants), AnalysisResult.CFG, List.of(flow), AnalysisResult.DFG, List.of(data)));
     }
