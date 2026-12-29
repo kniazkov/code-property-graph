@@ -67,6 +67,7 @@ public final class ExpressionTypePass implements Pass {
     private final TypePool pool;
     private final boolean reportErrors;
     private final boolean resolveCalls;
+    private final boolean requireLookup;
 
     /** Creates a pass for a prepared graph with declaration types and name references. */
     public ExpressionTypePass() {
@@ -74,9 +75,15 @@ public final class ExpressionTypePass implements Pass {
     }
 
     ExpressionTypePass(final TypePool pool, final boolean reportErrors, final boolean resolveCalls) {
+        this(pool, reportErrors, resolveCalls, false);
+    }
+
+    ExpressionTypePass(final TypePool pool, final boolean reportErrors, final boolean resolveCalls,
+                       final boolean requireLookup) {
         this.pool = pool;
         this.reportErrors = reportErrors;
         this.resolveCalls = resolveCalls;
+        this.requireLookup = requireLookup;
     }
 
     @Override
@@ -86,7 +93,7 @@ public final class ExpressionTypePass implements Pass {
             types.seedBuiltins(graph);
             types.seedPointers(graph);
         }
-        final var run = new Typing(graph, writer, types, reportErrors, resolveCalls);
+        final var run = new Typing(graph, writer, types, reportErrors, resolveCalls, requireLookup);
         final var stack = new ArrayDeque<Visit>();
         stack.push(new Visit(graph.root(), false));
         while (!stack.isEmpty()) {
@@ -128,7 +135,7 @@ public final class ExpressionTypePass implements Pass {
         private final Map<ComputedType, ComputedType> typeElements = new IdentityHashMap<>();
 
         Typing(final Graph graph, final Writer writer, final TypePool pool, final boolean reportErrors,
-               final boolean resolveCalls) {
+               final boolean resolveCalls, final boolean requireLookup) {
             this.graph = graph;
             this.writer = writer;
             this.pool = pool;
@@ -137,7 +144,7 @@ public final class ExpressionTypePass implements Pass {
             // An unevaluated call can still have a known result type. A constants-only
             // sizeof request must not manufacture executed call relations.
             this.calls = resolveCalls || graph.treeNodes().stream().anyMatch(Sizeof.class::isInstance)
-                ? new ExactCallResolver(graph) : null;
+                ? new ExactCallResolver(graph, requireLookup) : null;
         }
 
         void add(final Expression expression) {

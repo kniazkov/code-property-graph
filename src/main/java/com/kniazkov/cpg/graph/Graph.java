@@ -13,6 +13,8 @@ import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.StorageClass;
 import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.NamedCall;
+import com.kniazkov.cpg.tree.cpp.CppClass;
 import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.FunctionTypeParameter;
 import com.kniazkov.cpg.tree.Parameter;
@@ -323,6 +325,122 @@ public final class Graph {
             result = target;
         }
         return Optional.ofNullable(result);
+    }
+
+    /** Whether any facts of the ordinary called-name lookup product are present. */
+    public boolean hasCallLookupFacts(final NamedCall call) {
+        return property(call, Properties.CALL_LOOKUP_STATUS).isPresent()
+            || property(call, Properties.CALL_CANDIDATE_COUNT).isPresent()
+            || edges(call).stream().anyMatch(edge -> edge.relation() == Relation.CALL_CANDIDATE
+                || edge.relation() == Relation.CALL_LOOKUP_SCOPE);
+    }
+
+    /**
+     * Projects persisted lookup facts without choosing a function or inferring
+     * an argument conversion. Empty means absent or inconsistent data, not
+     * the successfully computed NOT_FOUND status.
+     */
+    public Optional<CallLookupResult> callLookup(final NamedCall call) {
+        Objects.requireNonNull(call);
+        if (!treeNodes().contains(call)) return Optional.empty();
+        final var value = property(call, Properties.CALL_LOOKUP_STATUS).orElse(null);
+        final var count = property(call, Properties.CALL_CANDIDATE_COUNT).orElse(null);
+        if (value == null || count == null || count < 0) return Optional.empty();
+        final CallLookupResult.Status status;
+        try {
+            status = CallLookupResult.Status.valueOf(value);
+        } catch (final IllegalArgumentException invalid) {
+            return Optional.empty();
+        }
+        final var scopeEdges = edges(call).stream().filter(edge -> edge.relation() == Relation.CALL_LOOKUP_SCOPE).toList();
+        if (scopeEdges.size() > 1 || !scopeEdges.isEmpty() && !(scopeEdges.getFirst().node() instanceof Scope)) return Optional.empty();
+        final Scope chosen = scopeEdges.isEmpty() ? null : (Scope) scopeEdges.getFirst().node();
+        if (chosen != null && !enclosingCallScope(call, chosen)) return Optional.empty();
+        final var candidates = new ArrayList<Function>();
+        for (final Edge edge : edges(call)) {
+            if (edge.relation() != Relation.CALL_CANDIDATE) continue;
+            if (!(edge.node() instanceof Function function) || !treeNodes().contains(function)
+                || !function.name().equals(call.name()) || chosen == null
+                || incoming(function, Relation.DECLARES).size() != 1
+                || !incoming(function, Relation.DECLARES).contains(chosen)
+                || callVisibility(function, call, chosen) != CallVisibility.VISIBLE) return Optional.empty();
+            candidates.add(function);
+        }
+        if (candidates.size() != count || (status == CallLookupResult.Status.FOUND) != !candidates.isEmpty()
+            || (status == CallLookupResult.Status.FOUND || status == CallLookupResult.Status.HIDDEN) && chosen == null
+            || status == CallLookupResult.Status.NOT_FOUND && chosen != null) return Optional.empty();
+        if (status == CallLookupResult.Status.FOUND && !completeCallCandidates(call, chosen, candidates)) {
+            return Optional.empty();
+        }
+        return Optional.of(new CallLookupResult(status, Optional.ofNullable(chosen),
+            CallLookupResult.orderedOccurrences(this, candidates)));
+    }
+
+    private boolean enclosingCallScope(final NamedCall call, final Scope chosen) {
+        final Set<Node> seen = identitySet();
+        // A malformed imported parent chain cannot prove that the selected
+        // scope belongs to the actual lexical path of this call occurrence.
+        try {
+            for (Scope current = scope(call).orElse(null); current != null && seen.add(current);
+                 current = uniqueEntityTarget(current, Relation.PARENT_SCOPE, Scope.class).orElse(null)) {
+                if (current == chosen) return true;
+            }
+        } catch (final IllegalStateException invalid) {
+            return false;
+        }
+        return false;
+    }
+
+    private boolean completeCallCandidates(final NamedCall call, final Scope chosen, final List<Function> candidates) {
+        // Count detects missing edges; a structural cross-check also prevents
+        // a self-consistent but partial imported bucket, or an imported
+        // outer-scope result that ignored a closer declared name.
+        final Set<Node> seen = identitySet();
+        for (Scope current = scope(call).orElse(null); current != null && seen.add(current);
+             current = uniqueEntityTarget(current, Relation.PARENT_SCOPE, Scope.class).orElse(null)) {
+            for (final var edge : edges(current)) {
+                if (edge.relation() != Relation.DECLARES
+                    || edge.node().property(Properties.NAME).filter(call.name()::equals).isEmpty()) continue;
+                final var visibility = callVisibility(edge.node(), call, current);
+                if (visibility == CallVisibility.LATER) continue;
+                if (visibility != CallVisibility.VISIBLE || current != chosen
+                    || !(edge.node() instanceof Function function)
+                    || candidates.stream().noneMatch(candidate -> candidate == function)) return false;
+            }
+            if (current == chosen) return true;
+        }
+        return false;
+    }
+
+    private enum CallVisibility { VISIBLE, LATER, UNKNOWN }
+
+    private CallVisibility callVisibility(final Node declaration, final NamedCall call, final Scope scope) {
+        // Complete-class lookup has its original distinct visibility rule.
+        if (incoming(scope, Relation.HAS_SCOPE).stream().anyMatch(CppClass.class::isInstance)) return CallVisibility.VISIBLE;
+        if (translationUnit(declaration) != translationUnit(call)) return CallVisibility.UNKNOWN;
+        final var boundary = property(declaration, Properties.DECLARATION_ORDER);
+        final var ordinal = property(call, Properties.TOKEN_ORDINAL);
+        if (boundary.isPresent() || ordinal.isPresent() || property(declaration, Properties.TOKEN_ORDINAL).isPresent()) {
+            if (boundary.isEmpty() || ordinal.isEmpty() || translationUnit(call) == null) return CallVisibility.UNKNOWN;
+            return boundary.orElseThrow() <= ordinal.orElseThrow() ? CallVisibility.VISIBLE : CallVisibility.LATER;
+        }
+        // Legacy snapshots use the physical point only when a proof was
+        // already published. Metadata fragments after JSON need not share an
+        // identical Source instance, so retain the persisted proof's range.
+        final var point = property(declaration, Properties.DECLARATION_OFFSET);
+        final var written = declaration.fragment().orElse(null);
+        final var use = call.fragment().orElse(null);
+        if (point.isEmpty() || written == null || use == null || !written.source().name().equals(use.source().name())) {
+            return CallVisibility.UNKNOWN;
+        }
+        return point.orElseThrow() <= use.begin().offset() ? CallVisibility.VISIBLE : CallVisibility.LATER;
+    }
+
+    private TranslationUnit translationUnit(final Node node) {
+        for (Node current = node; current != null; current = parent(current).orElse(null)) {
+            if (current instanceof TranslationUnit unit) return unit;
+        }
+        return null;
     }
 
     /** The same-region entity of an actual declaration occurrence, if its membership is proved. */
