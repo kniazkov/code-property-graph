@@ -198,7 +198,9 @@ class CppParameterAdjustmentTest {
                         .map(ExpressionStatement.class::cast).map(n -> n.expression().orElseThrow()).map(NamedCall.class::cast).toList();
                     assertEquals(List.of("exact", "f"), calls.stream().map(NamedCall::name).toList());
                     assertTrue(targets(graph, calls.getFirst(), Relation.CALLS).isEmpty()); // Array argument decay is a separate proof.
-                    assertTrue(targets(graph, calls.getLast(), Relation.CALLS).isEmpty()); // Occurrences are not merged yet.
+                    assertEquals(protos,graph.callLookup(calls.getLast()).orElseThrow().candidates());
+                    assertEquals(List.of(protos.getLast()),targets(graph,calls.getLast(),Relation.CALLS));
+                    assertSame(type(graph,protos.getLast()),type(graph,calls.getLast())); // Actual pointer argument; no decay is inferred.
                     final var call = assertInstanceOf(NamedCall.class, CppFunctionTypeTest.returned(run));
                     assertEquals("exact", call.name());
                     assertEquals(List.of(exact), targets(graph, call, Relation.CALLS));

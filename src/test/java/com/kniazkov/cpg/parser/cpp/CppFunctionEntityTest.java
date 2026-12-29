@@ -176,7 +176,7 @@ class CppFunctionEntityTest {
     }
 
     @Test
-    void separateAnalysisProductDoesNotChangeReferenceOrCallSelection() throws Exception {
+    void entityOnlyProductStaysIndependentAndExactCallsConsumeEntities() throws Exception {
         final String source = "int f(int); int f(int x); int f(int y){return y;} int run(){return f(1);}";
         try (var indexed = new Parser(ParserConfiguration.builder(Language.CPP03).analysis(AnalysisResult.DECLARATION_ENTITIES).build());
              var selected = new Parser(ParserConfiguration.builder(Language.CPP03).analysis(AnalysisResult.CALLS,AnalysisResult.HAS_TYPE).build());
@@ -188,15 +188,25 @@ class CppFunctionEntityTest {
             assertTrue(entityGraph.nodes().stream().allMatch(n -> targets(entityGraph,n,Relation.CALLS).isEmpty()
                 && targets(entityGraph,n,Relation.REFERS_TO).isEmpty()));
             final var selectedGraph = selected.parse(source);
-            assertTrue(selectedGraph.nodes().stream().noneMatch(DeclarationEntity.class::isInstance));
+            final var selectedOccurrences = occurrences(selectedGraph,"f");
+            assertSame(selectedOccurrences.getLast(),selectedGraph.entityDefinition(
+                assertOneEntity(selectedGraph,selectedOccurrences)).orElseThrow());
             final var fullGraph = full.parse(source);
             final var fullEntity = assertOneEntity(fullGraph,occurrences(fullGraph,"f"));
             assertTrue(fullGraph.entityDefinition(fullEntity).isPresent());
             for (final var graph : List.of(entityGraph,selectedGraph,fullGraph)) {
                 final var call = graph.treeNodes().stream().filter(NamedCall.class::isInstance).map(NamedCall.class::cast).findFirst().orElseThrow();
                 assertEquals("f(1)",text(source,call));
-                assertTrue(targets(graph,call,Relation.CALLS).isEmpty());
-                assertTrue(targets(graph,call,Relation.HAS_TYPE).isEmpty());
+                if (graph == entityGraph) {
+                    assertTrue(targets(graph,call,Relation.CALLS).isEmpty());
+                    assertTrue(targets(graph,call,Relation.HAS_TYPE).isEmpty());
+                    assertTrue(graph.callLookup(call).isEmpty());
+                } else {
+                    final var declarations = occurrences(graph,"f");
+                    assertEquals(declarations,graph.callLookup(call).orElseThrow().candidates());
+                    assertEquals(List.of(declarations.getLast()),targets(graph,call,Relation.CALLS));
+                    assertSame(type(graph,declarations.getLast()),type(graph,call));
+                }
             }
             final var syntaxOnly = syntax.parse(source);
             assertTrue(syntaxOnly.nodes().stream().noneMatch(DeclarationEntity.class::isInstance));

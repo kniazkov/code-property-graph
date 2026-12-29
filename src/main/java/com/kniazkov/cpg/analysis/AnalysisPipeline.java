@@ -169,8 +169,8 @@ public final class AnalysisPipeline {
                 new DeclarationTypePass(pool, unit, configuration.diagnosticLevel().accepts(Severity.ERROR))));
         }
         // Entity indexing observes canonical declaration types, not resolved
-        // call sites. It is independently selectable and has no effect on
-        // the existing occurrence-level lookup or expression analysis.
+        // call sites. It remains independently selectable; the later exact
+        // call selection consumes only its proved visible memberships.
         final var entities = new ScopedResult(DECLARATION_ENTITIES, graph.root());
         contracts.add(new PassContract("index-declaration-entities", typed, List.of(entities),
             new DeclarationEntityPass(configuration.diagnosticLevel().accepts(Severity.ERROR))));
@@ -187,6 +187,7 @@ public final class AnalysisPipeline {
         // CALLS were not requested. Both paths consume the ordinary lookup.
         if (resolveCalls || graph.treeNodes().stream().anyMatch(com.kniazkov.cpg.tree.cpp.Sizeof.class::isInstance)) {
             prerequisites.add(callLookup);
+            prerequisites.add(entities);
         }
         // At each occurrence: type children, resolve the target, then publish its result type.
         final var products = resolveCalls ? List.of(expressionTypes, calls) : List.of(expressionTypes);

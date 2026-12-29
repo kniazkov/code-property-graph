@@ -116,7 +116,7 @@ class CppFunctionAliasCallTest {
     }
 
     @Test
-    void duplicateDeclarationsAndDefinitionAreDistinctAndNeverArbitrarilyChosen() throws Exception {
+    void duplicateDeclarationsAndDefinitionRetainSyntaxButSelectVisibleEntity() throws Exception {
         final String source = "typedef int F(int); F f; int f(int x){return x;} F again; F again; "
             + "F *p=&f; F *q=&again; F solo; F *good=&(solo); F &r=*good; "
             + "F *implicit=solo; int run(){ f(1); again(1); solo(1); good(1); (*good)(1); return 0; }";
@@ -146,8 +146,20 @@ class CppFunctionAliasCallTest {
                 assertSame(callable,element(graph,ref));
                 assertTrue(targets(graph,object(graph,"implicit").initializer().orElseThrow(),Relation.HAS_TYPE).isEmpty());
                 for (final var call : calls(graph)) {
-                    assertEquals(call.name().equals("solo") ? List.of(function(graph,"solo")) : List.of(),
-                        targets(graph,call,Relation.CALLS),call.name());
+                    final var matching = ((TranslationUnit)graph.root()).functions().stream()
+                        .filter(fn -> fn.name().equals(call.name())).toList();
+                    final var expected = switch (call.name()) {
+                        case "f" -> List.of(matching.getLast());
+                        case "again", "solo" -> List.of(matching.getFirst());
+                        default -> List.<Function>of();
+                    };
+                    assertEquals(expected,targets(graph,call,Relation.CALLS),call.name());
+                    if (!expected.isEmpty()) {
+                        assertEquals(matching,graph.callLookup(call).orElseThrow().candidates());
+                        assertSame(type(graph,expected.getFirst()),type(graph,call));
+                    } else {
+                        assertTrue(targets(graph,call,Relation.HAS_TYPE).isEmpty());
+                    }
                 }
                 final var indirect = graph.treeNodes().stream().filter(ExpressionCall.class::isInstance).toList();
                 assertEquals(1,indirect.size());

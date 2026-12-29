@@ -30,10 +30,12 @@ final class ExactCallResolver {
 
     private final Graph graph;
     private CalledNameLookup legacyLookup;
+    private final EntityCallCandidates entities;
     private final boolean requireLookup;
 
     ExactCallResolver(final Graph graph, final boolean requireLookup) {
         this.graph = graph;
+        this.entities = new EntityCallCandidates(graph);
         this.requireLookup = requireLookup || graph.treeNodes().stream()
             .anyMatch(node -> node instanceof NamedCall call && graph.hasCallLookupFacts(call));
     }
@@ -50,8 +52,13 @@ final class ExactCallResolver {
             return Optional.empty();
         }
         if (call instanceof NamedCall named) {
-            return exact(graph, visibleFunctions(named), arguments)
-                .filter(function -> accessible(function, call));
+            final var visible = visibleFunctions(named);
+            // Deduplication is the selection stage, not a rewrite of ordinary
+            // lookup. Historical low-level invocations without its product
+            // retain the old occurrence-level behavior.
+            final var candidates = graph.hasCallLookupFacts(named)
+                ? entities.representatives(visible) : visible;
+            return exact(graph, candidates, arguments).filter(function -> accessible(function, call));
         }
         if (call instanceof MemberCall member) {
             final var type = typed.apply(member.receiver());

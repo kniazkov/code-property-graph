@@ -50,9 +50,16 @@ class CppCallLookupTest {
                     assertTrue(targets(graph,call,Relation.CALL_CANDIDATE).containsAll(candidates));
                     assertEquals(3,targets(graph,call,Relation.CALL_CANDIDATE).size());
                     assertTrue(targets(graph,call,Relation.REFERS_TO).isEmpty());
-                    // No entity-aware selection is performed until #651.
-                    assertTrue(targets(graph,call,Relation.CALLS).isEmpty());
-                    assertTrue(targets(graph,call,Relation.HAS_TYPE).isEmpty());
+                    if (!config.analysisResults(java.util.EnumSet.allOf(AnalysisResult.class)).contains(AnalysisResult.CALLS)) {
+                        assertTrue(graph.functionType(candidates.getFirst()).isEmpty());
+                        assertTrue(targets(graph,call,Relation.CALLS).isEmpty());
+                        assertTrue(targets(graph,call,Relation.HAS_TYPE).isEmpty());
+                    } else {
+                        // Ordinary lookup retains all three occurrences even
+                        // though exact selection now proves one entity target.
+                        assertEquals(List.of(candidates.getFirst()),targets(graph,call,Relation.CALLS));
+                        assertSame(type(graph,candidates.getFirst()),type(graph,call));
+                    }
                 }
             }
         }

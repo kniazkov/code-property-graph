@@ -94,7 +94,7 @@ class CppParenthesizedParameterTest {
     }
 
     @Test
-    void knownTypeExtraGroupingPrototypeAndDefinitionShareSignatureWithoutGuessingDuplicateCall() throws Exception {
+    void knownTypeExtraGroupingPrototypeAndDefinitionShareSignatureAndSelectVisibleDefinition() throws Exception {
         final String source = "typedef int C; void f(int((C))); void f(int (*)(C)) {} "
             + "int *make(C); void ptr(int *(C)); int makeInt(C); "
             + "void unique(int(C)); void run(){ unique(&makeInt); f(&makeInt); }";
@@ -116,8 +116,10 @@ class CppParenthesizedParameterTest {
                 assertSame(graph.functionType(function(graph,"make")).orElseThrow(),element(graph,ptr));
                 final var unique = function(graph,"unique");
                 assertEquals(List.of(unique),targets(graph,call(graph,"unique"),Relation.CALLS));
-                assertTrue(targets(graph,call(graph,"f"),Relation.CALLS).isEmpty());
-                assertTrue(targets(graph,call(graph,"f"),Relation.HAS_TYPE).isEmpty());
+                final var resolved = call(graph,"f");
+                assertEquals(List.of(first,last),graph.callLookup(resolved).orElseThrow().candidates());
+                assertEquals(List.of(last),targets(graph,resolved,Relation.CALLS));
+                assertSame(type(graph,last),type(graph,resolved));
                 assertTrue(DiagnosticCollector.collect(graph).isEmpty());
             }
         }

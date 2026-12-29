@@ -25,7 +25,7 @@ import org.junit.jupiter.api.Test;
 @Statement(corpus = "cpp/03", id = "3.3/4", title = "Declarations of the Same Unqualified Name", missing = {
     "Full class/enum name hiding, including elaborated lookup and enumerators (tasks #389, #390, #422, #424); T3 proves coexistence without a false conflict or merge, not complete hiding",
     "Function template redeclarations and overload identity are not established (task #550 for narrow template syntax; template semantic analysis is outside this stage)",
-    "Other storage/linkage, same-region type compatibility including incomplete arrays and unsupported object/callable shapes, and cross-unit identity (tasks #455, #456, #461, #486); entity-aware callable selection is separate (task #380)"
+    "Other storage/linkage, same-region type compatibility including incomplete arrays and unsupported object/callable shapes, and cross-unit identity (tasks #455, #456, #461, #486); general overload conversions and ADL remain separate (tasks #435–#437)"
 })
 class CppSameUnqualifiedNameStatementTest {
     private static final Path CORPUS = Path.of("specifications/cpp/03/tests/3.3-4");
@@ -107,7 +107,7 @@ class CppSameUnqualifiedNameStatementTest {
         functions.exactIssueThreeOccurrencesOneEntityOneDefinitionAndNoMergedAst();
         functions.normalizedArraysFunctionsCvAndAliasShareEntityButDistinctOverloadsDoNot();
         functions.returnOnlyConflictIsPreciseAndNeverCreatesFalseEntityEvenWithDiagnosticsOff();
-        functions.separateAnalysisProductDoesNotChangeReferenceOrCallSelection();
+        functions.entityOnlyProductStaysIndependentAndExactCallsConsumeEntities();
         functions.sameNamesInDifferentUnitsNeverShareEntityAndWorkerOrderingIsStable();
         functions.unknownDamagedVariadicAndStorageBucketsDoNotClaimUniqueness();
         final var objects = new CppObjectEntityTest();
