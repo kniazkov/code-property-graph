@@ -465,7 +465,8 @@ public final class CppParser {
         }
         return new Function(span(start, end), header.name(), header.returnType(),
             parsed.shape(), parsed.baseName(), parsed.baseSpelling(), header.methodConst(), body, new NameOrder(parsed.ordinal(), boundary),
-            header.normalizedReturnType(), header.storage(), header.declSpecifierSpelling(), parsed.typeIdentifier());
+            header.normalizedReturnType(), header.storage(), header.declSpecifierSpelling(), parsed.typeIdentifier(),
+            header.returnType() == null ? parsed.baseQualifiers() : null);
     }
 
     /** Shared by top-level functions and member declarations. Does not consume the body or semicolon. */
@@ -473,7 +474,7 @@ public final class CppParser {
         return parsedHeader(member).header();
     }
 
-    private record ParsedHeader(FunctionHeader header, int ordinal, ParameterDeclarator shape, String baseName, String baseSpelling, Identifier typeIdentifier) {
+    private record ParsedHeader(FunctionHeader header, int ordinal, ParameterDeclarator shape, String baseName, String baseSpelling, Identifier typeIdentifier, CvQualifiers baseQualifiers) {
     }
 
     private ParsedHeader parsedHeader(final boolean member) {
@@ -501,14 +502,15 @@ public final class CppParser {
         }
         final boolean methodConst = direct.qualifiedClause() == suffix;
         // A legacy result spelling describes only a consumed base and its
-        // prefix stars. Grouped/array/function/reference results are not yet
-        // canonical types; keep their written syntax without a fabricated type.
+        // prefix stars. Recursive results retain their actual modifiers, and
+        // the analysis derives their type without substituting a fake spelling.
         final boolean simple = shape.modifiers().size() == result.pointers().size() + 1
             && shape.modifiers().subList(0, shape.modifiers().size() - 1).equals(result.pointers());
         return new ParsedHeader(new FunctionHeader(span(start, end), direct.name().nameSpelling(),
             simple ? result.spelling() : null, suffix.parameters(), methodConst,
             simple ? result.normalized() : null, result.base().storage(), result.base().metadataSpelling(), suffix),
-            direct.ordinal(), shape, result.base().name(), result.base().spelling(), result.base().typeIdentifier());
+            direct.ordinal(), shape, result.base().name(), result.base().spelling(), result.base().typeIdentifier(),
+            CvQualifiers.of(result.base().constQualified(), result.base().volatileQualified()));
     }
 
     /** C++03 permits an ellipsis with a comma, without a comma, or alone. */

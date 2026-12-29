@@ -269,7 +269,8 @@ public final class Graph {
             return Optional.empty();
         }
         final var result = uniqueComputedTarget(type, Relation.TYPE_RESULT).orElse(null);
-        if (result == null || result.kind() == ComputedType.Kind.FUNCTION || result.kind() == ComputedType.Kind.ARRAY) {
+        if (result == null || result.kind() == ComputedType.Kind.FUNCTION || result.kind() == ComputedType.Kind.ARRAY
+            || !validReferenceComponent(result)) {
             return Optional.empty();
         }
         final var slots = new ArrayList<FunctionTypeParameter>();
@@ -289,12 +290,21 @@ public final class Graph {
                 || incoming(slot, Relation.TYPE_PARAMETER).size() != 1) return Optional.empty();
             final var parameter = uniqueComputedTarget(slot, Relation.TYPE_ELEMENT).orElse(null);
             if (parameter == null || parameter.kind() == ComputedType.Kind.VOID
-                || parameter.kind() == ComputedType.Kind.FUNCTION || parameter.kind() == ComputedType.Kind.ARRAY) {
+                || parameter.kind() == ComputedType.Kind.FUNCTION || parameter.kind() == ComputedType.Kind.ARRAY
+                || !validReferenceComponent(parameter)) {
                 return Optional.empty();
             }
             parameters.add(parameter);
         }
         return Optional.of(new FunctionSignature(result, parameters));
+    }
+
+    /** A reference component needs one genuine referent, not just a reference kind label. */
+    private boolean validReferenceComponent(final ComputedType type) {
+        if (type.kind() != ComputedType.Kind.REFERENCE) return true;
+        final var element = uniqueComputedTarget(type, Relation.TYPE_ELEMENT).orElse(null);
+        return element != null && element.kind() != ComputedType.Kind.VOID
+            && element.kind() != ComputedType.Kind.REFERENCE;
     }
 
     private Optional<ComputedType> uniqueComputedTarget(final Node source, final Relation relation) {

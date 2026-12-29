@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8/4", title = "Declarator Syntax", missing = {
-    "Remaining complex result/reference function declarators and qualifiers (tasks #624, #376)",
+    "Remaining function declarator legality and qualifiers (task #376)",
     "Qualified pointer-to-member syntax and owner (task #412)"
 })
 class CppDeclaratorSyntaxStatementTest {
@@ -31,5 +31,10 @@ class CppDeclaratorSyntaxStatementTest {
     @Test
     void canonicalFunctionPointerObjectsAndIndependentDeclarators() throws Exception {
         new CppFunctionPointerObjectTest().exactIssueDistinguishesFunctionObjectArrayAndQualifiedPointer();
+    }
+
+    @Test
+    void canonicalComplexResultAndFunctionReferenceLayers() throws Exception {
+        new CppComplexFunctionResultTest().invalidDirectFunctionArrayOrReferenceToVoidLeavesFollowingResultAvailable();
     }
 }

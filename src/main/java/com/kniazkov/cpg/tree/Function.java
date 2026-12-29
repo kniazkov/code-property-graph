@@ -73,7 +73,7 @@ public final class Function implements Statement {
                     final NameOrder order, final String normalizedType, final StorageClass storage,
                     final String declSpecifierSpelling) {
         this(fragment, name, returnTypeName, parameters, methodConst, body, order, normalizedType, storage,
-            declSpecifierSpelling, null, null, null, null, null);
+            declSpecifierSpelling, null, null, null, null, null, null);
     }
 
     /** Creates a function with one actual structural parameter clause. Legacy constructors omit it. */
@@ -82,7 +82,7 @@ public final class Function implements Statement {
                     final NameOrder order, final String normalizedType, final StorageClass storage,
                     final String declSpecifierSpelling) {
         this(fragment, name, returnTypeName, List.of(), methodConst, body, order, normalizedType, storage,
-            declSpecifierSpelling, Objects.requireNonNull(suffix), null, null, null, null);
+            declSpecifierSpelling, Objects.requireNonNull(suffix), null, null, null, null, null);
     }
 
     /** A recursive written header; only a proved simple result has a legacy result spelling. */
@@ -90,15 +90,26 @@ public final class Function implements Statement {
                     final ParameterDeclarator declarator, final String baseName, final String baseSpelling, final boolean methodConst,
                     final Block body, final NameOrder order, final String normalizedType, final StorageClass storage,
                     final String declSpecifierSpelling, final Identifier typeIdentifier) {
+        this(fragment, name, returnTypeName, declarator, baseName, baseSpelling, methodConst,
+            body, order, normalizedType, storage, declSpecifierSpelling, typeIdentifier, null);
+    }
+
+    /** Retains proven base qualification even when a macro obscures its written spelling. */
+    public Function(final Fragment fragment, final String name, final String returnTypeName,
+                    final ParameterDeclarator declarator, final String baseName, final String baseSpelling, final boolean methodConst,
+                    final Block body, final NameOrder order, final String normalizedType, final StorageClass storage,
+                    final String declSpecifierSpelling, final Identifier typeIdentifier, final CvQualifiers baseQualifiers) {
         this(fragment, name, returnTypeName, List.of(), methodConst, body, order, normalizedType, storage,
-            declSpecifierSpelling, null, Objects.requireNonNull(declarator), Objects.requireNonNull(baseName), Objects.requireNonNull(baseSpelling), typeIdentifier);
+            declSpecifierSpelling, null, Objects.requireNonNull(declarator), Objects.requireNonNull(baseName),
+            Objects.requireNonNull(baseSpelling), typeIdentifier, baseQualifiers);
     }
 
     private Function(final Fragment fragment, final String name, final String returnTypeName,
                      final List<Parameter> parameters, final boolean methodConst, final Block body,
                      final NameOrder order, final String normalizedType, final StorageClass storage,
                      final String declSpecifierSpelling, final FunctionSuffix suffix,
-                     final ParameterDeclarator declarator, final String baseName, final String baseSpelling, final Identifier typeIdentifier) {
+                     final ParameterDeclarator declarator, final String baseName, final String baseSpelling, final Identifier typeIdentifier,
+                     final CvQualifiers baseQualifiers) {
         this.fragment = fragment;
         this.name = Objects.requireNonNull(name, "name");
         if (declarator == null) {
@@ -130,6 +141,12 @@ public final class Function implements Statement {
         if (baseSpelling != null) {
             values.put(Properties.TYPE_NAME, baseName);
             values.put(Properties.TYPE_SPELLING, baseSpelling);
+            if (baseQualifiers != null) {
+                // Both flags are explicit: absent flags in historical headers
+                // are not proof that a macro-expanded base was unqualified.
+                values.put(Properties.BASE_CONST, baseQualifiers.isConst());
+                values.put(Properties.BASE_VOLATILE, baseQualifiers.isVolatile());
+            }
         }
         if (methodConst) {
             values.put(Properties.METHOD_CONST, true);
@@ -160,12 +177,12 @@ public final class Function implements Statement {
         return name;
     }
 
-    /** Returns the written simple return type, or null for an unproved recursive result. */
+    /** Returns the written simple return type, or null for a recursive result without simple spelling. */
     public String returnTypeName() {
         return returnTypeName;
     }
 
-    /** Expanded simple result spelling; null means that semantic construction is still required. */
+    /** Expanded simple result spelling, absent when the recursive modifiers describe the result. */
     public String normalizedReturnType() {
         return property(Properties.NORMALIZED_TYPE_SPELLING).orElse(returnTypeName);
     }
@@ -207,6 +224,12 @@ public final class Function implements Statement {
     /** The written declaration type-specifiers, without the recursively written modifiers. */
     public Optional<String> baseSpelling() {
         return property(Properties.TYPE_SPELLING);
+    }
+
+    /** Expanded base qualifiers, absent from historical headers without this metadata. */
+    public Optional<CvQualifiers> baseQualifiers() {
+        return property(Properties.BASE_CONST).flatMap(c ->
+            property(Properties.BASE_VOLATILE).map(v -> CvQualifiers.of(c, v)));
     }
 
     public boolean isVariadic() {
@@ -278,7 +301,8 @@ public final class Function implements Statement {
         private static final Set<Property<?>> PROPERTIES = Set.of(
             Properties.NAME, Properties.RETURN_TYPE_NAME, Properties.METHOD_CONST, Properties.NORMALIZED_TYPE_SPELLING,
             Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER,
-            Properties.STORAGE_CLASS, Properties.DECL_SPECIFIER_SPELLING, Properties.TYPE_NAME, Properties.TYPE_SPELLING);
+            Properties.STORAGE_CLASS, Properties.DECL_SPECIFIER_SPELLING, Properties.TYPE_NAME, Properties.TYPE_SPELLING,
+            Properties.BASE_CONST, Properties.BASE_VOLATILE);
 
         @Override
         public Set<Property<?>> properties() {
@@ -323,6 +347,8 @@ public final class Function implements Statement {
         private String baseName;
         private String baseSpelling;
         private Identifier typeIdentifier;
+        private Boolean baseConst;
+        private Boolean baseVolatile;
         private boolean methodConst;
 
         /** Sets the declared function name. */
@@ -367,6 +393,14 @@ public final class Function implements Statement {
             }
             if (Properties.METHOD_CONST.equals(key) && value instanceof Boolean qualifier) {
                 setMethodConst(qualifier);
+                return true;
+            }
+            if (Properties.BASE_CONST.equals(key) && value instanceof Boolean flag) {
+                baseConst = flag;
+                return true;
+            }
+            if (Properties.BASE_VOLATILE.equals(key) && value instanceof Boolean flag) {
+                baseVolatile = flag;
                 return true;
             }
             if (!(value instanceof String text)) {
@@ -455,8 +489,9 @@ public final class Function implements Statement {
 
         @Override
         public boolean valid() {
-            return name != null && order.valid() && (declarator == null
-                ? returnTypeName != null && baseName == null && baseSpelling == null && typeIdentifier == null && (suffix == null || parameters.isEmpty())
+            return name != null && order.valid() && (baseConst == null) == (baseVolatile == null) && (declarator == null
+                ? returnTypeName != null && baseName == null && baseSpelling == null && typeIdentifier == null
+                    && baseConst == null && (suffix == null || parameters.isEmpty())
                 : baseName != null && baseSpelling != null && suffix == null && parameters.isEmpty()
                     && validHeader(declarator, returnTypeName, normalizedType)
                     && (typeIdentifier == null || typeIdentifier.name().equals(baseName)));
@@ -467,7 +502,8 @@ public final class Function implements Statement {
             if (!valid()) {
                 throw new IllegalStateException("Function requires a name and a consistent written header");
             }
-            return new Function(fragment, name, returnTypeName, parameters, methodConst, body, order.create(), normalizedType, storage, declSpecifierSpelling, suffix, declarator, baseName, baseSpelling, typeIdentifier);
+            return new Function(fragment, name, returnTypeName, parameters, methodConst, body, order.create(), normalizedType, storage, declSpecifierSpelling, suffix, declarator, baseName, baseSpelling, typeIdentifier,
+                baseConst == null ? null : CvQualifiers.of(baseConst, baseVolatile));
         }
     }
 }

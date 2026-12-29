@@ -51,7 +51,10 @@ final class CppCommonFunctionDeclaratorTest {
                 assertNull(good.returnTypeName());
                 assertNull(good.normalizedReturnType());
                 assertEquals("int", good.baseSpelling().orElseThrow());
-                assertTrue(targets(graph, good, Relation.HAS_TYPE).isEmpty());
+                final var goodResult = CppParameterAdjustmentTest.type(graph, good);
+                assertEquals(ComputedType.Kind.POINTER, goodResult.kind());
+                assertEquals(ComputedType.Kind.ARRAY, CppParameterAdjustmentTest.element(graph, goodResult).kind());
+                assertSame(goodResult, graph.functionSignature(graph.functionType(good).orElseThrow()).orElseThrow().result());
                 final var pointer = CppParameterAdjustmentTest.type(graph, fp);
                 assertEquals(ComputedType.Kind.POINTER, pointer.kind());
                 assertSame(graph.functionType(f).orElseThrow(), CppParameterAdjustmentTest.element(graph, pointer));
@@ -122,7 +125,16 @@ final class CppCommonFunctionDeclaratorTest {
                     final var read = assertInstanceOf(ExpressionStatement.class, function.body().statements().getFirst()).expression().orElseThrow();
                     assertEquals(List.of(ownParameter), targets(graph, read, Relation.REFERS_TO));
                     assertEquals(Set.of(ownParameter), graph.incoming(read, Relation.DFG_READ));
-                    assertTrue(targets(graph, function, Relation.HAS_TYPE).isEmpty());
+                    final var result = CppParameterAdjustmentTest.type(graph, function);
+                    assertEquals(ComputedType.Kind.POINTER, result.kind());
+                    final var inner = graph.functionSignature(CppParameterAdjustmentTest.element(graph, result)).orElseThrow();
+                    assertEquals(List.of(CppParameterAdjustmentTest.type(graph, foreignParameter)), inner.parameters());
+                    assertEquals(ComputedType.Kind.INT, inner.result().kind());
+                    if (function.isMethodConst()) {
+                        assertTrue(graph.functionType(function).isEmpty()); // Method qualification is still deferred.
+                    } else {
+                        assertSame(result, graph.functionSignature(graph.functionType(function).orElseThrow()).orElseThrow().result());
+                    }
                 }
                 final var externalRead = assertInstanceOf(ExpressionStatement.class, maker.body().statements().get(1)).expression().orElseThrow();
                 assertEquals(List.of(other), targets(graph, externalRead, Relation.REFERS_TO));

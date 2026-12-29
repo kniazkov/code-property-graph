@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3/2", title = "Specifier Application to Declarator-Ids", missing = {
     "Friend and function-specifier application, including mixed declarator lists (tasks #432, #462, #551)",
-    "Complex function results and references and remaining function qualifiers (tasks #624, #376)"
+    "Remaining function qualifiers and illegal derived forms (task #376)"
 })
 class CppSpecifierApplicationStatementTest {
     @Test
@@ -59,5 +59,10 @@ class CppSpecifierApplicationStatementTest {
     @Test
     void canonicalFunctionPointerObjectsAndIndependentDeclarators() throws Exception {
         new CppFunctionPointerObjectTest().aliasesAndNestedParametersShareCanonicalTypesEvenInReferencesOnlyMode();
+    }
+
+    @Test
+    void canonicalComplexResultAndFunctionReferenceLayers() throws Exception {
+        new CppComplexFunctionResultTest().expandedBaseCvIsNotLostAndReferenceReturningCallDoesNotClaimBinding();
     }
 }

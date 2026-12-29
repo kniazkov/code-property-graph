@@ -82,6 +82,18 @@ class CppRecursiveFunctionDeclaratorTest {
                             final var array = CppParameterAdjustmentTest.type(graph, a);
                             assertEquals(ComputedType.Kind.ARRAY, array.kind());
                             assertSame(pointer, CppParameterAdjustmentTest.element(graph, array));
+                        } else if (config.analysisMode() != ParserConfiguration.AnalysisMode.SYNTAX_ONLY && item == r) {
+                            final var refType = CppParameterAdjustmentTest.type(graph, r);
+                            assertEquals(ComputedType.Kind.REFERENCE, refType.kind());
+                            assertSame(CppParameterAdjustmentTest.element(graph, CppParameterAdjustmentTest.type(graph, fp)),
+                                CppParameterAdjustmentTest.element(graph, refType));
+                        } else if (config.analysisMode() != ParserConfiguration.AnalysisMode.SYNTAX_ONLY && item == good) {
+                            final var pointer = CppParameterAdjustmentTest.type(graph, good);
+                            assertEquals(ComputedType.Kind.POINTER, pointer.kind());
+                            final var array = CppParameterAdjustmentTest.element(graph, pointer);
+                            assertEquals(ComputedType.Kind.ARRAY, array.kind());
+                            assertEquals(java.math.BigInteger.valueOf(3), array.arrayBound().orElseThrow());
+                            assertSame(pointer, graph.functionSignature(graph.functionType(good).orElseThrow()).orElseThrow().result());
                         } else {
                             assertTrue(targets(graph, item, Relation.HAS_TYPE).isEmpty());
                         }
@@ -298,7 +310,11 @@ class CppRecursiveFunctionDeclaratorTest {
                     parameters.getLast().declarator().orElseThrow().modifiers().getLast()).qualifiers());
                 assertTrue(DiagnosticCollector.collect(graph).isEmpty());
                 assertTrue(targets(graph, p, Relation.HAS_TYPE).isEmpty());
-                assertTrue(targets(graph, parameters.getFirst(), Relation.HAS_TYPE).isEmpty()); // Reference result remains deferred.
+                final var returningReference = CppParameterAdjustmentTest.type(graph, parameters.getFirst());
+                assertEquals(ComputedType.Kind.POINTER, returningReference.kind());
+                final var refSignature = graph.functionSignature(CppParameterAdjustmentTest.element(graph, returningReference)).orElseThrow();
+                assertEquals(ComputedType.Kind.REFERENCE, refSignature.result().kind());
+                assertEquals(ComputedType.Kind.INT, CppParameterAdjustmentTest.element(graph, refSignature.result()).kind());
                 final var actual = assertInstanceOf(ComputedType.class,
                     targets(graph, parameters.getLast(), Relation.HAS_TYPE).getFirst());
                 assertEquals(ComputedType.Kind.POINTER, actual.kind());

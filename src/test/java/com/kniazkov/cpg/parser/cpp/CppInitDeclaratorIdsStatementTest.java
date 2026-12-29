@@ -20,7 +20,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "7/4", title = "Init-Declarators and Declarator-Ids", missing = {
-    "Complex function results, function-reference layers, and remaining illegal forms (tasks #624, #376)",
+    "Remaining illegal derived forms and function qualifiers (task #376)",
     "Qualified declarator-id and mixed function/object init-declarator lists (tasks #409, #551)"
 })
 class CppInitDeclaratorIdsStatementTest {
@@ -84,5 +84,10 @@ class CppInitDeclaratorIdsStatementTest {
     @Test
     void canonicalFunctionPointerObjectsAndIndependentDeclarators() throws Exception {
         new CppFunctionPointerObjectTest().aliasesAndNestedParametersShareCanonicalTypesEvenInReferencesOnlyMode();
+    }
+
+    @Test
+    void canonicalComplexResultAndFunctionReferenceLayers() throws Exception {
+        new CppComplexFunctionResultTest().aliasesNestedParametersComplexPrototypesAndIndependentModifiersStayCanonical();
     }
 }

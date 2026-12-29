@@ -10,7 +10,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8/3", title = "Separate Analysis of Declarators", missing = {
-    "Complex function results and references, mixed init-declarator forms (tasks #624, #551); actual reference binding and initializer semantics (tasks #448, #449)"
+    "Remaining illegal forms and mixed init-declarator forms (tasks #376, #551); actual reference binding and initializer semantics (tasks #448, #449)"
 })
 class CppSeparateDeclaratorAnalysisStatementTest {
     @Test
@@ -48,5 +48,10 @@ class CppSeparateDeclaratorAnalysisStatementTest {
     @Test
     void canonicalFunctionPointerObjectsAndIndependentDeclarators() throws Exception {
         new CppFunctionPointerObjectTest().aliasesAndNestedParametersShareCanonicalTypesEvenInReferencesOnlyMode();
+    }
+
+    @Test
+    void canonicalComplexResultAndFunctionReferenceLayers() throws Exception {
+        new CppComplexFunctionResultTest().aliasesNestedParametersComplexPrototypesAndIndependentModifiersStayCanonical();
     }
 }

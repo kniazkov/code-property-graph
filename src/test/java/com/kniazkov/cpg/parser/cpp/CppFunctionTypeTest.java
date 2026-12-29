@@ -191,12 +191,17 @@ class CppFunctionTypeTest {
         try (var parser = new Parser(Language.CPP03)) {
             final var raw = parser.parse(source);
             for (final var graph : List.of(raw, roundTrip(raw))) {
-                for (final String name : List.of("variadic","unresolved","aliasVoid","resultCv","reference","ambiguous","complex")) {
+                for (final String name : List.of("variadic","unresolved","aliasVoid","resultCv","reference","ambiguous")) {
                     final var function = function(graph, name);
                     assertTrue(graph.functionType(function).isEmpty(), name);
                     assertTrue(targets(graph, function, Relation.HAS_FUNCTION_TYPE).isEmpty(), name);
-                    if (!name.equals("complex")) assertNotNull(result(graph, function), name);
+                    assertNotNull(result(graph, function), name);
                 }
+                final var complex = function(graph, "complex");
+                final var complexResult = result(graph, complex);
+                assertEquals(ComputedType.Kind.POINTER, complexResult.kind());
+                assertEquals(ComputedType.Kind.ARRAY, CppParameterAdjustmentTest.element(graph, complexResult).kind());
+                assertSame(complexResult, signature(graph, complex).result());
                 final var known = function(graph, "known");
                 final var qualified = function(graph, "pointeeCv");
                 for (final String adjusted : List.of("pointerCv", "array")) {
