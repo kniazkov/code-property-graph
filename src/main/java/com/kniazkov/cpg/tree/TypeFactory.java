@@ -86,6 +86,7 @@ public final class TypeFactory {
         register(TranslationUnit.TYPE);
         register(Project.TYPE);
         register(Parameter.TYPE);
+        register(AmbiguousParameter.TYPE);
         register(ParameterDeclarator.TYPE);
         register(Function.TYPE);
         register(FunctionSuffix.TYPE);

@@ -823,3 +823,77 @@ class-key/default-access [#385](https://github.com/kniazkov/code-property-graph/
 and mixed declarations [#551](https://github.com/kniazkov/code-property-graph/issues/551).
 The coverage group describes these limitations in English rather than
 marking the entire statement FULL.
+
+## Parenthesized type-name in parameters (#378)
+
+```cpp
+typedef int C; void take(int(C)); int make(C); void g() { take(make); }
+```
+
+Run the C++03 CLI with JSON and SVG as above. The lexical category of the
+actual parenthesized token is decided before computing or adjusting the
+parameter type. A syntax-only snapshot has a positional
+`cpp.ambiguousParameter` with independent `typeAlternative` and
+`nameAlternative` Parameter trees. Both have the same written range;
+the first parses C as a nested unnamed parameter's type identifier,
+the second as a declarator-id inside redundant grouping. Neither
+alternative introduces a semantic declaration or a type by itself.
+
+In the ordered modern unit, C is a typedef at this position, so
+the type alternative is committed and the name alternative discarded.
+The actual inner identifier has REFERS_TO to C and its source fragment
+and ordinal; the outer parameter is unnamed. Its HAS_WRITTEN_TYPE
+is FUNCTION int(int), and its adjusted HAS_TYPE is a pointer to
+that same canonical type as make's HAS_FUNCTION_TYPE. The signature
+of take has that pointer as its one parameter. The actual call
+`take(make)` retains its NamedCall, argument and lexical REFERS_TO to make.
+It does **not** receive CALLS or a result type just because the written
+parameter is now known: implicit function-to-pointer conversion has
+not been proved. A separate exact call through an explicitly formed
+`&make` can be resolved by the established call policy.
+
+A visible value name or absence of a type-name in a known ordered
+unit selects the grouped named parameter. Additional redundant
+parentheses, such as `int((C))`, do not suppress the type-name rule:
+they preserve the actual nested grouping rather than creating a new
+name. Leading result pointer operators also stay in their real
+position, e.g. `int *(C)` with C a type. Earlier parameters can hide
+a typedef for later parameters; a duplicated parameter name receives
+the existing precise diagnostic. A later alias does not retroactively
+change the earlier parameter. Conflicting type/value categories and
+legacy unknown declaration order do not prove either alternative.
+The possible name shadows later lookup without a fabricated
+DECLARES edge, HAS_TYPE, signature or CALLS. The selected grouped
+name is marked `parenthesizedNameProved` in JSON; an old snapshot
+which only recorded the grouped shape without proof cannot establish
+a type or exact call on reanalysis.
+
+The same written syntax in abstract type-ids does not declare a
+parameter name: `sizeof(int (*)(C))` retains a canonical pointer to
+function with the actual named type parameter, and `typeid(int(C))`
+retains the actual functional type-id and inner type binding, without
+claiming the previously unsupported standalone function type-id
+computation. A missing type-name cannot become a declarator-id in an
+abstract type-id. More complex grouped or suffixed declarators are
+not reinterpreted by the bare-name rule.
+
+The sole [8.2/7 Parenthesized Type-Name in Parameters](../specifications/cpp/03/statements/8.2-7.md)
+group is PARTIAL. T1 and T2 both use the unchanged original
+[t_8_2_7_001.cpp](../specifications/cpp/03/tests/8.2-7/t_8_2_7_001.cpp):
+T1 checks the class C and the actual pointer/function type of f's
+parameter, T2 separately checks the written f(g) and g(C()) calls.
+The original include is retained with a controlled analysis stub;
+GCC and Clang independently compile and execute it with the actual
+standard header. The CPG does not evaluate the assertion or invent
+CALLS for the bare designator or temporary construction. Implicit
+conversion/indirect-call typing ([#381](https://github.com/kniazkov/code-property-graph/issues/381),
+[#468](https://github.com/kniazkov/code-property-graph/issues/468)),
+function-style construction and temporary semantics
+([#464](https://github.com/kniazkov/code-property-graph/issues/464),
+[#451](https://github.com/kniazkov/code-property-graph/issues/451)),
+remaining contextual forms and function type-id qualification
+([#414](https://github.com/kniazkov/code-property-graph/issues/414),
+[#551](https://github.com/kniazkov/code-property-graph/issues/551))
+are recorded as missing. Independent explicit pointer/address,
+grouping, name-shadow and prototype/definition controls do not
+replace either original vector.

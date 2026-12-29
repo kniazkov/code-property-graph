@@ -30,6 +30,7 @@ import com.kniazkov.cpg.tree.Diagnostic;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
+import com.kniazkov.cpg.tree.AmbiguousParameter;
 import com.kniazkov.cpg.tree.PointerSpecifier;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Scope;
@@ -135,9 +136,9 @@ public final class DeclarationTypePass implements Pass {
         for (final Parameter parameter : parameters) {
             final ComputedType type = normalized.get(parameter);
             if (!fixedComponent(type, false) || parameter.name().filter(name -> !names.add(name)).isPresent()) return null;
-            // A lone parenthesized identifier remains name-dependent (#378).
-            if (parameter.declarator().filter(shape -> shape.group().isPresent()
-                && shape.modifiers().isEmpty()).isPresent()) return null;
+            // Historical grouped syntax could not record the lexical choice.
+            // Do not reinterpret it as a proved fixed signature on reanalysis.
+            if (parameter.isUnprovedParenthesizedName()) return null;
             result.add(type);
         }
         return result;
@@ -236,6 +237,7 @@ public final class DeclarationTypePass implements Pass {
                                              final DeclaratorTypes declarations,
                                              final Parameter parameter, final boolean reportErrors,
                                              final Map<Parameter, ComputedType> normalizedParameters) {
+        if (parameter instanceof AmbiguousParameter || parameter.isUnprovedParenthesizedName()) return null;
         final var identifier = parameter.typeIdentifier().orElse(null);
         final ComputedType namedBase;
         if (identifier != null) {

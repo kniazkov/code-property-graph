@@ -14,7 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /** A written parameter declaration. Its name may be omitted. */
-public final class Parameter implements Node {
+public sealed class Parameter implements Node permits AmbiguousParameter {
 
     /** The shared syntax type of this node. */
     public static final Type TYPE = new ParameterType();
@@ -66,6 +66,18 @@ public final class Parameter implements Node {
                      final StorageClass storage, final String declSpecifierSpelling,
                      final ParameterDeclarator declarator, final CvQualifiers baseQualifiers,
                      final Identifier typeIdentifier) {
+        this(fragment, typeName, typeSpelling, name, order, normalizedType, storage, declSpecifierSpelling,
+            declarator, baseQualifiers, typeIdentifier, false);
+    }
+
+    private Parameter(final Fragment fragment, final String typeName, final String typeSpelling,
+                      final String name, final NameOrder order, final String normalizedType,
+                      final StorageClass storage, final String declSpecifierSpelling,
+                      final ParameterDeclarator declarator, final CvQualifiers baseQualifiers,
+                      final Identifier typeIdentifier, final boolean groupedNameProved) {
+        if (groupedNameProved && (order.ordinal() == null || !groupedName(name, declarator))) {
+            throw new IllegalArgumentException("A proved parenthesized name requires written grouping");
+        }
         Objects.requireNonNull(baseQualifiers, "baseQualifiers");
         if (typeIdentifier != null && !typeName.equals(typeIdentifier.name())) {
             throw new IllegalArgumentException("Parameter type identifier disagrees with the base name");
@@ -96,6 +108,7 @@ public final class Parameter implements Node {
         if (normalizedType != null && !normalizedType.equals(typeSpelling)) {
             values.put(Properties.NORMALIZED_TYPE_SPELLING, normalizedType);
         }
+        if (groupedNameProved) values.put(Properties.PARENTHESIZED_NAME_PROVED, true);
         if (name != null) {
             values.put(Properties.NAME, name);
         }
@@ -106,6 +119,31 @@ public final class Parameter implements Node {
             values.put(Properties.DECL_SPECIFIER_SPELLING, declSpecifierSpelling);
         }
         this.properties = order.properties(values, true);
+    }
+
+    static boolean groupedName(final String name, final ParameterDeclarator declarator) {
+        if (name == null || declarator == null || declarator.group().isEmpty() || !declarator.suffixes().isEmpty()) return false;
+        for (var group = declarator.group().orElse(null); group != null; group = group.group().orElse(null)) {
+            if (!group.operators().isEmpty() || !group.suffixes().isEmpty()) return false;
+        }
+        return true;
+    }
+
+    /** Marks only the named branch committed by contextual name classification. */
+    public Parameter provedParenthesizedName() {
+        return new Parameter(fragment, typeName, typeSpelling, name, NameOrder.from(this), normalizedType(),
+            storageClass().orElse(null), declSpecifierSpelling().orElse(null), declarator().orElse(null),
+            structuralBaseQualifiers(), typeIdentifier().orElse(null), true);
+    }
+
+    /** Older JSON may store grouped syntax without proving the identifier category. */
+    public boolean isParenthesizedNameProved() {
+        return property(Properties.PARENTHESIZED_NAME_PROVED).orElse(false);
+    }
+
+    /** The historical tree did not record whether this bare name was a type. */
+    public boolean isUnprovedParenthesizedName() {
+        return groupedName(name, declarator().orElse(null)) && !isParenthesizedNameProved();
     }
 
     /** Returns the written base type name without resolving it. */
@@ -177,7 +215,8 @@ public final class Parameter implements Node {
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
         private static final Set<Property<?>> KEYS = Set.of(Properties.TYPE_NAME, Properties.TYPE_SPELLING, Properties.NORMALIZED_TYPE_SPELLING, Properties.NAME,
             Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER,
-            Properties.STORAGE_CLASS, Properties.DECL_SPECIFIER_SPELLING, Properties.CONST, Properties.VOLATILE);
+            Properties.STORAGE_CLASS, Properties.DECL_SPECIFIER_SPELLING, Properties.CONST, Properties.VOLATILE,
+            Properties.PARENTHESIZED_NAME_PROVED);
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
             .optional(ParameterDeclarator.TYPE, Identifiers.PARAMETER_DECLARATOR)
             .optional(Identifier.TYPE, Identifiers.TYPE_IDENTIFIER).create();
@@ -217,6 +256,7 @@ public final class Parameter implements Node {
                 private Identifier typeIdentifier;
                 private boolean constQualified;
                 private boolean volatileQualified;
+                private boolean groupedNameProved;
 
                 @Override
                 public void setFragment(final Fragment value) {
@@ -234,6 +274,10 @@ public final class Parameter implements Node {
                     }
                     if (Properties.VOLATILE.equals(key) && value instanceof Boolean flag) {
                         volatileQualified = flag;
+                        return true;
+                    }
+                    if (Properties.PARENTHESIZED_NAME_PROVED.equals(key) && value instanceof Boolean flag) {
+                        groupedNameProved = flag;
                         return true;
                     }
                     if (!(value instanceof String text)) {
@@ -289,7 +333,8 @@ public final class Parameter implements Node {
                 public boolean valid() {
                     return typeName != null && order.valid() && (name != null || order.create().ordinal() == null)
                         && (declarator != null || !constQualified && !volatileQualified)
-                        && (typeIdentifier == null || typeName.equals(typeIdentifier.name()));
+                        && (typeIdentifier == null || typeName.equals(typeIdentifier.name()))
+                        && (!groupedNameProved || order.create().ordinal() != null && groupedName(name, declarator));
                 }
 
                 @Override
@@ -298,7 +343,7 @@ public final class Parameter implements Node {
                         throw new IllegalStateException("Parameter requires a written type");
                     }
                     return new Parameter(fragment, typeName, spelling == null ? typeName : spelling, name, order.create(), normalizedType, storage, declSpecifierSpelling,
-                        declarator, CvQualifiers.of(constQualified, volatileQualified), typeIdentifier);
+                        declarator, CvQualifiers.of(constQualified, volatileQualified), typeIdentifier, groupedNameProved);
                 }
             };
         }

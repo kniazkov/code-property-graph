@@ -56,6 +56,7 @@ import com.kniazkov.cpg.tree.NamedCall;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.NameOrder;
 import com.kniazkov.cpg.tree.Parameter;
+import com.kniazkov.cpg.tree.AmbiguousParameter;
 import com.kniazkov.cpg.tree.ParameterDeclarator;
 import com.kniazkov.cpg.tree.PointerSpecifier;
 import com.kniazkov.cpg.tree.Position;
@@ -112,6 +113,9 @@ public final class CppParser {
     private final boolean recoveringArgument;
     private final boolean physicalCommentReports;
     private final CppTargetDataModel dataModel;
+    // A strict fork may interpret exactly one written opening as the
+    // alternative function clause; the normal cursor is never rewound.
+    private int abstractParameterOpening = -1;
     private boolean reportedEndOfInput;
     private int switchDepth;
 
@@ -606,6 +610,7 @@ public final class CppParser {
     }
 
     private Parameter parameter() {
+        final int start = tokens.position();
         final var definition = classDefinitionAt(tokens);
         if (definition != null) {
             tokens.restore(definition.end());
@@ -668,10 +673,42 @@ public final class CppParser {
                 normalized.add(token.nameSpelling());
             }
         }
-        return new Parameter(range, type.name(), written.toString(), name == null ? null : name.nameSpelling(),
+        final var parsed = new Parameter(range, type.name(), written.toString(), name == null ? null : name.nameSpelling(),
             name == null ? NameOrder.ABSENT : new NameOrder(direct.ordinal(), tokens.position()), normalized.toString(),
             type.base().storage(), type.base().metadataSpelling(), shape,
             CvQualifiers.of(type.base().constQualified(), type.base().volatileQualified()), type.base().typeIdentifier());
+        return parameterAlternative(start, direct, parsed);
+    }
+
+    /**
+     * Only a bare parenthesized name (possibly with more redundant
+     * grouping) is selected by the lexical type-name rule. Asterisk and
+     * suffix operators within the group are not reinterpreted here.
+     */
+    private Parameter parameterAlternative(final int start, final DirectDeclarator direct, final Parameter named) {
+        if (recoveringArgument || direct.name() == null || direct.group() == null || !direct.suffixes().isEmpty()) return named;
+        for (var group = direct.group(); group != null; group = group.group().orElse(null)) {
+            if (!group.operators().isEmpty() || !group.suffixes().isEmpty()) return named;
+        }
+        final int opening = direct.ordinal() - 1;
+        if (tokens.tokenAt(opening).kind() != Kind.LEFT_PAREN
+            || tokens.tokenAt(direct.ordinal() + 1).kind() != Kind.RIGHT_PAREN) return named;
+        final var cursor = tokens.fork();
+        cursor.restore(start);
+        final var trial = new CppParser(cursor, false, syntaxInput, false, physicalCommentReports, dataModel);
+        trial.abstractParameterOpening = opening;
+        try {
+            final Parameter typed = trial.parameter();
+            if (cursor.position() == tokens.position() && typed.name().isEmpty()
+                && !(typed instanceof AmbiguousParameter)
+                && java.util.Objects.equals(named.fragment(), typed.fragment())) {
+                return new AmbiguousParameter(named.fragment().orElse(null), typed, named);
+            }
+        } catch (final SyntaxException rejected) {
+            // A full alternative must reach the same endpoint without
+            // recovery; the original grouped declaration is left intact.
+        }
+        return named;
     }
 
     private record ClassDefinition(Kind key, Fragment fragment, int end) { }
@@ -1731,6 +1768,8 @@ public final class CppParser {
     private boolean startsAbstractFunctionSuffix(final boolean optionalName, final boolean allowName) {
         if (!optionalName) return false;
         final Kind next = tokens.peek(1).kind();
+        if (tokens.position() == abstractParameterOpening && next == Kind.IDENTIFIER
+            && tokens.peek(2).kind() == Kind.RIGHT_PAREN) return true;
         return next == Kind.RIGHT_PAREN || next == Kind.ELLIPSIS || isBuiltinType(next)
             || classDefinitionAfterOpening()
             || isQualifier(next) || isDeclarationSpecifier(next)
