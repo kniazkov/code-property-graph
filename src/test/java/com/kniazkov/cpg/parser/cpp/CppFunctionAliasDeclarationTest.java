@@ -176,7 +176,7 @@ class CppFunctionAliasDeclarationTest {
     }
 
     @Test
-    void noSpeculativeCallOrAddressAndAliasSchemaRejectsFabricatedWrittenClause() throws Exception {
+    void canonicalArityAndAddressAndAliasSchemaRejectsFabricatedWrittenClause() throws Exception {
         final String source = "typedef int F(int); F f; int f(); typedef int Zero(); Zero z; F addr; "
             + "F *p=&addr; int run(){f();f(1);z();addr(1);return 0;}";
         try (var parser = new Parser(Language.CPP03)) {
@@ -189,11 +189,19 @@ class CppFunctionAliasDeclarationTest {
                 assertSame(graph.functionType(addr).orElseThrow(),element(graph,type(graph,p)));
                 final var address = assertInstanceOf(AddressOf.class,p.initializer().orElseThrow());
                 assertEquals(List.of(addr),targets(graph,address.operand(),Relation.REFERS_TO));
-                assertTrue(targets(graph,address,Relation.HAS_TYPE).isEmpty());
-                assertTrue(targets(graph,address.operand(),Relation.HAS_TYPE).isEmpty());
+                assertSame(type(graph,p),type(graph,address));
+                assertSame(graph.functionType(addr).orElseThrow(),type(graph,address.operand()));
+                final var f = ((TranslationUnit)graph.root()).functions().stream().filter(fn -> fn.name().equals("f")).toList();
                 for (final var call : graph.treeNodes().stream().filter(NamedCall.class::isInstance).map(NamedCall.class::cast).toList()) {
-                    assertTrue(targets(graph,call,Relation.CALLS).isEmpty(),call.name());
-                    assertTrue(targets(graph,call,Relation.HAS_TYPE).isEmpty(),call.name());
+                    final var target = switch (call.name()) {
+                        case "f" -> f.stream().filter(fn -> graph.functionSignature(graph.functionType(fn).orElseThrow())
+                            .orElseThrow().parameters().size() == call.arguments().size()).findFirst().orElseThrow();
+                        case "z" -> function(graph,"z");
+                        case "addr" -> addr;
+                        default -> throw new AssertionError(call.name());
+                    };
+                    assertEquals(List.of(target),targets(graph,call,Relation.CALLS),call.name());
+                    assertSame(type(graph,target),type(graph,call));
                 }
             }
         }

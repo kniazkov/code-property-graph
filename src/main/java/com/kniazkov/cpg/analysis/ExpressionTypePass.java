@@ -339,8 +339,9 @@ public final class ExpressionTypePass implements Pass {
         }
 
         private ComputedType addressableFunction(final Function function) {
-            // Explicit address proof through the alias signature is #638.
-            if (function.aliasDeclarator().isPresent()) return null;
+            // Both written and alias-backed functions require a complete
+            // canonical signature. The unique lexical REFERS_TO edge has
+            // already established the designator, not an overload choice.
             final Node owner = graph.parent(function).orElse(null);
             // A non-static member has pointer-to-member semantics, not an
             // ordinary function address. Member and qualified lookup remain

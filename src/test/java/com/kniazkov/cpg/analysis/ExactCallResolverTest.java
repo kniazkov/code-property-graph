@@ -23,6 +23,8 @@ import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.ComputedType.Kind;
 import com.kniazkov.cpg.tree.ExpressionCall;
 import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.Identifier;
+import com.kniazkov.cpg.tree.NameOrder;
 import com.kniazkov.cpg.tree.MemberCall;
 import com.kniazkov.cpg.tree.NamedCall;
 import com.kniazkov.cpg.tree.Node;
@@ -59,6 +61,17 @@ class ExactCallResolverTest {
         assertTrue(ExactCallResolver.exact(graph, List.of(intFunction, unknown), List.of(integer)).isEmpty());
         assertTrue(ExactCallResolver.exact(graph, List.of(intFunction, sameSignature), List.of(integer)).isEmpty());
         assertTrue(ExactCallResolver.exact(graph, List.of(doubleFunction), List.of(integer)).isEmpty());
+    }
+
+    @Test
+    void incompleteAliasSignatureIsNotAZeroArityCallableOrEliminatedCompetitor() {
+        final var alias = Function.aliasDeclaration(null, new Identifier(null,"F"), "F",
+            new Identifier(null,"f"), NameOrder.ABSENT, null, null);
+        final var zero = new Function(null,"f","int",List.of(),false,null);
+        final var graph = Graph.builder().setRoot(new TranslationUnit(null,List.of(alias,zero))).create();
+        assertTrue(ExactCallResolver.exact(graph,List.of(alias),List.of()).isEmpty());
+        assertTrue(ExactCallResolver.exact(graph,List.of(zero,alias),List.of()).isEmpty());
+        assertTrue(ExactCallResolver.exact(graph,List.of(alias,zero),List.of()).isEmpty());
     }
 
     @Test
