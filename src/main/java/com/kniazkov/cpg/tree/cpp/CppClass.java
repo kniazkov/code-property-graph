@@ -11,6 +11,7 @@ import com.kniazkov.cpg.tree.Builder;
 import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.Declaration;
+import com.kniazkov.cpg.tree.ErrorDeclaration;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Identifiers;
@@ -91,7 +92,7 @@ public final class CppClass implements Node {
     }
 
     private static boolean validMembers(final List<? extends Node> members) {
-        return members.stream().allMatch(node -> node instanceof Declaration
+        return members.stream().allMatch(node -> node instanceof Declaration || node instanceof ErrorDeclaration
             || node instanceof Function || node instanceof Constructor || node instanceof AccessLabel);
     }
 

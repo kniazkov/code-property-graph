@@ -100,6 +100,7 @@ public final class CppParser {
     private static final String MISSING_EXPRESSION = "missingExpression";
     private static final String INVALID_INTEGER = "invalidInteger";
     private static final String LEXICAL_ERROR = "lexicalError";
+    private static final String TYPE_DEFINITION_IN_HEADER = "syntax.typeDefinitionInFunctionHeader";
 
     private final Coordinates coordinates = new Coordinates();
     private final boolean recovering;
@@ -220,6 +221,7 @@ public final class CppParser {
         while (tokens.peek().kind() != Kind.EOF) {
             final int start = tokens.position();
             try {
+                rejectReturnDefinition(false);
                 if (physicalCommentReports && commentMarker(tokens.peek())) {
                     // A source-ending block comment is reported by the physical scan.
                     tokens.advance();
@@ -255,6 +257,9 @@ public final class CppParser {
         final CppToken first = tokens.tokenAt(start);
         if (first.kind() == Kind.ASM) {
             return new ErrorDeclaration(recoverAsm(start), failure.code, failure.parameters, new ErrorLocation(failure.fragment));
+        }
+        if (failure.code.equals(TYPE_DEFINITION_IN_HEADER)) {
+            return new ErrorDeclaration(recoverForbiddenHeader(start), failure.code, failure.parameters, new ErrorLocation(failure.fragment));
         }
         int braces = 0;
         boolean bodyClosed = false;
@@ -377,7 +382,9 @@ public final class CppParser {
             trial.parsedHeader(member);
             return trial.tokens.peek().kind() == Kind.SEMICOLON || trial.tokens.peek().kind() == Kind.LEFT_BRACE;
         } catch (final SyntaxException rejected) {
-            return false;
+            // A proved type-definition violation belongs to a function clause,
+            // even if its recursive declarator cannot finish a strict probe.
+            return rejected.code.equals(TYPE_DEFINITION_IN_HEADER);
         }
     }
 
@@ -400,7 +407,14 @@ public final class CppParser {
                 final CppToken colon = require(Kind.COLON);
                 members.add(new AccessLabel(span(keyword.fragment(), colon.fragment()), visibility));
             } else {
-                members.add(classMember(name.nameSpelling()));
+                final int memberStart = tokens.position();
+                try {
+                    members.add(classMember(name.nameSpelling()));
+                } catch (final SyntaxException failure) {
+                    if (!recovering || !failure.code.equals(TYPE_DEFINITION_IN_HEADER)) throw failure;
+                    members.add(new ErrorDeclaration(recoverForbiddenHeader(memberStart), failure.code, failure.parameters,
+                        new ErrorLocation(failure.fragment)));
+                }
             }
         }
         require(Kind.RIGHT_BRACE);
@@ -409,6 +423,7 @@ public final class CppParser {
     }
 
     private Node classMember(final String className) {
+        rejectReturnDefinition(true);
         final CppToken first = tokens.peek();
         // Only a return-type-less name matching the current class starts this constructor form.
         if (first.kind() == Kind.IDENTIFIER && className.equals(first.nameSpelling())
@@ -478,6 +493,7 @@ public final class CppParser {
     }
 
     private ParsedHeader parsedHeader(final boolean member) {
+        rejectReturnDefinition(member);
         final Fragment start = tokens.peek().fragment();
         final WrittenType result = writtenType();
         if (result.base().typedef()) {
@@ -587,6 +603,11 @@ public final class CppParser {
     }
 
     private Parameter parameter() {
+        final var definition = classDefinitionAt(tokens);
+        if (definition != null) {
+            tokens.restore(definition.end());
+            throw forbiddenTypeDefinition(definition, "PARAMETER");
+        }
         final WrittenType type = writtenType();
         if (type.base().typedef()) {
             throw invalidDeclarationSpecifiers(type.base().fragment(), type.base().declSpecifierSpelling(), "typedefParameter");
@@ -648,6 +669,117 @@ public final class CppParser {
             name == null ? NameOrder.ABSENT : new NameOrder(direct.ordinal(), tokens.position()), normalized.toString(),
             type.base().storage(), type.base().metadataSpelling(), shape,
             CvQualifiers.of(type.base().constQualified(), type.base().volatileQualified()), type.base().typeIdentifier());
+    }
+
+    private record ClassDefinition(Kind key, Fragment fragment, int end) { }
+
+    /** Recognize a written class-specifier without publishing a class or parsing its members. */
+    private static ClassDefinition classDefinitionAt(final TokenCursor<CppToken> cursor) {
+        final var look = cursor.fork();
+        while (isQualifier(look.peek().kind()) || isDeclarationSpecifier(look.peek().kind())) look.advance();
+        final CppToken first = look.peek();
+        if (first.kind() != Kind.CLASS && first.kind() != Kind.STRUCT && first.kind() != Kind.UNION) return null;
+        look.advance();
+        if (look.peek().kind() == Kind.IDENTIFIER) look.advance();
+        if (look.peek().kind() == Kind.COLON) {
+            // The base clause is not interpreted. Accept only the recognizable
+            // simple base-list tokens before a body, never an arbitrary search
+            // for the next brace across declaration boundaries.
+            look.advance();
+            while (switch (look.peek().kind()) {
+                case IDENTIFIER, SCOPE, COMMA, PUBLIC, PROTECTED, PRIVATE, VIRTUAL -> true;
+                default -> false;
+            }) look.advance();
+        }
+        if (look.peek().kind() != Kind.LEFT_BRACE) return null; // elaborated type, not a definition
+        int depth = 0;
+        CppToken last;
+        do {
+            last = look.peek();
+            if (last.kind() == Kind.EOF || last.kind() == Kind.INVALID
+                || last.fragment().source() != first.fragment().source()) return null;
+            look.advance();
+            if (last.kind() == Kind.LEFT_BRACE) depth++;
+            else if (last.kind() == Kind.RIGHT_BRACE) depth--;
+        } while (depth > 0);
+        final Fragment extent = span(first.fragment(), last.fragment());
+        // Expanded tokens can have overlapping or non-monotonic physical
+        // origins. Keep a real class-key site rather than fabricate a range.
+        return new ClassDefinition(first.kind(), extent == null ? first.fragment() : extent, look.position());
+    }
+
+    private static SyntaxException forbiddenTypeDefinition(final ClassDefinition definition, final String context) {
+        return new SyntaxException("Type definition in a function header", definition.fragment(),
+            TYPE_DEFINITION_IN_HEADER, List.of(context, definition.key().name())).withPreciseLocation();
+    }
+
+    /** A standalone class or an object declarator is not a forbidden function result. */
+    private void rejectReturnDefinition(final boolean member) {
+        final var definition = classDefinitionAt(tokens);
+        if (definition == null) return;
+        final var look = tokens.fork();
+        look.restore(definition.end());
+        while (isQualifier(look.peek().kind())) look.advance();
+        final var trial = new CppParser(look, false, syntaxInput, false, physicalCommentReports, dataModel);
+        try {
+            final var operators = trial.declaratorOperators(false);
+            final var direct = trial.directDeclarator(false, true, member, true);
+            if (operators.isEmpty() && direct.group() == null && direct.suffixes().isEmpty()) return;
+            final var shape = new ParameterDeclarator(null, operators, direct.group(), direct.suffixes());
+            // The actual name-adjacent modifier must be a function suffix.
+            // A pointer-to-function object is not a function return declaration.
+            if (shape.modifiers().isEmpty() || !(shape.modifiers().getLast() instanceof FunctionSuffix)) return;
+            if (switch (look.peek().kind()) {
+                case SEMICOLON, LEFT_BRACE, EOF -> false;
+                default -> true;
+            }) return;
+        } catch (final SyntaxException rejected) {
+            return; // an unproved return header remains in the existing recovery path
+        }
+        tokens.restore(look.position());
+        throw forbiddenTypeDefinition(definition, "RETURN");
+    }
+
+    /**
+     * The illegal class body has already been consumed. Finish just its owning
+     * declaration, not the next one; braces inside prototype parentheses are
+     * not function bodies. No partial callable or class is materialized.
+     */
+    private Fragment recoverForbiddenHeader(final int start) {
+        final CppToken first = tokens.tokenAt(start);
+        int nesting = 0;
+        int braces = 0;
+        for (int i = start; i < tokens.position(); i++) {
+            final Kind kind = tokens.tokenAt(i).kind();
+            if (kind == Kind.LEFT_BRACE) braces++;
+            else if (kind == Kind.RIGHT_BRACE && braces > 0) braces--;
+            else if (braces == 0) nesting = updateNesting(nesting, kind);
+        }
+        boolean body = false;
+        while (tokens.peek().kind() != Kind.EOF) {
+            final CppToken token = tokens.peek();
+            final Kind kind = token.kind();
+            if (token.fragment().source() != first.fragment().source()
+                || physicalCommentReports && commentMarker(token)) break;
+            if (braces == 0) {
+                if (kind == Kind.RIGHT_BRACE) break;
+                if (kind == Kind.SEMICOLON) {
+                    tokens.advance();
+                    break;
+                }
+                if (nesting == 0 && restartsDeclaration()) break;
+            }
+            tokens.advance();
+            if (kind == Kind.LEFT_BRACE) {
+                if (braces == 0 && nesting == 0) body = true;
+                braces++;
+            } else if (kind == Kind.RIGHT_BRACE && braces > 0) {
+                if (--braces == 0 && body) break;
+            } else if (braces == 0) {
+                nesting = updateNesting(nesting, kind);
+            }
+        }
+        return span(first.fragment(), lastTokenFragment());
     }
 
     /** Parses one shared base sequence in local declarations, function results and parameters. */
@@ -910,6 +1042,9 @@ public final class CppParser {
             }
             if (tokens.tokenAt(start).kind() == Kind.ASM) {
                 return new ErrorStatement(recoverAsm(start), failure.code, failure.parameters, new ErrorLocation(failure.fragment));
+            }
+            if (failure.code.equals(TYPE_DEFINITION_IN_HEADER)) {
+                return new ErrorStatement(recoverForbiddenHeader(start), failure.code, failure.parameters, new ErrorLocation(failure.fragment));
             }
             return recoverStatement(start, preserveElse, failure);
         }
@@ -1256,6 +1391,7 @@ public final class CppParser {
     }
 
     private Statement declarationOrExpression() {
+        rejectReturnDefinition(false);
         // A complete recursive function header followed by a braced definition is
         // forbidden in a block. Probe strictly, never consume a following sibling.
         // If the same tokens also form an expression statement, retain the old
@@ -1295,6 +1431,10 @@ public final class CppParser {
                 }
             } catch (final SyntaxException failure) {
                 if (failure.code.equals("syntax.blockFunctionDefinition")) throw failure;
+                if (failure.code.equals(TYPE_DEFINITION_IN_HEADER)) {
+                    tokens.restore(tentative.tokens.position());
+                    throw failure;
+                }
                 // Not a complete function header; keep existing statement grammar.
             }
         }
@@ -1540,11 +1680,18 @@ public final class CppParser {
         if (!optionalName) return false;
         final Kind next = tokens.peek(1).kind();
         return next == Kind.RIGHT_PAREN || next == Kind.ELLIPSIS || isBuiltinType(next)
+            || classDefinitionAfterOpening()
             || isQualifier(next) || isDeclarationSpecifier(next)
             || next == Kind.IDENTIFIER && (!allowName || tokens.peek(2).kind() == Kind.IDENTIFIER
                 || tokens.peek(2).kind() == Kind.COMMA || tokens.peek(2).kind() == Kind.STAR
                 || tokens.peek(2).kind() == Kind.AMPERSAND || tokens.peek(2).kind() == Kind.ELLIPSIS
                 || isQualifier(tokens.peek(2).kind()));
+    }
+
+    private boolean classDefinitionAfterOpening() {
+        final var look = tokens.fork();
+        look.advance();
+        return classDefinitionAt(look) != null;
     }
 
     private record WrittenSuffixes(List<DeclaratorSuffix> suffixes, FunctionSuffix qualifiedClause) { }
@@ -1556,7 +1703,8 @@ public final class CppParser {
             if (tokens.peek().kind() == Kind.LEFT_PAREN) {
                 final Kind first = tokens.peek(1).kind();
                 if (!requiredClause && !(first == Kind.RIGHT_PAREN || first == Kind.ELLIPSIS || first == Kind.IDENTIFIER
-                    || isBuiltinType(first) || isQualifier(first) || isDeclarationSpecifier(first))) {
+                    || isBuiltinType(first) || isQualifier(first) || isDeclarationSpecifier(first)
+                    || classDefinitionAfterOpening())) {
                     // In an object declaration an expression-only opening can
                     // mean direct initialization. A recognized callable header,
                     // however, owns the opening even if its clause is damaged:
