@@ -12,6 +12,9 @@ import com.kniazkov.cpg.tree.Builder;
 import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.DeclaratorOperator;
 import com.kniazkov.cpg.tree.DeclaratorOperators;
+import com.kniazkov.cpg.tree.DeclaratorSuffix;
+import com.kniazkov.cpg.tree.DeclaratorSuffixes;
+import com.kniazkov.cpg.tree.DeclaratorSuffixType;
 import com.kniazkov.cpg.tree.DeclaratorOperatorType;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Identifiers;
@@ -20,7 +23,6 @@ import com.kniazkov.cpg.tree.NodeType;
 import com.kniazkov.cpg.tree.PointerSpecifier;
 import com.kniazkov.cpg.tree.Property;
 import com.kniazkov.cpg.tree.Type;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -34,8 +36,7 @@ public final class ParenthesizedDeclarator implements Node {
     private final Fragment fragment;
     private final DeclaratorOperators local;
     private final List<Node> groupNodes;
-    private final List<ArraySpecifier> arrays;
-    private final List<Node> arrayNodes;
+    private final DeclaratorSuffixes localSuffixes;
 
     public ParenthesizedDeclarator(final Fragment fragment, final List<? extends DeclaratorOperator> operators,
                                    final ParenthesizedDeclarator group) {
@@ -43,12 +44,11 @@ public final class ParenthesizedDeclarator implements Node {
     }
 
     public ParenthesizedDeclarator(final Fragment fragment, final List<? extends DeclaratorOperator> operators,
-                                   final ParenthesizedDeclarator group, final List<ArraySpecifier> arrays) {
+                                   final ParenthesizedDeclarator group, final List<? extends DeclaratorSuffix> suffixes) {
         this.fragment = fragment;
         this.local = new DeclaratorOperators(operators);
         this.groupNodes = group == null ? List.of() : List.of(group);
-        this.arrays = List.copyOf(arrays);
-        this.arrayNodes = List.copyOf(this.arrays);
+        this.localSuffixes = new DeclaratorSuffixes(suffixes);
     }
 
     /** Pointer occurrences directly inside this pair of parentheses. */
@@ -58,7 +58,10 @@ public final class ParenthesizedDeclarator implements Node {
     public List<DeclaratorOperator> operators() { return local.operators(); }
 
     /** Direct array suffixes within these parentheses, in written order. */
-    public List<ArraySpecifier> arrays() { return arrays; }
+    public List<ArraySpecifier> arrays() { return localSuffixes.arrays(); }
+
+    /** All direct suffixes at this level, in written order. */
+    public List<DeclaratorSuffix> suffixes() { return localSuffixes.suffixes(); }
 
     /** The next grouping towards the single declarator-id, if any. */
     public Optional<ParenthesizedDeclarator> group() {
@@ -72,7 +75,7 @@ public final class ParenthesizedDeclarator implements Node {
         return switch (tag) {
             case Identifiers.POINTER, Identifiers.DECLARATOR_OPERATOR -> local.children(tag);
             case Identifiers.CPP_PARENTHESIZED_DECLARATOR -> groupNodes;
-            case Identifiers.ARRAY_SPECIFIER -> arrayNodes;
+            case Identifiers.ARRAY_SPECIFIER, Identifiers.DECLARATOR_SUFFIX -> localSuffixes.children(tag);
             default -> List.of();
         };
     }
@@ -84,7 +87,8 @@ public final class ParenthesizedDeclarator implements Node {
             .list(PointerSpecifier.TYPE, Identifiers.POINTER)
             .list(DeclaratorOperatorType.INSTANCE, Identifiers.DECLARATOR_OPERATOR)
             .optional(this, Identifiers.CPP_PARENTHESIZED_DECLARATOR)
-            .list(ArraySpecifier.TYPE, Identifiers.ARRAY_SPECIFIER).create();
+            .list(ArraySpecifier.TYPE, Identifiers.ARRAY_SPECIFIER)
+            .list(DeclaratorSuffixType.INSTANCE, Identifiers.DECLARATOR_SUFFIX).create();
 
         @Override public String name() { return Identifiers.CPP_PARENTHESIZED_DECLARATOR; }
         @Override public Set<AbstractType> parents() { return PARENTS; }
@@ -94,7 +98,7 @@ public final class ParenthesizedDeclarator implements Node {
                 private Fragment fragment;
                 private final DeclaratorOperators.Builder operators = new DeclaratorOperators.Builder();
                 private ParenthesizedDeclarator group;
-                private List<ArraySpecifier> arrays = List.of();
+                private final DeclaratorSuffixes.Builder suffixes = new DeclaratorSuffixes.Builder();
 
                 @Override public void setFragment(final Fragment value) { fragment = Objects.requireNonNull(value); }
                 @Override public <T> boolean setProperty(final Property<T> key, final T value) { return false; }
@@ -102,16 +106,8 @@ public final class ParenthesizedDeclarator implements Node {
                     if (Identifiers.POINTER.equals(tag) || Identifiers.DECLARATOR_OPERATOR.equals(tag)) {
                         return operators.setChildren(tag, nodes);
                     }
-                    if (Identifiers.ARRAY_SPECIFIER.equals(tag)) {
-                        final var parsed = new ArrayList<ArraySpecifier>(nodes.size());
-                        for (final Node node : nodes) {
-                            if (!(node instanceof ArraySpecifier array)) {
-                                return false;
-                            }
-                            parsed.add(array);
-                        }
-                        arrays = List.copyOf(parsed);
-                        return true;
+                    if (Identifiers.ARRAY_SPECIFIER.equals(tag) || Identifiers.DECLARATOR_SUFFIX.equals(tag)) {
+                        return suffixes.setChildren(tag, nodes);
                     }
                     if (!Identifiers.CPP_PARENTHESIZED_DECLARATOR.equals(tag)) {
                         return false;
@@ -127,7 +123,7 @@ public final class ParenthesizedDeclarator implements Node {
                     return true;
                 }
                 @Override public boolean valid() { return true; }
-                @Override public Node create() { return new ParenthesizedDeclarator(fragment, operators.create(), group, arrays); }
+                @Override public Node create() { return new ParenthesizedDeclarator(fragment, operators.create(), group, suffixes.create()); }
             };
         }
     }

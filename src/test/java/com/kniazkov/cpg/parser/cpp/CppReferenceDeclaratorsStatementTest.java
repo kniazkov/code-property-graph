@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3.2/1", title = "Reference Declarators", missing = {
     "Historical reference qualification in dependent template typedef contexts (task #547; edition caveat in #348)",
-    "Reference types in parameter and function-result recursive declarators (tasks #372, #375)",
+    "Canonical reference types in parameter and function-result recursive declarators (tasks #373, #375, #376)",
     "T1 actual reference binding and use of the referent, including pointer/address and DFG semantics (tasks #448, #449)"
 })
 class CppReferenceDeclaratorsStatementTest {
@@ -35,5 +35,9 @@ class CppReferenceDeclaratorsStatementTest {
         evidence.exactFixturePlainAliasAndHistoricalCvFormsUseActualReferentTypes();
         evidence.pointerAndArrayReferentsQualifyAtTheHistoricalReferentLevel();
         evidence.onlyAliasMediatedReferenceCompositionIsAllowedAndUnknownTypeStaysUnknown();
+    }
+    @Test
+    void recursiveFunctionSuffixSyntaxRemainsIndependentOfCanonicalTypes() throws Exception {
+        new CppRecursiveFunctionDeclaratorTest().cvAndReferencePrefixesRemainSeparateFromFunctionSuffixes();
     }
 }

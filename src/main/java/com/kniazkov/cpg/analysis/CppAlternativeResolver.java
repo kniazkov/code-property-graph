@@ -21,6 +21,7 @@ import com.kniazkov.cpg.tree.SyntaxError;
 import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.FunctionSuffix;
 import com.kniazkov.cpg.tree.If;
 import com.kniazkov.cpg.tree.While;
 import com.kniazkov.cpg.tree.Switch;
@@ -197,6 +198,12 @@ public final class CppAlternativeResolver {
     }
 
     private void inspect(final Node node, final Scope scope) {
+        if (node instanceof FunctionSuffix suffix) {
+            // A recursive prototype has its own category inventory. Earlier
+            // parameters can shadow a type in later bounds, but never outside.
+            parameters(suffix.parameters(), scope);
+            return;
+        }
         if (node instanceof AmbiguousNew choice) {
             final NameKind kind = scope.lookup(choice.typePrefix().target().typeName());
             switch (kind) {

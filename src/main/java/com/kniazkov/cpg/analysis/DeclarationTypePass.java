@@ -20,6 +20,7 @@ import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.DeclaratorModifier;
 import com.kniazkov.cpg.tree.ArraySpecifier;
+import com.kniazkov.cpg.tree.FunctionSuffix;
 import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.ReferenceSpecifier;
@@ -366,7 +367,10 @@ public final class DeclarationTypePass implements Pass {
     private static ComputedType liftModifiers(final Graph graph, final Writer writer, final TypePool types,
                                                final ComputedType base, final List<DeclaratorModifier> modifiers,
                                                final CppTargetDataModel model, final boolean reportErrors) {
-        if (base == null) {
+        if (base == null || modifiers.stream().anyMatch(FunctionSuffix.class::isInstance)) {
+            // #606 records syntax only. Even an outer pointer/array around a
+            // function requires its as-yet unproved canonical element type.
+            // Do not interpret a FunctionSuffix as a pointer in the validation loop.
             return null;
         }
         Kind current = base.kind();
@@ -429,6 +433,7 @@ public final class DeclarationTypePass implements Pass {
                     writer.addEdge(reference, type, Relation.TYPE_ELEMENT);
                     type = reference;
                 }
+                case FunctionSuffix ignored -> throw new IllegalStateException("Unproved function modifier");
                 case PointerSpecifier pointer -> {
                     final ComputedType qualified = types.pointer(type, model);
                     writer.addEdge(qualified, type, Relation.TYPE_ELEMENT);

@@ -20,6 +20,7 @@ import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Diagnostic;
 import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.FunctionSuffix;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.Properties;
@@ -129,7 +130,8 @@ public final class DeclarationPass implements Pass {
     }
 
     private static void checkParameterScope(final Graph graph, final Writer writer, final Node node) {
-        if (node instanceof Function || node instanceof Constructor) {
+        if (node instanceof Function || node instanceof Constructor
+            || node instanceof FunctionSuffix suffix && ParameterScopeRules.recursive(graph, suffix)) {
             final Set<String> seen = new HashSet<>();
             for (final Parameter parameter : ParameterScopeRules.parameters(node)) {
                 parameter.name().ifPresent(name -> {
@@ -211,6 +213,7 @@ public final class DeclarationPass implements Pass {
             case Function function -> function.bodyOptional().isPresent()
                 ? DeclarationKind.DEFINITION : DeclarationKind.DECLARATION_ONLY;
             case Constructor ignored -> DeclarationKind.DEFINITION;
+            case FunctionSuffix ignored -> DeclarationKind.DECLARATION_ONLY;
             default -> null;
         };
     }
@@ -222,6 +225,11 @@ public final class DeclarationPass implements Pass {
         }
         if (group.isTypedef()) {
             return DeclarationKind.TYPE_ALIAS;
+        }
+        // The innermost (last applied) function modifier is a written function
+        // declaration, not an object definition. Common callable construction is #607.
+        if (!node.modifiers().isEmpty() && node.modifiers().getLast() instanceof FunctionSuffix) {
+            return DeclarationKind.DECLARATION_ONLY;
         }
         final StorageClass storage = group.storageClass().orElse(null);
         // In-class static members are declarations even when an initializer is
@@ -255,6 +263,13 @@ public final class DeclarationPass implements Pass {
             // declaration follows the complete direct-declarator, not a name
             // guessed by re-lexing the physical text.
             return Optional.of(range.end().offset());
+        }
+        if (node instanceof Declarator declarator
+            && declarator.modifiers().stream().anyMatch(FunctionSuffix.class::isInstance)) {
+            // Logical NameOrder always covers the complete written suffix chain.
+            // An initializer or macro expansion can make a guessed physical end
+            // inaccurate; leave physical fallback absent rather than bind early.
+            return declarator.initializer().isEmpty() ? Optional.of(range.end().offset()) : Optional.empty();
         }
         // Reuse the same physical token coordinates even when a name spans a line splice.
         final List<CppToken> tokens = cache.computeIfAbsent(source, input -> CppLexer.lex(input).tokens());

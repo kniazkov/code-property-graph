@@ -13,7 +13,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /** The written parenthesized parameter clause, independent of a computed function type. */
-public final class FunctionSuffix implements Node {
+public final class FunctionSuffix implements DeclaratorSuffix {
     public static final Type TYPE = new Descriptor();
 
     private final Fragment fragment;
@@ -61,7 +61,7 @@ public final class FunctionSuffix implements Node {
     }
 
     private static final class Descriptor implements Type {
-        private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
+        private static final Set<AbstractType> PARENTS = Set.of(DeclaratorSuffixType.INSTANCE);
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
             .list(Parameter.TYPE, Identifiers.PARAMETER)
             .optional(VoidParameterClause.TYPE, Identifiers.VOID_PARAMETER_CLAUSE)

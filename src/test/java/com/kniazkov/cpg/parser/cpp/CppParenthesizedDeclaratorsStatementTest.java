@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3/6", title = "Parenthesized Declarators", missing = {
-    "T2 function declarator binding differences under parentheses, including recursive suffixes (tasks #372, #375)",
+    "Canonical function declarator binding differences under parentheses (tasks #373, #375, #376)",
     "Actual binding of reference-to-pointer and subsequent dereference in the example (tasks #448, #449)"
 })
 class CppParenthesizedDeclaratorsStatementTest {
@@ -27,5 +27,9 @@ class CppParenthesizedDeclaratorsStatementTest {
     @Test
     void arrayPointerAndReferenceBindingChangeOnlyByGrouping() throws Exception {
         new CppRecursiveArrayDeclaratorTest().exactFixtureDistinguishesArrayPointerAndReferenceBeforeAndAfterAnalysis();
+    }
+    @Test
+    void recursiveFunctionSuffixSyntaxRemainsIndependentOfCanonicalTypes() throws Exception {
+        new CppRecursiveFunctionDeclaratorTest().namedRecursiveFunctionAndArrayLayersKeepWrittenOrderAndOneName();
     }
 }

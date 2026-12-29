@@ -12,7 +12,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /** One direct-declarator array suffix; omission of the bound is written syntax, not a failed expression. */
-public final class ArraySpecifier implements DeclaratorModifier {
+public final class ArraySpecifier implements DeclaratorSuffix {
     public static final Type TYPE = new Descriptor();
     private final Fragment fragment;
     private final List<Node> boundNodes;
@@ -34,7 +34,7 @@ public final class ArraySpecifier implements DeclaratorModifier {
     }
 
     private static final class Descriptor implements Type {
-        private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
+        private static final Set<AbstractType> PARENTS = Set.of(DeclaratorSuffixType.INSTANCE);
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
             .optional(ExpressionType.INSTANCE, Identifiers.ARRAY_BOUND_EXPRESSION).create();
         @Override public String name() { return Identifiers.ARRAY_SPECIFIER; }

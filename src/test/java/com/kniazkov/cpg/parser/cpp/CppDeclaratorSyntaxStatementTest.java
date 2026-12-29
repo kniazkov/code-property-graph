@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8/4", title = "Declarator Syntax", missing = {
-    "Function declarator suffix forms (tasks #372, #375)",
+    "Complete common function declarators/definitions and function qualifiers (tasks #607, #375)",
     "Qualified pointer-to-member syntax and owner (task #412)"
 })
 class CppDeclaratorSyntaxStatementTest {
@@ -23,4 +23,8 @@ class CppDeclaratorSyntaxStatementTest {
         new CppArrayDeclaratorTest().sharedSpecifiersAndDigraphSuffixesPreserveIndependentDeclarators();
     }
 
+    @Test
+    void recursiveFunctionSuffixSyntaxRemainsIndependentOfCanonicalTypes() throws Exception {
+        new CppRecursiveFunctionDeclaratorTest().namedRecursiveFunctionAndArrayLayersKeepWrittenOrderAndOneName();
+    }
 }
