@@ -109,6 +109,9 @@ public final class Identifiers {
     public static final String CPP_AMBIGUOUS_SIZEOF = "cpp.ambiguousSizeof";
     public static final String CPP_DIVERGENT_SIZEOF = "cpp.divergentSizeof";
     public static final String TYPE_ALTERNATIVE = "typeAlternative";
+    public static final String CPP_AMBIGUOUS_PARAMETER = "cpp.ambiguousParameter";
+    public static final String NAME_ALTERNATIVE = "nameAlternative";
+    public static final String PARENTHESIZED_NAME_PROVED = "parenthesizedNameProved";
     public static final String EXPRESSION_ALTERNATIVE = "expressionAlternative";
     public static final String CPP_STATIC_CAST = "cpp.staticCast";
     public static final String CPP_NEW_EXPRESSION = "cpp.newExpression";

@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.2/2", title = "Function-Style Cast versus Type-Id", missing = {
-    "Remaining function-style casts and contextual type-id ambiguity (tasks #378, #464)"
+    "Remaining function-style casts and contextual type-id ambiguity beyond a bare parenthesized identifier and redundant grouping (task #464)"
 })
 class CppFunctionStyleCastTypeIdStatementTest {
     @Test

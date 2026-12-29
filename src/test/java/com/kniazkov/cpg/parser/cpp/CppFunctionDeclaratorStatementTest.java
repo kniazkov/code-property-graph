@@ -26,7 +26,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3.5/1", title = "Function Declarators", missing = {
-    "Canonical nested function types, parameter adjustments, cv and invalid derived forms (tasks #374, #375, #376, #378); full exception-specification and variadic signature syntax/identity.",
+    "Remaining complex recursive declarators, member/function qualification (#412, #414), reference binding (#448), mixed declaration lists (#551), and full exception-specification and variadic signature syntax/identity.",
     "T2: value evaluation of the function body is not proved; only its result type, call target and supported data-flow origins are established."
 })
 class CppFunctionDeclaratorStatementTest {

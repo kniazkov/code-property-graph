@@ -8,6 +8,7 @@ package com.kniazkov.cpg.analysis;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.AmbiguousCondition;
+import com.kniazkov.cpg.tree.AmbiguousParameter;
 import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Function;
@@ -36,7 +37,10 @@ final class UnresolvedNameShadows {
     UnresolvedNameShadows(final Graph graph) {
         this.graph = graph;
         for (final Node node : graph.treeNodes()) {
-            if (node instanceof AmbiguousStatement choice) {
+            if (node instanceof AmbiguousParameter choice) {
+                graph.scope(choice).ifPresent(scope -> possible.computeIfAbsent(scope, unused -> new HashMap<>())
+                    .computeIfAbsent(choice.ambiguousName(), unused -> new ArrayList<>()).add(choice.nameAlternative()));
+            } else if (node instanceof AmbiguousStatement choice) {
                 graph.scope(choice).ifPresent(scope -> {
                     final var names = possible.computeIfAbsent(scope, unused -> new HashMap<>());
                     if (choice.declarationAlternative() instanceof Declaration declaration) {

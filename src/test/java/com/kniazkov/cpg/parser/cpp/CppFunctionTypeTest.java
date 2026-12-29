@@ -191,12 +191,21 @@ class CppFunctionTypeTest {
         try (var parser = new Parser(Language.CPP03)) {
             final var raw = parser.parse(source);
             for (final var graph : List.of(raw, roundTrip(raw))) {
-                for (final String name : List.of("variadic","unresolved","aliasVoid","resultCv","reference","ambiguous")) {
+                for (final String name : List.of("variadic","unresolved","aliasVoid","resultCv","reference")) {
                     final var function = function(graph, name);
                     assertTrue(graph.functionType(function).isEmpty(), name);
                     assertTrue(targets(graph, function, Relation.HAS_FUNCTION_TYPE).isEmpty(), name);
                     assertNotNull(result(graph, function), name);
                 }
+                final var ambiguous = function(graph,"ambiguous");
+                final var parameter = ambiguous.parameters().getFirst();
+                assertTrue(parameter.name().isEmpty());
+                final var adjustedAmbiguous = signature(graph,ambiguous).parameters().getFirst();
+                assertEquals(ComputedType.Kind.POINTER,adjustedAmbiguous.kind());
+                final var written = assertInstanceOf(ComputedType.class,target(graph,parameter,Relation.HAS_WRITTEN_TYPE));
+                assertEquals(ComputedType.Kind.FUNCTION,written.kind());
+                assertSame(written,target(graph,adjustedAmbiguous,Relation.TYPE_ELEMENT));
+                assertEquals(ComputedType.Kind.INT,graph.functionSignature(written).orElseThrow().parameters().getFirst().kind());
                 final var complex = function(graph, "complex");
                 final var complexResult = result(graph, complex);
                 assertEquals(ComputedType.Kind.POINTER, complexResult.kind());

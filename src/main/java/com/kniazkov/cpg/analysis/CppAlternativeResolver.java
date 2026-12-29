@@ -9,6 +9,7 @@ package com.kniazkov.cpg.analysis;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.algorithms.NodeReplacer;
 import com.kniazkov.cpg.tree.AmbiguousCondition;
+import com.kniazkov.cpg.tree.AmbiguousParameter;
 import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Constructor;
@@ -78,7 +79,7 @@ public final class CppAlternativeResolver {
     }
 
     private void unit(final TranslationUnit unit) {
-        final var global = new Scope(null);
+        final var global = new Scope(null, unit.declarationSequenceKnown());
         // The parser retains the actual preprocessed interleaving, including
         // declarations emitted by an include. Never compare physical offsets
         // or seed from a different translation unit.
@@ -198,8 +199,23 @@ public final class CppAlternativeResolver {
 
     private void installParameters(final List<Parameter> parameters, final Scope scope) {
         for (final Parameter parameter : parameters) {
-            parameter.declarator().ifPresent(shape -> inspect(shape, scope));
-            parameter.name().ifPresent(name -> scope.declare(name, NameKind.VALUE));
+            final Parameter selected;
+            if (parameter instanceof AmbiguousParameter choice) {
+                final NameKind kind = scope.parameterName(choice.ambiguousName());
+                if (kind == NameKind.UNKNOWN) {
+                    // It might introduce a name, but neither its declaration
+                    // nor its function-shaped type is established.
+                    scope.declare(choice.ambiguousName(), NameKind.UNKNOWN);
+                    continue;
+                }
+                selected = kind == NameKind.TYPE ? choice.typeAlternative() : choice.nameAlternative().provedParenthesizedName();
+                selected.declarator().ifPresent(shape -> inspect(shape, scope));
+                replacements.put(choice, rebuilt(selected));
+            } else {
+                selected = parameter;
+                selected.declarator().ifPresent(shape -> inspect(shape, scope));
+            }
+            selected.name().ifPresent(name -> scope.declare(name, NameKind.VALUE));
         }
     }
 
@@ -450,11 +466,17 @@ public final class CppAlternativeResolver {
     private static final class Scope {
 
         private final Scope parent;
+        private final boolean complete;
         private final Map<String, NameKind> names = new HashMap<>();
         private final Set<String> pendingTypes = new HashSet<>();
 
         Scope(final Scope parent) {
+            this(parent, parent != null && parent.complete);
+        }
+
+        Scope(final Scope parent, final boolean complete) {
             this.parent = parent;
+            this.complete = complete;
         }
 
         void declare(final String name, final NameKind kind) {
@@ -464,6 +486,17 @@ public final class CppAlternativeResolver {
         }
 
         NameKind lookup(final String name) {
+            return lookup(name, NameKind.UNKNOWN);
+        }
+
+        NameKind parameterName(final String name) {
+            // In an ordered modern unit there is no type-name if the
+            // declaration inventory contains no visible entry. Legacy or
+            // conflicting inventories cannot establish that negative fact.
+            return lookup(name, complete ? NameKind.VALUE : NameKind.UNKNOWN);
+        }
+
+        private NameKind lookup(final String name, final NameKind absent) {
             for (Scope current = this; current != null; current = current.parent) {
                 final NameKind kind = current.names.get(name);
                 if (current.pendingTypes.contains(name) && kind != NameKind.TYPE) {
@@ -473,7 +506,7 @@ public final class CppAlternativeResolver {
                     return kind;
                 }
             }
-            return NameKind.UNKNOWN;
+            return absent;
         }
     }
 }
