@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "7.1.3/1", title = "The typedef Specifier", missing = {
-    "Canonical function typedef identity and mixed function/alias lists (tasks #373, #375, #551)",
+    "Alias-based function declarations and invalid definitions (tasks #636, #637), qualified function typedef contexts (#414), and mixed function/alias lists (#551)",
     "Typedef-name syntax in other named-type contexts and remaining class/enum/elaborated type-specifiers (tasks #368, #370, #389, #422, #547)"
 })
 class CppTypedefSpecifierStatementTest {
@@ -23,5 +23,13 @@ class CppTypedefSpecifierStatementTest {
     @Test
     void commonRecursiveCallableHeader() throws Exception {
         new CppCommonFunctionDeclaratorTest().actualNameAdjacentModifierDistinguishesCallableObjectAndAlias();
+    }
+    @Test
+    void unqualifiedFixedFunctionTypedefsAndWrappedUsesHaveCanonicalType() throws Exception {
+        final var evidence = new CppFunctionTypedefTypeTest();
+        evidence.exactFixtureSharesCanonicalFunctionTypeAcrossChainAndEquivalentAlias();
+        evidence.parametersAdjustBareAliasesAndKeepReferenceAndPointerWrappersDistinct();
+        evidence.orderedRepeatedParameterSlotsAndRecursiveResultsAreCanonical();
+        evidence.bareNonTypedefStaysUnclassifiedWhileOtherTypesAndRestrictionsRemainProved();
     }
 }

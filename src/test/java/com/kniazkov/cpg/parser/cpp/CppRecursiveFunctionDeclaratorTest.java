@@ -87,6 +87,10 @@ class CppRecursiveFunctionDeclaratorTest {
                             assertEquals(ComputedType.Kind.REFERENCE, refType.kind());
                             assertSame(CppParameterAdjustmentTest.element(graph, CppParameterAdjustmentTest.type(graph, fp)),
                                 CppParameterAdjustmentTest.element(graph, refType));
+                        } else if (config.analysisMode() != ParserConfiguration.AnalysisMode.SYNTAX_ONLY && item == alias) {
+                            final var functionType = CppParameterAdjustmentTest.type(graph, alias);
+                            assertSame(CppParameterAdjustmentTest.element(graph, CppParameterAdjustmentTest.type(graph, fp)), functionType);
+                            assertEquals(1, graph.functionSignature(functionType).orElseThrow().parameters().size());
                         } else if (config.analysisMode() != ParserConfiguration.AnalysisMode.SYNTAX_ONLY && item == good) {
                             final var pointer = CppParameterAdjustmentTest.type(graph, good);
                             assertEquals(ComputedType.Kind.POINTER, pointer.kind());

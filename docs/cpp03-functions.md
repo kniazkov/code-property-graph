@@ -604,3 +604,45 @@ and reference binding [#448](https://github.com/kniazkov/code-property-graph/iss
 remain separate. Real GCC/Clang compilation and execution of T1 with
 the actual standard header are independent control evidence, not CPG
 interpreter execution.
+
+## Canonical fixed function typedefs (#635)
+
+```cpp
+typedef int F(int); typedef F G; typedef int G(int); G *p; G &r = *p;
+```
+
+Use the same C++03 CLI with JSON and SVG. The written typedef declarator
+with a name-adjacent function suffix is a type alias, not a callable.
+F and both G declarations have the same canonical FUNCTION type:
+int result and one int parameter slot. The chain's actual type name
+and both later G use tokens have REFERS_TO edges. The repeated
+equivalent aliases resolve through the shared type dependency evaluator
+to the earliest G; a conflicting parameter type does not resolve by
+equal size or written name. In REFERS_TO-only mode this comparison
+does not materialize any public HAS_TYPE edges.
+
+The pointer p and reference r have distinct wrapper kinds around that
+same function identity. A parameter written with a bare fixed function
+typedef adjusts to the canonical pointer; HAS_WRITTEN_TYPE preserves
+the original functional type. A written pointer or reference wrapper
+keeps its structural identity, without claiming reference binding.
+An array of pointers stays valid, but an array of known function alias
+elements, or a direct function result alias, receives the previous
+precise derived-type diagnostics. Unknown/variadic components and
+unsupported function cv contexts ([#414](https://github.com/kniazkov/code-property-graph/issues/414))
+do not materialize a guessed fixed type.
+
+At this intermediate stage `F f;` remains a written declaration
+without HAS_TYPE or HAS_FUNCTION_TYPE on f, and it is not a Function
+node or a proved call target. Its type identifier can refer to F.
+Classification is specifically [#636](https://github.com/kniazkov/code-property-graph/issues/636);
+invalid alias definitions/initializers are [#637](https://github.com/kniazkov/code-property-graph/issues/637),
+and alias-call/address acceptance and final 8.3.5/7 coverage belong to
+[#638](https://github.com/kniazkov/code-property-graph/issues/638).
+The exact original T1 corpus file is also tested here: its typedef
+and explicitly written function definition share a canonical type,
+but the still-unclassified bare prototype and duplicate-name call
+remain unproved until those stages and normal redeclaration handling
+[#379](https://github.com/kniazkov/code-property-graph/issues/379),
+[#380](https://github.com/kniazkov/code-property-graph/issues/380).
+No runtime evaluation or indirect CALLS is added by this stage.
