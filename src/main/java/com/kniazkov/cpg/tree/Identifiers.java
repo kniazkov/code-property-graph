@@ -74,6 +74,7 @@ public final class Identifiers {
     public static final String DECLARATION_SEQUENCE_KNOWN = "declarationSequenceKnown";
     public static final String DECLARATOR = "declarator";
     public static final String DECLARATOR_OPERATOR = "declaratorOperator";
+    public static final String DECLARATOR_SUFFIX = "declaratorSuffix";
     public static final String ARRAY_SPECIFIER = "arraySpecifier";
     public static final String ARRAY_BOUND_EXPRESSION = "arrayBoundExpression";
     public static final String ARRAY_BOUND = "arrayBound";

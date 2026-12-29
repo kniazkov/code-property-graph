@@ -20,6 +20,7 @@ import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.DeclaratorOperator;
+import com.kniazkov.cpg.tree.DeclaratorSuffix;
 import com.kniazkov.cpg.tree.ErrorExpression;
 import com.kniazkov.cpg.tree.ErrorDeclaration;
 import com.kniazkov.cpg.tree.ErrorDeclarator;
@@ -226,7 +227,7 @@ public final class CppParser {
                     declarations.add(asmDeclaration());
                 } else if (tokens.peek().kind() == Kind.CLASS) {
                     declarations.add(classDeclaration());
-                } else if (restartsDeclaration()) {
+                } else if (legacyFunctionStart()) {
                     declarations.add(function(false));
                 } else {
                     declarations.add(topLevelDeclaration());
@@ -338,6 +339,38 @@ public final class CppParser {
         return look.peek().kind() == Kind.IDENTIFIER && look.peek(1).kind() == Kind.LEFT_PAREN;
     }
 
+    /**
+     * Keep the existing simple function production until the common declaration
+     * and definition integration (#607). A typedef or another written suffix
+     * cannot be represented by that production, so use the recursive declarator.
+     * This lookahead does not parse or consume the parameter clause.
+     */
+    private boolean legacyFunctionStart() {
+        if (!restartsDeclaration()) return false;
+        final var look = tokens.fork();
+        boolean typedef = false;
+        while (look.peek().kind() != Kind.LEFT_PAREN && look.peek().kind() != Kind.EOF) {
+            typedef |= look.peek().kind() == Kind.TYPEDEF;
+            look.advance();
+        }
+        if (look.peek().kind() != Kind.LEFT_PAREN) return true;
+        int depth = 0;
+        do {
+            final Kind kind = look.advance().kind();
+            if (kind == Kind.LEFT_PAREN) depth++;
+            else if (kind == Kind.RIGHT_PAREN) depth--;
+            else if (kind == Kind.EOF || kind == Kind.SEMICOLON || kind == Kind.LEFT_BRACE
+                || kind == Kind.RIGHT_BRACE) return !typedef; // retain legacy recovery for ordinary functions
+        } while (depth > 0);
+        // The old invalid typedef-definition diagnostic still belongs to
+        // the simple function production; ordinary typedef clauses now parse.
+        return switch (look.peek().kind()) {
+            case LEFT_BRACKET, LEFT_PAREN, COMMA -> false;
+            case LEFT_BRACE -> true;
+            default -> !typedef;
+        };
+    }
+
     private CppClass classDeclaration() {
         final CppToken start = require(Kind.CLASS);
         final int ordinal = tokens.position();
@@ -372,14 +405,9 @@ public final class CppParser {
             && tokens.peek(1).kind() == Kind.LEFT_PAREN) {
             return constructor();
         }
-        final int start = tokens.position();
-        writtenType();
-        require(Kind.IDENTIFIER);
-        final boolean method = tokens.peek().kind() == Kind.LEFT_PAREN;
-        // Field and method prefixes share the type and name. Rewind before parsing the
-        // chosen production so it owns the full declaration range and reports its own errors.
-        tokens.restore(start);
-        return method ? function(true) : declaration();
+        // The legacy method production owns ordinary simple headers; a grouped
+        // field or typedef belongs to the general written declarator grammar.
+        return legacyFunctionStart() ? function(true) : declaration();
     }
 
     private Constructor constructor() {
@@ -487,14 +515,43 @@ public final class CppParser {
     }
 
     private Parameter parameterInHeader(final CppToken opening) {
-        // A complete function/class prefix in a new source occurrence cannot be
-        // a supported parameter. Leave it to the unit-level recovery rather than
-        // consuming its type/name before discovering the following parenthesis.
+        // A cross-source header might be an independent subsequent
+        // declaration, but #606 also permits a genuine function-shaped
+        // parameter from an include. Require proof of a parameter endpoint.
         if (recovering && tokens.peek().fragment().source() != opening.fragment().source()
             && restartsDeclaration()) {
-            throw unexpected(Kind.RIGHT_PAREN.name());
+            final Candidate<Parameter> candidate = probe(CppParser::parameter);
+            if (candidate == null || switch (tokens.tokenAt(candidate.end()).kind()) {
+                case RIGHT_PAREN, COMMA, ELLIPSIS -> false;
+                default -> true;
+            }) {
+                throw unexpected(Kind.RIGHT_PAREN.name());
+            }
         }
-        return parameter();
+        final int start = tokens.position();
+        try {
+            return parameter();
+        } catch (final SyntaxException failure) {
+            if (recovering && failure.code.equals(com.kniazkov.cpg.analysis.DiagnosticCodes.INVALID_TYPE_SPECIFIERS)) {
+                // A missing closing parenthesis may make the base scanner
+                // consume the first type token of a subsequent declaration.
+                // Recover only at a new physical line with an independently
+                // proved declaration/header, never at a valid multiline type.
+                for (int index = start + 1; index < tokens.position(); index++) {
+                    final Fragment previous = tokens.tokenAt(index - 1).fragment();
+                    final Fragment current = tokens.tokenAt(index).fragment();
+                    if (previous.source() == current.source() && previous.end().line() >= current.begin().line()) continue;
+                    final var cursor = tokens.fork();
+                    cursor.restore(index);
+                    final var trial = new CppParser(cursor, false, syntaxInput, recoveringArgument, physicalCommentReports, dataModel);
+                    if (trial.restartsDeclaration() || trial.probe(CppParser::declaration) != null) {
+                        tokens.restore(index);
+                        throw unexpected(Kind.RIGHT_PAREN.name()).inGrouping().withPreciseLocation();
+                    }
+                }
+            }
+            throw failure;
+        }
     }
 
     private Parameter parameter() {
@@ -504,10 +561,12 @@ public final class CppParser {
         }
         // The ordinary writtenType path already consumed legacy stars.
         // The grouped direct part is parsed by the same grammar as object declarators.
-        final List<PointerSpecifier> outer = type.pointers();
-        final DirectDeclarator direct = directDeclarator(true);
+        final var outer = new ArrayList<DeclaratorOperator>(type.pointers());
+        outer.addAll(declaratorOperators(false));
+        final DirectDeclarator direct = directDeclarator(true, true);
         final CppToken name = direct.name();
-        final boolean structural = direct.group() != null || !direct.arrays().isEmpty();
+        final boolean structural = direct.group() != null || !direct.suffixes().isEmpty()
+            || outer.stream().anyMatch(ReferenceSpecifier.class::isInstance);
         if (!structural) {
             if (type.base().name().equals("void") && outer.isEmpty()) {
                 // A sole plain void is consumed by the clause parser. A named or
@@ -527,7 +586,7 @@ public final class CppParser {
         final Fragment end = lastTokenFragment();
         final Fragment range = span(type.fragment(), end);
         final Fragment shapeRange = span(tokens.tokenAt(type.afterBase()).fragment(), end);
-        final var shape = new ParameterDeclarator(shapeRange, outer, direct.group(), direct.arrays());
+        final var shape = new ParameterDeclarator(shapeRange, outer, direct.group(), direct.suffixes());
         // With an embedded name there is no contiguous type-only source slice.
         // Preserve the ordered preprocessed tokens excluding exactly that token;
         // the Parameter and its children retain the physical source coordinates.
@@ -1345,7 +1404,7 @@ public final class CppParser {
     private Declarator declarator() {
         final CppToken start = tokens.peek();
         final List<DeclaratorOperator> outer = declaratorOperators(false);
-        final DirectDeclarator direct = directDeclarator(false);
+        final DirectDeclarator direct = directDeclarator(false, true);
         final Fragment directEnd = lastTokenFragment();
         final Expression initializer;
         if (tokens.peek().kind() == Kind.ASSIGN) {
@@ -1356,15 +1415,15 @@ public final class CppParser {
             initializer = null;
         }
         final Fragment end = initializer == null ? directEnd : coordinates.last(initializer);
-        return new Declarator(span(start.fragment(), end), direct.name().nameSpelling(), outer, direct.group(), direct.arrays(),
+        return new Declarator(span(start.fragment(), end), direct.name().nameSpelling(), outer, direct.group(), direct.suffixes(),
             initializer, new NameOrder(direct.ordinal(), direct.boundary()));
     }
 
-    private DirectDeclarator directDeclarator(final boolean optionalName) {
+    private DirectDeclarator directDeclarator(final boolean optionalName, final boolean allowName) {
         final var levels = new ArrayList<DeclaratorLevel>();
         // Read the recursive direct-declarator chain iteratively, so deeply nested
         // source does not consume one Java stack frame per parenthesis.
-        while (tokens.peek().kind() == Kind.LEFT_PAREN) {
+        while (tokens.peek().kind() == Kind.LEFT_PAREN && !startsAbstractFunctionSuffix(optionalName, allowName)) {
             final CppToken open = tokens.advance();
             levels.add(new DeclaratorLevel(open, declaratorOperators(true)));
         }
@@ -1381,12 +1440,12 @@ public final class CppParser {
         }
         final int nameBoundary = tokens.position();
         ParenthesizedDeclarator group = null;
-        List<ArraySpecifier> arrays = declaratorArrays();
-        boolean hasArray = !arrays.isEmpty();
-        if (optionalName && name == null && !levels.isEmpty() && arrays.isEmpty()
+        List<DeclaratorSuffix> suffixes = declaratorSuffixes();
+        boolean hasSuffix = !suffixes.isEmpty();
+        if (optionalName && name == null && !levels.isEmpty() && suffixes.isEmpty()
             && levels.getLast().operators().isEmpty()) {
-            // An empty pair is a function suffix, not grouping of an empty
-            // abstract declarator. Function suffix grammar belongs to a later task.
+            // A group must enclose a declarator. An empty pair has already
+            // been recognized as a function suffix, not as a group.
             throw unexpected("abstract declarator").inGrouping();
         }
         for (int index = levels.size() - 1; index >= 0; index--) {
@@ -1402,22 +1461,56 @@ public final class CppParser {
                 }
                 throw failure;
             }
-            group = new ParenthesizedDeclarator(span(level.open().fragment(), close.fragment()), level.operators(), group, arrays);
-            arrays = declaratorArrays();
-            hasArray |= !arrays.isEmpty();
+            group = new ParenthesizedDeclarator(span(level.open().fragment(), close.fragment()), level.operators(), group, suffixes);
+            suffixes = declaratorSuffixes();
+            hasSuffix |= !suffixes.isEmpty();
         }
-        // A dimension expression precedes the point of declaration of this name.
-        // Keep the historical boundary for existing non-array declarators.
-        final int boundary = hasArray ? tokens.position() : nameBoundary;
-        return new DirectDeclarator(name, ordinal, boundary, group, arrays);
+        // Suffixes belong to the complete declarator and precede its point of
+        // declaration. Preserve the historical boundary for levels without suffixes.
+        final int boundary = hasSuffix ? tokens.position() : nameBoundary;
+        return new DirectDeclarator(name, ordinal, boundary, group, suffixes);
     }
 
     private record DirectDeclarator(CppToken name, int ordinal, int boundary, ParenthesizedDeclarator group,
-                                    List<ArraySpecifier> arrays) { }
+                                    List<DeclaratorSuffix> suffixes) { }
 
-    private List<ArraySpecifier> declaratorArrays() {
-        final var arrays = new ArrayList<ArraySpecifier>();
-        while (tokens.peek().kind() == Kind.LEFT_BRACKET) {
+    /**
+     * Optional direct-declarators distinguish an abstract parameter clause
+     * from a grouping before consuming its opening parenthesis. A lone named
+     * token in an ordinary parameter remains the historical grouped name;
+     * an abstract type-id cannot declare that name.
+     */
+    private boolean startsAbstractFunctionSuffix(final boolean optionalName, final boolean allowName) {
+        if (!optionalName) return false;
+        final Kind next = tokens.peek(1).kind();
+        return next == Kind.RIGHT_PAREN || next == Kind.ELLIPSIS || isBuiltinType(next)
+            || isQualifier(next) || isDeclarationSpecifier(next)
+            || next == Kind.IDENTIFIER && (!allowName || tokens.peek(2).kind() == Kind.IDENTIFIER
+                || tokens.peek(2).kind() == Kind.COMMA || tokens.peek(2).kind() == Kind.STAR
+                || tokens.peek(2).kind() == Kind.AMPERSAND || tokens.peek(2).kind() == Kind.ELLIPSIS
+                || isQualifier(tokens.peek(2).kind()));
+    }
+
+    private List<DeclaratorSuffix> declaratorSuffixes() {
+        final var suffixes = new ArrayList<DeclaratorSuffix>();
+        while (tokens.peek().kind() == Kind.LEFT_BRACKET || tokens.peek().kind() == Kind.LEFT_PAREN) {
+            if (tokens.peek().kind() == Kind.LEFT_PAREN) {
+                final Kind first = tokens.peek(1).kind();
+                if (!(first == Kind.RIGHT_PAREN || first == Kind.ELLIPSIS || first == Kind.IDENTIFIER
+                    || isBuiltinType(first) || isQualifier(first) || isDeclarationSpecifier(first))) {
+                    // An expression-only opening can be direct initialization,
+                    // which is outside #606. Preserve the enclosing declaration's
+                    // existing delimiter diagnostic rather than claim a function.
+                    break;
+                }
+                try {
+                    suffixes.add(functionSuffix());
+                } catch (final SyntaxException failure) {
+                    if (failure.code.equals("expectedToken")) throw failure.inGrouping();
+                    throw failure;
+                }
+                continue;
+            }
             final CppToken open = tokens.advance();
             final Expression bound;
             final CppToken close;
@@ -1432,9 +1525,9 @@ public final class CppParser {
                 }
                 throw failure;
             }
-            arrays.add(new ArraySpecifier(span(open.fragment(), close.fragment()), bound));
+            suffixes.add(new ArraySpecifier(span(open.fragment(), close.fragment()), bound));
         }
-        return List.copyOf(arrays);
+        return List.copyOf(suffixes);
     }
 
     private List<DeclaratorOperator> declaratorOperators(final boolean grouped) {
@@ -1891,15 +1984,15 @@ public final class CppParser {
         }
         final var outer = new ArrayList<DeclaratorOperator>(type.pointers());
         outer.addAll(declaratorOperators(false));
-        final DirectDeclarator direct = directDeclarator(true);
+        final DirectDeclarator direct = directDeclarator(true, false);
         if (direct.name() != null) {
             throw new SyntaxException("A type-id cannot declare a name", direct.name().fragment(),
                 EXPECTED_TOKEN, List.of("abstract declarator", Kind.IDENTIFIER.name()));
         }
         final Fragment end = lastTokenFragment();
         final Fragment range = span(type.fragment(), end);
-        final ParameterDeclarator shape = outer.isEmpty() && direct.group() == null && direct.arrays().isEmpty() ? null
-            : new ParameterDeclarator(span(tokens.tokenAt(type.afterBase()).fragment(), end), outer, direct.group(), direct.arrays());
+        final ParameterDeclarator shape = outer.isEmpty() && direct.group() == null && direct.suffixes().isEmpty() ? null
+            : new ParameterDeclarator(span(tokens.tokenAt(type.afterBase()).fragment(), end), outer, direct.group(), direct.suffixes());
         return new CppTypeId(range, type.name(), spell(range, type.firstIndex()),
             CvQualifiers.of(type.base().constQualified(), type.base().volatileQualified()), shape, type.base().typeIdentifier());
     }

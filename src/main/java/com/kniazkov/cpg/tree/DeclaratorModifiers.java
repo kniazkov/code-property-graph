@@ -15,14 +15,14 @@ final class DeclaratorModifiers {
 
     static List<DeclaratorModifier> flatten(final List<? extends DeclaratorOperator> operators,
                                             final ParenthesizedDeclarator group,
-                                            final List<ArraySpecifier> arrays) {
+                                            final List<? extends DeclaratorSuffix> suffixes) {
         final var semantic = new ArrayList<DeclaratorModifier>(operators);
         // In each level the rightmost suffix applies to the base first; grouping
         // then moves interpretation to the next inner level.
-        semantic.addAll(arrays.reversed());
+        semantic.addAll(suffixes.reversed());
         for (ParenthesizedDeclarator current = group; current != null; current = current.group().orElse(null)) {
             semantic.addAll(current.operators());
-            semantic.addAll(current.arrays().reversed());
+            semantic.addAll(current.suffixes().reversed());
         }
         return List.copyOf(semantic);
     }

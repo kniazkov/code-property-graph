@@ -42,7 +42,58 @@ fixed target. Interprocedural call dataflow and default-constructor field
 initialization do not pretend a variadic constructor/function is a fixed
 signature. A typedef of void, additional parameter restrictions and argument
 processing remain #376/#380/#382/#384; canonical signatures remain #373.
-Recursive function/array suffixes and common function declarators are
-#606/#607; namespace/qualified definitions #395/#415, function-try-block #431.
+Common function declarators/definitions are #607; namespace/qualified definitions #395/#415, function-try-block #431.
 
 A sole unnamed bare named type with unknown or proven void type blocks a guessed arity; a known non-void alias keeps its ordinary parameter behavior. GCC 14.2 and Clang 19.1 with `-std=c++03 -pedantic-errors -fsyntax-only` accepted the example and sole `typedef void V; int alias(V);`, and rejected named/non-sole/qualified direct void, extra tokens after ellipsis and a function definition in a block. These are syntax controls, not evidence that the project implements the remaining semantics.
+
+
+## Recursive written declarators (#606)
+
+```cpp
+int (*fp)(int);
+int (*a[2])(int);
+extern int (&r)(int);
+typedef int F(int);
+void f(int g(int), int (*p)(int));
+int (*good())[3];
+void probe() { sizeof(int (*)(int)); }
+```
+
+Parse with the same CLI above. The recursive declarator has one declared
+name; the grouping and each direct suffix own their own source fragment.
+At every level, `suffixes()` is the written-order list (array or function).
+`arrays()` remains an immutable array-only projection. A level with only
+arrays retains the historical JSON `arraySpecifier` child role; a level with
+a function uses one ordered `declaratorSuffix` child role, never both.
+Old JSON remains readable; cloning and immutable node replacement preserve
+the sequence. `modifiers()` gives the base-to-name construction order:
+for `a` it is function, pointer, array; for `good` it is array, pointer,
+function. The latter is only written function-declaration syntax for now.
+Plain simple function/constructor headers retain their existing model.
+
+A function suffix inside a declarator or type-id has its own prototype
+scope. Its named parameters do not become declarations of the surrounding
+function or translation unit; an earlier parameter can shadow a name
+within subsequent parameters of the same clause. Empty clauses, the literal
+`void` clause, and all three written ellipsis forms retain the same nodes
+as simple headers. The supported abstract cases include `int (*)(int)`,
+`int ()` and `int (void)`. A lone parenthesized identifier in an ordinary
+parameter still follows the legacy grouped-name interpretation; contextual
+named-type ambiguity, remaining qualifiers and common callable
+declaration/definition integration remain #607/#375.
+
+Function-containing chains do not publish a guessed canonical type or
+`HAS_TYPE`, even for pointers or arrays around a function. A simple nested
+parameter may still have a proved type. An invalid written array of
+functions, such as `int bad[2](int);`, or a function returning an array,
+such as `int bad(int)[2];`, is retained structurally without a premature
+semantic error. Canonical function type and derived-type legality remain
+#373/#375/#376. Pointer-to-member #412, reference binding #448/#449 and
+abstract class restrictions #563 are unchanged. Missing delimiters and
+invalid clauses retain the diagnostic and recover at the next independent
+declaration.
+
+With `-std=c++03 -pedantic-errors -fsyntax-only`, GCC and Clang accept the
+example above, and reject each invalid form just listed and malformed
+parameter clauses. These are independent compiler controls, not evidence
+of the project's deferred semantics.

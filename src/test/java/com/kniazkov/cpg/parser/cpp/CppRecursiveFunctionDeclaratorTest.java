@@ -1,0 +1,321 @@
+/*
+ * Copyright 2026 Ivan Kniazkov
+ *
+ * Licensed under the MIT License.
+ */
+package com.kniazkov.cpg.parser.cpp;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.kniazkov.cpg.algorithms.GraphSerializer;
+import com.kniazkov.cpg.algorithms.NodeReplacer;
+import com.kniazkov.cpg.algorithms.TreeCloner;
+import com.kniazkov.cpg.analysis.DiagnosticCollector;
+import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.Relation;
+import com.kniazkov.cpg.parser.Language;
+import com.kniazkov.cpg.parser.Parser;
+import com.kniazkov.cpg.parser.ParserConfiguration;
+import com.kniazkov.cpg.tree.*;
+import com.kniazkov.cpg.tree.cpp.CppTypeId;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+class CppRecursiveFunctionDeclaratorTest {
+    @Test
+    void namedRecursiveFunctionAndArrayLayersKeepWrittenOrderAndOneName() throws Exception {
+        final String source = "int (*fp)(int); int (*a[2])(int); int (&r)(int); "
+            + "typedef int F(int); int (*good())[3]; int (*mixed[2])(int)[3]; "
+            + "int bad[2](int); int alsoBad(int)[2]; int plain[2];";
+        for (final var config : configurations()) {
+            try (var parser = new Parser(config)) {
+                final var raw = parser.parse(new StringSource("functions.cpp", source));
+                for (final var graph : List.of(raw, DirectiveLifecycleChecks.roundTrip(raw))) {
+                    final var nodes = ((TranslationUnit) graph.root()).declarations();
+                    final var items = nodes.stream().map(CppRecursiveFunctionDeclaratorTest::item).toList();
+                    assertEquals(List.of("fp", "a", "r", "F", "good", "mixed", "bad", "alsoBad", "plain"),
+                        items.stream().map(Declarator::name).toList());
+                    final var fp = items.get(0);
+                    final var a = items.get(1);
+                    final var r = items.get(2);
+                    final var alias = items.get(3);
+                    final var good = items.get(4);
+                    final var mixed = items.get(5);
+                    final var bad = items.get(6);
+                    final var alsoBad = items.get(7);
+                    final var plain = items.get(8);
+                    assertLayers(fp, FunctionSuffix.class, PointerSpecifier.class);
+                    assertLayers(a, FunctionSuffix.class, PointerSpecifier.class, ArraySpecifier.class);
+                    assertLayers(r, FunctionSuffix.class, ReferenceSpecifier.class);
+                    assertLayers(alias, FunctionSuffix.class);
+                    assertLayers(good, ArraySpecifier.class, PointerSpecifier.class, FunctionSuffix.class);
+                    assertLayers(mixed, ArraySpecifier.class, FunctionSuffix.class, PointerSpecifier.class, ArraySpecifier.class);
+                    assertLayers(bad, FunctionSuffix.class, ArraySpecifier.class);
+                    assertLayers(alsoBad, ArraySpecifier.class, FunctionSuffix.class);
+                    assertEquals("(*fp)", text(source, fp.group().orElseThrow()));
+                    assertEquals("(*a[2])", text(source, a.group().orElseThrow()));
+                    assertEquals("[2]", text(source, a.group().orElseThrow().arrays().getFirst()));
+                    assertEquals("(int)", text(source, fp.suffixes().getFirst()));
+                    assertSame(fp, graph.parent(fp.suffixes().getFirst()).orElseThrow());
+                    assertEquals("(*good())", text(source, good.group().orElseThrow()));
+                    assertEquals("()", text(source, good.group().orElseThrow().suffixes().getFirst()));
+                    assertEquals(List.of("(int)", "[3]"), mixed.suffixes().stream().map(n -> text(source, n)).toList());
+                    assertEquals(List.of("[2]", "(int)"), bad.suffixes().stream().map(n -> text(source, n)).toList());
+                    assertEquals(List.of("(int)", "[2]"), alsoBad.suffixes().stream().map(n -> text(source, n)).toList());
+                    assertEquals(List.of(bad.suffixes().getFirst()), bad.arrays());
+                    assertEquals(List.of(), bad.children(Identifiers.ARRAY_SPECIFIER));
+                    assertEquals(bad.suffixes(), bad.children(Identifiers.DECLARATOR_SUFFIX));
+                    assertEquals(plain.arrays(), plain.children(Identifiers.ARRAY_SPECIFIER));
+                    assertEquals(List.of(), plain.children(Identifiers.DECLARATOR_SUFFIX));
+                    assertTrue(nodes.stream().filter(Declaration.class::isInstance).map(Declaration.class::cast)
+                        .filter(Declaration::isTypedef).anyMatch(d -> d.declarators().contains(alias)));
+                    for (final var item : items.subList(0, 8)) {
+                        assertTrue(targets(graph, item, Relation.HAS_TYPE).isEmpty());
+                        assertTrue(item.group().stream().allMatch(g -> g.property(Properties.NAME).isEmpty()));
+                    }
+                    assertTrue(DiagnosticCollector.collect(graph).isEmpty(), source);
+                    if (config.analysisMode() != ParserConfiguration.AnalysisMode.SYNTAX_ONLY) {
+                        assertEquals("DECLARATION_ONLY", graph.property(good, Properties.DECLARATION_KIND).orElseThrow());
+                        assertEquals("TYPE_ALIAS", graph.property(alias, Properties.DECLARATION_KIND).orElseThrow());
+                        assertEquals(1, targets(graph, plain, Relation.HAS_TYPE).size());
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void namedAndAbstractClausesHaveExactRangesAndKeepOrdinaryParameterProjection() throws Exception {
+        final String source = "void f(int g(int), int(*p)(int), int (*)(void), int (*q)(...), "
+            + "int (*r)(int,...), int (*s)(int...), int (int), int (), int (void)); "
+            + "int test(){ sizeof(int (*)(int)); sizeof(int (int)); return 0; }";
+        for (final var config : configurations()) {
+            try (var parser = new Parser(config)) {
+                final var raw = parser.parse(new StringSource("abstract.cpp", source));
+                for (final var graph : List.of(raw, DirectiveLifecycleChecks.roundTrip(raw))) {
+                    final var unit = (TranslationUnit) graph.root();
+                    final var parameters = unit.functions().getFirst().parameters();
+                    assertEquals(9, parameters.size());
+                    assertEquals(List.of("g", "p", "", "q", "r", "s", "", "", ""),
+                        parameters.stream().map(p -> p.name().orElse("")).toList());
+                    final var clauses = parameters.stream().map(p -> assertInstanceOf(FunctionSuffix.class,
+                        p.declarator().orElseThrow().suffixes().getFirst())).toList();
+                    assertEquals(List.of("(int)", "(int)", "(void)", "(...)", "(int,...)", "(int...)", "(int)", "()", "(void)"),
+                        clauses.stream().map(c -> text(source, c)).toList());
+                    assertTrue(clauses.get(2).writtenVoid().isPresent());
+                    assertTrue(clauses.get(8).writtenVoid().isPresent());
+                    assertFalse(clauses.get(7).writtenVoid().isPresent());
+                    assertTrue(clauses.get(3).ellipsis().isPresent());
+                    assertTrue(clauses.get(4).ellipsis().orElseThrow().precededByComma());
+                    assertFalse(clauses.get(5).ellipsis().orElseThrow().precededByComma());
+                    for (int i = 0; i < clauses.size(); i++) {
+                        final var shape = parameters.get(i).declarator().orElseThrow();
+                        final var clause = clauses.get(i);
+                        assertSame(shape, graph.parent(clause).orElseThrow());
+                        assertTrue(shape.property(Properties.NAME).isEmpty());
+                        assertTrue(targets(graph, parameters.get(i), Relation.HAS_TYPE).isEmpty());
+                        for (final var parameter : clause.parameters()) {
+                            assertTrue(parameter.name().isEmpty());
+                            assertSame(clause, graph.parent(parameter).orElseThrow());
+                            if (config.analysisMode() != ParserConfiguration.AnalysisMode.SYNTAX_ONLY) {
+                                assertEquals(1, targets(graph, parameter, Relation.HAS_TYPE).size());
+                            }
+                        }
+                    }
+                    final var targets = graph.treeNodes().stream().filter(CppTypeId.class::isInstance).map(CppTypeId.class::cast).toList();
+                    assertEquals(List.of("int (*)(int)", "int (int)"), targets.stream().map(t -> text(source, t)).sorted().toList());
+                    assertTrue(targets.stream().allMatch(t -> t.declarator().orElseThrow().modifiers().stream()
+                        .anyMatch(FunctionSuffix.class::isInstance)));
+                    assertTrue(targets.stream().allMatch(t -> targets(graph, t, Relation.HAS_TYPE).isEmpty()));
+                    assertTrue(DiagnosticCollector.collect(graph).isEmpty(), source);
+                }
+            }
+        }
+    }
+
+    @Test
+    void prototypeNamesStayInTheirOwnScopesAndNeverHideExternalNames() throws Exception {
+        final String source = "int nested; int (*fp)(int nested); "
+            + "void f(int (*callback)(int inner), int outer){ nested; inner; outer; callback; }";
+        try (var parser = new Parser(Language.CPP03)) {
+            final var raw = parser.parse(new StringSource("scope.cpp", source));
+            for (final var graph : List.of(raw, DirectiveLifecycleChecks.roundTrip(raw))) {
+                final var unit = (TranslationUnit) graph.root();
+                final var external = item(unit.declarations().getFirst());
+                final var fp = item(unit.declarations().get(1));
+                final var function = unit.functions().getFirst();
+                final var callback = function.parameters().getFirst();
+                final var outer = function.parameters().getLast();
+                final var firstClause = assertInstanceOf(FunctionSuffix.class, fp.suffixes().getFirst());
+                final var nestedClause = assertInstanceOf(FunctionSuffix.class, callback.declarator().orElseThrow().suffixes().getFirst());
+                final var inner = nestedClause.parameters().getFirst();
+                final var local = firstClause.parameters().getFirst();
+                final var unitScope = graph.scope(unit).orElseThrow();
+                final var functionScope = graph.scope(function).orElseThrow();
+                final var firstScope = graph.scope(firstClause).orElseThrow();
+                final var nestedScope = graph.scope(nestedClause).orElseThrow();
+                assertNotSame(unitScope, firstScope);
+                assertNotSame(functionScope, nestedScope);
+                assertEquals(List.of(local), targets(graph, firstScope, Relation.DECLARES));
+                assertEquals(List.of(inner), targets(graph, nestedScope, Relation.DECLARES));
+                assertEquals(java.util.Set.of(firstScope), graph.incoming(local, Relation.DECLARES));
+                assertEquals(java.util.Set.of(nestedScope), graph.incoming(inner, Relation.DECLARES));
+                assertEquals(List.of(unitScope), targets(graph, firstScope, Relation.PARENT_SCOPE));
+                assertEquals(List.of(functionScope), targets(graph, nestedScope, Relation.PARENT_SCOPE));
+                assertEquals("DECLARATION_ONLY", graph.property(inner, Properties.DECLARATION_KIND).orElseThrow());
+                final var reads = function.body().statements().stream().map(s ->
+                    assertInstanceOf(ExpressionStatement.class, s).expression().orElseThrow()).toList();
+                assertEquals(List.of(external), targets(graph, reads.get(0), Relation.REFERS_TO));
+                assertEquals(List.of(), targets(graph, reads.get(1), Relation.REFERS_TO));
+                assertEquals(List.of(outer), targets(graph, reads.get(2), Relation.REFERS_TO));
+                assertEquals(List.of(callback), targets(graph, reads.get(3), Relation.REFERS_TO));
+                assertTrue(graph.incoming(reads.get(3), Relation.DFG_READ).isEmpty());
+                assertEquals(java.util.Set.of(outer), graph.incoming(reads.get(2), Relation.DFG_READ));
+                assertTrue(DiagnosticCollector.collect(graph).isEmpty(), source);
+            }
+        }
+    }
+
+    @Test
+    void includedFunctionShapedParameterHasOnlyItsActualPhysicalRange() throws Exception {
+        final String source = "int (*fp)(\n#include \"parameters.h\"\n);";
+        final String header = "int g(int)\n";
+        final var config = ParserConfiguration.builder(Language.CPP03)
+            .sourceProvider(com.kniazkov.cpg.parser.SourceProvider.inMemory(Map.of("parameters.h", header))).build();
+        try (var parser = new Parser(config)) {
+            final var raw = parser.parse(new StringSource("main.cpp", source));
+            for (final var graph : List.of(raw, DirectiveLifecycleChecks.roundTrip(raw))) {
+                final var fp = item(((TranslationUnit) graph.root()).declarations().getFirst());
+                final var clause = assertInstanceOf(FunctionSuffix.class, fp.suffixes().getFirst());
+                assertTrue(clause.fragment().isEmpty());
+                final var parameter = clause.parameters().getFirst();
+                assertEquals("g", parameter.name().orElseThrow());
+                final var nested = assertInstanceOf(FunctionSuffix.class,
+                    parameter.declarator().orElseThrow().suffixes().getFirst());
+                assertEquals("(int)", text(header, nested));
+                assertTrue(nested.fragment().orElseThrow().source().name().endsWith("parameters.h"));
+                assertSame(parameter.declarator().orElseThrow(), graph.parent(nested).orElseThrow());
+                assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+            }
+        }
+    }
+
+    @Test
+    void earlierPrototypeParameterShadowsAliasOnlyInsideItsOwnClause() throws Exception {
+        final String source = "typedef int T; int (*f)(int T, int (*p)[sizeof(T)]); "
+            + "int run(){ sizeof(T); return 0; }";
+        try (var parser = new Parser(Language.CPP03)) {
+            final var original = parser.parse(new StringSource("shadow.cpp", source));
+            for (final var graph : List.of(original, DirectiveLifecycleChecks.roundTrip(original))) {
+                final var unit = (TranslationUnit) graph.root();
+                final var alias = item(unit.declarations().getFirst());
+                final var f = item(unit.declarations().get(1));
+                final var clause = assertInstanceOf(FunctionSuffix.class, f.suffixes().getFirst());
+                final var first = clause.parameters().getFirst();
+                final var shape = clause.parameters().getLast().declarator().orElseThrow();
+                final var inner = assertInstanceOf(com.kniazkov.cpg.tree.cpp.Sizeof.class, shape.arrays().getFirst().bound().orElseThrow());
+                assertEquals(List.of(first), targets(graph, assertInstanceOf(Grouping.class, inner.expression().orElseThrow()).expression(), Relation.REFERS_TO));
+                final var outer = assertInstanceOf(com.kniazkov.cpg.tree.cpp.Sizeof.class,
+                    assertInstanceOf(ExpressionStatement.class, unit.functions().getFirst().body().statements().getFirst()).expression().orElseThrow());
+                assertEquals(List.of(alias), targets(graph, outer.typeId().orElseThrow().typeIdentifier().orElseThrow(), Relation.REFERS_TO));
+            }
+        }
+    }
+
+    @Test
+    void cvAndReferencePrefixesRemainSeparateFromFunctionSuffixes() throws Exception {
+        final String source = "const int (*const p)(int); extern int (&r)(int); void f(int &g(int), int (*const q)(int));";
+        try (var parser = new Parser(Language.CPP03)) {
+            final var raw = parser.parse(new StringSource("qualifiers.cpp", source));
+            for (final var graph : List.of(raw, DirectiveLifecycleChecks.roundTrip(raw))) {
+                final var unit = (TranslationUnit) graph.root();
+                final var group = assertInstanceOf(Declaration.class, unit.declarations().getFirst());
+                assertTrue(group.isConst());
+                final var p = group.declarators().getFirst();
+                assertEquals(CvQualifiers.CONST, assertInstanceOf(PointerSpecifier.class, p.modifiers().getLast()).qualifiers());
+                assertLayers(p, FunctionSuffix.class, PointerSpecifier.class);
+                assertLayers(item(unit.declarations().get(1)), FunctionSuffix.class, ReferenceSpecifier.class);
+                final var parameters = unit.functions().getFirst().parameters();
+                assertEquals(List.of(ReferenceSpecifier.class, FunctionSuffix.class),
+                    parameters.getFirst().declarator().orElseThrow().modifiers().stream().map(Object::getClass).toList());
+                assertEquals(CvQualifiers.CONST, assertInstanceOf(PointerSpecifier.class,
+                    parameters.getLast().declarator().orElseThrow().modifiers().getLast()).qualifiers());
+                assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+                assertTrue(targets(graph, p, Relation.HAS_TYPE).isEmpty());
+                assertTrue(parameters.stream().allMatch(parameter -> targets(graph, parameter, Relation.HAS_TYPE).isEmpty()));
+            }
+        }
+    }
+
+    @Test
+    void missingDelimitersAndInvalidClausesRecoverFollowingCompleteDeclarations() throws Exception {
+        for (final String prefix : List.of("int (*bad)(int; ", "int (*bad)(int\n", "int (*bad)(...,int); ",
+            "int (*bad)(void x); ", "int (*bad[2)(int); ")) {
+            final String source = prefix + "int tail;";
+            try (var parser = new Parser(Language.CPP03)) {
+                final var raw = parser.parse(new StringSource("bad.cpp", source));
+                for (final var graph : List.of(raw, DirectiveLifecycleChecks.roundTrip(raw))) {
+                    final var nodes = ((TranslationUnit) graph.root()).declarations();
+                    assertEquals("tail", assertInstanceOf(Declaration.class, nodes.getLast(), source).declarators().getFirst().name(), source);
+                    assertEquals(1, DiagnosticCollector.collect(graph).size(), source);
+                    assertTrue(graph.treeNodes().stream().noneMatch(FunctionSuffix.class::isInstance), source);
+                }
+            }
+        }
+    }
+
+    @Test
+    void mixedSuffixRoleIsImmutableAndReplacementDoesNotReorderOrDuplicateChildren() throws Exception {
+        final String source = "int invalid[2](int); int old[3];";
+        try (var parser = CppDeclarationTest.syntaxParser()) {
+            final var raw = parser.parse(new StringSource("replace.cpp", source));
+            final var root = (TranslationUnit) raw.root();
+            final var old = item(root.declarations().getLast());
+            final var mixed = item(root.declarations().getFirst());
+            final var array = mixed.arrays().getFirst();
+            final var function = assertInstanceOf(FunctionSuffix.class, mixed.suffixes().getLast());
+            final var replacement = new FunctionSuffix(null, List.of(), new VoidParameterClause(null), null);
+            final var changed = assertInstanceOf(TranslationUnit.class,
+                NodeReplacer.replace(root, Map.of(function, replacement)).orElseThrow());
+            final var result = item(changed.declarations().getFirst());
+            assertEquals(List.of(array, replacement), result.suffixes());
+            final var changedArray = assertInstanceOf(TranslationUnit.class,
+                NodeReplacer.replace(root, Map.of(array, replacement)).orElseThrow());
+            assertEquals(List.of(replacement, function), item(changedArray.declarations().getFirst()).suffixes());
+            assertEquals(List.of(array), result.arrays());
+            assertTrue(NodeReplacer.replace(root, Map.of(function, mixed)).isEmpty());
+            assertThrows(UnsupportedOperationException.class, () -> result.suffixes().clear());
+            assertThrows(UnsupportedOperationException.class, () -> result.arrays().clear());
+            final var clone = Graph.builder().setRoot(TreeCloner.clone(root)).create();
+            assertEquals(GraphSerializer.serialize(raw), GraphSerializer.serialize(clone));
+            final var legacy = Graph.builder().setRoot(old).create();
+            CppDeclarationTest.roundTrip(legacy);
+            final var builder = (Declarator.DeclaratorBuilder) Declarator.TYPE.builder();
+            builder.setName("bad");
+            assertTrue(builder.setChildren(Identifiers.ARRAY_SPECIFIER, List.of(array)));
+            assertFalse(builder.setChildren(Identifiers.DECLARATOR_SUFFIX, List.of(function)));
+        }
+    }
+
+    private static List<ParserConfiguration> configurations() {
+        return List.of(ParserConfiguration.builder(Language.CPP03).syntaxOnly().build(),
+            ParserConfiguration.builder(Language.CPP03).build());
+    }
+
+    private static Declarator item(final Node node) {
+        return assertInstanceOf(Declaration.class, node).declarators().getFirst();
+    }
+
+    private static void assertLayers(final Declarator declarator, final Class<?>... expected) {
+        assertEquals(List.of(expected), declarator.modifiers().stream().map(Object::getClass).toList(), declarator.name());
+    }
+
+    private static List<Node> targets(final Graph graph, final Node source, final Relation relation) {
+        return DirectiveLifecycleChecks.targets(graph, source, relation);
+    }
+
+    private static String text(final String source, final Node node) {
+        return CppMacroArgumentCountStatementTest.text(source, node);
+    }
+}

@@ -70,7 +70,12 @@ class CppContextualTypeidTest {
                     final var inner = ((Block) body.get(8)).statements();
                     final var local = ((Declaration) inner.getFirst()).declarators().getFirst();
                     final var shadow = expression(inner.getLast());
-                    final var callOwner = assertInstanceOf(Typeid.class, expression(body.get(9)));
+                    final var call = expression(body.get(9));
+                    // With abstract function suffixes, g() now also has a
+                    // genuine written type-id interpretation. Only category
+                    // resolution can commit the existing expression call.
+                    final var callOwner = call instanceof AmbiguousTypeid choice
+                        ? choice.expressionAlternative() : assertInstanceOf(Typeid.class, call);
                     assertEquals("typeid(T)", text(source, first));
                     assertEquals("int*", text(source, pointer.typeId().orElseThrow()));
                     assertEquals("const T*", text(source, qualified.typeId().orElseThrow()));
@@ -88,13 +93,14 @@ class CppContextualTypeidTest {
                     assertTrue(DirectiveLifecycleChecks.targets(graph, member, Relation.CALLS).isEmpty());
                     assertTrue(DirectiveLifecycleChecks.targets(graph, callOwner.expression().orElseThrow(), Relation.CALLS).isEmpty());
                     if (configuration.analysisMode() == ParserConfiguration.AnalysisMode.SYNTAX_ONLY) {
-                        for (final Node ambiguous : List.of(first, x, subscript, member.receiver(), shadow)) {
+                        for (final Node ambiguous : List.of(first, x, subscript, member.receiver(), shadow, call)) {
                             final var choice = assertInstanceOf(AmbiguousTypeid.class, ambiguous);
                             assertEquals(choice.fragment(), choice.typeAlternative().fragment());
                             assertEquals(choice.fragment(), choice.expressionAlternative().fragment());
                             assertNoSemantics(graph, choice);
                         }
                     } else {
+                        assertInstanceOf(Typeid.class, call);
                         assertTypeBinding(graph, (Typeid) first, alias);
                         assertTypeBinding(graph, (Typeid) member.receiver(), alias);
                         assertValueBinding(graph, (Typeid) x, f.parameters().getFirst());

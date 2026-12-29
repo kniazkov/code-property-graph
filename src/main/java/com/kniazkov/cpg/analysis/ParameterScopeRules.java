@@ -23,13 +23,22 @@ final class ParameterScopeRules {
 
     static Node callableOwner(final Graph graph, final Node parameter) {
         final Node owner = graph.parent(parameter).orElse(null);
-        return owner instanceof FunctionSuffix ? graph.parent(owner).orElse(null) : owner;
+        // Legacy callable clauses share the callable scope. A recursive suffix
+        // instead owns a separate prototype scope, including when nested in a parameter.
+        return owner instanceof FunctionSuffix suffix && !recursive(graph, suffix)
+            ? graph.parent(suffix).orElse(null) : owner;
+    }
+
+    static boolean recursive(final Graph graph, final FunctionSuffix suffix) {
+        final Node parent = graph.parent(suffix).orElse(null);
+        return !(parent instanceof Function || parent instanceof Constructor);
     }
 
     static List<Parameter> parameters(final Node owner) {
         return switch (owner) {
             case Function function -> function.parameters();
             case Constructor constructor -> constructor.parameters();
+            case FunctionSuffix suffix -> suffix.parameters();
             case null, default -> List.of();
         };
     }

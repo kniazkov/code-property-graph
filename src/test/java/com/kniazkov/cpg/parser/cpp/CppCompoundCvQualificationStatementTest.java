@@ -10,7 +10,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "3.9.3/2", title = "CV-Qualification of Compound Types", missing = {
-    "Function compound qualification forms (task #372)"
+    "Canonical function compound qualification and function type qualifiers (tasks #373, #375)"
 })
 class CppCompoundCvQualificationStatementTest {
 
@@ -53,5 +53,9 @@ class CppCompoundCvQualificationStatementTest {
         evidence.exactFixturePlainAliasAndHistoricalCvFormsUseActualReferentTypes();
         evidence.pointerAndArrayReferentsQualifyAtTheHistoricalReferentLevel();
         evidence.onlyAliasMediatedReferenceCompositionIsAllowedAndUnknownTypeStaysUnknown();
+    }
+    @Test
+    void recursiveFunctionSuffixSyntaxRemainsIndependentOfCanonicalTypes() throws Exception {
+        new CppRecursiveFunctionDeclaratorTest().cvAndReferencePrefixesRemainSeparateFromFunctionSuffixes();
     }
 }

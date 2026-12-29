@@ -16,6 +16,7 @@ import com.kniazkov.cpg.tree.If;
 import com.kniazkov.cpg.tree.While;
 import com.kniazkov.cpg.tree.Switch;
 import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.FunctionSuffix;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.TranslationUnit;
@@ -59,7 +60,8 @@ public final class ScopePass implements Pass {
 
     private static boolean opensScope(final Graph graph, final Node node) {
         return node instanceof TranslationUnit || node instanceof CppClass || node instanceof Function
-            || node instanceof Constructor || node instanceof Block || node instanceof For
+            || node instanceof Constructor || node instanceof FunctionSuffix suffix && ParameterScopeRules.recursive(graph, suffix)
+            || node instanceof Block || node instanceof For
             || node instanceof If branch && branch.conditionDeclaration().isPresent()
             || node instanceof While loop && loop.conditionDeclaration().isPresent()
             || node instanceof Switch selection && selection.conditionDeclaration().isPresent()

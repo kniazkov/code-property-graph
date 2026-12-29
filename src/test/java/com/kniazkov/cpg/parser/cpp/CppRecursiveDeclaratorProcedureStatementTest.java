@@ -10,7 +10,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3/3", title = "Declaration Form and Recursive Procedure", missing = {
-    "Recursive type construction for function declarators (tasks #372, #375)"
+    "Canonical recursive type construction for function declarators (tasks #373, #375, #376)"
 })
 class CppRecursiveDeclaratorProcedureStatementTest {
     @Test
@@ -45,4 +45,8 @@ class CppRecursiveDeclaratorProcedureStatementTest {
         new CppArrayDeclaratorTest().recursiveArrayPointerReferenceAndCvTypesUseActualOperatorOrder();
     }
 
+    @Test
+    void recursiveFunctionSuffixSyntaxRemainsIndependentOfCanonicalTypes() throws Exception {
+        new CppRecursiveFunctionDeclaratorTest().namedRecursiveFunctionAndArrayLayersKeepWrittenOrderAndOneName();
+    }
 }

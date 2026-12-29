@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.1/1", title = "Type Names", missing = {
-    "Function abstract declarators (tasks #372, #375)"
+    "Remaining contextual named forms, function qualifiers, and pointer-to-member abstract declarators (tasks #607, #375, #412)"
 })
 class CppTypeNamesStatementTest {
     @Test
@@ -60,5 +60,9 @@ class CppTypeNamesStatementTest {
         evidence.exactParentFixtureRetainsDefiniteNamedTypeAndCastOperand();
         evidence.sameSpanAlternativesAreIndependentAndOnlyActualCategoryBinds();
         evidence.unknownAndProvedInvalidTypeNeverInventValueFallbackOrExecution();
+    }
+    @Test
+    void recursiveFunctionSuffixSyntaxRemainsIndependentOfCanonicalTypes() throws Exception {
+        new CppRecursiveFunctionDeclaratorTest().namedAndAbstractClausesHaveExactRangesAndKeepOrdinaryParameterProjection();
     }
 }

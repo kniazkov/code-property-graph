@@ -21,6 +21,7 @@ import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.FunctionSuffix;
 import com.kniazkov.cpg.tree.Grouping;
 import com.kniazkov.cpg.tree.IntegerLiteral;
 import com.kniazkov.cpg.tree.MemberAccess;
@@ -115,7 +116,7 @@ public final class LocalReachingDefinitions {
         }
         final var seeds = new HashMap<>(incoming);
         for (final Parameter parameter : parameters) {
-            if (parameter.name().isPresent()) {
+            if (parameter.name().isPresent() && !unprovedFunctionDeclarator(parameter)) {
                 seeds.put(new StorageLocation.Local(parameter), Set.of(parameter));
             }
         }
@@ -151,6 +152,15 @@ public final class LocalReachingDefinitions {
                     && graph.parent(alias).orElse(null) instanceof Declaration definition && definition.isTypedef());
         }
         return false;
+    }
+
+    static boolean unprovedFunctionDeclarator(final Node node) {
+        return switch (node) {
+            case Declarator declarator -> declarator.modifiers().stream().anyMatch(FunctionSuffix.class::isInstance);
+            case Parameter parameter -> parameter.declarator().stream().flatMap(shape -> shape.modifiers().stream())
+                .anyMatch(FunctionSuffix.class::isInstance);
+            case null, default -> false;
+        };
     }
 
     static boolean arrayDeclarator(final Graph graph, final Node node) {
@@ -311,6 +321,11 @@ public final class LocalReachingDefinitions {
             if (!(node instanceof Parameter || node instanceof Declarator)) {
                 return false;
             }
+            if (unprovedFunctionDeclarator(node)) {
+                // A recursive function-shaped declaration is syntax only in
+                // #606; neither storage nor callable identity is established.
+                return false;
+            }
             if (node instanceof Declarator && (referenceDeclarator(graph, node) || arrayDeclarator(graph, node) || !(graph.parent(node).orElse(null) instanceof Declaration group)
                 || group.isTypedef())) {
                 return false;
@@ -321,8 +336,9 @@ public final class LocalReachingDefinitions {
                     return true;
                 }
                 // A member declaration or a different callable is not this callable's local storage.
-                if (parent instanceof Function || parent instanceof Constructor || parent instanceof CppClass) {
-                    return false;
+                if (parent instanceof Function || parent instanceof Constructor || parent instanceof CppClass
+                    || parent instanceof FunctionSuffix suffix && graph.parent(suffix).orElse(null) != callable) {
+                    return false; // A nested prototype is not this callable's local storage.
                 }
             }
             return false;
