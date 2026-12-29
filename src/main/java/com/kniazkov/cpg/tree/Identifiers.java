@@ -183,6 +183,8 @@ public final class Identifiers {
     public static final String SCOPE = "scope";
     public static final String DECLARATION_ENTITY = "declarationEntity";
     public static final String ENTITY_KIND = "entityKind";
+    public static final String CALL_LOOKUP_STATUS = "callLookupStatus";
+    public static final String CALL_CANDIDATE_COUNT = "callCandidateCount";
     public static final String FUNCTION_ENTRY = "functionEntry";
     public static final String FUNCTION_EXIT = "functionExit";
     public static final String UNORDERED_EVALUATION = "unorderedEvaluation";

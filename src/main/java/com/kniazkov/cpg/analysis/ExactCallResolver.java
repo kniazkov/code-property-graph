@@ -20,12 +20,8 @@ import com.kniazkov.cpg.tree.MemberCall;
 import com.kniazkov.cpg.tree.NamedCall;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Properties;
-import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.cpp.AccessLabel;
 import com.kniazkov.cpg.tree.cpp.CppClass;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Optional;
 
@@ -33,11 +29,13 @@ import java.util.Optional;
 final class ExactCallResolver {
 
     private final Graph graph;
-    private final UnresolvedNameShadows shadows;
+    private CalledNameLookup legacyLookup;
+    private final boolean requireLookup;
 
-    ExactCallResolver(final Graph graph) {
+    ExactCallResolver(final Graph graph, final boolean requireLookup) {
         this.graph = graph;
-        this.shadows = new UnresolvedNameShadows(graph);
+        this.requireLookup = requireLookup || graph.treeNodes().stream()
+            .anyMatch(node -> node instanceof NamedCall call && graph.hasCallLookupFacts(call));
     }
 
     Optional<Function> resolve(final Call call,
@@ -74,37 +72,15 @@ final class ExactCallResolver {
     }
 
     private List<Function> visibleFunctions(final NamedCall call) {
-        final var seen = Collections.newSetFromMap(new IdentityHashMap<Scope, Boolean>());
-        for (Scope scope = graph.scope(call).orElse(null); scope != null && seen.add(scope);
-             scope = singleTarget(graph, scope, Relation.PARENT_SCOPE) instanceof Scope parent ? parent : null) {
-            // An unresolved declaration alternative can hide an outer callable,
-            // but cannot itself prove a call target.
-            if (shadows.blocks(scope, call.name(), call)) return List.of();
-            final var candidates = new ArrayList<Function>();
-            final boolean classScope = graph.incoming(scope, Relation.HAS_SCOPE).stream()
-                .anyMatch(CppClass.class::isInstance);
-            for (final var edge : graph.edges(scope)) {
-                if (edge.relation() != Relation.DECLARES
-                    || edge.node().property(Properties.NAME).filter(call.name()::equals).isEmpty()) {
-                    continue;
-                }
-                if (!classScope) {
-                    // An undisclosed declaration point is not proof that an outer function is visible.
-                    final var visibility = DeclarationVisibility.at(graph, edge.node(), call, false);
-                    if (visibility == DeclarationVisibility.UNKNOWN) return List.of();
-                    if (visibility == DeclarationVisibility.LATER) continue;
-                }
-                if (!(edge.node() instanceof Function function)) {
-                    return List.of(); // A non-callable name still hides outer overloads.
-                }
-                if (ParameterScopeRules.redeclaresParameter(graph, function)) return List.of();
-                candidates.add(function);
-            }
-            if (!candidates.isEmpty()) {
-                return candidates;
-            }
+        if (requireLookup || graph.hasCallLookupFacts(call)) {
+            // A persisted incomplete or contradictory result is not a reason
+            // to bypass the lookup product with a new speculative candidate set.
+            return graph.callLookup(call).map(com.kniazkov.cpg.graph.CallLookupResult::candidates).orElse(List.of());
         }
-        return List.of();
+        // Compatibility for explicitly invoked low-level passes on older
+        // prepared snapshots. The public pipeline always supplies the product.
+        if (legacyLookup == null) legacyLookup = new CalledNameLookup(graph);
+        return legacyLookup.find(call).candidates();
     }
 
     private boolean accessible(final Function target, final Call use) {

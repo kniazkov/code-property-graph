@@ -98,7 +98,7 @@ class StandardAnalysisPlanTest {
         final var counts = new ConcurrentHashMap<String, Integer>();
         final var expected = Map.of("resolve-alternatives", 1, "build-lexical-scopes", 1,
             "index-declarations", 1, "resolve-simple-names", 1, "type-declarations", 1,
-            "type-expressions", 1, "convert-initializers", 1);
+            "lookup-called-names", 1, "type-expressions", 1, "convert-initializers", 1);
         try (var selected = new Parser(ParserConfiguration.builder(Language.CPP03)
                 .analysis(AnalysisResult.CALLS, AnalysisResult.HAS_TYPE).build(),
                 name -> counts.merge(name, 1, Integer::sum))) {
@@ -131,6 +131,18 @@ class StandardAnalysisPlanTest {
             selected.parse("int f(int); int f(int x); int f(int y){return y;}");
             assertEquals(Map.of("resolve-alternatives", 1, "build-lexical-scopes", 1,
                 "index-declarations", 1, "type-declarations", 1, "index-declaration-entities", 1), counts);
+        }
+    }
+
+    @Test
+    void ordinaryCallLookupProductHasNoArgumentOrNameTypingPrerequisites() {
+        final var counts = new ConcurrentHashMap<String, Integer>();
+        try (var selected = new Parser(ParserConfiguration.builder(Language.CPP03)
+                .analysis(AnalysisResult.CALL_LOOKUP).build(),
+                name -> counts.merge(name, 1, Integer::sum))) {
+            selected.parse("int f(int); int g(){return f(1);}");
+            assertEquals(Map.of("resolve-alternatives", 1, "build-lexical-scopes", 1,
+                "index-declarations", 1, "lookup-called-names", 1), counts);
         }
     }
 

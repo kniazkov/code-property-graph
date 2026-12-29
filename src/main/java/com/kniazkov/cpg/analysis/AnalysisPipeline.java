@@ -54,6 +54,10 @@ public final class AnalysisPipeline {
     private static final AnalysisProduct INITIALIZER_CONVERSIONS = new AnalysisProduct("initializer-conversions",
         Set.of(Relation.HAS_CONVERSION, Relation.CONVERSION_SOURCE, Relation.HAS_TYPE), Set.of());
 
+    private static final AnalysisProduct CALL_LOOKUP = new AnalysisProduct("ordinary-call-lookup",
+        Set.of(Relation.CALL_CANDIDATE, Relation.CALL_LOOKUP_SCOPE),
+        Set.of(Properties.CALL_LOOKUP_STATUS, Properties.CALL_CANDIDATE_COUNT));
+
     private static final AnalysisProduct CALL_TARGETS =
         new AnalysisProduct("call-targets", Set.of(Relation.CALLS), Set.of());
 
@@ -71,7 +75,7 @@ public final class AnalysisPipeline {
             Relation.FLOW_CALL, Relation.FLOW_RECEIVER), Set.of());
 
     private static final Set<AnalysisResult> CPP03_RESULTS = Set.of(AnalysisResult.DIAGNOSTICS, AnalysisResult.SCOPES,
-        AnalysisResult.DECLARATIONS, AnalysisResult.DECLARATION_ENTITIES, AnalysisResult.REFERS_TO, AnalysisResult.HAS_TYPE, AnalysisResult.CALLS,
+        AnalysisResult.DECLARATIONS, AnalysisResult.DECLARATION_ENTITIES, AnalysisResult.REFERS_TO, AnalysisResult.HAS_TYPE, AnalysisResult.CALL_LOOKUP, AnalysisResult.CALLS,
         AnalysisResult.CONSTANTS, AnalysisResult.CFG, AnalysisResult.DFG);
 
     private final BiFunction<Graph, ParserConfiguration, Catalog> catalog;
@@ -174,13 +178,20 @@ public final class AnalysisPipeline {
         // The declaration and reference products must be visible before inspecting expressions.
         final var prerequisites = new ArrayList<>(typed);
         prerequisites.add(references);
+        final var callLookup = new ScopedResult(CALL_LOOKUP, graph.root());
+        contracts.add(new PassContract("lookup-called-names", List.of(declarations), List.of(callLookup), new CallLookupPass()));
         final var calls = new ScopedResult(CALL_TARGETS, graph.root());
         final var requested = configuration.analysisResults(CPP03_RESULTS);
         final boolean resolveCalls = requested.contains(AnalysisResult.CALLS) || requested.contains(AnalysisResult.DFG);
+        // sizeof may need an unevaluated call's result even when executed
+        // CALLS were not requested. Both paths consume the ordinary lookup.
+        if (resolveCalls || graph.treeNodes().stream().anyMatch(com.kniazkov.cpg.tree.cpp.Sizeof.class::isInstance)) {
+            prerequisites.add(callLookup);
+        }
         // At each occurrence: type children, resolve the target, then publish its result type.
         final var products = resolveCalls ? List.of(expressionTypes, calls) : List.of(expressionTypes);
         contracts.add(new PassContract("type-expressions", prerequisites, products,
-            new ExpressionTypePass(pool, configuration.diagnosticLevel().accepts(Severity.ERROR), resolveCalls)));
+            new ExpressionTypePass(pool, configuration.diagnosticLevel().accepts(Severity.ERROR), resolveCalls, true)));
         final var conversions = new ScopedResult(INITIALIZER_CONVERSIONS, graph.root());
         contracts.add(new PassContract("convert-initializers", List.of(expressionTypes), List.of(conversions),
             new InitializerConversionPass()));
@@ -199,12 +210,13 @@ public final class AnalysisPipeline {
         final var data = new ScopedResult(DATA_FLOW, graph.root());
         contracts.add(new PassContract("materialize-data-flow", List.of(flow, calls), List.of(data),
             new ComputedDataFlowPass()));
-        return new Catalog(contracts, Map.of(
-            AnalysisResult.DIAGNOSTICS, List.of(output), AnalysisResult.SCOPES, List.of(scopes),
-            AnalysisResult.DECLARATIONS, List.of(declarations), AnalysisResult.DECLARATION_ENTITIES, List.of(entities),
-            AnalysisResult.REFERS_TO, List.of(references),
-            AnalysisResult.HAS_TYPE, List.of(conversions), AnalysisResult.CALLS, List.of(calls),
-            AnalysisResult.CONSTANTS, List.of(constants), AnalysisResult.CFG, List.of(flow), AnalysisResult.DFG, List.of(data)));
+        return new Catalog(contracts, Map.ofEntries(
+            Map.entry(AnalysisResult.DIAGNOSTICS, List.of(output)), Map.entry(AnalysisResult.SCOPES, List.of(scopes)),
+            Map.entry(AnalysisResult.DECLARATIONS, List.of(declarations)), Map.entry(AnalysisResult.DECLARATION_ENTITIES, List.of(entities)),
+            Map.entry(AnalysisResult.REFERS_TO, List.of(references)), Map.entry(AnalysisResult.HAS_TYPE, List.of(conversions)),
+            Map.entry(AnalysisResult.CALL_LOOKUP, List.of(callLookup)), Map.entry(AnalysisResult.CALLS, List.of(calls)),
+            Map.entry(AnalysisResult.CONSTANTS, List.of(constants)), Map.entry(AnalysisResult.CFG, List.of(flow)),
+            Map.entry(AnalysisResult.DFG, List.of(data))));
     }
 
     /** Products are bound to nodes of the current graph, never shared between parse runs. */

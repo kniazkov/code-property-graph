@@ -19,6 +19,8 @@ public enum AnalysisResult {
     REFERS_TO,
     /** Computed types. */
     HAS_TYPE,
+    /** Ordinary called-name lookup, independent of argument types and overload selection. */
+    CALL_LOOKUP,
     /** Resolved call targets. */
     CALLS,
     /** Control flow graph. */

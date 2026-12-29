@@ -26,6 +26,8 @@ public final class PropertyRegistry {
     private PropertyRegistry() {
         register(Properties.DECLARATION_OFFSET);
         register(Properties.DECLARATION_KIND);
+        register(Properties.CALL_LOOKUP_STATUS);
+        register(Properties.CALL_CANDIDATE_COUNT);
         register(Properties.INVALID_FUNCTION_TYPE);
         register(Properties.IDENTIFIER_RESERVATION);
         register(Properties.BASE_CONST);

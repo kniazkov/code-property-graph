@@ -33,6 +33,12 @@ public enum Relation {
      */
     REFERS_TO,
 
+    /** A written named call to one ordinary visible function declaration occurrence, before overload selection. */
+    CALL_CANDIDATE,
+
+    /** The lexical scope at which ordinary called-name lookup found or stopped on a name. */
+    CALL_LOOKUP_SCOPE,
+
     /**
      * A call site refers to the resolved callable declaration.
      */

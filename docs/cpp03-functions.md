@@ -1070,3 +1070,54 @@ controls remain verified. A syntactic call and its CALLS target count
 are separate: this stage does not choose an arbitrary occurrence even
 if its entity has a unique known definition. No previous name-reference,
 call or data-flow semantics are replaced by the new entity index.
+
+## Ordinary called-name lookup (#650, first part of #380)
+
+```cpp
+int f(int); int f(double); int f(int); int g() { return f(1); }
+```
+
+Request `AnalysisResult.CALL_LOOKUP` on the C++03 parser, or
+run the full C++03 CLI with JSON and SVG. The written NamedCall
+`f(1)` has three CALL_CANDIDATE relations to the three actual
+visible function occurrences, not just the two distinct signatures.
+CALL_LOOKUP_SCOPE refers to the first matching lexical scope.
+The graph properties `callLookupStatus` and `callCandidateCount`
+record the outcome and completeness of the candidate edges.
+`Graph.callLookup(NamedCall)` projects the immutable status, optional
+scope and ordered actual occurrences. Modern declarations are ordered
+by their preprocessed name token ordinals, not physical offsets.
+The original AST, source fragments and DECLARES relations are
+unchanged. JSON readback preserves this result. Inconsistent count,
+scope, status, candidate edges, later declarations or an omitted visible
+declaration cannot serve as a new candidate proof.
+
+The statuses are FOUND (all visible function occurrences), HIDDEN
+(a nonfunction declaration prevents further ordinary lookup),
+UNPROVEN (incomparable order, a possible unresolved declaration or
+other incomplete proof), and NOT_FOUND (ordinary lookup found no
+visible name). Only FOUND has candidates. A known hiding scope or
+an incomplete scope is retained when known; NOT_FOUND has no chosen
+scope. A later declaration cannot be a candidate at an earlier use.
+Complete-class ordinary lookup retains its previous visibility rule.
+The result does not depend on the type of the argument: an untyped
+argument may still accompany FOUND; it cannot establish CALLS.
+
+The standalone product requires lexical scopes and declarations
+only, does not emit HAS_TYPE, REFERS_TO, CALLS, CFG or DFG, and
+does not unify entities. Direct named-call selection consumes the
+product; the old CALLS and result-type behavior on the exact example
+remains unchanged until #651 (two compatible written occurrences still
+prevent a unique exact target). Member/receiver selection is unchanged.
+An unevaluated call in sizeof may consume lookup for a result type
+without publishing executed CALLS. Historical low-level expression
+pass invocations on snapshots with no lookup facts use the same
+lexical routine; a partially present or inconsistent result is never
+a reason to bypass the product.
+
+The candidate set concerns ordinary lookup, not ADL (#435–#437),
+operator()/callable objects (#385/#440), templates (#550), imported
+entities across translation units (#486), or overload conversions.
+No target is inferred for these unproved semantic cases. The exact
+3.4.1/3 corpus is assessed only in #652; #650 changes no statement
+coverage group.
