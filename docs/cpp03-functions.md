@@ -540,3 +540,67 @@ The graph implements the stated C++03 task boundary, not a claim of
 agreement between compilers. General reference binding, decay,
 redeclaration reconciliation, overload selection and the final
 8.3.5/6 corpus acceptance remain separate.
+
+## Type definitions in function headers and 8.3.5/6 acceptance (#631)
+
+```cpp
+void bad(class Local {} x); int tail();
+```
+
+Run the C++03 CLI with JSON and SVG as above. The class-specifier
+`class Local {}` is a positive written definition, not an elaborated
+type name. It is rejected with `syntax.typeDefinitionInFunctionHeader
+[PARAMETER, CLASS]` at that complete specifier. The surrounding
+declaration is retained as one ErrorDeclaration (or ErrorStatement for
+a block prototype), without publishing a class, a callable or a
+signature. The following declaration tail has its canonical int result.
+The same diagnostic uses RETURN when a complete recursive named
+function declarator proves the result position, and STRUCT or UNION
+for those class keys. Standalone class definitions, use of an already
+defined class by its name, elaborated types without bodies, and
+unproved object declarators are not reclassified by this check.
+Balanced class bodies are recognized without adding general class-body
+or inheritance semantics; malformed or unproved specifiers retain the
+existing recovery policy. A recovered member or block declaration does
+not consume its following sibling.
+
+The final group 8.3.5/6, Function Type Restrictions, keeps distinct
+evidence:
+
+- T1 is the unchanged corpus file
+  `specifications/cpp/03/tests/8.3.5-6/t_8_3_5_6_001.cpp`.
+  It proves the pointer-to-array[3] result, the original direct f()
+  call and supported subscript type. The controlled cassert source
+  supplies only a named declaration. The static braced initialization
+  remains unimplemented ([#475](https://github.com/kniazkov/code-property-graph/issues/475),
+  [#477](https://github.com/kniazkov/code-property-graph/issues/477));
+  the exact diagnostics and recovered later code are checked without
+  claiming that CPG evaluates the original runtime assertion.
+- T2 is the forbidden direct array-result vector in the corpus Markdown
+  table (there is no separate T2 .cpp file). The exact #376 fixture
+  `int (*good())[3]; int bad()[3]; int tail();` is the independent
+  witness used in [PR #632](https://github.com/kniazkov/code-property-graph/pull/632).
+  Direct array/function results and arrays of functions stay invalid;
+  valid pointer/reference wrappers and arrays of pointers are distinct.
+- [PR #633](https://github.com/kniazkov/code-property-graph/pull/633)
+  proves the parameter adjustment and immediate unknown-bound referent
+  restrictions, alias identity, diagnostics, preservation of unknown
+  bounds, distinct prototype and definition nodes, and no speculative
+  CALLS/result or reference binding.
+
+The group remains PARTIAL. Class completeness in definitions versus
+prototypes, including the nested member-specification exception, belongs
+to [#385](https://github.com/kniazkov/code-property-graph/issues/385),
+[#386](https://github.com/kniazkov/code-property-graph/issues/386) and
+[#387](https://github.com/kniazkov/code-property-graph/issues/387).
+Unproved recursive forms and function typedefs
+([#375](https://github.com/kniazkov/code-property-graph/issues/375),
+[#377](https://github.com/kniazkov/code-property-graph/issues/377)),
+enum syntax and representation
+([#422](https://github.com/kniazkov/code-property-graph/issues/422),
+[#424](https://github.com/kniazkov/code-property-graph/issues/424)),
+function qualification [#414](https://github.com/kniazkov/code-property-graph/issues/414)
+and reference binding [#448](https://github.com/kniazkov/code-property-graph/issues/448)
+remain separate. Real GCC/Clang compilation and execution of T1 with
+the actual standard header are independent control evidence, not CPG
+interpreter execution.
