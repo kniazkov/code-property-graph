@@ -116,7 +116,7 @@ public final class LocalReachingDefinitions {
         }
         final var seeds = new HashMap<>(incoming);
         for (final Parameter parameter : parameters) {
-            if (parameter.name().isPresent() && !unprovedFunctionDeclarator(graph, parameter)) {
+            if (parameter.name().isPresent() && !unprovedFunctionDeclarator(graph, parameter) && !unprovedParameterStorage(graph, parameter)) {
                 seeds.put(new StorageLocation.Local(parameter), Set.of(parameter));
             }
         }
@@ -192,6 +192,14 @@ public final class LocalReachingDefinitions {
             case PreIncrement increment -> functionPointee(graph, increment.operand()) != null;
             default -> false;
         };
+    }
+
+    private static boolean unprovedParameterStorage(final Graph graph, final Parameter parameter) {
+        // A proved reference shape is not a binding or scalar entry definition.
+        // A forbidden parameter must not acquire a reaching definition either.
+        return graph.property(parameter, com.kniazkov.cpg.tree.Properties.INVALID_FUNCTION_TYPE).orElse(false)
+            || targets(graph, parameter, Relation.HAS_TYPE).stream().anyMatch(node ->
+                node instanceof ComputedType type && type.kind() == ComputedType.Kind.REFERENCE);
     }
 
     private static boolean provedPointerParameter(final Graph graph, final Parameter parameter) {
@@ -364,6 +372,7 @@ public final class LocalReachingDefinitions {
                 // adjusted pointer parameters are actual local storage.
                 return false;
             }
+            if (node instanceof Parameter parameter && unprovedParameterStorage(graph, parameter)) return false;
             if (node instanceof Declarator && (referenceDeclarator(graph, node) || arrayDeclarator(graph, node) || !(graph.parent(node).orElse(null) instanceof Declaration group)
                 || group.isTypedef())) {
                 return false;
