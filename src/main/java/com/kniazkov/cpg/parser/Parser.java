@@ -8,6 +8,7 @@ package com.kniazkov.cpg.parser;
 
 import com.kniazkov.cpg.analysis.AnalysisPipeline;
 import com.kniazkov.cpg.analysis.CppAlternativeResolver;
+import com.kniazkov.cpg.analysis.CppFunctionAliasClassifier;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.CppTargetModels;
 import com.kniazkov.cpg.graph.PresumedLocations;
@@ -325,7 +326,12 @@ public final class Parser implements AutoCloseable {
             // Attach after syntax replacement, before the semantic passes run. Each final
             // unit is matched to its own input options, even for repeated source occurrences.
             final Graph configured = withTargetModels(input, units);
-            return analysis.run(configured, configuration, context.workers());
+            final Graph classified = configuration.analysisMode() == ParserConfiguration.AnalysisMode.SYNTAX_ONLY
+                ? configured : CppFunctionAliasClassifier.resolve(configured, context.workers());
+            // Reclassification rebuilds the syntax tree. Preserve each
+            // translation unit's configured model for its actual analysis.
+            return analysis.run(classified == configured ? configured : withTargetModels(classified, units),
+                configuration, context.workers());
         } catch (final InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Parsing interrupted", exception);

@@ -266,6 +266,10 @@ public final class DeclarationPass implements Pass {
         if (range == null || !(range.source() instanceof StringSource source)) {
             return Optional.empty();
         }
+        if (node instanceof Function function && function.aliasDeclarator().isPresent()) {
+            return function.aliasDeclarator().orElseThrow().fragment()
+                .filter(piece -> piece.source() == source).map(piece -> piece.end().offset());
+        }
         if (node instanceof Function function && function.declarator().isPresent()) {
             // The name may be nested inside grouping and the real header ends
             // after a different suffix. Never guess its boundary from a name token.

@@ -36,6 +36,7 @@ final class TypePool {
     private final ConcurrentMap<ComputedType, Key> keys = new ConcurrentHashMap<>();
     private final ConcurrentMap<ComputedType, ComputedType> arrayBases = new ConcurrentHashMap<>();
     private final ConcurrentMap<FunctionKey, FunctionShape> functions = new ConcurrentHashMap<>();
+    private final ConcurrentMap<ComputedType, ComputedType> functionResults = new ConcurrentHashMap<>();
 
     static CppTargetDataModel model(final Graph graph, final Node anchor) {
         // Standalone low-level graphs without a translation unit retain the historical default.
@@ -51,10 +52,18 @@ final class TypePool {
         final var key = new FunctionKey(new Identity(result), parameters.stream().map(Identity::new).toList());
         // The slot list is interned with the function itself: parallel units
         // may publish the same semantic edges, but never duplicate positions.
-        return functions.computeIfAbsent(key, value -> new FunctionShape(
+        final var shape = functions.computeIfAbsent(key, value -> new FunctionShape(
             ComputedType.function(value.parameters().size()),
             java.util.stream.IntStream.range(0, value.parameters().size())
                 .mapToObj(FunctionTypeParameter::new).toList()));
+        // A later alias-backed callable needs the result even before the
+        // current declaration pass's TYPE_RESULT edges have been published.
+        functionResults.putIfAbsent(shape.type(), result);
+        return shape;
+    }
+
+    ComputedType functionResult(final ComputedType function) {
+        return functionResults.get(function);
     }
 
     record FunctionShape(ComputedType type, List<FunctionTypeParameter> slots) { }

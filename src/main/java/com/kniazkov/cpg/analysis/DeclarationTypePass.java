@@ -493,6 +493,18 @@ public final class DeclarationTypePass implements Pass {
                     yield actual;
                 }
                 case Function function -> {
+                    if (function.aliasDeclarator().isPresent()) {
+                        // The prototype has no written parameter nodes. Its
+                        // complete fixed signature is the proved alias type,
+                        // not a reconstructed clause from the typedef syntax.
+                        if (!CppFunctionAliasClassifier.supportedContext(graph.parent(function).orElse(null),
+                            function.storageClass().orElse(null))) yield null;
+                        final var alias = function.typeIdentifier().map(this::knownBase).orElse(null);
+                        if (alias == null || alias.kind() != Kind.FUNCTION) yield null;
+                        final var result = types.functionResult(alias);
+                        if (result != null) writer.addEdge(function, alias, Relation.HAS_FUNCTION_TYPE);
+                        yield result;
+                    }
                     final var result = functionResult(graph, writer, types, this, function);
                     functionType(writer, types, result, normalizedParameters, function);
                     yield result;
@@ -502,7 +514,7 @@ public final class DeclarationTypePass implements Pass {
             };
         }
 
-        private ComputedType knownBase(final Identifier identifier) {
+        ComputedType knownBase(final Identifier identifier) {
             final Node target = TypeNameLookup.target(graph, identifier, this::equivalentAliases, shadows).orElse(null);
             return target instanceof Declarator alias ? memo.get(alias)
                 : target instanceof CppClass clazz ? classType(graph, writer, types, clazz) : null;
