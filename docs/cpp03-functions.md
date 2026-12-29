@@ -969,3 +969,53 @@ index. Entity-aware callable lookup is
 The complete original 3.3/4 corpus and residual 3.1/1 T2 are accepted
 in [#646](https://github.com/kniazkov/code-property-graph/issues/646);
 this part does not add a corpus group.
+
+## Same-region ordinary object entities (#645, second part of #379)
+
+```cpp
+extern int n; int n;
+extern int m; double m;
+```
+
+Run the same C++03 CLI with JSON and SVG. The two written declarators
+named n retain their individual source ranges, structural Declaration
+parents, DECLARES, HAS_TYPE and DECLARATION_KIND facts. Both have HAS_ENTITY
+edges to one detached OBJECT entity with ENTITY_SCOPE at their actual
+translation-unit scope, ENTITY_TYPE at the common canonical int, and
+ENTITY_DEFINITION at the second declarator. No structure is merged.
+The Graph entity queries, including JSON readback, use these same
+independent occurrence facts. An extern declarator with a written
+initializer is a definition; without one it is only a declaration.
+Multiple compatible extern declarations without a definition get an
+entity but no definition edge.
+
+Objects do not overload on type. The known int/double conflict on the
+second m gets `type.conflictingObjectType [m]` anchored to its actual
+declarator, not the whole declaration group. No entity is published
+for the conflicting bucket, even with diagnostics disabled. For
+multiple compatible definitions, the common entity may be established
+but no unique definition edge is published. Each later definition
+gets `scope.duplicateObjectDefinition [name]` at its declarator.
+The exact original 3.3/4 T1 (definition followed by extern) and T2
+(incompatible definitions) are tested separately; the corpus status
+will be updated only by #646.
+
+This restricted proof requires at least two direct ordinary object
+declarators in one modern translation-unit scope, no explicit storage
+or extern, proved declaration roles and canonical complete types:
+scalars, pointers to supported scalar/void or complete array shapes,
+and known-bound arrays. Pointee qualifiers remain part of type identity.
+Top-level const (including array element const), incomplete arrays and
+their later completion, reference/class/function shapes (including
+function-pointer objects), static or other storage, typedef or mixed
+name categories, unknown/damaged declarations and inconsistent imported
+types are conservatively withheld. The absent class/member, linkage
+and storage rules remain [#455](https://github.com/kniazkov/code-property-graph/issues/455),
+[#456](https://github.com/kniazkov/code-property-graph/issues/456),
+[#461](https://github.com/kniazkov/code-property-graph/issues/461),
+[#486](https://github.com/kniazkov/code-property-graph/issues/486),
+and class/name hiding remains [#390](https://github.com/kniazkov/code-property-graph/issues/390).
+Separate blocks/classes and different translation units are not
+unified, even if their types are identical. REFERS_TO and CALLS are
+still the original occurrence-level results; entity-aware callable
+selection is #380, not part of this change.

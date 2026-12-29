@@ -89,6 +89,12 @@ public final class DiagnosticMessages {
             Map.entry(DiagnosticCodes.CONFLICTING_FUNCTION_RESULT, russian
                 ? "У повторного объявления функции {0} несовместимый тип результата"
                 : "Conflicting return type in redeclaration of function {0}"),
+            Map.entry(DiagnosticCodes.CONFLICTING_OBJECT_TYPE, russian
+                ? "У повторного объявления объекта {0} несовместимый тип"
+                : "Conflicting type in redeclaration of object {0}"),
+            Map.entry(DiagnosticCodes.DUPLICATE_OBJECT_DEFINITION, russian
+                ? "Повторное определение объекта {0}"
+                : "Duplicate definition of object {0}"),
             Map.entry(DiagnosticCodes.LABEL_OUTSIDE_SWITCH, outsideSwitch),
             Map.entry(DiagnosticCodes.CONDITION_REDECLARATION, conditionRedeclaration),
             Map.entry(DiagnosticCodes.CONTROLLED_REDECLARATION, controlledRedeclaration),

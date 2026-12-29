@@ -18,7 +18,7 @@ public final class DeclarationEntity implements Node {
 
     /** Entity category independent of the declaration/definition role of each occurrence. */
     public enum Kind {
-        FUNCTION
+        FUNCTION, OBJECT
     }
 
     private final String name;
