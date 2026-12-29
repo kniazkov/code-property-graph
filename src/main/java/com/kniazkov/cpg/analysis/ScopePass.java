@@ -36,6 +36,14 @@ public final class ScopePass implements Pass {
             final Visit visit = pending.pop();
             final Node node = visit.node();
             Scope enclosing = visit.enclosing();
+            if (ControlledScopeRules.controlledPrototype(input, node)) {
+                // One synthetic substatement scope holds the function name.
+                // The function's own HAS_SCOPE still denotes its parameter
+                // scope; the parent of that scope is the implicit block.
+                final var implicit = new Scope(node.fragment().orElse(null));
+                if (enclosing != null) writer.addEdge(implicit, enclosing, Relation.PARENT_SCOPE);
+                enclosing = implicit;
+            }
             if (opensScope(input, node)) {
                 final var own = new Scope(node.fragment().orElse(null));
                 writer.addEdge(node, own, Relation.HAS_SCOPE);

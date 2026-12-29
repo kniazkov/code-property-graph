@@ -49,4 +49,8 @@ class CppRecursiveDeclaratorProcedureStatementTest {
     void recursiveFunctionSuffixSyntaxRemainsIndependentOfCanonicalTypes() throws Exception {
         new CppRecursiveFunctionDeclaratorTest().namedRecursiveFunctionAndArrayLayersKeepWrittenOrderAndOneName();
     }
+    @Test
+    void commonRecursiveCallableHeader() throws Exception {
+        new CppCommonFunctionDeclaratorTest().actualParameterScopeAndReturnedPrototypeRemainIndependentInDefinitionAndMethod();
+    }
 }

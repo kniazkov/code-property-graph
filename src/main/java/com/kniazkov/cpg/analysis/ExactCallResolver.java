@@ -33,9 +33,11 @@ import java.util.Optional;
 final class ExactCallResolver {
 
     private final Graph graph;
+    private final UnresolvedNameShadows shadows;
 
     ExactCallResolver(final Graph graph) {
         this.graph = graph;
+        this.shadows = new UnresolvedNameShadows(graph);
     }
 
     Optional<Function> resolve(final Call call,
@@ -75,6 +77,9 @@ final class ExactCallResolver {
         final var seen = Collections.newSetFromMap(new IdentityHashMap<Scope, Boolean>());
         for (Scope scope = graph.scope(call).orElse(null); scope != null && seen.add(scope);
              scope = singleTarget(graph, scope, Relation.PARENT_SCOPE) instanceof Scope parent ? parent : null) {
+            // An unresolved declaration alternative can hide an outer callable,
+            // but cannot itself prove a call target.
+            if (shadows.blocks(scope, call.name(), call)) return List.of();
             final var candidates = new ArrayList<Function>();
             final boolean classScope = graph.incoming(scope, Relation.HAS_SCOPE).stream()
                 .anyMatch(CppClass.class::isInstance);
@@ -92,6 +97,7 @@ final class ExactCallResolver {
                 if (!(edge.node() instanceof Function function)) {
                     return List.of(); // A non-callable name still hides outer overloads.
                 }
+                if (ParameterScopeRules.redeclaresParameter(graph, function)) return List.of();
                 candidates.add(function);
             }
             if (!candidates.isEmpty()) {

@@ -10,6 +10,7 @@ import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.AmbiguousCondition;
 import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Declaration;
+import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.If;
 import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.While;
@@ -28,7 +29,7 @@ import java.util.Map;
 /** A possible declaration can hide a name without being a committed binding. */
 final class UnresolvedNameShadows {
     private final Graph graph;
-    private final Map<Scope, Map<String, List<Declarator>>> possible = new IdentityHashMap<>();
+    private final Map<Scope, Map<String, List<Node>>> possible = new IdentityHashMap<>();
 
     private final Map<Scope, List<ConditionShadow>> conditions = new IdentityHashMap<>();
 
@@ -38,8 +39,12 @@ final class UnresolvedNameShadows {
             if (node instanceof AmbiguousStatement choice) {
                 graph.scope(choice).ifPresent(scope -> {
                     final var names = possible.computeIfAbsent(scope, unused -> new HashMap<>());
-                    for (final Declarator declarator : choice.declaration().declarators()) {
-                        names.computeIfAbsent(declarator.name(), unused -> new ArrayList<>()).add(declarator);
+                    if (choice.declarationAlternative() instanceof Declaration declaration) {
+                        for (final Declarator declarator : declaration.declarators()) {
+                            names.computeIfAbsent(declarator.name(), unused -> new ArrayList<>()).add(declarator);
+                        }
+                    } else if (choice.declarationAlternative() instanceof Function function) {
+                        names.computeIfAbsent(function.name(), unused -> new ArrayList<>()).add(function);
                     }
                 });
             } else if (node instanceof AmbiguousCondition choice) {

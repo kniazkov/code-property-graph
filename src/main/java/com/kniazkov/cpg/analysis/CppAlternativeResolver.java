@@ -150,11 +150,38 @@ public final class CppAlternativeResolver {
     }
 
     private void body(final Function function, final Scope enclosing, final boolean declareFunction) {
-        final var scope = parameters(function.parameters(), enclosing);
+        final var scope = new Scope(enclosing);
+        if (function.declarator().isPresent()) {
+            final var shape = function.declarator().orElseThrow();
+            // The grouping is written before this level's suffixes. Only the
+            // name-adjacent parameter clause introduces names into the body.
+            shape.group().ifPresent(group -> functionGroup(group, function, scope));
+            shape.suffixes().forEach(suffix -> functionModifier(suffix, function, scope));
+        } else {
+            installParameters(function.parameters(), scope);
+        }
         // A namespace-scope function's own name starts after the complete
         // header, not inside a parameter's preceding abstract declarator.
         if (declareFunction) enclosing.declare(function.name(), NameKind.VALUE);
         function.bodyOptional().ifPresent(body -> visitBody(body, scope));
+    }
+
+    private void functionGroup(final com.kniazkov.cpg.tree.cpp.ParenthesizedDeclarator group,
+                               final Function function, final Scope scope) {
+        final var levels = new java.util.ArrayList<com.kniazkov.cpg.tree.cpp.ParenthesizedDeclarator>();
+        for (var current = group; current != null; current = current.group().orElse(null)) levels.add(current);
+        for (final var level : levels.reversed()) {
+            level.suffixes().forEach(suffix -> functionModifier(suffix, function, scope));
+        }
+    }
+
+    private void functionModifier(final com.kniazkov.cpg.tree.DeclaratorSuffix suffix,
+                                  final Function function, final Scope scope) {
+        if (function.suffix().orElse(null) == suffix) {
+            installParameters(function.parameters(), scope);
+        } else {
+            inspect(suffix, scope);
+        }
     }
 
     private void constructor(final Constructor ctor, final Scope enclosing) {
@@ -165,11 +192,15 @@ public final class CppAlternativeResolver {
 
     private Scope parameters(final List<Parameter> parameters, final Scope enclosing) {
         final var scope = new Scope(enclosing);
+        installParameters(parameters, scope);
+        return scope;
+    }
+
+    private void installParameters(final List<Parameter> parameters, final Scope scope) {
         for (final Parameter parameter : parameters) {
             parameter.declarator().ifPresent(shape -> inspect(shape, scope));
             parameter.name().ifPresent(name -> scope.declare(name, NameKind.VALUE));
         }
-        return scope;
     }
 
     private void visitBody(final Block body, final Scope scope) {
@@ -276,6 +307,7 @@ public final class CppAlternativeResolver {
                 block.statements().forEach(child -> visit(child, local));
             }
             case Declaration declaration -> declaration(declaration, scope);
+            case Function function -> body(function, scope, true);
             case ExpressionStatement expression -> expression.expression().ifPresent(value -> inspect(value, scope));
             case Return returned -> returned.expression().ifPresent(value -> inspect(value, scope));
             case AmbiguousStatement choice -> choose(choice, scope);
@@ -384,10 +416,12 @@ public final class CppAlternativeResolver {
     }
 
     private void choose(final AmbiguousStatement choice, final Scope scope) {
-        final Declaration declaration = choice.declaration();
-        // Both candidates start with the same identifier; its spelling is the written type
-        // in the declaration even if the expression has a trailing assignment or operator.
-        switch (scope.lookup(declaration.typeName())) {
+        final Statement declaration = choice.declarationAlternative();
+        // Both candidates begin with the same identifier. The actual base name,
+        // not a computed callable result, selects the declaration interpretation.
+        final String base = declaration instanceof Declaration group ? group.typeName()
+            : ((Function) declaration).baseName().orElse("");
+        switch (scope.lookup(base)) {
             case TYPE -> {
                 // Classification is final. Type validation is not a reason to retry the expression.
                 visit(declaration, scope);
@@ -399,7 +433,8 @@ public final class CppAlternativeResolver {
             }
             case UNKNOWN -> {
                 // A possible declaration does not introduce a binding, but it can hide an outer one.
-                declare(declaration, scope, NameKind.UNKNOWN);
+                if (declaration instanceof Declaration group) declare(group, scope, NameKind.UNKNOWN);
+                else scope.declare(((Function) declaration).name(), NameKind.UNKNOWN);
             }
         }
     }

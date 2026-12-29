@@ -337,7 +337,9 @@ public final class LocalReachingDefinitions {
                 }
                 // A member declaration or a different callable is not this callable's local storage.
                 if (parent instanceof Function || parent instanceof Constructor || parent instanceof CppClass
-                    || parent instanceof FunctionSuffix suffix && graph.parent(suffix).orElse(null) != callable) {
+                    || parent instanceof FunctionSuffix suffix
+                        && !(callable instanceof Function function && function.suffix().orElse(null) == suffix)
+                        && !(callable instanceof Constructor ctor && ctor.suffix().orElse(null) == suffix)) {
                     return false; // A nested prototype is not this callable's local storage.
                 }
             }

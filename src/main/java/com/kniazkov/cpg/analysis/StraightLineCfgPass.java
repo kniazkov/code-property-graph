@@ -53,8 +53,8 @@ public final class StraightLineCfgPass implements Pass {
             final Node node = pending.pop();
             switch (node) {
                 case Function function -> function.bodyOptional().ifPresent(body ->
-                    build(writer, function, body, List.of(), function.normalizedReturnType().equals("void")
-                        || function.name().equals("main") && function.normalizedReturnType().equals("int")
+                    build(writer, function, body, List.of(), "void".equals(function.normalizedReturnType())
+                        || function.name().equals("main") && "int".equals(function.normalizedReturnType())
                             && graph.parent(function).orElse(null) instanceof TranslationUnit));
                 case Constructor ctor -> build(writer, ctor, ctor.body(), orderedInitializers(graph, ctor), true);
                 default -> {
@@ -149,6 +149,8 @@ public final class StraightLineCfgPass implements Pass {
                 connect(writer, incoming, asm);
                 yield List.of();
             }
+            // A block-scope prototype does not execute its parameter clauses.
+            case Function ignored -> incoming;
             case Declaration declaration -> {
                 List<Flow> tails = incoming;
                 if (!declaration.isTypedef()) {

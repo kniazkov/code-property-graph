@@ -10,6 +10,7 @@ import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.For;
+import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.If;
 import com.kniazkov.cpg.tree.While;
 import com.kniazkov.cpg.tree.Switch;
@@ -26,6 +27,13 @@ final class ControlledScopeRules {
     /** An unbraced declaration in a controlled statement has its own implicit scope. */
     static boolean controlledDeclaration(final Graph graph, final Node node) {
         if (!(node instanceof Declaration)) return false;
+        final Node outer = outerLabel(graph, node);
+        return controlledBy(graph.parent(outer).orElse(null), outer);
+    }
+
+    /** An unbraced local prototype also declares its name in an implicit substatement scope. */
+    static boolean controlledPrototype(final Graph graph, final Node node) {
+        if (!(node instanceof Function function) || function.bodyOptional().isPresent()) return false;
         final Node outer = outerLabel(graph, node);
         return controlledBy(graph.parent(outer).orElse(null), outer);
     }

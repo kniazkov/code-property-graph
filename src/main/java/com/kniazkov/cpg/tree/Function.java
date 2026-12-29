@@ -16,7 +16,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /** A named function declaration, with an optional body for a definition. */
-public final class Function implements Node {
+public final class Function implements Statement {
 
     /** The shared syntax type of this node. */
     public static final Type TYPE = new FunctionType();
@@ -28,6 +28,9 @@ public final class Function implements Node {
     private final List<Parameter> parameters;
     private final List<Node> parameterNodes;
     private final List<Node> suffixNodes;
+    private final List<Node> declaratorNodes;
+    private final List<Node> typeIdentifierNodes;
+    private final FunctionSuffix actualSuffix;
     private final boolean methodConst;
     private final Map<Property<?>, Object> properties;
     private final List<Node> bodyNodes;
@@ -70,7 +73,7 @@ public final class Function implements Node {
                     final NameOrder order, final String normalizedType, final StorageClass storage,
                     final String declSpecifierSpelling) {
         this(fragment, name, returnTypeName, parameters, methodConst, body, order, normalizedType, storage,
-            declSpecifierSpelling, null);
+            declSpecifierSpelling, null, null, null, null, null);
     }
 
     /** Creates a function with one actual structural parameter clause. Legacy constructors omit it. */
@@ -79,26 +82,55 @@ public final class Function implements Node {
                     final NameOrder order, final String normalizedType, final StorageClass storage,
                     final String declSpecifierSpelling) {
         this(fragment, name, returnTypeName, List.of(), methodConst, body, order, normalizedType, storage,
-            declSpecifierSpelling, Objects.requireNonNull(suffix));
+            declSpecifierSpelling, Objects.requireNonNull(suffix), null, null, null, null);
+    }
+
+    /** A recursive written header; only a proved simple result has a legacy result spelling. */
+    public Function(final Fragment fragment, final String name, final String returnTypeName,
+                    final ParameterDeclarator declarator, final String baseName, final String baseSpelling, final boolean methodConst,
+                    final Block body, final NameOrder order, final String normalizedType, final StorageClass storage,
+                    final String declSpecifierSpelling, final Identifier typeIdentifier) {
+        this(fragment, name, returnTypeName, List.of(), methodConst, body, order, normalizedType, storage,
+            declSpecifierSpelling, null, Objects.requireNonNull(declarator), Objects.requireNonNull(baseName), Objects.requireNonNull(baseSpelling), typeIdentifier);
     }
 
     private Function(final Fragment fragment, final String name, final String returnTypeName,
                      final List<Parameter> parameters, final boolean methodConst, final Block body,
                      final NameOrder order, final String normalizedType, final StorageClass storage,
-                     final String declSpecifierSpelling, final FunctionSuffix suffix) {
+                     final String declSpecifierSpelling, final FunctionSuffix suffix,
+                     final ParameterDeclarator declarator, final String baseName, final String baseSpelling, final Identifier typeIdentifier) {
         this.fragment = fragment;
         this.name = Objects.requireNonNull(name, "name");
-        this.returnTypeName = Objects.requireNonNull(returnTypeName, "returnTypeName");
-        this.parameters = suffix == null ? List.copyOf(parameters) : suffix.parameters();
-        // Legacy direct children remain readable; a new parameter has exactly one structural parent.
-        this.parameterNodes = suffix == null ? List.copyOf(this.parameters) : List.of();
+        if (declarator == null) {
+            Objects.requireNonNull(returnTypeName, "returnTypeName");
+        } else if (!validHeader(declarator, returnTypeName, normalizedType)) {
+            throw new IllegalArgumentException("Inconsistent function declarator or simple result");
+        }
+        if (typeIdentifier != null && !typeIdentifier.name().equals(baseName)) {
+            throw new IllegalArgumentException("The named base token must match its base name");
+        }
+        this.typeIdentifierNodes = typeIdentifier == null ? List.of() : List.of(typeIdentifier);
+        this.returnTypeName = returnTypeName;
+        // The last base-to-name modifier introduces the callable itself. Earlier
+        // function suffixes describe result types, and own independent prototype scopes.
+        this.actualSuffix = declarator == null ? suffix
+            : (FunctionSuffix) declarator.modifiers().getLast();
+        this.parameters = actualSuffix == null ? List.copyOf(parameters) : actualSuffix.parameters();
+        this.parameterNodes = actualSuffix == null ? List.copyOf(this.parameters) : List.of();
         this.suffixNodes = suffix == null ? List.of() : List.of(suffix);
+        this.declaratorNodes = declarator == null ? List.of() : List.of(declarator);
         this.methodConst = methodConst;
         this.body = body;
         // A trailing method qualifier is not part of the result type.
         final Map<Property<?>, Object> values = new HashMap<>();
         values.put(Properties.NAME, name);
-        values.put(Properties.RETURN_TYPE_NAME, returnTypeName);
+        if (returnTypeName != null) {
+            values.put(Properties.RETURN_TYPE_NAME, returnTypeName);
+        }
+        if (baseSpelling != null) {
+            values.put(Properties.TYPE_NAME, baseName);
+            values.put(Properties.TYPE_SPELLING, baseSpelling);
+        }
         if (methodConst) {
             values.put(Properties.METHOD_CONST, true);
         }
@@ -115,17 +147,25 @@ public final class Function implements Node {
         this.bodyNodes = body == null ? Collections.emptyList() : List.of(body);
     }
 
+    private static boolean validHeader(final ParameterDeclarator declarator, final String result,
+                                       final String normalized) {
+        final var modifiers = declarator.modifiers();
+        return !modifiers.isEmpty() && modifiers.getLast() instanceof FunctionSuffix
+            && (result == null ? normalized == null
+                : modifiers.subList(0, modifiers.size() - 1).stream().allMatch(PointerSpecifier.class::isInstance));
+    }
+
     /** Returns the declared function name. */
     public String name() {
         return name;
     }
 
-    /** Returns the written return type, not a computed type. */
+    /** Returns the written simple return type, or null for an unproved recursive result. */
     public String returnTypeName() {
         return returnTypeName;
     }
 
-    /** The expanded canonical result spelling; historical nodes use their written spelling. */
+    /** Expanded simple result spelling; null means that semantic construction is still required. */
     public String normalizedReturnType() {
         return property(Properties.NORMALIZED_TYPE_SPELLING).orElse(returnTypeName);
     }
@@ -146,7 +186,27 @@ public final class Function implements Node {
 
     /** Written parameter clause, absent in a historical direct-parameter node. */
     public Optional<FunctionSuffix> suffix() {
-        return suffixNodes.isEmpty() ? Optional.empty() : Optional.of((FunctionSuffix) suffixNodes.getFirst());
+        return Optional.ofNullable(actualSuffix);
+    }
+
+    /** The single recursive header, absent from legacy JSON. Its name belongs to this Function. */
+    public Optional<ParameterDeclarator> declarator() {
+        return declaratorNodes.isEmpty() ? Optional.empty() : Optional.of((ParameterDeclarator) declaratorNodes.getFirst());
+    }
+
+    /** Canonical base identifier or fundamental type name, without interpreting the derived type. */
+    public Optional<String> baseName() {
+        return property(Properties.TYPE_NAME);
+    }
+
+    /** Exact named result base token, absent for fundamental and legacy declarations. */
+    public Optional<Identifier> typeIdentifier() {
+        return typeIdentifierNodes.isEmpty() ? Optional.empty() : Optional.of((Identifier) typeIdentifierNodes.getFirst());
+    }
+
+    /** The written declaration type-specifiers, without the recursively written modifiers. */
+    public Optional<String> baseSpelling() {
+        return property(Properties.TYPE_SPELLING);
     }
 
     public boolean isVariadic() {
@@ -182,6 +242,12 @@ public final class Function implements Node {
 
     @Override
     public List<Node> children(final String tag) {
+        if (Identifiers.TYPE_IDENTIFIER.equals(tag)) {
+            return typeIdentifierNodes;
+        }
+        if (Identifiers.DECLARATOR.equals(tag)) {
+            return declaratorNodes;
+        }
         if (Identifiers.FUNCTION_SUFFIX.equals(tag)) {
             return suffixNodes;
         }
@@ -205,12 +271,14 @@ public final class Function implements Node {
 
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
             .list(Parameter.TYPE, Identifiers.PARAMETER).optional(FunctionSuffix.TYPE, Identifiers.FUNCTION_SUFFIX)
+            .optional(Identifier.TYPE, Identifiers.TYPE_IDENTIFIER)
+            .optional(ParameterDeclarator.TYPE, Identifiers.DECLARATOR)
             .optional(Block.TYPE, Identifiers.BODY).create();
-        private static final Set<AbstractType> PARENTS = Set.of(DeclarationOccurrenceType.INSTANCE);
+        private static final Set<AbstractType> PARENTS = Set.of(DeclarationOccurrenceType.INSTANCE, StatementType.INSTANCE);
         private static final Set<Property<?>> PROPERTIES = Set.of(
             Properties.NAME, Properties.RETURN_TYPE_NAME, Properties.METHOD_CONST, Properties.NORMALIZED_TYPE_SPELLING,
             Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER,
-            Properties.STORAGE_CLASS, Properties.DECL_SPECIFIER_SPELLING);
+            Properties.STORAGE_CLASS, Properties.DECL_SPECIFIER_SPELLING, Properties.TYPE_NAME, Properties.TYPE_SPELLING);
 
         @Override
         public Set<Property<?>> properties() {
@@ -251,6 +319,10 @@ public final class Function implements Node {
         private Block body;
         private List<Parameter> parameters = Collections.emptyList();
         private FunctionSuffix suffix;
+        private ParameterDeclarator declarator;
+        private String baseName;
+        private String baseSpelling;
+        private Identifier typeIdentifier;
         private boolean methodConst;
 
         /** Sets the declared function name. */
@@ -309,6 +381,10 @@ public final class Function implements Node {
             } else if (Properties.STORAGE_CLASS.equals(key)) {
                 storage = StorageClass.fromProperty(text);
                 return storage != null;
+            } else if (Properties.TYPE_NAME.equals(key)) {
+                baseName = text;
+            } else if (Properties.TYPE_SPELLING.equals(key)) {
+                baseSpelling = text;
             } else if (Properties.DECL_SPECIFIER_SPELLING.equals(key)) {
                 declSpecifierSpelling = text;
             } else {
@@ -319,6 +395,28 @@ public final class Function implements Node {
 
         @Override
         public boolean setChildren(final String tag, final List<Node> nodes) {
+            if (Identifiers.TYPE_IDENTIFIER.equals(tag)) {
+                if (nodes.isEmpty()) {
+                    typeIdentifier = null;
+                    return true;
+                }
+                if (nodes.size() == 1 && nodes.getFirst() instanceof Identifier identifier) {
+                    typeIdentifier = identifier;
+                    return true;
+                }
+                return false;
+            }
+            if (Identifiers.DECLARATOR.equals(tag)) {
+                if (nodes.isEmpty()) {
+                    declarator = null;
+                    return true;
+                }
+                if (nodes.size() == 1 && nodes.getFirst() instanceof ParameterDeclarator shape) {
+                    declarator = shape;
+                    return true;
+                }
+                return false;
+            }
             if (Identifiers.PARAMETER.equals(tag)) {
                 final var parsed = new ArrayList<Parameter>(nodes.size());
                 for (final Node node : nodes) {
@@ -357,15 +455,19 @@ public final class Function implements Node {
 
         @Override
         public boolean valid() {
-            return name != null && returnTypeName != null && order.valid() && (suffix == null || parameters.isEmpty());
+            return name != null && order.valid() && (declarator == null
+                ? returnTypeName != null && baseName == null && baseSpelling == null && typeIdentifier == null && (suffix == null || parameters.isEmpty())
+                : baseName != null && baseSpelling != null && suffix == null && parameters.isEmpty()
+                    && validHeader(declarator, returnTypeName, normalizedType)
+                    && (typeIdentifier == null || typeIdentifier.name().equals(baseName)));
         }
 
         @Override
         public Function create() {
             if (!valid()) {
-                throw new IllegalStateException("Function requires a name and a written return type");
+                throw new IllegalStateException("Function requires a name and a consistent written header");
             }
-            return new Function(fragment, name, returnTypeName, parameters, methodConst, body, order.create(), normalizedType, storage, declSpecifierSpelling, suffix);
+            return new Function(fragment, name, returnTypeName, parameters, methodConst, body, order.create(), normalizedType, storage, declSpecifierSpelling, suffix, declarator, baseName, baseSpelling, typeIdentifier);
         }
     }
 }

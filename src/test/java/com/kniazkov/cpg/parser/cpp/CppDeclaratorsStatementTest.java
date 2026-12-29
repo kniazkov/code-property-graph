@@ -16,7 +16,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8/1", title = "Declarators", missing = {
-    "Function declarator forms and mixed function/object/alias init-declarator lists (tasks #372, #375, #377, #551)"
+    "Canonical function declarator types and mixed function/object/alias init-declarator lists (tasks #373, #375, #377, #551)"
 })
 class CppDeclaratorsStatementTest {
     @Test
@@ -50,5 +50,9 @@ class CppDeclaratorsStatementTest {
     @Test
     void actualTypedefBasePreservesAliasSemantics() throws Exception {
         new CppTypedefAliasTest().exactFixtureTwoAliasesAndBareNamesShareCanonicalTypes();
+    }
+    @Test
+    void commonRecursiveCallableHeader() throws Exception {
+        new CppCommonFunctionDeclaratorTest().actualNameAdjacentModifierDistinguishesCallableObjectAndAlias();
     }
 }

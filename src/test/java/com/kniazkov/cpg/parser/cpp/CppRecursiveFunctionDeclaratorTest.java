@@ -33,36 +33,40 @@ class CppRecursiveFunctionDeclaratorTest {
                 final var raw = parser.parse(new StringSource("functions.cpp", source));
                 for (final var graph : List.of(raw, DirectiveLifecycleChecks.roundTrip(raw))) {
                     final var nodes = ((TranslationUnit) graph.root()).declarations();
-                    final var items = nodes.stream().map(CppRecursiveFunctionDeclaratorTest::item).toList();
+                    final var items = nodes.stream().map(n -> n instanceof Function function ? function : item(n)).toList();
                     assertEquals(List.of("fp", "a", "r", "F", "good", "mixed", "bad", "alsoBad", "plain"),
-                        items.stream().map(Declarator::name).toList());
-                    final var fp = items.get(0);
-                    final var a = items.get(1);
-                    final var r = items.get(2);
-                    final var alias = items.get(3);
-                    final var good = items.get(4);
-                    final var mixed = items.get(5);
-                    final var bad = items.get(6);
-                    final var alsoBad = items.get(7);
-                    final var plain = items.get(8);
+                        items.stream().map(n -> n.property(Properties.NAME).orElseThrow()).toList());
+                    final var fp = assertInstanceOf(Declarator.class, items.get(0));
+                    final var a = assertInstanceOf(Declarator.class, items.get(1));
+                    final var r = assertInstanceOf(Declarator.class, items.get(2));
+                    final var alias = assertInstanceOf(Declarator.class, items.get(3));
+                    final var good = assertInstanceOf(Function.class, items.get(4));
+                    final var mixed = assertInstanceOf(Declarator.class, items.get(5));
+                    final var bad = assertInstanceOf(Declarator.class, items.get(6));
+                    final var alsoBad = assertInstanceOf(Function.class, items.get(7));
+                    final var plain = assertInstanceOf(Declarator.class, items.get(8));
+                    final var goodShape = good.declarator().orElseThrow();
+                    final var badShape = alsoBad.declarator().orElseThrow();
                     assertLayers(fp, FunctionSuffix.class, PointerSpecifier.class);
                     assertLayers(a, FunctionSuffix.class, PointerSpecifier.class, ArraySpecifier.class);
                     assertLayers(r, FunctionSuffix.class, ReferenceSpecifier.class);
                     assertLayers(alias, FunctionSuffix.class);
-                    assertLayers(good, ArraySpecifier.class, PointerSpecifier.class, FunctionSuffix.class);
+                    assertEquals(List.of(ArraySpecifier.class, PointerSpecifier.class, FunctionSuffix.class),
+                        goodShape.modifiers().stream().map(Object::getClass).toList());
                     assertLayers(mixed, ArraySpecifier.class, FunctionSuffix.class, PointerSpecifier.class, ArraySpecifier.class);
                     assertLayers(bad, FunctionSuffix.class, ArraySpecifier.class);
-                    assertLayers(alsoBad, ArraySpecifier.class, FunctionSuffix.class);
+                    assertEquals(List.of(ArraySpecifier.class, FunctionSuffix.class),
+                        badShape.modifiers().stream().map(Object::getClass).toList());
                     assertEquals("(*fp)", text(source, fp.group().orElseThrow()));
                     assertEquals("(*a[2])", text(source, a.group().orElseThrow()));
                     assertEquals("[2]", text(source, a.group().orElseThrow().arrays().getFirst()));
                     assertEquals("(int)", text(source, fp.suffixes().getFirst()));
                     assertSame(fp, graph.parent(fp.suffixes().getFirst()).orElseThrow());
-                    assertEquals("(*good())", text(source, good.group().orElseThrow()));
-                    assertEquals("()", text(source, good.group().orElseThrow().suffixes().getFirst()));
+                    assertEquals("(*good())", text(source, goodShape.group().orElseThrow()));
+                    assertEquals("()", text(source, goodShape.group().orElseThrow().suffixes().getFirst()));
                     assertEquals(List.of("(int)", "[3]"), mixed.suffixes().stream().map(n -> text(source, n)).toList());
                     assertEquals(List.of("[2]", "(int)"), bad.suffixes().stream().map(n -> text(source, n)).toList());
-                    assertEquals(List.of("(int)", "[2]"), alsoBad.suffixes().stream().map(n -> text(source, n)).toList());
+                    assertEquals(List.of("(int)", "[2]"), badShape.suffixes().stream().map(n -> text(source, n)).toList());
                     assertEquals(List.of(bad.suffixes().getFirst()), bad.arrays());
                     assertEquals(List.of(), bad.children(Identifiers.ARRAY_SPECIFIER));
                     assertEquals(bad.suffixes(), bad.children(Identifiers.DECLARATOR_SUFFIX));
@@ -72,7 +76,13 @@ class CppRecursiveFunctionDeclaratorTest {
                         .filter(Declaration::isTypedef).anyMatch(d -> d.declarators().contains(alias)));
                     for (final var item : items.subList(0, 8)) {
                         assertTrue(targets(graph, item, Relation.HAS_TYPE).isEmpty());
-                        assertTrue(item.group().stream().allMatch(g -> g.property(Properties.NAME).isEmpty()));
+                        if (item instanceof Declarator declaration) {
+                            assertTrue(declaration.group().stream().allMatch(g -> g.property(Properties.NAME).isEmpty()));
+                        } else {
+                            final var shape = ((Function) item).declarator().orElseThrow();
+                            assertTrue(shape.property(Properties.NAME).isEmpty());
+                            assertTrue(shape.group().stream().allMatch(g -> g.property(Properties.NAME).isEmpty()));
+                        }
                     }
                     assertTrue(DiagnosticCollector.collect(graph).isEmpty(), source);
                     if (config.analysisMode() != ParserConfiguration.AnalysisMode.SYNTAX_ONLY) {

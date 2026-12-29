@@ -10,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.kniazkov.cpg.algorithms.GraphDeserializer;
 import com.kniazkov.cpg.graph.Relation;
+import com.kniazkov.cpg.tree.TranslationUnit;
+import com.kniazkov.cpg.tree.ComputedType;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
@@ -83,10 +85,33 @@ class SubtreesIT extends CliTestSupport {
                 final var function = doc.one("function");
                 assertTrue(doc.connects(doc.one("translationUnit"), function, "declaration"));
                 assertTrue(doc.connects(function, doc.one("block"), "body"));
-                assertTrue(doc.connects(function, doc.one("functionSuffix"), "functionSuffix"));
+                // The recursive header is the direct child. The actual suffix
+                // must be exactly one depth deeper, not duplicated at both levels.
+                assertTrue(doc.connects(function, doc.one("parameterDeclarator", " … (+1)"), "declarator"));
+                assertTrue(doc.matching("functionSuffix").isEmpty());
                 assertTrue(doc.matching("return").isEmpty());
             }
         }
+        final var three = view(input, "subtrees", "--svg-max-depth", "3", "--svg-relations", "none",
+            "--json", "recursive.json");
+        assertEquals(6, three.nodes.size());
+        assertEquals(5, three.edges.size());
+        final var header = three.one("parameterDeclarator");
+        final var clause = three.one("functionSuffix");
+        assertTrue(three.connects(three.one("function"), header, "declarator"));
+        assertTrue(three.connects(header, clause, "declaratorSuffix"));
+        assertFalse(three.connects(three.one("function"), clause, "functionSuffix"));
+        assertTrue(three.connects(three.one("block"), three.one("return", " … (+1)"), "statement"));
+        assertTrue(three.matching("value: 7").isEmpty());
+        final var graph = GraphDeserializer.deserialize(Files.readString(temp.resolve("recursive.json"))).orElseThrow();
+        final var function = assertInstanceOf(TranslationUnit.class, graph.root()).functions().getFirst();
+        final var shape = function.declarator().orElseThrow();
+        assertSame(function, graph.parent(shape).orElseThrow());
+        assertSame(shape, graph.parent(function.suffix().orElseThrow()).orElseThrow());
+        final var resultTypes = graph.edges(function).stream().filter(edge -> edge.relation() == Relation.HAS_TYPE).toList();
+        assertEquals(1, resultTypes.size());
+        assertEquals(ComputedType.Kind.INT, assertInstanceOf(ComputedType.class, resultTypes.getFirst().node()).kind());
+
         var whole = view(input, "subtrees", "--svg-relations", "none");
         whole.one("return"); whole.one("value: 7");
         var absent = view(input, "subtrees", "--svg-root-type", "function", "--svg-root-property", "name=absent",

@@ -102,7 +102,12 @@ public final class DeclarationPass implements Pass {
                     writer.addProperty(node, Properties.IDENTIFIER_RESERVATION, reservation.name());
                 }
                 // A function and class declare their names in the enclosing scope, not their own.
-                input.parent(node).flatMap(input::scope).ifPresent(owner -> {
+                final var declarationScope = node instanceof Function && ControlledScopeRules.controlledPrototype(input, node)
+                    ? input.scope(node).flatMap(own -> input.edges(own).stream()
+                        .filter(edge -> edge.relation() == Relation.PARENT_SCOPE)
+                        .map(edge -> (com.kniazkov.cpg.tree.Scope) edge.node()).findFirst())
+                    : input.parent(node).flatMap(input::scope);
+                declarationScope.ifPresent(owner -> {
                     writer.addEdge(owner, node, Relation.DECLARES);
                     point(node, name.orElseThrow(), tokens).ifPresent(offset ->
                         writer.addProperty(node, Properties.DECLARATION_OFFSET, offset));
@@ -132,6 +137,9 @@ public final class DeclarationPass implements Pass {
     private static void checkParameterScope(final Graph graph, final Writer writer, final Node node) {
         if (node instanceof Function || node instanceof Constructor
             || node instanceof FunctionSuffix suffix && ParameterScopeRules.recursive(graph, suffix)) {
+            if (node instanceof Function function && ParameterScopeRules.redeclaresParameter(graph, function)) {
+                reportScopeConflict(graph, writer, function, DiagnosticCodes.PARAMETER_REDECLARATION, function.name());
+            }
             final Set<String> seen = new HashSet<>();
             for (final Parameter parameter : ParameterScopeRules.parameters(node)) {
                 parameter.name().ifPresent(name -> {
@@ -257,6 +265,11 @@ public final class DeclarationPass implements Pass {
         final Fragment range = node.fragment().orElse(null);
         if (range == null || !(range.source() instanceof StringSource source)) {
             return Optional.empty();
+        }
+        if (node instanceof Function function && function.declarator().isPresent()) {
+            // The name may be nested inside grouping and the real header ends
+            // after a different suffix. Never guess its boundary from a name token.
+            return function.declarator().orElseThrow().fragment().map(piece -> piece.end().offset());
         }
         if (node instanceof Parameter parameter && parameter.declarator().isPresent()) {
             // A grouped name is not necessarily the last token. Its point of

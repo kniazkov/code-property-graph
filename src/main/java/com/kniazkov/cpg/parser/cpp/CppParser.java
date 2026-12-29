@@ -227,7 +227,7 @@ public final class CppParser {
                     declarations.add(asmDeclaration());
                 } else if (tokens.peek().kind() == Kind.CLASS) {
                     declarations.add(classDeclaration());
-                } else if (legacyFunctionStart()) {
+                } else if (functionStart(false)) {
                     declarations.add(function(false));
                 } else {
                     declarations.add(topLevelDeclaration());
@@ -340,10 +340,9 @@ public final class CppParser {
     }
 
     /**
-     * Keep the existing simple function production until the common declaration
-     * and definition integration (#607). A typedef or another written suffix
-     * cannot be represented by that production, so use the recursive declarator.
-     * This lookahead does not parse or consume the parameter clause.
+     * Retain simple-header error recovery, not a separate syntax production.
+     * Complete recursive headers are recognized by their name-adjacent modifier.
+     * A mixed init-declarator list remains in the declaration grammar (#551).
      */
     private boolean legacyFunctionStart() {
         if (!restartsDeclaration()) return false;
@@ -369,6 +368,17 @@ public final class CppParser {
             case LEFT_BRACE -> true;
             default -> !typedef;
         };
+    }
+
+    private boolean functionStart(final boolean member) {
+        if (legacyFunctionStart()) return true;
+        final var trial = new CppParser(tokens.fork(), false, syntaxInput, false, physicalCommentReports, dataModel);
+        try {
+            trial.parsedHeader(member);
+            return trial.tokens.peek().kind() == Kind.SEMICOLON || trial.tokens.peek().kind() == Kind.LEFT_BRACE;
+        } catch (final SyntaxException rejected) {
+            return false;
+        }
     }
 
     private CppClass classDeclaration() {
@@ -405,9 +415,9 @@ public final class CppParser {
             && tokens.peek(1).kind() == Kind.LEFT_PAREN) {
             return constructor();
         }
-        // The legacy method production owns ordinary simple headers; a grouped
-        // field or typedef belongs to the general written declarator grammar.
-        return legacyFunctionStart() ? function(true) : declaration();
+        // A name-adjacent function suffix denotes a method; an outer pointer
+        // denotes a field. Both use the same recursive direct-declarator parser.
+        return functionStart(true) ? function(true) : declaration();
     }
 
     private Constructor constructor() {
@@ -454,7 +464,8 @@ public final class CppParser {
             end = lastTokenFragment();
         }
         return new Function(span(start, end), header.name(), header.returnType(),
-            header.suffix(), header.methodConst(), body, new NameOrder(parsed.ordinal(), boundary), header.normalizedReturnType(), header.storage(), header.declSpecifierSpelling());
+            parsed.shape(), parsed.baseName(), parsed.baseSpelling(), header.methodConst(), body, new NameOrder(parsed.ordinal(), boundary),
+            header.normalizedReturnType(), header.storage(), header.declSpecifierSpelling(), parsed.typeIdentifier());
     }
 
     /** Shared by top-level functions and member declarations. Does not consume the body or semicolon. */
@@ -462,7 +473,7 @@ public final class CppParser {
         return parsedHeader(member).header();
     }
 
-    private record ParsedHeader(FunctionHeader header, int ordinal) {
+    private record ParsedHeader(FunctionHeader header, int ordinal, ParameterDeclarator shape, String baseName, String baseSpelling, Identifier typeIdentifier) {
     }
 
     private ParsedHeader parsedHeader(final boolean member) {
@@ -471,14 +482,33 @@ public final class CppParser {
         if (result.base().typedef()) {
             throw unexpected("supported typedef declarator");
         }
-        final int ordinal = tokens.position();
-        final CppToken name = require(Kind.IDENTIFIER);
-        final FunctionSuffix suffix = functionSuffix();
-        final Fragment close = lastTokenFragment();
-        final boolean methodConst = member && tokens.peek().kind() == Kind.CONST;
-        final Fragment end = methodConst ? tokens.advance().fragment() : close;
-        return new ParsedHeader(new FunctionHeader(span(start, end), name.nameSpelling(), result.spelling(),
-            suffix.parameters(), methodConst, result.normalized(), result.base().storage(), result.base().metadataSpelling(), suffix), ordinal);
+        final var outer = new ArrayList<DeclaratorOperator>(result.pointers());
+        outer.addAll(declaratorOperators(false));
+        final DirectDeclarator direct = directDeclarator(false, true, member, true);
+        if (outer.isEmpty() && direct.group() == null && direct.suffixes().isEmpty()) {
+            throw unexpected(Kind.LEFT_PAREN.name());
+        }
+        final Fragment end = lastTokenFragment();
+        final var shape = new ParameterDeclarator(physicalGroupSpan(result.afterBase(), tokens.position()),
+            outer, direct.group(), direct.suffixes());
+        if (shape.modifiers().isEmpty() || !(shape.modifiers().getLast() instanceof FunctionSuffix suffix)) {
+            throw unexpected("function declarator");
+        }
+        if (direct.qualifiedClause() != null && direct.qualifiedClause() != suffix) {
+            // A qualifier on a returned function type is not a qualifier of
+            // the named method; its interpretation is reserved for #375.
+            throw unexpected("qualifier on the named method");
+        }
+        final boolean methodConst = direct.qualifiedClause() == suffix;
+        // A legacy result spelling describes only a consumed base and its
+        // prefix stars. Grouped/array/function/reference results are not yet
+        // canonical types; keep their written syntax without a fabricated type.
+        final boolean simple = shape.modifiers().size() == result.pointers().size() + 1
+            && shape.modifiers().subList(0, shape.modifiers().size() - 1).equals(result.pointers());
+        return new ParsedHeader(new FunctionHeader(span(start, end), direct.name().nameSpelling(),
+            simple ? result.spelling() : null, suffix.parameters(), methodConst,
+            simple ? result.normalized() : null, result.base().storage(), result.base().metadataSpelling(), suffix),
+            direct.ordinal(), shape, result.base().name(), result.base().spelling(), result.base().typeIdentifier());
     }
 
     /** C++03 permits an ellipsis with a comma, without a comma, or alone. */
@@ -822,8 +852,9 @@ public final class CppParser {
 
         public FunctionHeader {
             Objects.requireNonNull(name, "name");
-            Objects.requireNonNull(returnType, "returnType");
-            Objects.requireNonNull(normalizedReturnType, "normalizedReturnType");
+            if ((returnType == null) != (normalizedReturnType == null)) {
+                throw new IllegalArgumentException("Inconsistent simple result spelling");
+            }
             parameters = List.copyOf(parameters);
             if (suffix != null && !parameters.equals(suffix.parameters())) {
                 throw new IllegalArgumentException("Inconsistent parameter projection");
@@ -1223,12 +1254,23 @@ public final class CppParser {
     }
 
     private Statement declarationOrExpression() {
-        // A complete simple function header followed by a braced definition is
+        // A complete recursive function header followed by a braced definition is
         // forbidden in a block. Probe strictly, never consume a following sibling.
-        if (restartsDeclaration()) {
+        // If the same tokens also form an expression statement, retain the old
+        // name-dependent ambiguity instead of guessing a declaration.
+        if (restartsDeclaration() || functionStart(false)) {
             final var tentative = new CppParser(tokens.fork(), false, syntaxInput, false, physicalCommentReports, dataModel);
             try {
                 tentative.parsedHeader(false);
+                if (tentative.tokens.peek().kind() == Kind.SEMICOLON) {
+                    final Candidate<ExpressionStatement> evaluated = probe(CppParser::expressionStatement);
+                    final Function declared = function(false);
+                    if (evaluated == null) return declared;
+                    if (tokens.position() != evaluated.end()) {
+                        throw new IllegalStateException("Tentative function and expression cover different ranges");
+                    }
+                    return new AmbiguousStatement(declared.fragment().orElse(null), declared, evaluated.node());
+                }
                 if (tentative.tokens.peek().kind() == Kind.LEFT_BRACE) {
                     final Fragment spot = tentative.tokens.peek().fragment();
                     final var failure = new SyntaxException("Function definition inside a block", spot,
@@ -1251,7 +1293,7 @@ public final class CppParser {
                 }
             } catch (final SyntaxException failure) {
                 if (failure.code.equals("syntax.blockFunctionDefinition")) throw failure;
-                // Not a complete simple function header; keep existing statement grammar.
+                // Not a complete function header; keep existing statement grammar.
             }
         }
         final Kind first = tokens.peek().kind();
@@ -1420,6 +1462,11 @@ public final class CppParser {
     }
 
     private DirectDeclarator directDeclarator(final boolean optionalName, final boolean allowName) {
+        return directDeclarator(optionalName, allowName, false, false);
+    }
+
+    private DirectDeclarator directDeclarator(final boolean optionalName, final boolean allowName,
+                                             final boolean member, final boolean requiredClause) {
         final var levels = new ArrayList<DeclaratorLevel>();
         // Read the recursive direct-declarator chain iteratively, so deeply nested
         // source does not consume one Java stack frame per parenthesis.
@@ -1440,7 +1487,9 @@ public final class CppParser {
         }
         final int nameBoundary = tokens.position();
         ParenthesizedDeclarator group = null;
-        List<DeclaratorSuffix> suffixes = declaratorSuffixes();
+        WrittenSuffixes written = declaratorSuffixes(member, requiredClause);
+        List<DeclaratorSuffix> suffixes = written.suffixes();
+        FunctionSuffix qualified = written.qualifiedClause();
         boolean hasSuffix = !suffixes.isEmpty();
         if (optionalName && name == null && !levels.isEmpty() && suffixes.isEmpty()
             && levels.getLast().operators().isEmpty()) {
@@ -1462,17 +1511,22 @@ public final class CppParser {
                 throw failure;
             }
             group = new ParenthesizedDeclarator(span(level.open().fragment(), close.fragment()), level.operators(), group, suffixes);
-            suffixes = declaratorSuffixes();
+            written = declaratorSuffixes(member, requiredClause);
+            suffixes = written.suffixes();
+            if (written.qualifiedClause() != null) {
+                if (qualified != null) throw unexpected("single method const qualifier");
+                qualified = written.qualifiedClause();
+            }
             hasSuffix |= !suffixes.isEmpty();
         }
         // Suffixes belong to the complete declarator and precede its point of
         // declaration. Preserve the historical boundary for levels without suffixes.
         final int boundary = hasSuffix ? tokens.position() : nameBoundary;
-        return new DirectDeclarator(name, ordinal, boundary, group, suffixes);
+        return new DirectDeclarator(name, ordinal, boundary, group, suffixes, qualified);
     }
 
     private record DirectDeclarator(CppToken name, int ordinal, int boundary, ParenthesizedDeclarator group,
-                                    List<DeclaratorSuffix> suffixes) { }
+                                    List<DeclaratorSuffix> suffixes, FunctionSuffix qualifiedClause) { }
 
     /**
      * Optional direct-declarators distinguish an abstract parameter clause
@@ -1491,20 +1545,30 @@ public final class CppParser {
                 || isQualifier(tokens.peek(2).kind()));
     }
 
-    private List<DeclaratorSuffix> declaratorSuffixes() {
+    private record WrittenSuffixes(List<DeclaratorSuffix> suffixes, FunctionSuffix qualifiedClause) { }
+
+    private WrittenSuffixes declaratorSuffixes(final boolean member, final boolean requiredClause) {
         final var suffixes = new ArrayList<DeclaratorSuffix>();
+        FunctionSuffix qualified = null;
         while (tokens.peek().kind() == Kind.LEFT_BRACKET || tokens.peek().kind() == Kind.LEFT_PAREN) {
             if (tokens.peek().kind() == Kind.LEFT_PAREN) {
                 final Kind first = tokens.peek(1).kind();
-                if (!(first == Kind.RIGHT_PAREN || first == Kind.ELLIPSIS || first == Kind.IDENTIFIER
+                if (!requiredClause && !(first == Kind.RIGHT_PAREN || first == Kind.ELLIPSIS || first == Kind.IDENTIFIER
                     || isBuiltinType(first) || isQualifier(first) || isDeclarationSpecifier(first))) {
-                    // An expression-only opening can be direct initialization,
-                    // which is outside #606. Preserve the enclosing declaration's
-                    // existing delimiter diagnostic rather than claim a function.
+                    // In an object declaration an expression-only opening can
+                    // mean direct initialization. A recognized callable header,
+                    // however, owns the opening even if its clause is damaged:
+                    // parse the clause so the original precise diagnostic survives.
                     break;
                 }
                 try {
-                    suffixes.add(functionSuffix());
+                    final FunctionSuffix function = functionSuffix();
+                    suffixes.add(function);
+                    if (member && tokens.peek().kind() == Kind.CONST) {
+                        if (qualified != null) throw unexpected("single method const qualifier");
+                        tokens.advance();
+                        qualified = function;
+                    }
                 } catch (final SyntaxException failure) {
                     if (failure.code.equals("expectedToken")) throw failure.inGrouping();
                     throw failure;
@@ -1527,7 +1591,7 @@ public final class CppParser {
             }
             suffixes.add(new ArraySpecifier(span(open.fragment(), close.fragment()), bound));
         }
-        return List.copyOf(suffixes);
+        return new WrittenSuffixes(List.copyOf(suffixes), qualified);
     }
 
     private List<DeclaratorOperator> declaratorOperators(final boolean grouped) {
