@@ -58,7 +58,7 @@ final class CppCommonFunctionDeclaratorTest {
                 final var pointer = CppParameterAdjustmentTest.type(graph, fp);
                 assertEquals(ComputedType.Kind.POINTER, pointer.kind());
                 assertSame(graph.functionType(f).orElseThrow(), CppParameterAdjustmentTest.element(graph, pointer));
-                assertTrue(targets(graph, alias, Relation.HAS_TYPE).isEmpty());
+                assertSame(graph.functionType(f).orElseThrow(), CppParameterAdjustmentTest.type(graph, alias));
                 assertEquals("T", f.returnTypeName());
                 assertEquals(List.of(typeAlias), targets(graph, f.typeIdentifier().orElseThrow(), Relation.REFERS_TO));
                 assertEquals(1, targets(graph, f, Relation.HAS_TYPE).size());

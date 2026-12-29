@@ -240,11 +240,12 @@ public final class DeclarationTypePass implements Pass {
         final ComputedType namedBase;
         if (identifier != null) {
             namedBase = declarations.knownBase(identifier);
-            // Admit only proved references to arrays here, not general reference
-            // binding or the still-deferred bare function typedef declarations.
+            // A function typedef can supply a written parameter type and
+            // undergo the ordinary adjustment below. Its reference wrapper
+            // is structural evidence only, not proof of reference binding.
             // A shadowed or missing base never falls back to class lookup.
-            if (namedBase == null || namedBase.kind() == Kind.FUNCTION
-                || namedBase.kind() == Kind.REFERENCE && !arrayReferent(types, namedBase)) {
+            if (namedBase == null || namedBase.kind() == Kind.REFERENCE
+                && !structuralReference(types, namedBase)) {
                 return null;
             }
         } else {
@@ -261,7 +262,8 @@ public final class DeclarationTypePass implements Pass {
             && modifiers.stream().noneMatch(FunctionSuffix.class::isInstance)
             && !(modifiers.size() > 1 && modifiers.get(modifiers.size() - 2) instanceof ArraySpecifier)
             && !(modifiers.size() == 1 && namedBase != null
-                && (namedBase.kind() == Kind.ARRAY || namedBase.kind() == Kind.REFERENCE && arrayReferent(types, namedBase)))) return null;
+                && (namedBase.kind() == Kind.ARRAY || namedBase.kind() == Kind.FUNCTION
+                    || namedBase.kind() == Kind.REFERENCE && structuralReference(types, namedBase)))) return null;
         final var model = TypePool.model(graph, parameter);
         if (namedBase != null && namedBase.kind() == Kind.REFERENCE) {
             return qualifyAndLift(graph, writer, types, namedBase, parameter.structuralBaseQualifiers(),
@@ -271,6 +273,11 @@ public final class DeclarationTypePass implements Pass {
             ? base(graph, writer, types, parameter, parameter.typeName(), model) : namedBase,
             parameter.structuralBaseQualifiers());
         return liftModifiers(graph, writer, types, base, modifiers, model, reportErrors, normalizedParameters, parameter, false);
+    }
+
+    private static boolean structuralReference(final TypePool types, final ComputedType type) {
+        final var element = types.element(type);
+        return element != null && (element.kind() == Kind.ARRAY || element.kind() == Kind.FUNCTION);
     }
 
     private static boolean arrayReferent(final TypePool types, final ComputedType type) {
@@ -505,7 +512,16 @@ public final class DeclarationTypePass implements Pass {
                                      final ComputedType base) {
             final var qualifiers = CvQualifiers.of(declaration.isConst(), declaration.isVolatile());
             final var model = TypePool.model(graph, declaration);
+            // An initializer cannot define a functional typedef. Do not
+            // establish a new type alias from this unsupported declaration.
+            if (declaration.isTypedef() && declarator.initializer().isPresent()
+                && (base != null && base.kind() == Kind.FUNCTION
+                    || !declarator.modifiers().isEmpty() && declarator.modifiers().getLast() instanceof FunctionSuffix)) return null;
             final ComputedType computed = qualifyAndLift(graph, writer, types, base, qualifiers, declarator.modifiers(), model, reportErrors, normalizedParameters, declarator, false);
+            // A bare function alias in an ordinary declaration is neither a
+            // scalar object nor an already classified callable. Until #636,
+            // preserve its written declaration without a fabricated HAS_TYPE.
+            if (computed != null && computed.kind() == Kind.FUNCTION && !declaration.isTypedef()) return null;
             if (computed != null && computed.kind() == Kind.ARRAY && computed.arrayBound().isEmpty()
                 && reportErrors && definitelyIncompleteDefinition(graph, declarator, declaration)
                 && !declarator.modifiers().isEmpty() && declarator.modifiers().getLast() instanceof ArraySpecifier array) {
@@ -523,10 +539,11 @@ public final class DeclarationTypePass implements Pass {
                                                final CppTargetDataModel model, final boolean reportErrors,
                                                final Map<Parameter, ComputedType> normalizedParameters,
                                                final Node occurrence, final boolean functionResult) {
-        // A bare function alias/type-id is not an object type; its separate
-        // declaration rules remain #377. Pointer and reference wrappers keep
-        // their own distinct identities.
-        if (!functionResult && !writtenModifiers.isEmpty() && writtenModifiers.getLast() instanceof FunctionSuffix) return null;
+        // Only a written typedef may establish a bare functional type in
+        // this declaration path. Other recursive contexts retain their
+        // existing boundary; their pointer/reference wrappers still work.
+        if (!functionResult && !TypeNameLookup.isAlias(graph, occurrence)
+            && !writtenModifiers.isEmpty() && writtenModifiers.getLast() instanceof FunctionSuffix) return null;
         List<DeclaratorModifier> modifiers = writtenModifiers;
         final ComputedType qualifiedBase;
         if (base != null && base.kind() == Kind.REFERENCE) {
@@ -557,6 +574,9 @@ public final class DeclarationTypePass implements Pass {
 
     private static ComputedType qualifyDeclarationBase(final Writer writer, final TypePool types,
                                                         final ComputedType base, final CvQualifiers qualifiers) {
+        // Function cv-qualification has its own context rules (#414).
+        // Never pass it to the unqualified function identity constructor.
+        if (base != null && base.kind() == Kind.FUNCTION && qualifiers != CvQualifiers.NONE) return null;
         if (base == null || qualifiers == CvQualifiers.NONE || base.kind() != Kind.ARRAY) {
             return qualify(writer, types, base, qualifiers);
         }
@@ -816,6 +836,11 @@ public final class DeclarationTypePass implements Pass {
                 index++;
             }
             pointers.add(qualifiers);
+        }
+        // A simple reference alias keeps its referent and ignores added cv
+        // on the alias itself. A written star cannot be a pointer to it.
+        if (namedBase != null && namedBase.kind() == Kind.REFERENCE) {
+            return pointers.isEmpty() ? namedBase : null;
         }
         final var model = TypePool.model(graph, anchor);
         final ComputedType qualifiedBase = qualifyDeclarationBase(writer, types, namedBase == null

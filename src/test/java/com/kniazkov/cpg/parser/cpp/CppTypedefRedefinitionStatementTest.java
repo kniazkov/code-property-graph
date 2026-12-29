@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "7.1.3/2", title = "Typedef Redefinition in Non-Class Scope", missing = {
-    "Repeated typedef identity in named namespaces and function typedef contexts (tasks #395, #377)"
+    "Repeated typedef identity in named namespaces and remaining qualified function typedef contexts (tasks #395, #414)"
 })
 class CppTypedefRedefinitionStatementTest {
     @Test
@@ -25,5 +25,9 @@ class CppTypedefRedefinitionStatementTest {
         evidence.exactFixturePlainAliasAndHistoricalCvFormsUseActualReferentTypes();
         evidence.pointerAndArrayReferentsQualifyAtTheHistoricalReferentLevel();
         evidence.onlyAliasMediatedReferenceCompositionIsAllowedAndUnknownTypeStaysUnknown();
+    }
+    @Test
+    void repeatedFixedFunctionTypedefsCompareActualSignatureInFullAndReferenceOnlyModes() throws Exception {
+        new CppFunctionTypedefTypeTest().repeatedFunctionAliasesCompareExactTypeAndReferenceOnlyUsesSameProof();
     }
 }
