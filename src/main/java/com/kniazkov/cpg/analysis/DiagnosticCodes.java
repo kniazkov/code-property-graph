@@ -38,6 +38,8 @@ public final class DiagnosticCodes {
     public static final String INVALID_SUBSCRIPT = "type.invalidSubscript";
 
     public static final String INVALID_ARRAY_ELEMENT = "type.invalidArrayElement";
+    public static final String INVALID_ARRAY_PARAMETER = "type.invalidArrayParameter";
+
     public static final String INVALID_FUNCTION_RESULT = "type.invalidFunctionResult";
 
     public static final String INCOMPLETE_ARRAY_DEFINITION = "type.incompleteArrayDefinition";

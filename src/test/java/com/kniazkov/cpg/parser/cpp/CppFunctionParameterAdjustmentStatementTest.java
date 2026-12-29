@@ -65,4 +65,11 @@ class CppFunctionParameterAdjustmentStatementTest {
     void t2FunctionParameterAndPointerWithCvParameterHaveSameSignature() throws Exception {
         new CppParameterAdjustmentTest().functionParametersAndExplicitFunctionPointersShareIdentityIncludingNestedCvAdjustment();
     }
+    @Test
+    void t3OmittedArrayBoundAdjustsBeforeImmediateReferentRestriction() throws Exception {
+        final var evidence = new CppArrayParameterRestrictionsTest();
+        evidence.issueFixtureDistinguishesAdjustmentFromForbiddenImmediateReferent();
+        evidence.aliasesAndKnownBoundsPreserveCanonicalIdentityAndUnknownExpressionsRemainUnknown();
+        evidence.normalizedDeclarationsAndCallsWithoutReferenceBindingOrInvalidDataFlow();
+    }
 }

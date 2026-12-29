@@ -508,3 +508,35 @@ and class completeness [#385](https://github.com/kniazkov/code-property-graph/is
 [#386](https://github.com/kniazkov/code-property-graph/issues/386),
 [#387](https://github.com/kniazkov/code-property-graph/issues/387)
 are separate. The final exact 8.3.5/6 corpus group belongs to #631.
+
+## Array parameter restrictions (#630)
+
+```cpp
+void ok(int a[]); void bad(int (*p)[]); void ref(int (&r)[]); void known(int (&r)[3]); int tail();
+```
+
+Run the same C++03 CLI with JSON and SVG. The written array of unknown
+bound in ok is adjusted to pointer-to-int, retaining HAS_WRITTEN_TYPE.
+The immediate pointer or reference to an array of unknown bound in bad
+and ref instead receives `type.invalidArrayParameter` with reason
+`POINTER_TO_UNKNOWN_BOUND` or `REFERENCE_TO_UNKNOWN_BOUND` at the omitted
+bound `[]`; an equivalent typedef use identifies the alias token.
+Neither the invalid parameter nor its callable signature is created.
+The independently proved return type is retained, but the
+`invalidFunctionType` property prevents CALLS/result inference even
+when diagnostics are disabled. The following declaration tail is intact.
+Known-bound pointers and references to arrays have canonical structural
+types; a reference parameter is not proof of binding or local scalar
+storage. Prototypes and definitions compare adjusted canonical types
+without merging declaration occurrences or guessing overloads.
+
+The deliberately narrow check follows the immediate referent boundary
+of #630: pointer-to-pointer to an unknown-bound array is not rejected;
+an unproved expression in a written bound is not an omitted bound.
+Compiler controls are version-sensitive: GCC 14.2 in strict C++03 mode
+rejects these direct pointer/reference forms and also rejects the deeper
+pointer case; Clang 19.1 accepts them (later defect-resolution behavior).
+The graph implements the stated C++03 task boundary, not a claim of
+agreement between compilers. General reference binding, decay,
+redeclaration reconciliation, overload selection and the final
+8.3.5/6 corpus acceptance remain separate.

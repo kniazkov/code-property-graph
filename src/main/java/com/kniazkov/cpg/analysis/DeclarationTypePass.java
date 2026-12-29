@@ -14,6 +14,7 @@ import com.kniazkov.cpg.parser.cpp.CppToken;
 import com.kniazkov.cpg.parser.cpp.CppTargetDataModel;
 import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.ComputedType;
+import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.ComputedType.Kind;
 import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Declaration;
@@ -239,10 +240,11 @@ public final class DeclarationTypePass implements Pass {
         final ComputedType namedBase;
         if (identifier != null) {
             namedBase = declarations.knownBase(identifier);
-            // Named array aliases can be adjusted too. Reference aliases and
-            // function typedef declarations remain separate contexts.
+            // Admit only proved references to arrays here, not general reference
+            // binding or the still-deferred bare function typedef declarations.
             // A shadowed or missing base never falls back to class lookup.
-            if (namedBase == null || namedBase.kind() == Kind.REFERENCE || namedBase.kind() == Kind.FUNCTION) {
+            if (namedBase == null || namedBase.kind() == Kind.FUNCTION
+                || namedBase.kind() == Kind.REFERENCE && !arrayReferent(types, namedBase)) {
                 return null;
             }
         } else {
@@ -253,15 +255,55 @@ public final class DeclarationTypePass implements Pass {
             return written(graph, writer, types, parameter, parameter.normalizedType(), namedBase);
         }
         final var modifiers = declarator.modifiers();
-        // A grouped reference to a proved function is a structural type, not
-        // parameter binding. Other reference parameter contexts stay deferred.
+        // A grouped reference to a function or an array is a structural type,
+        // not parameter binding. Leave ordinary reference parameters deferred.
         if (!modifiers.isEmpty() && modifiers.getLast() instanceof ReferenceSpecifier
-            && modifiers.stream().noneMatch(FunctionSuffix.class::isInstance)) return null;
+            && modifiers.stream().noneMatch(FunctionSuffix.class::isInstance)
+            && !(modifiers.size() > 1 && modifiers.get(modifiers.size() - 2) instanceof ArraySpecifier)
+            && !(modifiers.size() == 1 && namedBase != null
+                && (namedBase.kind() == Kind.ARRAY || namedBase.kind() == Kind.REFERENCE && arrayReferent(types, namedBase)))) return null;
         final var model = TypePool.model(graph, parameter);
+        if (namedBase != null && namedBase.kind() == Kind.REFERENCE) {
+            return qualifyAndLift(graph, writer, types, namedBase, parameter.structuralBaseQualifiers(),
+                modifiers, model, reportErrors, normalizedParameters, parameter, false);
+        }
         final ComputedType base = qualifyDeclarationBase(writer, types, namedBase == null
             ? base(graph, writer, types, parameter, parameter.typeName(), model) : namedBase,
             parameter.structuralBaseQualifiers());
         return liftModifiers(graph, writer, types, base, modifiers, model, reportErrors, normalizedParameters, parameter, false);
+    }
+
+    private static boolean arrayReferent(final TypePool types, final ComputedType type) {
+        if (type.kind() != Kind.REFERENCE && type.kind() != Kind.POINTER) return false;
+        final var element = types.element(type);
+        return element != null && element.kind() == Kind.ARRAY;
+    }
+
+    private static boolean invalidArrayParameter(final Graph graph, final Writer writer, final TypePool types,
+                                                 final Parameter parameter, final ComputedType actual,
+                                                 final boolean reportErrors) {
+        // The C++03 restriction concerns the immediate referred-to array.
+        // Direct array parameters are checked after adjustment; a deeper
+        // pointer layer is not evidence of this narrowly supported violation.
+        if (!arrayReferent(types, actual) || types.element(actual).arrayBound().isPresent()) return false;
+        final var location = parameter.declarator().stream().flatMap(shape -> shape.modifiers().stream())
+            .filter(ArraySpecifier.class::isInstance).map(ArraySpecifier.class::cast)
+            .filter(array -> array.bound().isEmpty()).findFirst().<Node>map(array -> array)
+            .orElseGet(() -> baseLocation(graph, parameter, parameter));
+        final var reason = actual.kind() == Kind.POINTER ? "POINTER_TO_UNKNOWN_BOUND" : "REFERENCE_TO_UNKNOWN_BOUND";
+        report(graph, writer, parameter, location, DiagnosticCodes.INVALID_ARRAY_PARAMETER, reason, reportErrors);
+        // Mark the invalid parameter and enclosing written function type,
+        // including nested prototype clauses, independently of diagnostic level.
+        // Never propagate through a local declaration or a function body.
+        for (Node node = parameter; node != null; node = graph.parent(node).orElse(null)) {
+            if (node instanceof Parameter || node instanceof Function) {
+                writer.addProperty(node, Properties.INVALID_FUNCTION_TYPE, true);
+            }
+            if (node instanceof Function || node instanceof Declarator || node instanceof CppTypeId
+                || node instanceof Block || node instanceof TranslationUnit || node instanceof Constructor
+                || node instanceof CppClass) break;
+        }
+        return true;
     }
 
     /**
@@ -434,7 +476,7 @@ public final class DeclarationTypePass implements Pass {
                     final var written = parameterType(graph, writer, types, this, parameter, reportErrors, normalizedParameters);
                     if (written == null) yield null;
                     final var actual = adjustParameter(writer, types, written, TypePool.model(graph, parameter));
-                    if (actual == null) yield null;
+                    if (actual == null || invalidArrayParameter(graph, writer, types, parameter, actual, reportErrors)) yield null;
                     if (written != actual) writer.addEdge(parameter, written, Relation.HAS_WRITTEN_TYPE);
                     // Only the signature strips the outermost cv. The parameter
                     // object retains the actual declared type, including its cv.
