@@ -646,3 +646,52 @@ remain unproved until those stages and normal redeclaration handling
 [#379](https://github.com/kniazkov/code-property-graph/issues/379),
 [#380](https://github.com/kniazkov/code-property-graph/issues/380).
 No runtime evaluation or indirect CALLS is added by this stage.
+
+## Function declarations through a proved alias (#636)
+
+```cpp
+typedef int F(int); F f; void outer(){ F local; } struct C { F member; }; F *p;
+```
+
+This exact issue input is retained. In the supported unit and block
+contexts f and local are Function declaration occurrences with no body
+and no written parameter or result syntax. Their written alias identifier
+has REFERS_TO to the typedef; the separate `aliasDeclarator` child
+records the actual name-token fragment and ordinal. It is not another
+declaration. HAS_FUNCTION_TYPE refers to the canonical functional type
+of F and HAS_TYPE to its result, without copying the typedef's syntax,
+parameter names, source ranges or creating a synthetic empty parameter
+clause. The legacy result spelling is absent. p is still a pointer
+object. The original `struct C` is recovered with the existing unsupported
+class-key diagnostic; full struct/default-access processing is
+[#385](https://github.com/kniazkov/code-property-graph/issues/385).
+A separate supported witness uses `class C { public: F member; };`
+and proves the same alias-backed declaration of a member.
+
+Classification is a private semantic syntax selection: after ordinary
+alternatives are resolved, the same lexical scope/declaration passes
+and shared canonical alias resolver prove the current named type.
+No temporary facts or duplicate nodes are exposed. Only a single,
+unqualified, modifier-free declarator with no initializer in the
+supported unit/block/class context is reclassified; ordinary aliases
+of scalar/pointer types, shadowed or conflicting names, unproved types,
+mixed lists ([#551](https://github.com/kniazkov/code-property-graph/issues/551)),
+and unsupported storage/qualifier/grouped forms retain their written
+boundary. Syntax-only mode is unchanged. REFERS_TO-only mode can commit
+the proved syntax without publishing the private HAS_TYPE evidence.
+Actual macro name fragments and per-unit target models are retained
+across the tree replacement and JSON round-trip.
+
+Even though the canonical signature exists, no CALLS or address type
+is inferred from a function alias declaration in this stage. In
+particular, absence of written parameters does not mean zero arity,
+and a potential competing alias declaration must not be removed from
+overload candidates. [#637](https://github.com/kniazkov/code-property-graph/issues/637)
+covers invalid definitions/initializers and
+[#638](https://github.com/kniazkov/code-property-graph/issues/638) covers
+computed-signature addresses/calls and the final 8.3.5/7 corpus.
+The exact T1 source now has two distinct Function occurrences with
+one canonical signature, an alias prototype and a written definition;
+the repeated-name call remains unproved until those and
+[#379](https://github.com/kniazkov/code-property-graph/issues/379) /
+[#380](https://github.com/kniazkov/code-property-graph/issues/380).

@@ -186,7 +186,7 @@ class CppFunctionTypedefTypeTest {
     }
 
     @Test
-    void bareNonTypedefStaysUnclassifiedWhileOtherTypesAndRestrictionsRemainProved() throws Exception {
+    void bareNonTypedefClassifiesOnlyWithProvedAliasWhileOtherRestrictionsRemainProved() throws Exception {
         final String source = "typedef int F(int); F bare; F *p; F *array[2]; F invalid[2]; "
             + "F forbidden(); F *good(); F &reference(); "
             + "typedef int Variadic(...); Variadic *unknown; typedef int U(Missing); U *unproved; "
@@ -195,11 +195,11 @@ class CppFunctionTypedefTypeTest {
             final var raw = parser.parse(source);
             for (final var graph : List.of(raw,CppFunctionTypeTest.roundTrip(raw))) {
                 final var type = type(graph,object(graph,"F"));
-                final var bare = object(graph,"bare");
-                assertEquals(List.of(object(graph,"F")),targets(graph,baseName(graph,bare),Relation.REFERS_TO));
-                assertTrue(targets(graph,bare,Relation.HAS_TYPE).isEmpty());
-                assertTrue(targets(graph,bare,Relation.HAS_FUNCTION_TYPE).isEmpty());
-                assertTrue(((TranslationUnit)graph.root()).functions().stream().noneMatch(f -> f.name().equals("bare")));
+                final var bare = function(graph,"bare");
+                assertEquals(List.of(object(graph,"F")),targets(graph,bare.typeIdentifier().orElseThrow(),Relation.REFERS_TO));
+                assertTrue(bare.aliasDeclarator().isPresent());
+                assertTrue(bare.parameters().isEmpty());
+                assertSame(type,graph.functionType(bare).orElseThrow());
                 final var call = graph.treeNodes().stream().filter(NamedCall.class::isInstance).map(NamedCall.class::cast)
                     .filter(n -> n.name().equals("bare")).findFirst().orElseThrow();
                 assertEquals("bare(1)",text(source,call));
@@ -231,7 +231,7 @@ class CppFunctionTypedefTypeTest {
     }
 
     @Test
-    void exactOriginalCorpusAliasIdentityIsProvedButBareDeclarationAndCallRemainDeferred() throws Exception {
+    void exactOriginalCorpusAliasPrototypeAndDefinitionAgreeButCallRemainsDeferred() throws Exception {
         final Path file = Path.of("specifications/cpp/03/tests/8.3.5-7/t_8_3_5_7_001.cpp");
         final String source = Files.readString(file);
         final var config = ParserConfiguration.builder(Language.CPP03)
@@ -241,18 +241,24 @@ class CppFunctionTypedefTypeTest {
             final var raw = parser.parse(new StringSource(file.toString(),source));
             for (final var graph : List.of(raw,CppFunctionTypeTest.roundTrip(raw))) {
                 final var alias = object(graph,"F");
-                final var bare = object(graph,"f");
-                final var defined = function(graph,"f");
-                assertEquals("F",text(source,baseName(graph,bare)));
-                assertEquals(List.of(alias),targets(graph,baseName(graph,bare),Relation.REFERS_TO));
-                assertEquals("F f;",text(source,graph.parent(bare).orElseThrow()));
-                assertTrue(targets(graph,bare,Relation.HAS_TYPE).isEmpty()); // #636
+                final var occurrences = ((TranslationUnit)graph.root()).functions().stream()
+                    .filter(f -> f.name().equals("f")).toList();
+                assertEquals(2,occurrences.size());
+                final var bare = occurrences.getFirst();
+                final var defined = occurrences.getLast();
+                assertEquals("F",text(source,bare.typeIdentifier().orElseThrow()));
+                assertEquals(List.of(alias),targets(graph,bare.typeIdentifier().orElseThrow(),Relation.REFERS_TO));
+                assertEquals("F f;",text(source,bare));
+                assertEquals("f",text(source,bare.aliasDeclarator().orElseThrow()));
+                assertTrue(bare.bodyOptional().isEmpty());
+                assertTrue(bare.parameters().isEmpty());
+                assertSame(type(graph,alias),graph.functionType(bare).orElseThrow());
                 assertSame(type(graph,alias),graph.functionType(defined).orElseThrow());
                 assertTrue(defined.bodyOptional().isPresent());
                 final var call = graph.treeNodes().stream().filter(NamedCall.class::isInstance).map(NamedCall.class::cast)
                     .filter(n -> n.name().equals("f")).findFirst().orElseThrow();
                 assertEquals("f(2)",text(source,call));
-                assertTrue(targets(graph,call,Relation.CALLS).isEmpty()); // No speculative choice before #636/#379/#380.
+                assertTrue(targets(graph,call,Relation.CALLS).isEmpty()); // No speculative choice before #638/#379/#380.
                 assertTrue(targets(graph,call,Relation.HAS_TYPE).isEmpty());
                 assertEquals(ComputedType.Kind.INT,type(graph,function(graph,"main")).kind());
                 assertTrue(DiagnosticCollector.collect(graph).isEmpty());

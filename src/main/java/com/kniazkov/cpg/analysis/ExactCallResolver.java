@@ -139,6 +139,10 @@ final class ExactCallResolver {
         }
         Function result = null;
         for (final Function candidate : candidates) {
+            // Alias-backed declarations have no written parameter list.
+            // Until #638 compares their computed signatures, do not treat
+            // them as zero-arity or remove a potential overload competitor.
+            if (candidate.aliasDeclarator().isPresent()) return Optional.empty();
             // A viable variadic competitor needs overload and ellipsis conversion rules.
             // Until those rules exist, neither it nor a fixed alternative is a proven target.
             if (CallableClauseProof.possibleVoidAlias(graph, candidate.parameters()) && arguments.size() <= 1) {

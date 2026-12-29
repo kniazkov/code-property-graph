@@ -30,6 +30,7 @@ public final class Function implements Statement {
     private final List<Node> suffixNodes;
     private final List<Node> declaratorNodes;
     private final List<Node> typeIdentifierNodes;
+    private final List<Node> aliasDeclaratorNodes;
     private final FunctionSuffix actualSuffix;
     private final boolean methodConst;
     private final Map<Property<?>, Object> properties;
@@ -73,7 +74,7 @@ public final class Function implements Statement {
                     final NameOrder order, final String normalizedType, final StorageClass storage,
                     final String declSpecifierSpelling) {
         this(fragment, name, returnTypeName, parameters, methodConst, body, order, normalizedType, storage,
-            declSpecifierSpelling, null, null, null, null, null, null);
+            declSpecifierSpelling, null, null, null, null, null, null, null);
     }
 
     /** Creates a function with one actual structural parameter clause. Legacy constructors omit it. */
@@ -82,7 +83,7 @@ public final class Function implements Statement {
                     final NameOrder order, final String normalizedType, final StorageClass storage,
                     final String declSpecifierSpelling) {
         this(fragment, name, returnTypeName, List.of(), methodConst, body, order, normalizedType, storage,
-            declSpecifierSpelling, Objects.requireNonNull(suffix), null, null, null, null, null);
+            declSpecifierSpelling, Objects.requireNonNull(suffix), null, null, null, null, null, null);
     }
 
     /** A recursive written header; only a proved simple result has a legacy result spelling. */
@@ -101,7 +102,21 @@ public final class Function implements Statement {
                     final String declSpecifierSpelling, final Identifier typeIdentifier, final CvQualifiers baseQualifiers) {
         this(fragment, name, returnTypeName, List.of(), methodConst, body, order, normalizedType, storage,
             declSpecifierSpelling, null, Objects.requireNonNull(declarator), Objects.requireNonNull(baseName),
-            Objects.requireNonNull(baseSpelling), typeIdentifier, baseQualifiers);
+            Objects.requireNonNull(baseSpelling), typeIdentifier, baseQualifiers, null);
+    }
+
+    /**
+     * A proved function-type alias declares a function without writing its
+     * parameter clause or result spelling. The actual declarator name token
+     * and the written alias identifier remain separate source occurrences.
+     */
+    public static Function aliasDeclaration(final Fragment fragment, final Identifier typeIdentifier,
+                                            final String baseSpelling, final Identifier declarator,
+                                            final NameOrder order, final StorageClass storage,
+                                            final String declSpecifierSpelling) {
+        return new Function(fragment, declarator.name(), null, List.of(), false, null, order,
+            null, storage, declSpecifierSpelling, null, null, typeIdentifier.name(),
+            Objects.requireNonNull(baseSpelling), typeIdentifier, null, declarator);
     }
 
     private Function(final Fragment fragment, final String name, final String returnTypeName,
@@ -109,10 +124,16 @@ public final class Function implements Statement {
                      final NameOrder order, final String normalizedType, final StorageClass storage,
                      final String declSpecifierSpelling, final FunctionSuffix suffix,
                      final ParameterDeclarator declarator, final String baseName, final String baseSpelling, final Identifier typeIdentifier,
-                     final CvQualifiers baseQualifiers) {
+                     final CvQualifiers baseQualifiers, final Identifier aliasDeclarator) {
         this.fragment = fragment;
         this.name = Objects.requireNonNull(name, "name");
-        if (declarator == null) {
+        if (aliasDeclarator != null) {
+            if (declarator != null || suffix != null || !parameters.isEmpty() || body != null
+                || methodConst || returnTypeName != null || normalizedType != null || baseQualifiers != null
+                || !validAliasHeader(name, baseName, baseSpelling, typeIdentifier, aliasDeclarator, order)) {
+                throw new IllegalArgumentException("Inconsistent written function alias declaration");
+            }
+        } else if (declarator == null) {
             Objects.requireNonNull(returnTypeName, "returnTypeName");
         } else if (!validHeader(declarator, returnTypeName, normalizedType)) {
             throw new IllegalArgumentException("Inconsistent function declarator or simple result");
@@ -121,6 +142,7 @@ public final class Function implements Statement {
             throw new IllegalArgumentException("The named base token must match its base name");
         }
         this.typeIdentifierNodes = typeIdentifier == null ? List.of() : List.of(typeIdentifier);
+        this.aliasDeclaratorNodes = aliasDeclarator == null ? List.of() : List.of(aliasDeclarator);
         this.returnTypeName = returnTypeName;
         // The last base-to-name modifier introduces the callable itself. Earlier
         // function suffixes describe result types, and own independent prototype scopes.
@@ -164,6 +186,19 @@ public final class Function implements Statement {
         this.bodyNodes = body == null ? Collections.emptyList() : List.of(body);
     }
 
+    private static boolean validAliasHeader(final String name, final String baseName, final String baseSpelling,
+                                            final Identifier typeIdentifier, final Identifier aliasDeclarator,
+                                            final NameOrder order) {
+        // The declaration owns its single name; the identifier child only
+        // exposes its physical token. Both coordinates must agree in JSON.
+        if (baseName == null || baseSpelling == null || typeIdentifier == null
+            || typeIdentifier == aliasDeclarator || !typeIdentifier.name().equals(baseName)
+            || !aliasDeclarator.name().equals(name)
+            || !Objects.equals(NameOrder.from(aliasDeclarator).ordinal(), order.ordinal())) return false;
+        final Integer typeOrdinal = NameOrder.from(typeIdentifier).ordinal();
+        return typeOrdinal == null || order.ordinal() == null || typeOrdinal < order.ordinal();
+    }
+
     private static boolean validHeader(final ParameterDeclarator declarator, final String result,
                                        final String normalized) {
         final var modifiers = declarator.modifiers();
@@ -177,12 +212,12 @@ public final class Function implements Statement {
         return name;
     }
 
-    /** Returns the written simple return type, or null for a recursive result without simple spelling. */
+    /** Written simple return type, or null for a recursive result or an alias-backed declaration. */
     public String returnTypeName() {
         return returnTypeName;
     }
 
-    /** Expanded simple result spelling, absent when the recursive modifiers describe the result. */
+    /** Expanded simple result spelling, absent for recursive results and alias-backed declarations. */
     public String normalizedReturnType() {
         return property(Properties.NORMALIZED_TYPE_SPELLING).orElse(returnTypeName);
     }
@@ -196,7 +231,7 @@ public final class Function implements Statement {
         return property(Properties.DECL_SPECIFIER_SPELLING);
     }
 
-    /** Returns the parameters in source order. */
+    /** Written parameters in source order, empty for an alias-backed declaration's unwritten clause. */
     public List<Parameter> parameters() {
         return parameters;
     }
@@ -209,6 +244,11 @@ public final class Function implements Statement {
     /** The single recursive header, absent from legacy JSON. Its name belongs to this Function. */
     public Optional<ParameterDeclarator> declarator() {
         return declaratorNodes.isEmpty() ? Optional.empty() : Optional.of((ParameterDeclarator) declaratorNodes.getFirst());
+    }
+
+    /** The actual name token of a declaration made through a function-type alias. */
+    public Optional<Identifier> aliasDeclarator() {
+        return aliasDeclaratorNodes.isEmpty() ? Optional.empty() : Optional.of((Identifier) aliasDeclaratorNodes.getFirst());
     }
 
     /** Canonical base identifier or fundamental type name, without interpreting the derived type. */
@@ -268,6 +308,9 @@ public final class Function implements Statement {
         if (Identifiers.TYPE_IDENTIFIER.equals(tag)) {
             return typeIdentifierNodes;
         }
+        if (Identifiers.ALIAS_DECLARATOR.equals(tag)) {
+            return aliasDeclaratorNodes;
+        }
         if (Identifiers.DECLARATOR.equals(tag)) {
             return declaratorNodes;
         }
@@ -295,6 +338,7 @@ public final class Function implements Statement {
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
             .list(Parameter.TYPE, Identifiers.PARAMETER).optional(FunctionSuffix.TYPE, Identifiers.FUNCTION_SUFFIX)
             .optional(Identifier.TYPE, Identifiers.TYPE_IDENTIFIER)
+            .optional(Identifier.TYPE, Identifiers.ALIAS_DECLARATOR)
             .optional(ParameterDeclarator.TYPE, Identifiers.DECLARATOR)
             .optional(Block.TYPE, Identifiers.BODY).create();
         private static final Set<AbstractType> PARENTS = Set.of(DeclarationOccurrenceType.INSTANCE, StatementType.INSTANCE);
@@ -347,6 +391,7 @@ public final class Function implements Statement {
         private String baseName;
         private String baseSpelling;
         private Identifier typeIdentifier;
+        private Identifier aliasDeclarator;
         private Boolean baseConst;
         private Boolean baseVolatile;
         private boolean methodConst;
@@ -440,6 +485,17 @@ public final class Function implements Statement {
                 }
                 return false;
             }
+            if (Identifiers.ALIAS_DECLARATOR.equals(tag)) {
+                if (nodes.isEmpty()) {
+                    aliasDeclarator = null;
+                    return true;
+                }
+                if (nodes.size() == 1 && nodes.getFirst() instanceof Identifier identifier) {
+                    aliasDeclarator = identifier;
+                    return true;
+                }
+                return false;
+            }
             if (Identifiers.DECLARATOR.equals(tag)) {
                 if (nodes.isEmpty()) {
                     declarator = null;
@@ -489,12 +545,18 @@ public final class Function implements Statement {
 
         @Override
         public boolean valid() {
-            return name != null && order.valid() && (baseConst == null) == (baseVolatile == null) && (declarator == null
+            if (name == null || !order.valid() || (baseConst == null) != (baseVolatile == null)) return false;
+            if (aliasDeclarator != null) {
+                return declarator == null && suffix == null && parameters.isEmpty() && body == null && !methodConst
+                    && returnTypeName == null && normalizedType == null && baseConst == null
+                    && validAliasHeader(name, baseName, baseSpelling, typeIdentifier, aliasDeclarator, order.create());
+            }
+            return declarator == null
                 ? returnTypeName != null && baseName == null && baseSpelling == null && typeIdentifier == null
                     && baseConst == null && (suffix == null || parameters.isEmpty())
                 : baseName != null && baseSpelling != null && suffix == null && parameters.isEmpty()
                     && validHeader(declarator, returnTypeName, normalizedType)
-                    && (typeIdentifier == null || typeIdentifier.name().equals(baseName)));
+                    && (typeIdentifier == null || typeIdentifier.name().equals(baseName));
         }
 
         @Override
@@ -503,7 +565,7 @@ public final class Function implements Statement {
                 throw new IllegalStateException("Function requires a name and a consistent written header");
             }
             return new Function(fragment, name, returnTypeName, parameters, methodConst, body, order.create(), normalizedType, storage, declSpecifierSpelling, suffix, declarator, baseName, baseSpelling, typeIdentifier,
-                baseConst == null ? null : CvQualifiers.of(baseConst, baseVolatile));
+                baseConst == null ? null : CvQualifiers.of(baseConst, baseVolatile), aliasDeclarator);
         }
     }
 }

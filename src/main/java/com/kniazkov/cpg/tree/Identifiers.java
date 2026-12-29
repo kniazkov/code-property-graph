@@ -146,6 +146,7 @@ public final class Identifiers {
     public static final String GROUPING = "grouping";
     public static final String IDENTIFIER = "identifier";
     public static final String TYPE_IDENTIFIER = "typeIdentifier";
+    public static final String ALIAS_DECLARATOR = "aliasDeclarator";
     public static final String IF = "if";
     public static final String IMPLICIT_CONVERSION = "implicitConversion";
     public static final String INITIALIZER = "initializer";

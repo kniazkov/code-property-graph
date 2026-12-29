@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "7.1.3/1", title = "The typedef Specifier", missing = {
-    "Alias-based function declarations and invalid definitions (tasks #636, #637), qualified function typedef contexts (#414), and mixed function/alias lists (#551)",
+    "Invalid alias definitions and remaining call/address contexts (tasks #637, #638), qualified function typedef contexts (#414), and mixed function/alias lists (#551)",
     "Typedef-name syntax in other named-type contexts and remaining class/enum/elaborated type-specifiers (tasks #368, #370, #389, #422, #547)"
 })
 class CppTypedefSpecifierStatementTest {
@@ -30,6 +30,13 @@ class CppTypedefSpecifierStatementTest {
         evidence.exactFixtureSharesCanonicalFunctionTypeAcrossChainAndEquivalentAlias();
         evidence.parametersAdjustBareAliasesAndKeepReferenceAndPointerWrappersDistinct();
         evidence.orderedRepeatedParameterSlotsAndRecursiveResultsAreCanonical();
-        evidence.bareNonTypedefStaysUnclassifiedWhileOtherTypesAndRestrictionsRemainProved();
+        evidence.bareNonTypedefClassifiesOnlyWithProvedAliasWhileOtherRestrictionsRemainProved();
+    }
+    @Test
+    void provedFunctionAliasDeclaresCallableWithoutInventedParameterSyntax() throws Exception {
+        final var evidence = new CppFunctionAliasDeclarationTest();
+        evidence.exactIssueKeepsAliasFunctionAndStructRecovery();
+        evidence.classMembersAndLocalPrototypeKeepSingleActualNameAndNoCopiedParameters();
+        evidence.lexicalProofRejectsShadowedUnprovedAndMixedDeclarations();
     }
 }
