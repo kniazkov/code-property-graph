@@ -22,6 +22,7 @@ public abstract class SyntaxError implements Node {
     private final Fragment fragment;
     private final ErrorLocation location;
     private final ErrorLocation recoveryRange;
+    private final RejectedAliasHeader rejectedHeader;
     private final String code;
     private final ErrorParameters parameters;
     private final Map<Property<?>, Object> properties;
@@ -48,6 +49,18 @@ public abstract class SyntaxError implements Node {
     SyntaxError(final Fragment fragment, final String code, final List<String> parameters,
                 final List<Expression> recovered, final ErrorLocation location, final Integer recoveryOrdinal,
                 final ErrorLocation recoveryRange) {
+        this(fragment, code, parameters, recovered, location, recoveryOrdinal, recoveryRange, null);
+    }
+
+    SyntaxError(final Fragment fragment, final String code, final List<String> parameters,
+                final ErrorLocation location, final RejectedAliasHeader rejectedHeader) {
+        this(fragment, code, parameters, List.of(), location, null, null, rejectedHeader);
+    }
+
+    private SyntaxError(final Fragment fragment, final String code, final List<String> parameters,
+                        final List<Expression> recovered, final ErrorLocation location, final Integer recoveryOrdinal,
+                        final ErrorLocation recoveryRange, final RejectedAliasHeader rejectedHeader) {
+        this.rejectedHeader = rejectedHeader;
         if (recoveryOrdinal != null && (recoveryOrdinal < 0 || !code.startsWith("preprocessing."))) {
             throw new IllegalArgumentException("Invalid macro recovery position");
         }
@@ -87,6 +100,9 @@ public abstract class SyntaxError implements Node {
         return code;
     }
 
+    /** Actual tokens retained only for the narrow rejected bare alias header. */
+    public final Optional<RejectedAliasHeader> rejectedHeader() { return Optional.ofNullable(rejectedHeader); }
+
     /** Returns the immutable ordered message arguments. */
     public final List<String> parameters() {
         return parameters.values();
@@ -114,6 +130,9 @@ public abstract class SyntaxError implements Node {
 
     @Override
     public final List<Node> children(final String tag) {
+        if (Identifiers.REJECTED_ALIAS_HEADER.equals(tag)) {
+            return rejectedHeader == null ? List.of() : List.of(rejectedHeader);
+        }
         if (Identifiers.ERROR_LOCATION.equals(tag)) {
             return location == null ? List.of() : List.of(location);
         }
@@ -145,6 +164,20 @@ public abstract class SyntaxError implements Node {
 
     private static Type descriptor(final String name, final AbstractType parent, final boolean arguments,
                                    final boolean located, final boolean recovery, final FullFactory factory) {
+        return descriptor(name, parent, arguments, located, recovery, false,
+            (fragment, code, parameters, recovered, location, ordinal, range, ignored) ->
+                factory.create(fragment, code, parameters, recovered, location, ordinal, range));
+    }
+
+    static Type aliasDescriptor(final String name, final AbstractType parent, final AliasFactory factory) {
+        return descriptor(name, parent, false, true, false, true,
+            (fragment, code, parameters, recovered, location, ordinal, range, header) ->
+                factory.create(fragment, code, parameters, location, header));
+    }
+
+    private static Type descriptor(final String name, final AbstractType parent, final boolean arguments,
+                                   final boolean located, final boolean recovery, final boolean alias,
+                                   final ExtendedFactory factory) {
         return new Type() {
             private final Set<AbstractType> parents = Set.of(parent);
 
@@ -157,6 +190,7 @@ public abstract class SyntaxError implements Node {
             public Set<ChildDescriptor> children() {
                 final var children = ChildDescriptor.builder();
                 if (located) children.optional(ErrorLocation.TYPE, Identifiers.ERROR_LOCATION);
+                if (alias) children.optional(RejectedAliasHeader.TYPE, Identifiers.REJECTED_ALIAS_HEADER);
                 if (arguments) children.list(ExpressionType.INSTANCE, "recoveredArgument");
                 if (recovery) children.optional(ErrorLocation.TYPE, Identifiers.RECOVERY_RANGE);
                 return children.create();
@@ -182,6 +216,7 @@ public abstract class SyntaxError implements Node {
                     private ErrorLocation location;
                     private ErrorLocation recoveryRange;
                     private Integer recoveryOrdinal;
+                    private RejectedAliasHeader rejectedHeader;
 
                     @Override
                     public void setFragment(final Fragment value) {
@@ -204,6 +239,11 @@ public abstract class SyntaxError implements Node {
 
                     @Override
                     public boolean setChildren(final String tag, final List<Node> nodes) {
+                        if (alias && Identifiers.REJECTED_ALIAS_HEADER.equals(tag)) {
+                            if (nodes.size() > 1 || nodes.stream().anyMatch(node -> !(node instanceof RejectedAliasHeader))) return false;
+                            rejectedHeader = nodes.isEmpty() ? null : (RejectedAliasHeader) nodes.getFirst();
+                            return true;
+                        }
                         if (located && Identifiers.ERROR_LOCATION.equals(tag)) {
                             if (nodes.size() > 1 || nodes.stream().anyMatch(node -> !(node instanceof ErrorLocation))) {
                                 return false;
@@ -237,11 +277,23 @@ public abstract class SyntaxError implements Node {
                         if (!valid()) {
                             throw new IllegalStateException(name + " requires an error code");
                         }
-                        return factory.create(fragment, code, parameters, recovered, location, recoveryOrdinal, recoveryRange);
+                        return factory.create(fragment, code, parameters, recovered, location, recoveryOrdinal, recoveryRange, rejectedHeader);
                     }
                 };
             }
         };
+    }
+
+    @FunctionalInterface
+    private interface ExtendedFactory {
+        SyntaxError create(Fragment fragment, String code, List<String> parameters, List<Expression> recovered,
+                           ErrorLocation location, Integer ordinal, ErrorLocation range, RejectedAliasHeader header);
+    }
+
+    @FunctionalInterface
+    interface AliasFactory {
+        SyntaxError create(Fragment fragment, String code, List<String> parameters, ErrorLocation location,
+                           RejectedAliasHeader header);
     }
 
     @FunctionalInterface

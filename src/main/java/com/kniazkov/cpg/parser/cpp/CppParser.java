@@ -23,6 +23,7 @@ import com.kniazkov.cpg.tree.DeclaratorOperator;
 import com.kniazkov.cpg.tree.DeclaratorSuffix;
 import com.kniazkov.cpg.tree.ErrorExpression;
 import com.kniazkov.cpg.tree.ErrorDeclaration;
+import com.kniazkov.cpg.tree.RejectedAliasHeader;
 import com.kniazkov.cpg.tree.ErrorDeclarator;
 import com.kniazkov.cpg.tree.ErrorLocation;
 import com.kniazkov.cpg.tree.ErrorStatement;
@@ -232,7 +233,8 @@ public final class CppParser {
                 } else if (functionStart(false)) {
                     declarations.add(function(false));
                 } else {
-                    declarations.add(topLevelDeclaration());
+                    final var rejected = rejectedAliasHeader();
+                    declarations.add(rejected == null ? topLevelDeclaration() : rejectedDeclaration(rejected, true));
                 }
             } catch (final SyntaxException failure) {
                 if (!recovering || commentFailure(failure) && !physicalCommentReports) {
@@ -432,7 +434,8 @@ public final class CppParser {
         }
         // A name-adjacent function suffix denotes a method; an outer pointer
         // denotes a field. Both use the same recursive direct-declarator parser.
-        return functionStart(true) ? function(true) : declaration();
+        final var rejected = rejectedAliasHeader();
+        return rejected != null ? rejectedDeclaration(rejected, false) : functionStart(true) ? function(true) : declaration();
     }
 
     private Constructor constructor() {
@@ -1392,6 +1395,11 @@ public final class CppParser {
 
     private Statement declarationOrExpression() {
         rejectReturnDefinition(false);
+        final var rejected = rejectedAliasHeader();
+        if (rejected != null) {
+            return new ErrorStatement(rejected.extent(), EXPECTED_TOKEN, List.of(Kind.SEMICOLON.name(), Kind.LEFT_BRACE.name()),
+                new ErrorLocation(rejected.open()), rejected.header());
+        }
         // A complete recursive function header followed by a braced definition is
         // forbidden in a block. Probe strictly, never consume a following sibling.
         // If the same tokens also form an expression statement, retain the old
@@ -1490,6 +1498,50 @@ public final class CppParser {
     }
 
     private record Candidate<T extends Node>(T node, int end) {
+    }
+
+    private record RejectedHeader(RejectedAliasHeader header, Fragment extent, Fragment open) { }
+
+    /**
+     * Only the unambiguous two-name, balanced-brace shape is retained here.
+     * The parser has no type environment: the same generic error is emitted
+     * for unknown or object names, and no function body is constructed.
+     */
+    private RejectedHeader rejectedAliasHeader() {
+        if (!recovering || tokens.peek().kind() != Kind.IDENTIFIER || tokens.peek(1).kind() != Kind.IDENTIFIER
+            || tokens.peek(2).kind() != Kind.LEFT_BRACE) return null;
+        final var look = tokens.fork();
+        final int ordinal = look.position();
+        final var type = look.advance();
+        final var name = look.advance();
+        final var open = look.peek();
+        int depth = 0;
+        CppToken close;
+        do {
+            close = look.peek();
+            if (close.kind() == Kind.EOF || close.fragment().source() != open.fragment().source()
+                || physicalCommentReports && commentMarker(close)) return null;
+            look.advance();
+            if (close.kind() == Kind.LEFT_BRACE) depth++;
+            else if (close.kind() == Kind.RIGHT_BRACE) depth--;
+        } while (depth > 0);
+        final Fragment body = span(open.fragment(), close.fragment());
+        // A following terminator can belong to the malformed declaration,
+        // but never absorb the next independent declaration or statement.
+        final Fragment end = look.peek().kind() == Kind.SEMICOLON
+            && look.peek().fragment().source() == open.fragment().source() ? look.advance().fragment() : close.fragment();
+        final Fragment extent = span(type.fragment(), end);
+        if (body == null || extent == null) return null;
+        tokens.restore(look.position());
+        return new RejectedHeader(new RejectedAliasHeader(body,
+            new Identifier(type.fragment(), type.nameSpelling(), new NameOrder(ordinal, null)),
+            new Identifier(name.fragment(), name.nameSpelling(), new NameOrder(ordinal + 1, null))), extent, open.fragment());
+    }
+
+    private static ErrorDeclaration rejectedDeclaration(final RejectedHeader rejected, final boolean unit) {
+        return new ErrorDeclaration(rejected.extent(), EXPECTED_TOKEN,
+            List.of(unit ? "COMMA or SEMICOLON" : Kind.SEMICOLON.name(), Kind.LEFT_BRACE.name()),
+            new ErrorLocation(rejected.open()), rejected.header());
     }
 
     private Declaration declaration() {

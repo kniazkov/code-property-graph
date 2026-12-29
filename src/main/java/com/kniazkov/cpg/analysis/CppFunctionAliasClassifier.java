@@ -13,6 +13,12 @@ import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.SyntaxError;
+import com.kniazkov.cpg.tree.ErrorDeclaration;
+import com.kniazkov.cpg.tree.ErrorStatement;
+import com.kniazkov.cpg.tree.ErrorLocation;
+import com.kniazkov.cpg.tree.RejectedAliasHeader;
+import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.FunctionSuffix;
 import com.kniazkov.cpg.tree.Identifier;
 import com.kniazkov.cpg.tree.NameOrder;
@@ -22,6 +28,7 @@ import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.StorageClass;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.cpp.CppClass;
+import java.util.ArrayDeque;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,7 +61,10 @@ public final class CppFunctionAliasClassifier {
         // the overwhelmingly common input that has no such declaration.
         if (declarations.stream().noneMatch(CppFunctionAliasClassifier::functionalTypedef)) return syntax;
         final var candidates = declarations.stream().filter(group -> candidate(syntax, group)).toList();
-        if (candidates.isEmpty()) return syntax;
+        final var rejected = syntax.treeNodes().stream().filter(SyntaxError.class::isInstance)
+            .map(SyntaxError.class::cast).filter(error -> error.rejectedHeader().isPresent()
+                && supportedContext(syntax.parent(error).orElse(null), null)).toList();
+        if (candidates.isEmpty() && rejected.isEmpty()) return syntax;
         final Graph indexed;
         try {
             final var scoped = GraphPassGroup.run(syntax, List.of(new ScopePass()), workers);
@@ -71,13 +81,19 @@ public final class CppFunctionAliasClassifier {
             if (indexed.incoming(item, Relation.DECLARES).size() != 1) continue;
             final var unit = unit(indexed, item);
             if (unit == null) continue;
-            final var resolver = resolvers.computeIfAbsent(unit, owner -> {
-                final var result = new DeclarationTypePass.DeclaratorTypes(indexed, DISCARD, new TypePool(), false);
-                result.prepareAliases(owner);
-                return result;
-            });
+            final var resolver = resolver(indexed, resolvers, unit);
             final var type = resolver.knownBase(group.typeIdentifier().orElseThrow());
             if (type == null || type.kind() != ComputedType.Kind.FUNCTION) continue;
+            if (item.initializer().isPresent()) {
+                // A function type cannot be initialized as an object. Do not
+                // leave an invented object declaration or executable initializer.
+                final var initial = item.initializer().orElseThrow();
+                if (!completeInitializer(initial)) continue;
+                replacements.put(group, rejected(group, syntax.parent(group).orElse(null),
+                    DiagnosticCodes.FUNCTION_ALIAS_INITIALIZER, List.of(group.typeName(), item.name()),
+                    new ErrorLocation(initial.fragment().orElseThrow()), null));
+                continue;
+            }
             final NameOrder order = NameOrder.from(item);
             // The candidate is exactly one modifier-free name, so its
             // physical fragment is the written declarator token itself.
@@ -87,8 +103,49 @@ public final class CppFunctionAliasClassifier {
                 group.typeIdentifier().orElseThrow(), group.typeSpelling(), name, order,
                 group.storageClass().orElse(null), group.property(Properties.DECL_SPECIFIER_SPELLING).orElse(null)));
         }
+        for (final SyntaxError error : rejected) {
+            final var header = error.rejectedHeader().orElseThrow();
+            final var unit = unit(indexed, error);
+            if (unit == null) continue;
+            final var resolver = resolver(indexed, resolvers, unit);
+            final var type = resolver.knownBase(header.typeIdentifier());
+            if (type == null || type.kind() != ComputedType.Kind.FUNCTION) continue;
+            replacements.put(error, rejected(error, syntax.parent(error).orElse(null),
+                DiagnosticCodes.FUNCTION_ALIAS_DEFINITION, List.of(header.typeIdentifier().name(), header.name().name()),
+                new ErrorLocation(header.body()), header));
+        }
         if (replacements.isEmpty()) return syntax;
         return GraphTreeReplacer.replace(syntax, replacements).orElseThrow();
+    }
+
+    private static DeclarationTypePass.DeclaratorTypes resolver(final Graph indexed,
+            final Map<Node, DeclarationTypePass.DeclaratorTypes> resolvers, final TranslationUnit unit) {
+        return resolvers.computeIfAbsent(unit, owner -> {
+            final var result = new DeclarationTypePass.DeclaratorTypes(indexed, DISCARD, new TypePool(), false);
+            result.prepareAliases(owner);
+            return result;
+        });
+    }
+
+    /** Existing syntax errors and unresolved alternatives must not be erased by a type-level rejection. */
+    private static boolean completeInitializer(final Node initializer) {
+        if (initializer.fragment().isEmpty()) return false;
+        final var pending = new ArrayDeque<Node>();
+        pending.push(initializer);
+        while (!pending.isEmpty()) {
+            final var node = pending.pop();
+            if (node instanceof SyntaxError || node instanceof AlternativeNode) return false;
+            node.type().children().forEach(role -> node.children(role.tag()).forEach(pending::push));
+        }
+        return true;
+    }
+
+    private static SyntaxError rejected(final Node original, final Node owner, final String code,
+                                        final List<String> arguments, final ErrorLocation location,
+                                        final RejectedAliasHeader header) {
+        final var fragment = original.fragment().orElse(null);
+        return owner instanceof Block ? new ErrorStatement(fragment, code, arguments, location, header)
+            : new ErrorDeclaration(fragment, code, arguments, location, header);
     }
 
     private static boolean functionalTypedef(final Declaration group) {
@@ -101,9 +158,10 @@ public final class CppFunctionAliasClassifier {
             || group.initDeclarators().size() != 1 || group.declarators().size() != 1
             || !supportedContext(graph.parent(group).orElse(null), group.storageClass().orElse(null))) return false;
         final Declarator item = group.declarators().getFirst();
-        // Mixed groups, grouped names, initialized syntax and unsupported
-        // storage forms keep their original declaration/recovery boundary.
-        return item.modifiers().isEmpty() && item.group().isEmpty() && item.initializer().isEmpty();
+        // Mixed groups, grouped names and unsupported storage forms keep
+        // their original declaration/recovery boundary. Only a bare alias
+        // can denote a function; pointer/object initializers stay ordinary.
+        return item.modifiers().isEmpty() && item.group().isEmpty();
     }
 
     static boolean supportedContext(final Node owner, final StorageClass storage) {

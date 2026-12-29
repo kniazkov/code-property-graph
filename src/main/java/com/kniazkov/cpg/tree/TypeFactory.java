@@ -118,6 +118,7 @@ public final class TypeFactory {
         register(ErrorExpression.TYPE);
         register(ErrorStatement.TYPE);
         register(ErrorDeclaration.TYPE);
+        register(RejectedAliasHeader.TYPE);
         register(ErrorDeclarator.TYPE);
         register(ErrorLocation.TYPE);
         register(Diagnostic.TYPE);
