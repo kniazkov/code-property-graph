@@ -69,5 +69,8 @@ public final class DiagnosticCodes {
     public static final String CONFLICTING_TYPEDEF = "type.conflictingTypedef";
     public static final String CONFLICTING_FUNCTION_RESULT = "type.conflictingFunctionResult";
 
+    public static final String CONFLICTING_OBJECT_TYPE = "type.conflictingObjectType";
+    public static final String DUPLICATE_OBJECT_DEFINITION = "scope.duplicateObjectDefinition";
+
     private DiagnosticCodes() { }
 }

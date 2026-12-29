@@ -9,6 +9,9 @@ package com.kniazkov.cpg.graph;
 import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.DeclarationEntity;
+import com.kniazkov.cpg.tree.Declaration;
+import com.kniazkov.cpg.tree.Declarator;
+import com.kniazkov.cpg.tree.StorageClass;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.FunctionTypeParameter;
@@ -329,6 +332,61 @@ public final class Graph {
             .filter(entity -> entityOccurrences(entity).stream().anyMatch(node -> node == occurrence));
     }
 
+    /**
+     * Reads the supported ordinary object declaration type without inferring
+     * linkage, completing an array, or interpreting an unknown function alias.
+     * The role and structural owner are independent proof requirements.
+     */
+    public Optional<ComputedType> ordinaryObjectDeclarationType(final Declarator occurrence) {
+        if (!(parent(occurrence).orElse(null) instanceof Declaration group)
+            || !(parent(group).orElse(null) instanceof TranslationUnit unit)
+            || !unit.declarationSequenceKnown() || group.isTypedef()
+            || group.storageClass().filter(storage -> storage != StorageClass.EXTERN).isPresent()) return Optional.empty();
+        final var expected = group.storageClass().orElse(null) == StorageClass.EXTERN && occurrence.initializer().isEmpty()
+            ? DeclarationKind.DECLARATION_ONLY : DeclarationKind.DEFINITION;
+        if (declarationKind(occurrence).orElse(null) != expected) return Optional.empty();
+        final var type = uniqueComputedTarget(occurrence, Relation.HAS_TYPE).orElse(null);
+        if (type == null || effectiveCvQualifiers(type).map(CvQualifiers::isConst).orElse(true)) return Optional.empty();
+        return ordinaryObjectShape(type) ? Optional.of(type) : Optional.empty();
+    }
+
+    private boolean ordinaryObjectShape(final ComputedType type) {
+        // A pointer may point at void, but an ordinary object or array element
+        // cannot be void. Unknown array bounds, class/reference/function shapes
+        // and cyclic or missing element edges do not prove this restricted identity.
+        final Set<Node> seen = identitySet();
+        boolean afterPointer = false;
+        for (ComputedType current = type; seen.add(current); ) {
+            switch (current.kind()) {
+                case CLASS, REFERENCE, FUNCTION -> { return false; }
+                case VOID -> { return afterPointer; }
+                case ARRAY, POINTER -> {
+                    if (current.kind() == ComputedType.Kind.ARRAY && current.arrayBound().isEmpty()) return false;
+                    afterPointer = current.kind() == ComputedType.Kind.POINTER;
+                    current = uniqueComputedTarget(current, Relation.TYPE_ELEMENT).orElse(null);
+                    if (current == null) return false;
+                }
+                default -> { return true; }
+            }
+        }
+        return false;
+    }
+
+    /** Distinguishes actual shape conflicts from duplicate noncanonical imported type vertices. */
+    public boolean differentOrdinaryObjectTypes(final ComputedType first, final ComputedType second) {
+        if (!ordinaryObjectShape(first) || !ordinaryObjectShape(second)) return false;
+        ComputedType left = first;
+        ComputedType right = second;
+        while (left != right) {
+            if (left.kind() != right.kind() || left.qualifiers() != right.qualifiers()
+                || !left.arrayBound().equals(right.arrayBound())) return true;
+            if (left.kind() != ComputedType.Kind.ARRAY && left.kind() != ComputedType.Kind.POINTER) return false;
+            left = uniqueComputedTarget(left, Relation.TYPE_ELEMENT).orElseThrow();
+            right = uniqueComputedTarget(right, Relation.TYPE_ELEMENT).orElseThrow();
+        }
+        return false;
+    }
+
     /** Returns the declaration scope of the detached entity, not the function's own scope. */
     public Optional<Scope> entityScope(final DeclarationEntity entity) {
         return detachedEntity(entity) ? uniqueEntityTarget(entity, Relation.ENTITY_SCOPE, Scope.class) : Optional.empty();
@@ -354,7 +412,9 @@ public final class Graph {
         final var ordinals = new java.util.HashSet<Integer>();
         final var result = new ArrayList<Node>();
         for (final Node occurrence : incoming(entity, Relation.HAS_ENTITY)) {
-            if (parent(occurrence).orElse(null) != unit
+            final Node structuralOwner = parent(occurrence).orElse(null);
+            if ((entity.kind() == DeclarationEntity.Kind.FUNCTION ? structuralOwner != unit
+                : !(structuralOwner instanceof Declaration) || parent(structuralOwner).orElse(null) != unit)
                 || uniqueEntityTarget(occurrence, Relation.HAS_ENTITY, DeclarationEntity.class).orElse(null) != entity
                 || incoming(occurrence, Relation.DECLARES).size() != 1
                 || !incoming(occurrence, Relation.DECLARES).contains(scope)) return List.of();
@@ -367,8 +427,12 @@ public final class Graph {
                 && (!(occurrence instanceof Function function)
                     || role != (function.bodyOptional().isPresent() ? DeclarationKind.DEFINITION : DeclarationKind.DECLARATION_ONLY)
                     || functionType(function).orElse(null) != type)) return List.of();
+            if (entity.kind() == DeclarationEntity.Kind.OBJECT
+                && (!(occurrence instanceof Declarator declarator)
+                    || ordinaryObjectDeclarationType(declarator).orElse(null) != type)) return List.of();
             result.add(occurrence);
         }
+        if (entity.kind() == DeclarationEntity.Kind.OBJECT && result.size() < 2) return List.of();
         result.sort(java.util.Comparator.comparingInt(node -> node.property(Properties.TOKEN_ORDINAL).orElseThrow()));
         return List.copyOf(result);
     }
