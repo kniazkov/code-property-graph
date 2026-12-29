@@ -386,3 +386,80 @@ DFG_INITIALIZES и DFG_READ. Выбор адреса функции не явл�
 достигающее определение, недоказанная запись не сохраняет устаревшее
 определение. Это информация о хранении и потоке значений, не доказательство
 цели косвенного вызова или связывания ссылки.
+
+## Приёмка корпуса и границы задачи #375 (#622)
+
+Исходный пример с адресом функции и оба исходника корпуса проверяются
+на одной реализации графа. Точные основные файлы:
+[7/5 Typedef and Object Declarations](../specifications/cpp/03/tests/7-5/t_7_5_001.cpp)
+и [3.9.2/1 Compound Types](../specifications/cpp/03/tests/3.9.2-1/t_3_9_2_1_001.cpp).
+Для CPG используется контролируемый заголовок `cassert` с
+`void assert(bool);` через поставщик источников или каталог включения.
+Исходный файл и директива включения остаются неизменными. Заглушка нужна
+только для воспроизводимого препроцессинга, она не моделирует настоящий
+макрос assert и не вычисляет его операнды. Отдельные проверки GCC и Clang
+используют оригинальные исходники с настоящими стандартными заголовками.
+
+- **7/5 T1:** MyInt является псевдонимом канонического int, имя типа
+  в `MyInt x = 2` разрешается в этот псевдоним. **T2:** исходное
+  `int (*fp)() = f;` является объявлением объекта с типом указателя
+  на функцию, элемент которого — канонический функциональный тип f.
+  Голое имя в инициализаторе сохраняет REFERS_TO к f, но не приобретает
+  тип выражения, преобразование или DFG_INITIALIZES, утверждающие
+  неявный распад функции. Написанный `fp()` не получает выдуманной
+  цели CALLS или типа результата. Отдельный пример с явным адресом
+  доказывает идентичность типа для `&f`.
+- **3.9.2/1:** точный исходник использует ещё не поддержанный
+  `struct Point`. CPG выдаёт одну синтаксическую диагностику
+  `expectedToken [type name, STRUCT]` на диапазон `struct`.
+  Восстановление сохраняет main, `Point p;`, `p.x`, обе альтернативы
+  неоднозначного `Point* ptr = &p;`, `ptr->x` и заключительный return,
+  не выдумывая типы класса, указателя, поля или цель вызова. Отдельные
+  примеры абстрактных векторов не подменяют точный корпус: T1 проверяет
+  `int a[3]; int (*callbacks[2])(int);`, T2 — поддержанный
+  `class Point { public: int x; }; Point p; Point *ptr;`,
+  T3 — указатели на void, объекты и функции. Дополнительно проверены
+  отдельные функциональные типы с результатами void, int, ссылкой
+  или обёрнутым функциональным типом, ссылки с реальным TYPE_ELEMENT.
+  Для union, enum и указателя на член проверены точные ошибки и
+  сохранение следующих независимых класса и объявления int.
+
+Восемь исходных критериев #375 подтверждаются следующими проверками
+на одной итоговой ревизии, включая JSON и сравнение реальных типов,
+а не строковых записей.
+
+| Критерий #375 | Реализация и проверка |
+|---|---|
+| 1. Точный пример, массив из двух указателей, функция без параметров, несовместимая инициализация | [#623 / PR 625](https://github.com/kniazkov/code-property-graph/pull/625), [#621 / PR 627](https://github.com/kniazkov/code-property-graph/pull/627): `CppFunctionPointerObjectTest.exactIssueDistinguishesFunctionObjectArrayAndQualifiedPointer`, `CppFunctionAddressTest.exactIssueAddressRefersToFunctionAndHasCanonicalPointerType`, `fixedMismatchHasPreciseDiagnosticsButUnknownAndAmbiguousAreNotMismatch`. |
+| 2. Сопоставление прототипа и определения, форма и цель вызова | [PR 626](https://github.com/kniazkov/code-property-graph/pull/626): `CppComplexFunctionResultTest.aliasesNestedParametersComplexPrototypesAndIndependentModifiersStayCanonical`; PR 627: `CppFunctionAddressTest.groupedAddressOtherPointersAndDirectCallRemainDistinctFromIndirectSyntax`. |
+| 3. JSON, диапазоны, ошибки и дальнейшая независимая конструкция | PR 625–627: round-trip в исходных регрессиях; `CppComplexFunctionResultTest.historicalRecursiveJsonWithoutExpandedBaseMetadataRemainsReadableButDoesNotGuessCv`, `CppFunctionAddressTest.fixedMismatchHasPreciseDiagnosticsButUnknownAndAmbiguousAreNotMismatch`, точное восстановление корпуса этой задачи. |
+| 4. #340, 7/4 и 8/1: рекурсивный декларатор и одно имя | PR 625: `CppFunctionPointerObjectTest.aliasesAndNestedParametersShareCanonicalTypesEvenInReferencesOnlyMode`, существующие `CppInitDeclaratorIdsStatementTest` и `CppDeclaratorsStatementTest`; смешанные списки остаются #551. |
+| 5. #344, 8/2, 8/3, 8.3/3, 7/4, 8.3/2 и 8/6: отдельные типы в группе | PR 625/626: регрессии псевдонимов и сложных результатов покрывают независимые деклараторы, дополнены существующие группы утверждений. |
+| 6. #346, 8.3.1/1: cv слоя указателя и направление TYPE_ELEMENT | PR 625/627: точные проверки типа объекта и сгруппированного явного адреса отличают const/volatile указателя от функционального типа. |
+| 7. #351, 8.3/6 и 8.3.2/1: сгруппированные ссылка/указатель и результат | PR 626: `CppComplexFunctionResultTest.exactIssueSeparatesReferenceObjectReferenceResultAndNestedFunctionPointer` и проверка псевдонимов/параметров/результатов; группы скобок и ссылок доказывают структуру без связывания ссылки. |
+| 8. #352, 8/4 и 8.3.4/1: массив указателей и недопустимый массив функций | PR 625: `CppFunctionPointerObjectTest.incompleteSignaturesInvalidArrayAndBadBoundDoNotInventTypes`; PR 626: `CppComplexFunctionResultTest.invalidDirectFunctionArrayOrReferenceToVoidLeavesFollowingResultAvailable`; существующие группы деклараций/массивов и отдельный T1 3.9.2/1. |
+
+Обе новые группы намеренно PARTIAL. Остатки имеют зависимые задачи:
+[typedef функций #377](https://github.com/kniazkov/code-property-graph/issues/377),
+[распад #444](https://github.com/kniazkov/code-property-graph/issues/444),
+[косвенные вызовы #381](https://github.com/kniazkov/code-property-graph/issues/381),
+[повторные объявления #379](https://github.com/kniazkov/code-property-graph/issues/379)
+и [перегрузки #380](https://github.com/kniazkov/code-property-graph/issues/380),
+[смешанные списки #551](https://github.com/kniazkov/code-property-graph/issues/551),
+[struct/union #385](https://github.com/kniazkov/code-property-graph/issues/385),
+[инициализация union #479](https://github.com/kniazkov/code-property-graph/issues/479),
+[доступ к полю #392](https://github.com/kniazkov/code-property-graph/issues/392),
+[область класса #388](https://github.com/kniazkov/code-property-graph/issues/388),
+[доступ к членам #421](https://github.com/kniazkov/code-property-graph/issues/421),
+[перечисления #422](https://github.com/kniazkov/code-property-graph/issues/422)
+и [их представление #424](https://github.com/kniazkov/code-property-graph/issues/424),
+[указатели на члены #412](https://github.com/kniazkov/code-property-graph/issues/412),
+[квалифицированные объявления #409](https://github.com/kniazkov/code-property-graph/issues/409),
+[статические члены #419](https://github.com/kniazkov/code-property-graph/issues/419),
+[языковое связывание #482](https://github.com/kniazkov/code-property-graph/issues/482),
+[связывание ссылок #448](https://github.com/kniazkov/code-property-graph/issues/448),
+[легальность производных типов #376](https://github.com/kniazkov/code-property-graph/issues/376)
+и [квалификация функций #414](https://github.com/kniazkov/code-property-graph/issues/414).
+Успешный внешний прогон не доказывает эквивалентное вычисление программ
+CPG. Неохваченные нормативные правила не получают FULL до выполнения
+зависимых задач.

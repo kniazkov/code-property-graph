@@ -383,3 +383,79 @@ An unknown or incompatible initializer does not establish a reaching
 definition, and an unproved write cannot preserve a stale definition.
 This is storage/value-flow information, not evidence that an indirect
 call targets the function or that a reference has been bound.
+
+## Corpus acceptance and boundary of task #375 (#622)
+
+The original address example and both C++03 corpus sources are checked
+on the same graph implementation. The exact main input files are
+[7/5 Typedef and Object Declarations](../specifications/cpp/03/tests/7-5/t_7_5_001.cpp)
+and [3.9.2/1 Compound Types](../specifications/cpp/03/tests/3.9.2-1/t_3_9_2_1_001.cpp).
+For CPG, supply a controlled header named `cassert` containing
+`void assert(bool);` using the source provider or include directory.
+The original source and include directive remain unchanged. This only
+makes preprocessing reproducible: it does not model the standard assert
+macro or evaluate its operands. GCC and Clang controls use the original
+files with their real standard headers, separately from CPG.
+
+- **7/5 T1:** MyInt is a type alias for the canonical int, and the type
+  name of `MyInt x = 2` resolves to that alias. **T2:** the original
+  `int (*fp)() = f;` is an object declaration with pointer-to-function
+  type, whose element is the canonical type of the named function f.
+  The bare initializer retains REFERS_TO to f but no expression type,
+  conversion or DFG_INITIALIZES proving an implicit decay. The written
+  `fp()` has no fabricated CALLS target or result type. The separate
+  explicit-address example establishes identity for `&f`.
+- **3.9.2/1:** the exact original file uses `struct Point`, which is
+  not yet supported. CPG reports one syntax diagnostic
+  `expectedToken [type name, STRUCT]` at the range `struct`. Its
+  recovery retains main, `Point p;`, `p.x`, both alternatives of the
+  ambiguous `Point* ptr = &p;`, `ptr->x`, and the final return.
+  It does not invent class/pointer/member types or a call target.
+  Independent witnesses for the abstract vectors are not replacements:
+  T1 tests `int a[3]; int (*callbacks[2])(int);`, T2 tests the currently
+  supported `class Point { public: int x; }; Point p; Point *ptr;`,
+  and T3 tests pointers to void, objects and functions. They also check
+  separate function types returning void, int, reference or a wrapped
+  function type, and reference types with real referent edges.
+  Union, enumeration and pointer-to-member syntax have explicit recovery
+  controls with the following class and int declaration preserved.
+
+The eight original acceptance criteria are traceable to the following
+regressions. All are run on the same final revision, including their
+JSON round trips and precision of type identities rather than strings.
+
+| #375 criterion | Accepted implementation and regression evidence |
+|---|---|
+| 1. Original input, array of two, zero-parameter function, incompatible initialization | [#623 / PR 625](https://github.com/kniazkov/code-property-graph/pull/625), [#621 / PR 627](https://github.com/kniazkov/code-property-graph/pull/627): `CppFunctionPointerObjectTest.exactIssueDistinguishesFunctionObjectArrayAndQualifiedPointer`, `CppFunctionAddressTest.exactIssueAddressRefersToFunctionAndHasCanonicalPointerType`, `fixedMismatchHasPreciseDiagnosticsButUnknownAndAmbiguousAreNotMismatch`. |
+| 2. Prototype/definition types and actual versus written calls | [PR 626](https://github.com/kniazkov/code-property-graph/pull/626): `CppComplexFunctionResultTest.aliasesNestedParametersComplexPrototypesAndIndependentModifiersStayCanonical`; PR 627: `CppFunctionAddressTest.groupedAddressOtherPointersAndDirectCallRemainDistinctFromIndirectSyntax`. |
+| 3. JSON/ranges, diagnostics and continued independent syntax | PR 625–627: all original graph regressions round-trip; `CppComplexFunctionResultTest.historicalRecursiveJsonWithoutExpandedBaseMetadataRemainsReadableButDoesNotGuessCv`, `CppFunctionAddressTest.fixedMismatchHasPreciseDiagnosticsButUnknownAndAmbiguousAreNotMismatch`, and this task's exact compound recovery. |
+| 4. #340, 7/4 and 8/1 recursive declarations, one declarator-id | PR 625: `CppFunctionPointerObjectTest.aliasesAndNestedParametersShareCanonicalTypesEvenInReferencesOnlyMode`, existing `CppInitDeclaratorIdsStatementTest` and `CppDeclaratorsStatementTest`; mixed lists remain #551. |
+| 5. #344, 8/2, 8/3, 8.3/3, 7/4, 8.3/2 and 8/6 independent types | PR 625/626: the previous alias and recursive-result regressions cover independent declarators, their existing statement groups retain separate evidence. |
+| 6. #346, 8.3.1/1 pointer CV and element direction | PR 625/627: exact pointer object and grouped explicit-address tests distinguish const/volatile at the pointer layer, preserve function type identity and leave its qualifiers unchanged. |
+| 7. #351, 8.3/6 and 8.3.2/1 grouped reference/pointer and result topology | PR 626: `CppComplexFunctionResultTest.exactIssueSeparatesReferenceObjectReferenceResultAndNestedFunctionPointer` and alias/parameter/result test; existing parenthesized/reference groups check the structural distinctions without reference binding. |
+| 8. #352, 8/4 and 8.3.4/1 valid pointer array versus invalid function array | PR 625: `CppFunctionPointerObjectTest.incompleteSignaturesInvalidArrayAndBadBoundDoNotInventTypes`; PR 626: `CppComplexFunctionResultTest.invalidDirectFunctionArrayOrReferenceToVoidLeavesFollowingResultAvailable`; existing declaration/array groups and the separate 3.9.2/1 T1 vector. |
+
+The two new statement groups are intentionally PARTIAL. Remaining work
+has existing tasks: [function typedefs #377](https://github.com/kniazkov/code-property-graph/issues/377),
+[decay #444](https://github.com/kniazkov/code-property-graph/issues/444),
+[indirect calls #381](https://github.com/kniazkov/code-property-graph/issues/381),
+[redeclarations #379](https://github.com/kniazkov/code-property-graph/issues/379)
+and [overloads #380](https://github.com/kniazkov/code-property-graph/issues/380),
+[mixed lists #551](https://github.com/kniazkov/code-property-graph/issues/551),
+[struct/union #385](https://github.com/kniazkov/code-property-graph/issues/385),
+[union initialization #479](https://github.com/kniazkov/code-property-graph/issues/479),
+[field access #392](https://github.com/kniazkov/code-property-graph/issues/392),
+[class scope #388](https://github.com/kniazkov/code-property-graph/issues/388),
+[class member access #421](https://github.com/kniazkov/code-property-graph/issues/421),
+[enumerations #422](https://github.com/kniazkov/code-property-graph/issues/422)
+and [enum representation #424](https://github.com/kniazkov/code-property-graph/issues/424),
+[member pointers #412](https://github.com/kniazkov/code-property-graph/issues/412),
+[qualified member declarations #409](https://github.com/kniazkov/code-property-graph/issues/409),
+[static member definitions #419](https://github.com/kniazkov/code-property-graph/issues/419),
+[language linkage #482](https://github.com/kniazkov/code-property-graph/issues/482),
+[reference binding #448](https://github.com/kniazkov/code-property-graph/issues/448),
+[derived-type legality #376](https://github.com/kniazkov/code-property-graph/issues/376)
+and [function qualification #414](https://github.com/kniazkov/code-property-graph/issues/414).
+Successful external execution is not a claim of equivalent CPG program
+evaluation. No issue criterion requires declaring the remaining normative
+rules FULL before these dependencies are proved.
