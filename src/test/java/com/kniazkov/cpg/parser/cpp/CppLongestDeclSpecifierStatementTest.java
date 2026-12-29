@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "7.1/2", title = "Longest Decl-Specifier Sequence", missing = {
-    "Named result types and other recursive function declarator contexts (tasks #372, #375)"
+    "Qualified and canonical recursive function result contexts (tasks #375, #373, #409)"
 })
 class CppLongestDeclSpecifierStatementTest {
     @Test
@@ -38,5 +38,9 @@ class CppLongestDeclSpecifierStatementTest {
         final var evidence = new CppContextualSizeofTest();
         evidence.declarationsAndParametersUseActualBoundaryBeforeAndAfterTheirName();
         evidence.controlledClausesAndNestedReplacementsPreserveChosenChildren();
+    }
+    @Test
+    void commonRecursiveCallableHeader() throws Exception {
+        new CppCommonFunctionDeclaratorTest().actualNameAdjacentModifierDistinguishesCallableObjectAndAlias();
     }
 }

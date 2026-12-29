@@ -82,7 +82,7 @@ public final class DeclarationTypePass implements Pass {
                 case Declarator declarator -> declarations.resolve(declarator);
                 case Parameter parameter -> parameterType(graph, writer, types, declarations, parameter, reportErrors);
                 case CppTypeId typeId -> typeIdType(graph, writer, types, declarations, typeId, reportErrors);
-                case Function function -> written(graph, writer, types, function, function.normalizedReturnType());
+                case Function function -> functionResult(graph, writer, types, declarations, function);
                 case CppClass clazz -> classType(graph, writer, types, clazz);
                 default -> null;
             };
@@ -99,6 +99,19 @@ public final class DeclarationTypePass implements Pass {
                 }
             }
         }
+    }
+
+    private static ComputedType functionResult(final Graph graph, final Writer writer, final TypePool types,
+                                               final DeclaratorTypes declarations, final Function function) {
+        final String result = function.normalizedReturnType();
+        if (result == null) return null;
+        final var identifier = function.typeIdentifier().orElse(null);
+        final ComputedType base = identifier == null ? null : declarations.namedBase(identifier);
+        // A named base must be proved in the scope at its actual token. Do not
+        // fall back to an unrelated class after a shadow or infer array/reference
+        // return legality from an alias before canonical function construction.
+        if (identifier != null && (base == null || base.kind() == Kind.ARRAY || base.kind() == Kind.REFERENCE)) return null;
+        return written(graph, writer, types, function, result, base);
     }
 
     private static ComputedType typeIdType(final Graph graph, final Writer writer, final TypePool types,

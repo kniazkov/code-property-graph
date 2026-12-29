@@ -25,7 +25,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.4/1", title = "Function Definitions", missing = {
-    "Recursive function declarators in prototypes and definitions (tasks #606, #607).",
+    "Canonical functional type, remaining qualifiers and legality (tasks #373, #375, #376).",
     "Named namespace and qualified constructor contexts (tasks #395, #415), function-try-block (task #431)."
 })
 class CppFunctionDefinitionStatementTest {
@@ -49,5 +49,9 @@ class CppFunctionDefinitionStatementTest {
             assertEquals("(int a, int b)", CppFunctionSuffixTest.text(source, definition.suffix().orElseThrow()));
             assertTrue(DiagnosticCollector.collect(graph).isEmpty());
         }
+    }
+    @Test
+    void commonRecursiveCallableHeader() throws Exception {
+        new CppCommonFunctionDeclaratorTest().recursiveBlockDefinitionRecoversAndKeepsFollowingLocalPrototypeAndDeclaration();
     }
 }

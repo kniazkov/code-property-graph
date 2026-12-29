@@ -103,7 +103,9 @@ public final class NameLookupPass implements Pass {
                         if (visibility == DeclarationVisibility.UNKNOWN) return Optional.empty();
                         if (visibility == DeclarationVisibility.LATER) continue;
                     }
-                    if (target != null || candidate instanceof Declarator declarator
+                    if (target != null || candidate instanceof Function function
+                        && ParameterScopeRules.redeclaresParameter(graph, function)
+                        || candidate instanceof Declarator declarator
                         && (ParameterScopeRules.redeclaresParameter(graph, declarator)
                         || ControlledScopeRules.redeclaresHeader(graph, declarator)
                         || ControlledScopeRules.redeclaresInitializer(graph, declarator))) {
@@ -122,6 +124,7 @@ public final class NameLookupPass implements Pass {
         Optional<Node> identifier(final Identifier use) {
             final Node parent = graph.parent(use).orElse(null);
             if (parent instanceof Declaration declaration && declaration.typeIdentifier().orElse(null) == use
+                || parent instanceof Function function && function.typeIdentifier().orElse(null) == use
                 || parent instanceof Parameter parameter && parameter.typeIdentifier().orElse(null) == use
                 || parent instanceof CppTypeId typeId && typeId.typeIdentifier().orElse(null) == use) {
                 return TypeNameLookup.target(graph, use, this::equivalentAliases, shadows);

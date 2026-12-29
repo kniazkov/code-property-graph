@@ -23,15 +23,28 @@ final class ParameterScopeRules {
 
     static Node callableOwner(final Graph graph, final Node parameter) {
         final Node owner = graph.parent(parameter).orElse(null);
-        // Legacy callable clauses share the callable scope. A recursive suffix
-        // instead owns a separate prototype scope, including when nested in a parameter.
-        return owner instanceof FunctionSuffix suffix && !recursive(graph, suffix)
-            ? graph.parent(suffix).orElse(null) : owner;
+        return owner instanceof FunctionSuffix suffix ? suffixOwner(graph, suffix) : owner;
+    }
+
+    /** Only the name-adjacent suffix shares the callable scope; others are prototypes. */
+    static Node suffixOwner(final Graph graph, final FunctionSuffix suffix) {
+        for (Node current = graph.parent(suffix).orElse(null); current != null;
+             current = graph.parent(current).orElse(null)) {
+            if (current instanceof Function function) {
+                return function.suffix().orElse(null) == suffix ? function : suffix;
+            }
+            if (current instanceof Constructor constructor) {
+                return constructor.suffix().orElse(null) == suffix ? constructor : suffix;
+            }
+            if (current instanceof Parameter || current instanceof FunctionSuffix || current instanceof Declarator) {
+                break;
+            }
+        }
+        return suffix;
     }
 
     static boolean recursive(final Graph graph, final FunctionSuffix suffix) {
-        final Node parent = graph.parent(suffix).orElse(null);
-        return !(parent instanceof Function || parent instanceof Constructor);
+        return suffixOwner(graph, suffix) == suffix;
     }
 
     static List<Parameter> parameters(final Node owner) {
@@ -49,6 +62,15 @@ final class ParameterScopeRules {
             case Constructor constructor -> constructor.body();
             case null, default -> null;
         };
+    }
+
+    static boolean redeclaresParameter(final Graph graph, final Function function) {
+        if (function.bodyOptional().isPresent() || !(graph.parent(function).orElse(null) instanceof Block block)) {
+            return false;
+        }
+        final Node enclosing = graph.parent(block).orElse(null);
+        return body(enclosing) == block && parameters(enclosing).stream()
+            .anyMatch(parameter -> parameter.name().filter(function.name()::equals).isPresent());
     }
 
     static boolean redeclaresParameter(final Graph graph, final Declarator declarator) {

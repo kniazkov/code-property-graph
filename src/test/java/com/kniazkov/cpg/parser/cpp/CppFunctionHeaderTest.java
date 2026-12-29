@@ -58,7 +58,8 @@ class CppFunctionHeaderTest {
                 final var suffix = named.suffix().orElseThrow();
                 assertTrue(named.children(Identifiers.PARAMETER).isEmpty());
                 assertEquals(named.parameters(), suffix.children(Identifiers.PARAMETER));
-                assertSame(named, graph.parent(suffix).orElseThrow());
+                assertSame(named.declarator().orElseThrow(), graph.parent(suffix).orElseThrow());
+                assertSame(named, graph.parent(named.declarator().orElseThrow()).orElseThrow());
                 assertSame(suffix, graph.parent(named.parameters().getFirst()).orElseThrow());
                 assertSame(suffix, graph.parent(named.parameters().getLast()).orElseThrow());
                 assertRange(source, named, "int f(int x, int y);");

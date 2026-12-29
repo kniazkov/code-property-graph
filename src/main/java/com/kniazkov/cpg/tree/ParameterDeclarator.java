@@ -12,7 +12,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
-/** Name-free recursive declarator structure shared by parameters and type-ids. A name belongs only to its enclosing parameter. */
+/** Name-free recursive declarator structure shared by parameters, functions and type-ids. A name belongs only to its enclosing occurrence. */
 public final class ParameterDeclarator implements Node {
     public static final Type TYPE = new Descriptor();
     private final Fragment fragment;

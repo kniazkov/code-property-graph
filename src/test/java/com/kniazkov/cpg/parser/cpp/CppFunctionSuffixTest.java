@@ -40,7 +40,8 @@ class CppFunctionSuffixTest {
                     final Function function = functions.get(index);
                     final var suffix = function.suffix().orElseThrow();
                     assertEquals(ranges.get(index), text(EXAMPLE, suffix));
-                    assertSame(function, graph.parent(suffix).orElseThrow());
+                    assertSame(function.declarator().orElseThrow(), graph.parent(suffix).orElseThrow());
+                    assertSame(function, graph.parent(function.declarator().orElseThrow()).orElseThrow());
                     assertTrue(function.children(Identifiers.PARAMETER).isEmpty());
                     assertEquals(index >= 2 && index <= 4, function.isVariadic());
                     assertEquals(index == 1, suffix.writtenVoid().isPresent());

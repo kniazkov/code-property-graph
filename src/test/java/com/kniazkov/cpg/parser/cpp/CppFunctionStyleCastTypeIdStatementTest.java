@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.2/2", title = "Function-Style Cast versus Type-Id", missing = {
-    "Function-style cast and recursive function declaration/type-id ambiguity contexts (tasks #372, #378, #464)"
+    "Remaining function-style casts and contextual type-id ambiguity (tasks #378, #464)"
 })
 class CppFunctionStyleCastTypeIdStatementTest {
     @Test
@@ -48,5 +48,9 @@ class CppFunctionStyleCastTypeIdStatementTest {
         evidence.sameSpanAlternativesAreIndependentAndOnlyActualCategoryBinds();
         evidence.unknownAndProvedInvalidTypeNeverInventValueFallbackOrExecution();
         evidence.differingPostfixExtentIsNotTruncatedAndRawRecoveryHasNoInventedOrdinal();
+    }
+    @Test
+    void commonRecursiveCallableHeader() throws Exception {
+        new CppCommonFunctionDeclaratorTest().contextualAlternativesDoNotBindAnUnprovedLocalFunctionOrLeakParameter();
     }
 }

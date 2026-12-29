@@ -20,7 +20,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "7/4", title = "Init-Declarators and Declarator-Ids", missing = {
-    "Function recursive declarator structures and type associations (tasks #372, #375)",
+    "Canonical function type associations (tasks #373, #375, #376)",
     "Qualified declarator-id and mixed function/object init-declarator lists (tasks #409, #551)"
 })
 class CppInitDeclaratorIdsStatementTest {
@@ -76,4 +76,8 @@ class CppInitDeclaratorIdsStatementTest {
         new CppArrayDeclaratorTest().sharedSpecifiersAndDigraphSuffixesPreserveIndependentDeclarators();
     }
 
+    @Test
+    void commonRecursiveCallableHeader() throws Exception {
+        new CppCommonFunctionDeclaratorTest().actualNameAdjacentModifierDistinguishesCallableObjectAndAlias();
+    }
 }

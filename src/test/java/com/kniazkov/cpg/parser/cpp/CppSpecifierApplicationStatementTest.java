@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3/2", title = "Specifier Application to Declarator-Ids", missing = {
     "Friend and function-specifier application, including mixed declarator lists (tasks #432, #462, #551)",
-    "Function declarator forms (tasks #372, #375)"
+    "Canonical function type and remaining qualifiers (tasks #373, #375)"
 })
 class CppSpecifierApplicationStatementTest {
     @Test
@@ -51,4 +51,8 @@ class CppSpecifierApplicationStatementTest {
         new CppArrayDeclaratorTest().sharedSpecifiersAndDigraphSuffixesPreserveIndependentDeclarators();
     }
 
+    @Test
+    void commonRecursiveCallableHeader() throws Exception {
+        new CppCommonFunctionDeclaratorTest().oldSuffixJsonStillWorksAndRecursiveHeaderCannotHaveTwoParameterOwners();
+    }
 }

@@ -2,7 +2,7 @@
 
 ## Written parameter clauses (#605)
 
-A newly parsed simple function or constructor owns one `FunctionSuffix` node.
+At #605, a simple function or constructor owned one direct `FunctionSuffix` node. The newer #607 model below retains this historical JSON.
 The old `parameters()` API remains an immutable projection of its ordered ordinary
 parameters; each parameter actually belongs to the suffix, not to both owners.
 Historical JSON with direct parameter children remains readable and round-trips
@@ -68,8 +68,7 @@ a function uses one ordered `declaratorSuffix` child role, never both.
 Old JSON remains readable; cloning and immutable node replacement preserve
 the sequence. `modifiers()` gives the base-to-name construction order:
 for `a` it is function, pointer, array; for `good` it is array, pointer,
-function. The latter is only written function-declaration syntax for now.
-Plain simple function/constructor headers retain their existing model.
+function. The latter became a common callable occurrence in #607 below; at #606 plain function and constructor headers retained their earlier model.
 
 A function suffix inside a declarator or type-id has its own prototype
 scope. Its named parameters do not become declarations of the surrounding
@@ -97,3 +96,48 @@ With `-std=c++03 -pedantic-errors -fsyntax-only`, GCC and Clang accept the
 example above, and reject each invalid form just listed and malformed
 parameter clauses. These are independent compiler controls, not evidence
 of the project's deferred semantics.
+
+## Common callable declarations and definitions (#607)
+
+Ordinary function and member headers use the same recursive modifier sequence as
+object declarators. A function owns one name-free `ParameterDeclarator` under
+the `declarator` role, and its own name remains the only declaration occurrence.
+The last modifier in base-to-name order must be a functional suffix for the
+name to denote a function. The earlier clauses denote derived result types.
+
+```cpp
+typedef int T;
+int *g(int);
+int (*good())[3];
+int (*fp)(int);
+typedef int F(int);
+T f(int);
+int run(){int local(int);return f();}
+```
+
+Use the same CLI above. The call in this exact issue example has no argument,
+so it must not be linked to `f(int)`. Replace it by `f(1)` for an independent
+valid GCC/Clang control. `g`, `good`, `f` and `local` are functions; `fp`
+is an object and `F` a type alias. `parameters()` and `suffix()` project only
+the name-adjacent clause without adding another structural child. The exact
+named base token, e.g. `T`, is retained; an ordinary scalar or pointer result
+continues to use the old written/normalized result API and a proved result
+type. A complex result such as `good` has no simple return-type property or
+`HAS_TYPE`; use its written base and modifier sequence instead. A returned
+function's named parameters have an independent prototype scope, not the
+definition's parameter scope. A method's existing trailing `const` belongs
+only to the named method level. Both historical direct parameter JSON and
+the historical direct `functionSuffix` role remain readable.
+
+A complete recursive function definition in a block is rejected at its body
+brace; its balanced body is skipped without consuming the next declaration.
+A local prototype is a real callable declaration and does not execute its
+parameter clause. Where the same physical tokens admit both a declaration
+and an expression statement, the graph retains two distinct alternatives.
+Only proved name-category evidence commits one branch; an unknown candidate
+can hide an outer name but never becomes a speculative call target.
+
+Function-type identity, general qualifiers, derived-type legality, overload
+and additional contextual rules remain #373/#375/#376/#377/#378/#464.
+Mixed declaration lists remain #551, qualified names #409 and friend/function
+specifiers #432/#462. No function type is inferred from the structural chain.
