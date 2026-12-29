@@ -21,6 +21,7 @@ import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.DeclaratorModifier;
 import com.kniazkov.cpg.tree.ArraySpecifier;
 import com.kniazkov.cpg.tree.FunctionSuffix;
+import com.kniazkov.cpg.tree.Identifier;
 import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.ReferenceSpecifier;
@@ -75,29 +76,20 @@ public final class DeclarationTypePass implements Pass {
         final var declarations = new DeclaratorTypes(graph, writer, types, reportErrors);
         final Node root = subtree == null ? graph.root() : subtree;
         declarations.prepareAliases(root);
-        // This pass publishes the result and each parameter independently.
-        // A function type is published only after all its actual parameters
-        // have been proved in their lexical contexts.
-        final var functions = new ArrayList<Function>();
-        final var parameters = new ArrayList<Parameter>();
-        final Map<Function, ComputedType> callableResults = new IdentityHashMap<>();
-        final Map<Parameter, ComputedType> normalizedParameters = new IdentityHashMap<>();
+        // Types of nested clauses, aliases, named functions and objects share
+        // one dependency evaluator. Tree traversal still publishes each
+        // occurrence's own HAS_TYPE independently.
         pending.push(root);
         while (!pending.isEmpty()) {
             final Node node = pending.pop();
             final ComputedType type = switch (node) {
                 case Declarator declarator -> declarations.resolve(declarator);
-                case Parameter ignored -> null; // Nested clauses are proved before their enclosing parameter below.
-                case CppTypeId typeId -> typeIdType(graph, writer, types, declarations, typeId, reportErrors);
-                case Function function -> functionResult(graph, writer, types, declarations, function);
+                case Parameter parameter -> declarations.resolve(parameter);
+                case CppTypeId typeId -> declarations.resolve(typeId);
+                case Function function -> declarations.resolve(function);
                 case CppClass clazz -> classType(graph, writer, types, clazz);
                 default -> null;
             };
-            if (node instanceof Function function) {
-                functions.add(function);
-                if (type != null) callableResults.put(function, type);
-            }
-            if (node instanceof Parameter parameter) parameters.add(parameter);
             if (type != null) writer.addEdge(node, type, Relation.HAS_TYPE);
             final List<? extends Node> rejected = node instanceof AlternativeNode choice
                 ? choice.alternatives() : List.of();
@@ -108,25 +100,6 @@ public final class DeclarationTypePass implements Pass {
                     }
                 }
             }
-        }
-        // Reverse a structural preorder: every nested prototype parameter is
-        // normalized before constructing the enclosing parameter's function type.
-        // This is stack-safe even for recursive declarator chains.
-        for (final Parameter parameter : parameters.reversed()) {
-            final var written = parameterType(graph, writer, types, declarations, parameter, reportErrors, normalizedParameters);
-            if (written == null) continue;
-            final var actual = adjustParameter(writer, types, written, TypePool.model(graph, parameter));
-            if (actual == null) continue;
-            writer.addEdge(parameter, actual, Relation.HAS_TYPE);
-            if (written != actual) writer.addEdge(parameter, written, Relation.HAS_WRITTEN_TYPE);
-            // The parameter object retains its own cv; only the signature
-            // ignores that outermost qualifier. Pointee and array element cv survive.
-            final var normalized = actual.qualifiers() == CvQualifiers.NONE ? actual
-                : types.qualify(actual, CvQualifiers.NONE).unqualified();
-            if (fixedComponent(normalized, false)) normalizedParameters.put(parameter, normalized);
-        }
-        for (final Function function : functions) {
-            functionType(writer, types, callableResults.get(function), normalizedParameters, function);
         }
     }
 
@@ -195,7 +168,7 @@ public final class DeclarationTypePass implements Pass {
         final String result = function.normalizedReturnType();
         if (result == null) return null;
         final var identifier = function.typeIdentifier().orElse(null);
-        final ComputedType base = identifier == null ? null : declarations.namedBase(identifier);
+        final ComputedType base = identifier == null ? null : declarations.knownBase(identifier);
         // A named base must be proved in the scope at its actual token. Do not
         // fall back to an unrelated class after a shadow or infer array/reference
         // return legality from an alias before canonical function construction.
@@ -209,11 +182,11 @@ public final class DeclarationTypePass implements Pass {
         final var identifier = typeId.typeIdentifier().orElse(null);
         final ComputedType base = identifier == null
             ? base(graph, writer, types, typeId, typeId.typeName(), model)
-            : declarations.namedBase(identifier);
+            : declarations.knownBase(identifier);
         // Unlike a parameter, the abstract type-id is not subject to parameter
         // adjustment. Reuse the declaration's canonical cv and modifier rules.
         return qualifyAndLift(graph, writer, types, base, typeId.baseQualifiers(),
-            typeId.declarator().map(com.kniazkov.cpg.tree.ParameterDeclarator::modifiers).orElse(List.of()), model, reportErrors);
+            typeId.declarator().map(com.kniazkov.cpg.tree.ParameterDeclarator::modifiers).orElse(List.of()), model, reportErrors, declarations.normalizedParameters);
     }
 
     private static ComputedType parameterType(final Graph graph, final Writer writer, final TypePool types,
@@ -223,7 +196,7 @@ public final class DeclarationTypePass implements Pass {
         final var identifier = parameter.typeIdentifier().orElse(null);
         final ComputedType namedBase;
         if (identifier != null) {
-            namedBase = declarations.namedBase(identifier);
+            namedBase = declarations.knownBase(identifier);
             // Named array aliases can be adjusted too. Reference aliases and
             // function typedef declarations remain separate contexts.
             // A shadowed or missing base never falls back to class lookup.
@@ -259,7 +232,8 @@ public final class DeclarationTypePass implements Pass {
         private final TypePool types;
         private final boolean reportErrors;
         private final UnresolvedNameShadows shadows;
-        private final Map<Declarator, ComputedType> memo = new IdentityHashMap<>();
+        private final Map<Node, ComputedType> memo = new IdentityHashMap<>();
+        private final Map<Parameter, ComputedType> normalizedParameters = new IdentityHashMap<>();
 
         DeclaratorTypes(final Graph graph, final Writer writer, final TypePool types, final boolean reportErrors) {
             this.graph = graph;
@@ -270,9 +244,9 @@ public final class DeclarationTypePass implements Pass {
         }
 
         void prepareAliases(final Node root) {
-            // Every modern typedef dependency precedes its use in this unit's
-            // translation order. Iterate that order once, rather than trying to
-            // resolve a duplicate from a partially published graph.
+            // Preserve source order for conflict diagnostics. The shared
+            // evaluator handles nested dependencies, even when invoked by
+            // REFERS_TO-only analysis with a private no-op writer.
             final var aliases = graph.treeNodes().stream().filter(Declarator.class::isInstance)
                 .map(Declarator.class::cast).filter(node -> TypeNameLookup.isAlias(graph, node)
                     && within(node, root) && graph.incoming(node, Relation.DECLARES).size() == 1)
@@ -326,55 +300,119 @@ public final class DeclarationTypePass implements Pass {
             }
         }
 
-        ComputedType resolve(final Declarator declarator) {
-            final var chain = new ArrayDeque<Declarator>();
-            final Set<Declarator> active = Collections.newSetFromMap(new IdentityHashMap<>());
-            Declarator current = declarator;
-            ComputedType resolved;
-            while (true) {
-                if (memo.containsKey(current)) {
-                    resolved = memo.get(current);
-                    break;
-                }
-                if (!active.add(current)) {
-                    // A malformed/cyclic input must never create a speculative base.
-                    resolved = null;
-                    break;
-                }
-                if (!(graph.parent(current).orElse(null) instanceof Declaration group)) {
-                    resolved = null;
-                    memo.put(current, null);
-                    break;
-                }
-                final var identifier = group.typeIdentifier().orElse(null);
-                if (identifier != null) {
-                    final Node target = TypeNameLookup.target(graph, identifier, this::equivalentAliases, shadows).orElse(null);
-                    if (target instanceof Declarator alias) {
-                        chain.push(current);
-                        current = alias;
-                        continue;
+        /**
+         * Resolve dependencies explicitly, with one memo for aliases, parameters and
+         * object/type-id occurrences. Alias lookup may need all visible equivalent
+         * typedefs, not merely the first one; nested clauses add parameter dependencies.
+         * No null result is cached before its available dependencies have been evaluated.
+         */
+        ComputedType resolve(final Node occurrence) {
+            if (memo.containsKey(occurrence)) return memo.get(occurrence);
+            final var work = new ArrayDeque<DependencyFrame>();
+            final Set<Node> active = Collections.newSetFromMap(new IdentityHashMap<>());
+            work.push(new DependencyFrame(occurrence, dependencies(occurrence).iterator()));
+            active.add(occurrence);
+            while (!work.isEmpty()) {
+                final var frame = work.peek();
+                if (frame.dependencies().hasNext()) {
+                    final Node dependency = frame.dependencies().next();
+                    // A cyclic malformed input is not evidence of a type; the
+                    // final lookup sees no proved type on the active dependency.
+                    if (!memo.containsKey(dependency) && active.add(dependency)) {
+                        work.push(new DependencyFrame(dependency, dependencies(dependency).iterator()));
                     }
-                    resolved = target instanceof CppClass clazz ? classType(graph, writer, types, clazz) : null;
-                } else {
-                    // Historical declaration nodes still retain the old fundamental/class base contract.
-                    resolved = base(graph, writer, types, group, group.typeName(), TypePool.model(graph, group));
+                    continue;
                 }
-                resolved = fromBase(current, group, resolved);
-                memo.put(current, resolved);
-                break;
+                memo.put(frame.node(), compute(frame.node()));
+                active.remove(frame.node());
+                work.pop();
             }
-            while (!chain.isEmpty()) {
-                final Declarator use = chain.pop();
-                final var group = (Declaration) graph.parent(use).orElseThrow();
-                resolved = fromBase(use, group, resolved);
-                memo.put(use, resolved);
-            }
-            return memo.get(declarator);
+            return memo.get(occurrence);
         }
 
-        private ComputedType namedBase(final com.kniazkov.cpg.tree.Identifier identifier) {
+        private record DependencyFrame(Node node, java.util.Iterator<Node> dependencies) { }
+
+        private List<Node> dependencies(final Node node) {
+            final var result = new ArrayList<Node>();
+            final Identifier identifier = identifier(node);
+            if (identifier != null) {
+                // In the ambiguous-typedef case gather all candidates first.
+                // Only the later canonical comparison can select an alias.
+                TypeNameLookup.target(graph, identifier, aliases -> {
+                    result.addAll(aliases);
+                    return Optional.empty();
+                }, shadows).filter(Declarator.class::isInstance).ifPresent(result::add);
+            }
+            for (final DeclaratorModifier modifier : modifiers(node)) {
+                if (modifier instanceof FunctionSuffix suffix) result.addAll(suffix.parameters());
+            }
+            if (node instanceof Function function && function.declarator().isEmpty()) {
+                result.addAll(function.parameters()); // Legacy direct parameter/suffix layout.
+            }
+            return result;
+        }
+
+        private Identifier identifier(final Node node) {
+            return switch (node) {
+                case Declarator declarator -> graph.parent(declarator)
+                    .filter(Declaration.class::isInstance).map(Declaration.class::cast)
+                    .flatMap(Declaration::typeIdentifier).orElse(null);
+                case Parameter parameter -> parameter.typeIdentifier().orElse(null);
+                case Function function -> function.typeIdentifier().orElse(null);
+                case CppTypeId id -> id.typeIdentifier().orElse(null);
+                default -> null;
+            };
+        }
+
+        private List<DeclaratorModifier> modifiers(final Node node) {
+            return switch (node) {
+                case Declarator declarator -> declarator.modifiers();
+                case Parameter parameter -> parameter.declarator()
+                    .map(com.kniazkov.cpg.tree.ParameterDeclarator::modifiers).orElse(List.of());
+                case Function function -> function.declarator()
+                    .map(com.kniazkov.cpg.tree.ParameterDeclarator::modifiers).orElse(List.of());
+                case CppTypeId id -> id.declarator()
+                    .map(com.kniazkov.cpg.tree.ParameterDeclarator::modifiers).orElse(List.of());
+                default -> List.of();
+            };
+        }
+
+        private ComputedType compute(final Node node) {
+            return switch (node) {
+                case Declarator declarator -> {
+                    if (!(graph.parent(declarator).orElse(null) instanceof Declaration group)) yield null;
+                    final var identifier = group.typeIdentifier().orElse(null);
+                    final var base = identifier == null
+                        ? base(graph, writer, types, group, group.typeName(), TypePool.model(graph, group))
+                        : knownBase(identifier);
+                    yield fromBase(declarator, group, base);
+                }
+                case Parameter parameter -> {
+                    final var written = parameterType(graph, writer, types, this, parameter, reportErrors, normalizedParameters);
+                    if (written == null) yield null;
+                    final var actual = adjustParameter(writer, types, written, TypePool.model(graph, parameter));
+                    if (actual == null) yield null;
+                    if (written != actual) writer.addEdge(parameter, written, Relation.HAS_WRITTEN_TYPE);
+                    // Only the signature strips the outermost cv. The parameter
+                    // object retains the actual declared type, including its cv.
+                    final var normalized = actual.qualifiers() == CvQualifiers.NONE ? actual
+                        : types.qualify(actual, CvQualifiers.NONE).unqualified();
+                    if (fixedComponent(normalized, false)) normalizedParameters.put(parameter, normalized);
+                    yield actual;
+                }
+                case Function function -> {
+                    final var result = functionResult(graph, writer, types, this, function);
+                    functionType(writer, types, result, normalizedParameters, function);
+                    yield result;
+                }
+                case CppTypeId id -> typeIdType(graph, writer, types, this, id, reportErrors);
+                default -> null;
+            };
+        }
+
+        private ComputedType knownBase(final Identifier identifier) {
             final Node target = TypeNameLookup.target(graph, identifier, this::equivalentAliases, shadows).orElse(null);
-            return target instanceof Declarator alias ? resolve(alias)
+            return target instanceof Declarator alias ? memo.get(alias)
                 : target instanceof CppClass clazz ? classType(graph, writer, types, clazz) : null;
         }
 
@@ -382,7 +420,7 @@ public final class DeclarationTypePass implements Pass {
                                      final ComputedType base) {
             final var qualifiers = CvQualifiers.of(declaration.isConst(), declaration.isVolatile());
             final var model = TypePool.model(graph, declaration);
-            final ComputedType computed = qualifyAndLift(graph, writer, types, base, qualifiers, declarator.modifiers(), model, reportErrors);
+            final ComputedType computed = qualifyAndLift(graph, writer, types, base, qualifiers, declarator.modifiers(), model, reportErrors, normalizedParameters);
             if (computed != null && computed.kind() == Kind.ARRAY && computed.arrayBound().isEmpty()
                 && reportErrors && definitelyIncompleteDefinition(graph, declarator, declaration)
                 && !declarator.modifiers().isEmpty() && declarator.modifiers().getLast() instanceof ArraySpecifier array) {
@@ -397,7 +435,13 @@ public final class DeclarationTypePass implements Pass {
     private static ComputedType qualifyAndLift(final Graph graph, final Writer writer, final TypePool types,
                                                final ComputedType base, final CvQualifiers qualifiers,
                                                final List<DeclaratorModifier> writtenModifiers,
-                                               final CppTargetDataModel model, final boolean reportErrors) {
+                                               final CppTargetDataModel model, final boolean reportErrors,
+                                               final Map<Parameter, ComputedType> normalizedParameters) {
+        // This stage proves pointer-containing function types; a bare function
+        // alias, direct array-of-function or reference layer is not evidence yet.
+        if (writtenModifiers.stream().anyMatch(FunctionSuffix.class::isInstance)
+            && (writtenModifiers.getLast() instanceof FunctionSuffix
+                || writtenModifiers.stream().anyMatch(ReferenceSpecifier.class::isInstance))) return null;
         List<DeclaratorModifier> modifiers = writtenModifiers;
         final ComputedType qualifiedBase;
         if (base != null && base.kind() == Kind.REFERENCE) {
@@ -422,7 +466,7 @@ public final class DeclarationTypePass implements Pass {
         } else {
             qualifiedBase = qualifyDeclarationBase(writer, types, base, qualifiers);
         }
-        return liftModifiers(graph, writer, types, qualifiedBase, modifiers, model, reportErrors);
+        return liftModifiers(graph, writer, types, qualifiedBase, modifiers, model, reportErrors, normalizedParameters);
     }
 
     private static ComputedType qualifyDeclarationBase(final Writer writer, final TypePool types,
@@ -466,17 +510,9 @@ public final class DeclarationTypePass implements Pass {
 
     private static ComputedType liftModifiers(final Graph graph, final Writer writer, final TypePool types,
                                                final ComputedType base, final List<DeclaratorModifier> modifiers,
-                                               final CppTargetDataModel model, final boolean reportErrors) {
-        return liftModifiers(graph, writer, types, base, modifiers, model, reportErrors, null);
-    }
-
-    private static ComputedType liftModifiers(final Graph graph, final Writer writer, final TypePool types,
-                                               final ComputedType base, final List<DeclaratorModifier> modifiers,
                                                final CppTargetDataModel model, final boolean reportErrors,
                                                final Map<Parameter, ComputedType> normalizedParameters) {
-        if (base == null || normalizedParameters == null && modifiers.stream().anyMatch(FunctionSuffix.class::isInstance)) {
-            // General object and type-id functional declarators remain #375.
-            // Only a parameter context has a proved nested clause map in #374.
+        if (base == null) {
             return null;
         }
         Kind current = base.kind();
@@ -490,7 +526,7 @@ public final class DeclarationTypePass implements Pass {
             if (modifier instanceof FunctionSuffix function) {
                 // No direct array/function/reference result or unproved cv
                 // return is invented. Their legality/qualification is #375/#376.
-                if (normalizedParameters == null || function.ellipsis().isPresent() || currentCv != CvQualifiers.NONE
+                if (function.ellipsis().isPresent() || currentCv != CvQualifiers.NONE
                     || current == Kind.ARRAY || current == Kind.FUNCTION || current == Kind.REFERENCE) return null;
                 final var clause = fixedParameters(function.parameters(), normalizedParameters);
                 if (clause == null) return null;

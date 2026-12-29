@@ -246,3 +246,46 @@ The exact corpus example's braced initializer remains unsupported; the
 function parameter type and written call syntax are retained without
 claiming a target or evaluated value for that unproved call. This section
 extends the conservative #373 profile above only for proved parameter types.
+
+## Function-pointer object and type-id construction (#623)
+
+```cpp
+int f(int x); int (*fp)(int); int *g(int); int (*arr[2])(int);
+int (*const volatile cv)();
+```
+
+Use the same CLI with JSON and SVG output. The object `fp` has a pointer
+`HAS_TYPE`; following its `TYPE_ELEMENT` reaches the same canonical
+FUNCTION that `graph.functionType(f)` returns. The named function `g`
+instead has a pointer **result** (its legacy HAS_TYPE remains a result
+type). The array `arr` has bound two and the pointer-to-function element.
+The const and volatile qualifiers of `cv` apply to the pointer, not the
+zero-parameter function reachable through it.
+
+The fixed-signature type-id `int (*)(int)` and pointer typedef
+`typedef int (*P)(int);` use the same type identity as the equivalent
+object declaration. Nested parameter clauses, visible aliases and repeated
+equivalent typedefs are evaluated before their dependent type, in an
+explicit stack of dependencies; an unresolved dependency cannot be
+mistaken for an already resolved different shape. The same evaluator
+privately compares aliases in REFERS_TO-only analysis, without publishing
+type edges or diagnostics. Each declaration retains its own source range,
+identifier, modifier sequence and declaration occurrence. Independent
+declarators do not share a pointer or array layer merely because their
+base type-specifiers occur in the same declaration.
+
+A direct array of functions, an unknown parameter type, an unsupported
+variadic clause or a bad array bound do not acquire a fabricated type.
+The existing invalid-array-bound diagnostic keeps the actual bound's
+range; generalized invalid-function diagnostics are #376. Qualified
+function results, complex returned types and function-reference layers
+remain #624/#376; function typedefs (not typedefs of pointers) are #377.
+This step neither proves the address of a function nor an indirect CALLS
+target, and it does not implement function-to-pointer conversion; those
+are subsequent tasks #621/#381. It does not reconcile repeated function
+declarations or select overloaded functions (#379/#380).
+
+The exact written example intentionally exercises type structure even without
+an initializer on `cv`. GCC and Clang in strict C++03 mode reject that
+uninitialized const pointer; adding `= 0` makes the compiler control valid.
+This stage does not claim to diagnose missing object initialization.

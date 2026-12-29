@@ -52,7 +52,9 @@ final class CppCommonFunctionDeclaratorTest {
                 assertNull(good.normalizedReturnType());
                 assertEquals("int", good.baseSpelling().orElseThrow());
                 assertTrue(targets(graph, good, Relation.HAS_TYPE).isEmpty());
-                assertTrue(targets(graph, fp, Relation.HAS_TYPE).isEmpty());
+                final var pointer = CppParameterAdjustmentTest.type(graph, fp);
+                assertEquals(ComputedType.Kind.POINTER, pointer.kind());
+                assertSame(graph.functionType(f).orElseThrow(), CppParameterAdjustmentTest.element(graph, pointer));
                 assertTrue(targets(graph, alias, Relation.HAS_TYPE).isEmpty());
                 assertEquals("T", f.returnTypeName());
                 assertEquals(List.of(typeAlias), targets(graph, f.typeIdentifier().orElseThrow(), Relation.REFERS_TO));

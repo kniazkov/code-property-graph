@@ -10,7 +10,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3/3", title = "Declaration Form and Recursive Procedure", missing = {
-    "Canonical recursive type construction for function declarators (tasks #373, #375, #376)"
+    "Complex function results, function-reference layers, and illegal derived forms (tasks #624, #376)"
 })
 class CppRecursiveDeclaratorProcedureStatementTest {
     @Test
@@ -52,5 +52,10 @@ class CppRecursiveDeclaratorProcedureStatementTest {
     @Test
     void commonRecursiveCallableHeader() throws Exception {
         new CppCommonFunctionDeclaratorTest().actualParameterScopeAndReturnedPrototypeRemainIndependentInDefinitionAndMethod();
+    }
+
+    @Test
+    void canonicalFunctionPointerObjectsAndIndependentDeclarators() throws Exception {
+        new CppFunctionPointerObjectTest().exactIssueDistinguishesFunctionObjectArrayAndQualifiedPointer();
     }
 }
