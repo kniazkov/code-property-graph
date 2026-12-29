@@ -41,7 +41,8 @@ public final class AnalysisPipeline {
         new AnalysisProduct("name-references", Set.of(Relation.REFERS_TO), Set.of());
 
     private static final AnalysisProduct DECLARATION_TYPES = new AnalysisProduct("declaration-types",
-        Set.of(Relation.HAS_TYPE, Relation.TYPE_ELEMENT, Relation.TYPE_UNQUALIFIED, Relation.TYPE_DECLARATION), Set.of());
+        Set.of(Relation.HAS_TYPE, Relation.HAS_FUNCTION_TYPE, Relation.TYPE_RESULT, Relation.TYPE_PARAMETER,
+            Relation.TYPE_ELEMENT, Relation.TYPE_UNQUALIFIED, Relation.TYPE_DECLARATION), Set.of());
 
     private static final AnalysisProduct EXPRESSION_TYPES = new AnalysisProduct("expression-types",
         Set.of(Relation.HAS_TYPE, Relation.HAS_DIAGNOSTIC, Relation.HAS_CONVERSION, Relation.CONVERSION_SOURCE, Relation.TYPE_ELEMENT), Set.of());

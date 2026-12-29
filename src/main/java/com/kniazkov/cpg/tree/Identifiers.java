@@ -41,6 +41,9 @@ public final class Identifiers {
     public static final String CONDITION_AMBIGUITY = "conditionAmbiguity";
     public static final String COMPUTED_TYPE = "computedType";
     public static final String TYPE_KIND = "typeKind";
+    public static final String FUNCTION_TYPE_PARAMETER = "functionTypeParameter";
+    public static final String FUNCTION_PARAMETER_COUNT = "functionParameterCount";
+    public static final String FUNCTION_PARAMETER_POSITION = "functionParameterPosition";
     public static final String CONSTANT_VALUE = "constantValue";
     public static final String UNSIGNED_CONSTANT_VALUE = "unsignedConstantValue";
     public static final String CPP_CHAR_BITS = "cppCharBits";

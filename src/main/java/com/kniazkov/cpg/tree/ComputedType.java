@@ -22,12 +22,13 @@ public final class ComputedType implements Node {
     /** Stable serialized type kinds. Related types and declarations are graph edges. */
     public enum Kind {
         INT, BOOL, VOID, DOUBLE, POINTER, CLASS, UNSIGNED_INT, LONG, UNSIGNED_LONG, CHAR, WCHAR_T, FLOAT, LONG_DOUBLE,
-        SIGNED_CHAR, UNSIGNED_CHAR, SHORT, UNSIGNED_SHORT, REFERENCE, ARRAY
+        SIGNED_CHAR, UNSIGNED_CHAR, SHORT, UNSIGNED_SHORT, REFERENCE, ARRAY, FUNCTION
     }
 
     private final Kind kind;
     private final CvQualifiers qualifiers;
     private final BigInteger arrayBound;
+    private final Integer functionParameterCount;
     private final Map<Property<?>, Object> properties;
 
     /** Creates a type node. Use the analysis type pool to share canonical instances. */
@@ -42,17 +43,34 @@ public final class ComputedType implements Node {
 
     /** Creates a type with a proven, positive array element count, or an omitted bound. */
     public ComputedType(final Kind kind, final CvQualifiers qualifiers, final BigInteger arrayBound) {
+        this(kind, qualifiers, arrayBound, null);
+    }
+
+    /** Creates the unqualified function type node; its result and ordered slots are semantic edges. */
+    public static ComputedType function(final int parameterCount) {
+        return new ComputedType(Kind.FUNCTION, CvQualifiers.NONE, null, parameterCount);
+    }
+
+    private ComputedType(final Kind kind, final CvQualifiers qualifiers, final BigInteger arrayBound,
+                         final Integer functionParameterCount) {
         this.kind = Objects.requireNonNull(kind, "kind");
         this.qualifiers = Objects.requireNonNull(qualifiers, "qualifiers");
-        if ((kind == Kind.REFERENCE || kind == Kind.ARRAY) && qualifiers != CvQualifiers.NONE) {
-            throw new IllegalArgumentException("A reference or array has no independent direct cv qualification");
+        if ((kind == Kind.REFERENCE || kind == Kind.ARRAY || kind == Kind.FUNCTION) && qualifiers != CvQualifiers.NONE) {
+            throw new IllegalArgumentException("This type kind has no supported direct cv qualification");
         }
         if (arrayBound != null && (kind != Kind.ARRAY || arrayBound.signum() <= 0)) {
             throw new IllegalArgumentException("A known array bound must be positive and belong to an array");
         }
+        if ((kind == Kind.FUNCTION) != (functionParameterCount != null)
+            || functionParameterCount != null && functionParameterCount < 0) {
+            throw new IllegalArgumentException("Only a function type has a nonnegative parameter count");
+        }
         this.arrayBound = arrayBound;
+        this.functionParameterCount = functionParameterCount;
         // Historical unqualified types retain exactly their original serialized properties.
-        this.properties = switch (qualifiers) {
+        this.properties = kind == Kind.FUNCTION
+            ? Map.of(Properties.TYPE_KIND, kind.name(), Properties.FUNCTION_PARAMETER_COUNT, functionParameterCount)
+            : switch (qualifiers) {
             case NONE -> arrayBound == null ? Map.of(Properties.TYPE_KIND, kind.name())
                 : Map.of(Properties.TYPE_KIND, kind.name(), Properties.ARRAY_BOUND, arrayBound);
             case CONST -> Map.of(Properties.TYPE_KIND, kind.name(), Properties.CONST, true);
@@ -73,6 +91,9 @@ public final class ComputedType implements Node {
 
     /** Exact element count of a complete array; absent for an incomplete array or non-array type. */
     public Optional<BigInteger> arrayBound() { return Optional.ofNullable(arrayBound); }
+
+    /** Number of fixed positions; an empty parameter list has count zero, not an unknown count. */
+    public Optional<Integer> functionParameterCount() { return Optional.ofNullable(functionParameterCount); }
 
     @Override
     public Type type() {
@@ -97,7 +118,7 @@ public final class ComputedType implements Node {
     private static final class Descriptor implements Type {
 
         private static final Set<AbstractType> PARENTS = Set.of(NodeType.INSTANCE);
-        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.TYPE_KIND, Properties.CONST, Properties.VOLATILE, Properties.ARRAY_BOUND);
+        private static final Set<Property<?>> PROPERTIES = Set.of(Properties.TYPE_KIND, Properties.CONST, Properties.VOLATILE, Properties.ARRAY_BOUND, Properties.FUNCTION_PARAMETER_COUNT);
 
         @Override
         public String name() {
@@ -126,6 +147,7 @@ public final class ComputedType implements Node {
                 private boolean constQualified;
                 private boolean volatileQualified;
                 private BigInteger arrayBound;
+                private Integer functionParameterCount;
 
                 @Override
                 public void setFragment(final Fragment fragment) {
@@ -146,6 +168,10 @@ public final class ComputedType implements Node {
                         arrayBound = count;
                         return true;
                     }
+                    if (Properties.FUNCTION_PARAMETER_COUNT.equals(key) && value instanceof Integer count) {
+                        functionParameterCount = count;
+                        return true;
+                    }
                     if (Properties.CONST.equals(key) && value instanceof Boolean qualifier) {
                         constQualified = qualifier;
                         return true;
@@ -164,13 +190,15 @@ public final class ComputedType implements Node {
 
                 @Override
                 public boolean valid() {
-                    return kind != null && (kind != Kind.REFERENCE && kind != Kind.ARRAY || !constQualified && !volatileQualified)
-                        && (arrayBound == null || kind == Kind.ARRAY && arrayBound.signum() > 0);
+                    return kind != null && (kind != Kind.REFERENCE && kind != Kind.ARRAY && kind != Kind.FUNCTION || !constQualified && !volatileQualified)
+                        && (arrayBound == null || kind == Kind.ARRAY && arrayBound.signum() > 0)
+                        && ((kind == Kind.FUNCTION) == (functionParameterCount != null))
+                        && (functionParameterCount == null || functionParameterCount >= 0);
                 }
 
                 @Override
                 public Node create() {
-                    return new ComputedType(kind, CvQualifiers.of(constQualified, volatileQualified), arrayBound);
+                    return new ComputedType(kind, CvQualifiers.of(constQualified, volatileQualified), arrayBound, functionParameterCount);
                 }
             };
         }

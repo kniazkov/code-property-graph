@@ -75,6 +75,11 @@ public final class DeclarationTypePass implements Pass {
         final var declarations = new DeclaratorTypes(graph, writer, types, reportErrors);
         final Node root = subtree == null ? graph.root() : subtree;
         declarations.prepareAliases(root);
+        // This pass publishes the result and each parameter independently.
+        // A function type is published only after all its actual parameters
+        // have been proved in their lexical contexts.
+        final var functions = new ArrayList<Function>();
+        final Map<Node, ComputedType> callableTypes = new IdentityHashMap<>();
         pending.push(root);
         while (!pending.isEmpty()) {
             final Node node = pending.pop();
@@ -86,8 +91,10 @@ public final class DeclarationTypePass implements Pass {
                 case CppClass clazz -> classType(graph, writer, types, clazz);
                 default -> null;
             };
+            if (node instanceof Function function) functions.add(function);
             if (type != null) {
                 writer.addEdge(node, type, Relation.HAS_TYPE);
+                if (node instanceof Function || node instanceof Parameter) callableTypes.put(node, type);
             }
             final List<? extends Node> rejected = node instanceof AlternativeNode choice
                 ? choice.alternatives() : List.of();
@@ -99,6 +106,47 @@ public final class DeclarationTypePass implements Pass {
                 }
             }
         }
+        for (final Function function : functions) {
+            functionType(writer, types, callableTypes, function);
+        }
+    }
+
+    private static void functionType(final Writer writer, final TypePool types,
+                                     final Map<Node, ComputedType> proved, final Function function) {
+        final ComputedType result = proved.get(function);
+        // Variadic, cv-qualified function types, return-type legality and
+        // parameter adjustments are separate tasks. Do not manufacture a
+        // fixed identity from only a result or a partially typed clause.
+        if (!fixedComponent(result, true) || function.suffix().isEmpty()
+            || function.isVariadic() || function.isMethodConst()) return;
+        final var parameters = new ArrayList<ComputedType>(function.parameters().size());
+        final var names = new java.util.HashSet<String>();
+        for (final Parameter parameter : function.parameters()) {
+            final ComputedType type = proved.get(parameter);
+            if (!fixedComponent(type, false) || parameter.name().filter(name -> !names.add(name)).isPresent()) return;
+            // A lone parenthesized identifier is still a name-dependent
+            // parameter alternative (#378); the legacy grouped-name syntax
+            // alone is not evidence for a canonical scalar signature.
+            if (parameter.declarator().filter(shape -> shape.group().isPresent()
+                && shape.modifiers().isEmpty()).isPresent()) return;
+            parameters.add(type);
+        }
+        final var shape = types.function(result, parameters);
+        writer.addEdge(function, shape.type(), Relation.HAS_FUNCTION_TYPE);
+        writer.addEdge(shape.type(), result, Relation.TYPE_RESULT);
+        for (int index = 0; index < parameters.size(); index++) {
+            final var slot = shape.slots().get(index);
+            writer.addEdge(shape.type(), slot, Relation.TYPE_PARAMETER);
+            writer.addEdge(slot, parameters.get(index), Relation.TYPE_ELEMENT);
+        }
+    }
+
+    private static boolean fixedComponent(final ComputedType type, final boolean result) {
+        return type != null && type.qualifiers() == CvQualifiers.NONE && switch (type.kind()) {
+            case ARRAY, REFERENCE, FUNCTION -> false;
+            case VOID -> result;
+            default -> true;
+        };
     }
 
     private static ComputedType functionResult(final Graph graph, final Writer writer, final TypePool types,

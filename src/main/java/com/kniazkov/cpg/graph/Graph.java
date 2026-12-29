@@ -9,6 +9,7 @@ package com.kniazkov.cpg.graph;
 import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.CvQualifiers;
+import com.kniazkov.cpg.tree.FunctionTypeParameter;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.Property;
@@ -219,6 +220,67 @@ public final class Graph {
             current = element;
         }
         return Optional.of(current.qualifiers());
+    }
+
+    /**
+     * Returns the complete function type of a proved callable occurrence.
+     * The historical HAS_TYPE relation of a Function is still its result,
+     * never the functional type itself. Incomplete or conflicting edges do
+     * not constitute a function type.
+     */
+    public Optional<ComputedType> functionType(final Node occurrence) {
+        if (!nodes.contains(Objects.requireNonNull(occurrence))) return Optional.empty();
+        final var result = uniqueComputedTarget(occurrence, Relation.HAS_TYPE).orElse(null);
+        return uniqueComputedTarget(occurrence, Relation.HAS_FUNCTION_TYPE)
+            .filter(type -> functionSignature(type).filter(signature -> signature.result() == result).isPresent());
+    }
+
+    /**
+     * Reads a function's result and parameter types by position rather than
+     * relying on unordered, identity-deduplicated graph edges. Malformed
+     * or incomplete JSON facts therefore cannot masquerade as an empty list.
+     */
+    public Optional<FunctionSignature> functionSignature(final ComputedType type) {
+        if (!nodes.contains(Objects.requireNonNull(type)) || type.kind() != ComputedType.Kind.FUNCTION) {
+            return Optional.empty();
+        }
+        final var result = uniqueComputedTarget(type, Relation.TYPE_RESULT).orElse(null);
+        if (result == null || result.kind() == ComputedType.Kind.FUNCTION || result.kind() == ComputedType.Kind.ARRAY) {
+            return Optional.empty();
+        }
+        final var slots = new ArrayList<FunctionTypeParameter>();
+        for (final Edge edge : edges(type)) {
+            if (edge.relation() != Relation.TYPE_PARAMETER) continue;
+            if (!(edge.node() instanceof FunctionTypeParameter slot)) return Optional.empty();
+            slots.add(slot);
+        }
+        // Check the count before allocating the result; an arbitrary count in
+        // imported JSON must not determine allocation size.
+        if (type.functionParameterCount().orElse(-1) != slots.size()) return Optional.empty();
+        slots.sort(java.util.Comparator.comparingInt(FunctionTypeParameter::position));
+        final var parameters = new ArrayList<ComputedType>(slots.size());
+        for (int position = 0; position < slots.size(); position++) {
+            final var slot = slots.get(position);
+            if (slot.position() != position
+                || incoming(slot, Relation.TYPE_PARAMETER).size() != 1) return Optional.empty();
+            final var parameter = uniqueComputedTarget(slot, Relation.TYPE_ELEMENT).orElse(null);
+            if (parameter == null || parameter.kind() == ComputedType.Kind.VOID
+                || parameter.kind() == ComputedType.Kind.FUNCTION || parameter.kind() == ComputedType.Kind.ARRAY) {
+                return Optional.empty();
+            }
+            parameters.add(parameter);
+        }
+        return Optional.of(new FunctionSignature(result, parameters));
+    }
+
+    private Optional<ComputedType> uniqueComputedTarget(final Node source, final Relation relation) {
+        ComputedType result = null;
+        for (final var edge : edges(source)) {
+            if (edge.relation() != relation) continue;
+            if (result != null || !(edge.node() instanceof ComputedType target)) return Optional.empty();
+            result = target;
+        }
+        return Optional.ofNullable(result);
     }
 
     /**
