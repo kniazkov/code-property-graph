@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3.1/1", title = "Pointer Declarators", missing = {
     "Complete modifiable-lvalue semantics (task #445)",
-    "Canonical pointer-to-function type construction and qualifiers (tasks #373, #375, #376)"
+    "Qualified function results and remaining function qualifiers and derived-form legality (tasks #624, #376)"
 })
 class CppPointerDeclaratorsStatementTest {
 
@@ -48,5 +48,10 @@ class CppPointerDeclaratorsStatementTest {
     @Test
     void recursiveFunctionSuffixSyntaxRemainsIndependentOfCanonicalTypes() throws Exception {
         new CppRecursiveFunctionDeclaratorTest().cvAndReferencePrefixesRemainSeparateFromFunctionSuffixes();
+    }
+
+    @Test
+    void canonicalFunctionPointerObjectsAndIndependentDeclarators() throws Exception {
+        new CppFunctionPointerObjectTest().exactIssueDistinguishesFunctionObjectArrayAndQualifiedPointer();
     }
 }

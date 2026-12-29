@@ -9,7 +9,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8/4", title = "Declarator Syntax", missing = {
-    "Complete common function declarators/definitions and function qualifiers (tasks #607, #375)",
+    "Remaining complex result/reference function declarators and qualifiers (tasks #624, #376)",
     "Qualified pointer-to-member syntax and owner (task #412)"
 })
 class CppDeclaratorSyntaxStatementTest {
@@ -26,5 +26,10 @@ class CppDeclaratorSyntaxStatementTest {
     @Test
     void recursiveFunctionSuffixSyntaxRemainsIndependentOfCanonicalTypes() throws Exception {
         new CppRecursiveFunctionDeclaratorTest().namedRecursiveFunctionAndArrayLayersKeepWrittenOrderAndOneName();
+    }
+
+    @Test
+    void canonicalFunctionPointerObjectsAndIndependentDeclarators() throws Exception {
+        new CppFunctionPointerObjectTest().exactIssueDistinguishesFunctionObjectArrayAndQualifiedPointer();
     }
 }

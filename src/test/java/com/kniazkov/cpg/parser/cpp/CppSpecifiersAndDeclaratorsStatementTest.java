@@ -10,7 +10,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8/2", title = "Specifiers and Declarators", missing = {
-    "Canonical function declarators; mixed declaration forms (tasks #373, #375, #551)"
+    "Complex function results and references; mixed declaration forms (tasks #624, #551)"
 })
 class CppSpecifiersAndDeclaratorsStatementTest {
     @Test
@@ -48,5 +48,10 @@ class CppSpecifiersAndDeclaratorsStatementTest {
     @Test
     void commonRecursiveCallableHeader() throws Exception {
         new CppCommonFunctionDeclaratorTest().oldSuffixJsonStillWorksAndRecursiveHeaderCannotHaveTwoParameterOwners();
+    }
+
+    @Test
+    void canonicalFunctionPointerObjectsAndIndependentDeclarators() throws Exception {
+        new CppFunctionPointerObjectTest().aliasesAndNestedParametersShareCanonicalTypesEvenInReferencesOnlyMode();
     }
 }

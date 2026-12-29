@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3.4/1", title = "Array Declarators", missing = {
     "General integral constant expression bounds, including named constants and promotions (tasks #419, #429, #465)",
-    "Reject a proven function or abstract class element type (tasks #373, #375, #376, #563)",
+    "Diagnose invalid function or abstract class element types (tasks #376, #563); direct function array shape remains unproved",
     "Corpus aggregate initializer and remaining size-expression conversion/layout (tasks #475, #477, #514, #465)"
 })
 class CppArrayDeclaratorsStatementTest {
@@ -60,5 +60,10 @@ class CppArrayDeclaratorsStatementTest {
     @Test
     void recursiveFunctionSuffixSyntaxRemainsIndependentOfCanonicalTypes() throws Exception {
         new CppRecursiveFunctionDeclaratorTest().namedRecursiveFunctionAndArrayLayersKeepWrittenOrderAndOneName();
+    }
+
+    @Test
+    void canonicalFunctionPointerObjectsAndIndependentDeclarators() throws Exception {
+        new CppFunctionPointerObjectTest().incompleteSignaturesInvalidArrayAndBadBoundDoNotInventTypes();
     }
 }

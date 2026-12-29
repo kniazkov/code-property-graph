@@ -75,7 +75,16 @@ class CppRecursiveFunctionDeclaratorTest {
                     assertTrue(nodes.stream().filter(Declaration.class::isInstance).map(Declaration.class::cast)
                         .filter(Declaration::isTypedef).anyMatch(d -> d.declarators().contains(alias)));
                     for (final var item : items.subList(0, 8)) {
-                        assertTrue(targets(graph, item, Relation.HAS_TYPE).isEmpty());
+                        if (config.analysisMode() != ParserConfiguration.AnalysisMode.SYNTAX_ONLY && (item == fp || item == a)) {
+                            final var pointer = CppParameterAdjustmentTest.type(graph, fp);
+                            assertEquals(ComputedType.Kind.POINTER, pointer.kind());
+                            assertEquals(ComputedType.Kind.FUNCTION, CppParameterAdjustmentTest.element(graph, pointer).kind());
+                            final var array = CppParameterAdjustmentTest.type(graph, a);
+                            assertEquals(ComputedType.Kind.ARRAY, array.kind());
+                            assertSame(pointer, CppParameterAdjustmentTest.element(graph, array));
+                        } else {
+                            assertTrue(targets(graph, item, Relation.HAS_TYPE).isEmpty());
+                        }
                         if (item instanceof Declarator declaration) {
                             assertTrue(declaration.group().stream().allMatch(g -> g.property(Properties.NAME).isEmpty()));
                         } else {
@@ -162,7 +171,15 @@ class CppRecursiveFunctionDeclaratorTest {
                     assertEquals(List.of("int (*)(int)", "int (int)"), targets.stream().map(t -> text(source, t)).sorted().toList());
                     assertTrue(targets.stream().allMatch(t -> t.declarator().orElseThrow().modifiers().stream()
                         .anyMatch(FunctionSuffix.class::isInstance)));
-                    assertTrue(targets.stream().allMatch(t -> targets(graph, t, Relation.HAS_TYPE).isEmpty()));
+                    for (final var target : targets) {
+                        if (config.analysisMode() != ParserConfiguration.AnalysisMode.SYNTAX_ONLY
+                            && text(source, target).equals("int (*)(int)")) {
+                            assertSame(CppParameterAdjustmentTest.type(graph, parameters.get(1)),
+                                CppParameterAdjustmentTest.type(graph, target));
+                        } else {
+                            assertTrue(targets(graph, target, Relation.HAS_TYPE).isEmpty());
+                        }
+                    }
                     assertTrue(DiagnosticCollector.collect(graph).isEmpty(), source);
                 }
             }
