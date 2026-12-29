@@ -132,8 +132,9 @@ class CppFunctionPointerObjectTest {
                 final var next = type(graph, object(graph, "next"));
                 assertEquals(ComputedType.Kind.FUNCTION, element(graph, next).kind());
                 final var errors = DiagnosticCollector.collect(graph);
-                assertEquals(List.of("type.invalidArrayBound"), errors.stream().map(Diagnostic::code).toList());
-                assertEquals(List.of("0"), errors.stream().map(n -> text(source, n)).toList());
+                assertEquals(List.of("type.invalidArrayElement", "type.invalidArrayBound"), errors.stream().map(Diagnostic::code).toList());
+                assertEquals(List.of(List.of("FUNCTION_ELEMENT"), List.of("ZERO")), errors.stream().map(Diagnostic::parameters).toList());
+                assertEquals(List.of("[2]", "0"), errors.stream().map(n -> text(source, n)).toList());
             }
         }
     }

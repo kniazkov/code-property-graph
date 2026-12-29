@@ -459,3 +459,52 @@ and [function qualification #414](https://github.com/kniazkov/code-property-grap
 Successful external execution is not a claim of equivalent CPG program
 evaluation. No issue criterion requires declaring the remaining normative
 rules FULL before these dependencies are proved.
+
+## Invalid recursive function results and function arrays (#629)
+
+```cpp
+int (*good())[3]; int bad()[3]; int tail();
+```
+
+Use the same CLI with JSON and SVG. The computed result of good is a
+POINTER to an ARRAY of three int objects, and its HAS_FUNCTION_TYPE
+has that result. A function cannot return an ARRAY or FUNCTION directly:
+bad retains its written recursive header, but no HAS_TYPE or
+HAS_FUNCTION_TYPE is invented. Its semantic diagnostic is
+`type.invalidFunctionResult [ARRAY_RESULT]` at the exact result
+suffix `[3]`. The next independent function tail still has a proved
+int result. Direct function results use `FUNCTION_RESULT` at the
+offending returned clause. A nested function suffix returning a proved
+array/function is checked before wrapping that invalid type in a pointer.
+
+A typedef denoting an array (even of omitted bound) cannot be a direct
+result; the diagnostic addresses its type identifier. A pointer or
+reference to that same array is a valid result, with canonical element
+identity, as is a pointer or reference to a function. Prototypes and
+definitions with equal wrapped results share their functional type while
+remaining separate declaration occurrences. An array of proved function
+elements reports `type.invalidArrayElement [FUNCTION_ELEMENT]` at its
+array suffix; an array of function pointers remains valid.
+An explicit ellipsis can establish the forbidden function layer without
+constructing a fabricated fixed variadic signature. Unproved component
+types or nonconstant, unresolved bound expressions do not establish a
+new diagnosis or type, unlike a written omitted array bound.
+
+Positive proof of an invalid callable type sets the graph property
+`invalidFunctionType` even with diagnostics OFF. A reachable written
+call to that declaration has no CALLS target or result type; a valid
+direct call retains them. Absence of result evidence alone is not
+the same as positive invalidity, so historical unknown-name/result
+handling and other calls are not reinterpreted. JSON preserves the
+diagnostic, its range and the invalidity property. This is not overload
+selection or a claim about reference binding.
+
+Parameter restrictions on pointers/references to arrays of unknown
+bound and type definitions in a function header remain
+[#630](https://github.com/kniazkov/code-property-graph/issues/630)
+and [#631](https://github.com/kniazkov/code-property-graph/issues/631);
+function typedefs [#377](https://github.com/kniazkov/code-property-graph/issues/377)
+and class completeness [#385](https://github.com/kniazkov/code-property-graph/issues/385),
+[#386](https://github.com/kniazkov/code-property-graph/issues/386),
+[#387](https://github.com/kniazkov/code-property-graph/issues/387)
+are separate. The final exact 8.3.5/6 corpus group belongs to #631.

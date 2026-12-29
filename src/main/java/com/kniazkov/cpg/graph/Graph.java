@@ -14,6 +14,7 @@ import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.Property;
+import com.kniazkov.cpg.tree.Properties;
 import java.math.BigInteger;
 import java.util.AbstractSet;
 import java.util.ArrayDeque;
@@ -253,7 +254,8 @@ public final class Graph {
      * not constitute a function type.
      */
     public Optional<ComputedType> functionType(final Node occurrence) {
-        if (!nodes.contains(Objects.requireNonNull(occurrence))) return Optional.empty();
+        if (!nodes.contains(Objects.requireNonNull(occurrence))
+            || property(occurrence, Properties.INVALID_FUNCTION_TYPE).orElse(false)) return Optional.empty();
         final var result = uniqueComputedTarget(occurrence, Relation.HAS_TYPE).orElse(null);
         return uniqueComputedTarget(occurrence, Relation.HAS_FUNCTION_TYPE)
             .filter(type -> functionSignature(type).filter(signature -> signature.result() == result).isPresent());
