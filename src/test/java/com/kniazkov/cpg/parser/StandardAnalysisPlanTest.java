@@ -122,6 +122,18 @@ class StandardAnalysisPlanTest {
         }
     }
 
+    @Test
+    void declarationEntityProductRunsOnlyItsPrerequisites() {
+        final var counts = new ConcurrentHashMap<String, Integer>();
+        try (var selected = new Parser(ParserConfiguration.builder(Language.CPP03)
+                .analysis(AnalysisResult.DECLARATION_ENTITIES).build(),
+                name -> counts.merge(name, 1, Integer::sum))) {
+            selected.parse("int f(int); int f(int x); int f(int y){return y;}");
+            assertEquals(Map.of("resolve-alternatives", 1, "build-lexical-scopes", 1,
+                "index-declarations", 1, "type-declarations", 1, "index-declaration-entities", 1), counts);
+        }
+    }
+
     private static boolean reaches(final Graph graph, final Node start, final Node target) {
         final var pending = new ArrayDeque<Node>();
         final var seen = new HashSet<Node>();

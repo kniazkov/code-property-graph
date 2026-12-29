@@ -130,6 +130,7 @@ public final class TypeFactory {
         register(com.kniazkov.cpg.tree.cpp.MacroOrigin.MacroExpansion.TYPE);
         register(com.kniazkov.cpg.tree.cpp.MacroOrigin.MacroToken.TYPE);
         register(Scope.TYPE);
+        register(DeclarationEntity.TYPE);
         register(DataFlowOccurrence.TYPE);
         register(UnorderedEvaluation.TYPE);
         register(FunctionExit.TYPE);

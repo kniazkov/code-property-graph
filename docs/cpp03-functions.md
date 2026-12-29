@@ -897,3 +897,75 @@ remaining contextual forms and function type-id qualification
 are recorded as missing. Independent explicit pointer/address,
 grouping, name-shadow and prototype/definition controls do not
 replace either original vector.
+
+## Same-region function entities (#644, first part of #379)
+
+```cpp
+int f(int); int f(int x); int f(int y) { return y; }
+```
+
+The exact issue input has three separate written Function nodes. Run the
+C++03 CLI with JSON and SVG as above. Their source spans, parameter names,
+lexical DECLARES edges, declaration/definition classification and canonical
+function types remain separate occurrence facts. The entity index adds
+a detached `declarationEntity` (kind FUNCTION, name f). Each proved
+occurrence has HAS_ENTITY to that same vertex. ENTITY_SCOPE refers to
+the actual declaration scope of the translation unit, not the function's
+own parameter scope; ENTITY_TYPE refers to the complete canonical
+functional type; ENTITY_DEFINITION refers to the single actual
+definition, the third occurrence. The entity has no source fragment
+or syntax children.
+
+The public parser configuration can request
+`AnalysisResult.DECLARATION_ENTITIES` in isolation. It requires scope,
+declaration and canonical declaration-type products; it does not request
+name references, expression types, CALLS, CFG or DFG. FULL includes it;
+existing selected CALLS/HAS_TYPE configurations keep their previous
+contracts. The graph exposes `declarationEntity(occurrence)`,
+`entityOccurrences(entity)` (written token order),
+`entityScope(entity)`, `entityType(entity)` and
+`entityDefinition(entity)`. The latter is absent if the definition
+is unknown, nonunique or imported membership facts disagree. JSON keeps
+all original syntax nodes and these detached facts independently.
+
+The current entity proof indexes only direct unqualified declarations
+in one known-order translation-unit scope, with no explicit storage or
+with extern. It uses the actual ordered canonical parameter types after
+function/array adjustment and removal of top-level parameter cv.
+Parameter names do not enter the signature. A functional typedef
+prototype and a written definition can belong to the same entity;
+array versus pointer and function versus pointer parameter spellings
+also preserve one normalized signature. Different arity or ordered
+parameter types create distinct proved overload entities. Each
+compatible group, including a singleton, has its own vertex.
+
+Return type is not an overload discriminator. If the same ordered
+parameter signature has two different known result types, the later
+conflicting declaration receives `type.conflictingFunctionResult [name]`
+on its actual declaration range. No entity is created for that
+conflicting group, even with diagnostics disabled; distinct proved
+overload groups are not discarded. A group with multiple compatible
+definition occurrences can identify their common entity without
+publishing a unique ENTITY_DEFINITION; checking the ODR is separate.
+A name bucket with an unknown or damaged candidate is not a complete
+identity proof, so it is left unindexed rather than manufacturing a
+unique definition from the remaining occurrences. The same applies
+to unproved signatures, variadic/cv forms, unsupported storage and
+mixed name categories. An unnamed error recovery without a known
+declaration name does not invent a blocker for an unrelated name.
+
+Separate units, block and class scopes are not merged. Block/class
+declaration and linkage rules, static/extern reconciliation, same-region
+object entities and cross-unit identity are separate work
+([#645](https://github.com/kniazkov/code-property-graph/issues/645),
+[#455](https://github.com/kniazkov/code-property-graph/issues/455),
+[#456](https://github.com/kniazkov/code-property-graph/issues/456),
+[#486](https://github.com/kniazkov/code-property-graph/issues/486)).
+Occurrence-level REFERS_TO and CALLS are unchanged: a call with multiple
+compatible declarations is still written syntax without a guessed
+target, even when a unique definition is available through the entity
+index. Entity-aware callable lookup is
+[#380](https://github.com/kniazkov/code-property-graph/issues/380).
+The complete original 3.3/4 corpus and residual 3.1/1 T2 are accepted
+in [#646](https://github.com/kniazkov/code-property-graph/issues/646);
+this part does not add a corpus group.
