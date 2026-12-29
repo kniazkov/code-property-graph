@@ -139,21 +139,27 @@ final class ExactCallResolver {
         }
         Function result = null;
         for (final Function candidate : candidates) {
-            // Alias-backed declarations have no written parameter list.
-            // Until #638 compares their computed signatures, do not treat
-            // them as zero-arity or remove a potential overload competitor.
-            if (candidate.aliasDeclarator().isPresent()) return Optional.empty();
-            // A viable variadic competitor needs overload and ellipsis conversion rules.
-            // Until those rules exist, neither it nor a fixed alternative is a proven target.
-            if (CallableClauseProof.possibleVoidAlias(graph, candidate.parameters()) && arguments.size() <= 1) {
-                // A sole alias to void may denote no parameters, not one void-valued argument.
-                return Optional.empty();
-            }
-            if (candidate.isVariadic() && candidate.parameters().size() <= arguments.size()) {
-                return Optional.empty();
-            }
-            if (candidate.isVariadic() || candidate.parameters().size() != arguments.size()) {
-                continue;
+            // A function alias has no written parameter clause. Use its
+            // complete canonical slots, never the empty syntax projection.
+            // If proof is missing, even its arity is unknown, so it may compete.
+            final boolean alias = candidate.aliasDeclarator().isPresent();
+            final var signature = alias ? graph.functionType(candidate).flatMap(graph::functionSignature).orElse(null) : null;
+            if (alias) {
+                if (signature == null) return Optional.empty();
+                if (signature.parameters().size() != arguments.size()) continue;
+            } else {
+                // A viable variadic competitor needs overload and ellipsis conversion rules.
+                // Until those rules exist, neither it nor a fixed alternative is a proven target.
+                if (CallableClauseProof.possibleVoidAlias(graph, candidate.parameters()) && arguments.size() <= 1) {
+                    // A sole alias to void may denote no parameters, not one void-valued argument.
+                    return Optional.empty();
+                }
+                if (candidate.isVariadic() && candidate.parameters().size() <= arguments.size()) {
+                    return Optional.empty();
+                }
+                if (candidate.isVariadic() || candidate.parameters().size() != arguments.size()) {
+                    continue;
+                }
             }
             if (graph.property(candidate, Properties.INVALID_FUNCTION_TYPE).orElse(false)) {
                 // A proved-invalid declaration is not a callable target.
@@ -166,8 +172,8 @@ final class ExactCallResolver {
             // Compare a proved signature, not top-level cv on the parameter
             // object. Historical or incomplete graphs keep the prior exact
             // conservative fallback; no new argument conversions are guessed.
-            final var normalized = graph.functionType(candidate).flatMap(graph::functionSignature)
-                .filter(signature -> signature.parameters().size() == candidate.parameters().size()).orElse(null);
+            final var normalized = alias ? signature : graph.functionType(candidate).flatMap(graph::functionSignature)
+                .filter(computed -> computed.parameters().size() == candidate.parameters().size()).orElse(null);
             for (int index = 0; index < arguments.size(); index++) {
                 final Node param = normalized == null ? singleTarget(graph, candidate.parameters().get(index), Relation.HAS_TYPE)
                     : normalized.parameters().get(index);

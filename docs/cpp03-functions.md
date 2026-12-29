@@ -739,3 +739,87 @@ compile/run control. The sole corpus group and addresses/calls through
 proved alias declarations remain [#638](https://github.com/kniazkov/code-property-graph/issues/638).
 The class-key, mixed declarator and function-cv residuals of the previous
 stage are unchanged.
+
+## Direct calls and addresses through functional typedefs (#638)
+
+```cpp
+typedef int F(int); F f; F *p = &f; int use(){ return f(1); }
+```
+
+This is the exact #638 issue input; the original #377 input is the same
+declaration and address without use. Run the C++03 CLI with JSON and SVG
+as above. F denotes a canonical FUNCTION type whose result and sole
+ordered parameter are int. f remains an alias-backed Function declaration,
+with the actual alias identifier referring to F and the actual name token
+as `aliasDeclarator`. It has no copied parameter or result syntax and
+no body. Its HAS_FUNCTION_TYPE is F's type and HAS_TYPE is the result type.
+The explicitly formed address &f has a pointer to that same function
+type, and p has precisely the same pointer type.
+
+The NamedCall f(1) retains the actual argument and source range. Its one
+CALLS target is f, and HAS_TYPE is int. The resolver compares the validated
+canonical parameter slots, not the empty written parameter projection.
+A zero-parameter alias has genuinely zero canonical slots; repeated and
+ordered types are compared by position. As elsewhere in the exact-call
+subset, different arities or known nonmatching argument types are not
+exact matches. Unknown arguments/signatures, reference binding and
+unproved qualifications/conversions do not establish a target. Multiple
+equally exact occurrences do not establish a target, including an alias
+prototype plus its explicitly written definition with identical types.
+A distinct exact candidate can be selected under the existing narrow
+policy; this is not general C++ overload resolution.
+
+The address proof requires a unique lexical REFERS_TO target in the
+supported unit/block context and a complete canonical signature.
+The prior pointer initializer compatibility check now also works for
+these explicit addresses. Incompatible proved signatures are diagnosed
+without erasing the actual address type. Structural reference wrappers
+keep their canonical referent identity, not a proof of reference binding.
+Bare function designators do not gain implicit decay; calls through
+pointer variables or expression calls remain unresolved ([#381](https://github.com/kniazkov/code-property-graph/issues/381)). Supported
+direct member lookups still obey the existing receiver/access checks;
+pointer-to-member types and cv-function typedefs remain separate.
+An unevaluated call can have a result type without a runtime CALLS edge.
+There is no parameter/body AST to use for fictitious interprocedural flow.
+
+### Acceptance of the four parts of #377
+
+- [PR #639](https://github.com/kniazkov/code-property-graph/pull/639):
+  canonical fixed function typedefs, chains and wrappers; parameter
+  adjustment preserves written type identity and unsupported components.
+- [PR #640](https://github.com/kniazkov/code-property-graph/pull/640):
+  an alias-backed Function declaration with the real source tokens and
+  no invented result or parameter syntax, distinct from pointer objects.
+- [PR #641](https://github.com/kniazkov/code-property-graph/pull/641):
+  independent exact recovery and diagnosis of the forbidden definition
+  and initializer only after type proof, with later declarations retained.
+- #638: exact original #377 and #638 inputs, canonical signature, unique
+  direct call/address evidence, duplicate and negative controls, JSON
+  round-trip and the single corpus group.
+
+[8.3.5/7 Function Typedefs](../specifications/cpp/03/statements/8.3.5-7.md)
+is PARTIAL. T1 is the actual
+[t_8_3_5_7_001.cpp](../specifications/cpp/03/tests/8.3.5-7/t_8_3_5_7_001.cpp),
+unchanged including its include; CPG uses a controlled analysis stub for
+cassert, while GCC and Clang compile and execute the original with the
+real standard header. The two separate f occurrences have the same type;
+the original f(2) call syntax survives without choosing either occurrence
+until [#379](https://github.com/kniazkov/code-property-graph/issues/379) and
+[#380](https://github.com/kniazkov/code-property-graph/issues/380).
+T2 is the literal Markdown vector `F f { }` (there is no second .cpp);
+it is independently rejected with `syntax.functionAliasDefinition`
+after proof of the supplied typedef context. Both external compilers
+reject it in strict C++03 mode, without requiring identical diagnostics.
+Separate positive and negative controls prove the direct CALLS/address
+behavior that T1's duplicate name cannot prove.
+
+The statement also restricts cv-qualified functional typedef contexts.
+These remain missing for non-static member types and further cv aliases
+([#414](https://github.com/kniazkov/code-property-graph/issues/414)),
+pointer-to-member target types
+([#412](https://github.com/kniazkov/code-property-graph/issues/412)),
+reference binding [#448](https://github.com/kniazkov/code-property-graph/issues/448),
+class-key/default-access [#385](https://github.com/kniazkov/code-property-graph/issues/385)
+and mixed declarations [#551](https://github.com/kniazkov/code-property-graph/issues/551).
+The coverage group describes these limitations in English rather than
+marking the entire statement FULL.

@@ -203,8 +203,8 @@ class CppFunctionTypedefTypeTest {
                 final var call = graph.treeNodes().stream().filter(NamedCall.class::isInstance).map(NamedCall.class::cast)
                     .filter(n -> n.name().equals("bare")).findFirst().orElseThrow();
                 assertEquals("bare(1)",text(source,call));
-                assertTrue(targets(graph,call,Relation.HAS_TYPE).isEmpty());
-                assertTrue(targets(graph,call,Relation.CALLS).isEmpty());
+                assertSame(graph.functionSignature(type).orElseThrow().result(),type(graph,call));
+                assertEquals(List.of(bare),targets(graph,call,Relation.CALLS));
                 final var pointer = type(graph,object(graph,"p"));
                 assertEquals(ComputedType.Kind.POINTER,pointer.kind());
                 assertSame(type,element(graph,pointer));
@@ -258,7 +258,7 @@ class CppFunctionTypedefTypeTest {
                 final var call = graph.treeNodes().stream().filter(NamedCall.class::isInstance).map(NamedCall.class::cast)
                     .filter(n -> n.name().equals("f")).findFirst().orElseThrow();
                 assertEquals("f(2)",text(source,call));
-                assertTrue(targets(graph,call,Relation.CALLS).isEmpty()); // No speculative choice before #638/#379/#380.
+                assertTrue(targets(graph,call,Relation.CALLS).isEmpty()); // No speculative choice between equivalent occurrences before #379/#380.
                 assertTrue(targets(graph,call,Relation.HAS_TYPE).isEmpty());
                 assertEquals(ComputedType.Kind.INT,type(graph,function(graph,"main")).kind());
                 assertTrue(DiagnosticCollector.collect(graph).isEmpty());
