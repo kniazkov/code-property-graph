@@ -105,7 +105,15 @@ class CppAbstractDeclaratorTest {
                 assertEquals(CvQualifiers.CONST, q.qualifiers());
                 assertEquals(CvQualifiers.CONST, graph.effectiveCvQualifiers(element(graph, q)).orElseThrow());
                 assertTrue(parameters.get(3).declarator().isPresent());
-                assertTrue(DirectiveLifecycleChecks.targets(graph, parameters.get(3), Relation.HAS_TYPE).isEmpty());
+                final var adjusted = type(graph, parameters.get(3));
+                final var written = graph.parameterWrittenType(parameters.get(3)).orElseThrow();
+                assertEquals(ComputedType.Kind.POINTER, adjusted.kind());
+                assertEquals(ComputedType.Kind.ARRAY, written.kind());
+                assertEquals(java.math.BigInteger.valueOf(3), written.arrayBound().orElseThrow());
+                assertSame(element(graph, adjusted), element(graph, written));
+                assertSame(type(graph, parameters.get(5)), adjusted);
+                assertSame(adjusted, graph.functionSignature(graph.functionType(unit.functions().getFirst()).orElseThrow())
+                    .orElseThrow().parameters().get(3));
                 for (int index = 4; index < parameters.size(); index++) {
                     assertTrue(parameters.get(index).declarator().isEmpty());
                     assertTrue(parameters.get(index).children(com.kniazkov.cpg.tree.Identifiers.PARAMETER_DECLARATOR).isEmpty());

@@ -79,23 +79,26 @@ public final class DeclarationTypePass implements Pass {
         // A function type is published only after all its actual parameters
         // have been proved in their lexical contexts.
         final var functions = new ArrayList<Function>();
-        final Map<Node, ComputedType> callableTypes = new IdentityHashMap<>();
+        final var parameters = new ArrayList<Parameter>();
+        final Map<Function, ComputedType> callableResults = new IdentityHashMap<>();
+        final Map<Parameter, ComputedType> normalizedParameters = new IdentityHashMap<>();
         pending.push(root);
         while (!pending.isEmpty()) {
             final Node node = pending.pop();
             final ComputedType type = switch (node) {
                 case Declarator declarator -> declarations.resolve(declarator);
-                case Parameter parameter -> parameterType(graph, writer, types, declarations, parameter, reportErrors);
+                case Parameter ignored -> null; // Nested clauses are proved before their enclosing parameter below.
                 case CppTypeId typeId -> typeIdType(graph, writer, types, declarations, typeId, reportErrors);
                 case Function function -> functionResult(graph, writer, types, declarations, function);
                 case CppClass clazz -> classType(graph, writer, types, clazz);
                 default -> null;
             };
-            if (node instanceof Function function) functions.add(function);
-            if (type != null) {
-                writer.addEdge(node, type, Relation.HAS_TYPE);
-                if (node instanceof Function || node instanceof Parameter) callableTypes.put(node, type);
+            if (node instanceof Function function) {
+                functions.add(function);
+                if (type != null) callableResults.put(function, type);
             }
+            if (node instanceof Parameter parameter) parameters.add(parameter);
+            if (type != null) writer.addEdge(node, type, Relation.HAS_TYPE);
             final List<? extends Node> rejected = node instanceof AlternativeNode choice
                 ? choice.alternatives() : List.of();
             for (final var role : new ArrayList<>(node.type().children()).reversed()) {
@@ -106,39 +109,77 @@ public final class DeclarationTypePass implements Pass {
                 }
             }
         }
+        // Reverse a structural preorder: every nested prototype parameter is
+        // normalized before constructing the enclosing parameter's function type.
+        // This is stack-safe even for recursive declarator chains.
+        for (final Parameter parameter : parameters.reversed()) {
+            final var written = parameterType(graph, writer, types, declarations, parameter, reportErrors, normalizedParameters);
+            if (written == null) continue;
+            final var actual = adjustParameter(writer, types, written, TypePool.model(graph, parameter));
+            if (actual == null) continue;
+            writer.addEdge(parameter, actual, Relation.HAS_TYPE);
+            if (written != actual) writer.addEdge(parameter, written, Relation.HAS_WRITTEN_TYPE);
+            // The parameter object retains its own cv; only the signature
+            // ignores that outermost qualifier. Pointee and array element cv survive.
+            final var normalized = actual.qualifiers() == CvQualifiers.NONE ? actual
+                : types.qualify(actual, CvQualifiers.NONE).unqualified();
+            if (fixedComponent(normalized, false)) normalizedParameters.put(parameter, normalized);
+        }
         for (final Function function : functions) {
-            functionType(writer, types, callableTypes, function);
+            functionType(writer, types, callableResults.get(function), normalizedParameters, function);
         }
     }
 
-    private static void functionType(final Writer writer, final TypePool types,
-                                     final Map<Node, ComputedType> proved, final Function function) {
-        final ComputedType result = proved.get(function);
-        // Variadic, cv-qualified function types, return-type legality and
-        // parameter adjustments are separate tasks. Do not manufacture a
-        // fixed identity from only a result or a partially typed clause.
+    private static ComputedType adjustParameter(final Writer writer, final TypePool types,
+                                                final ComputedType written, final CppTargetDataModel model) {
+        if (written.kind() != Kind.ARRAY && written.kind() != Kind.FUNCTION) return written;
+        // Adjust exactly the outermost array dimension, or the actual
+        // function type. Other recursive layers remain part of the element.
+        final var element = written.kind() == Kind.ARRAY ? types.element(written) : written;
+        if (element == null) return null;
+        final var pointer = types.pointer(element, model);
+        writer.addEdge(pointer, element, Relation.TYPE_ELEMENT);
+        return pointer;
+    }
+
+    private static void functionType(final Writer writer, final TypePool types, final ComputedType result,
+                                     final Map<Parameter, ComputedType> normalized, final Function function) {
+        // Variadic, cv-qualified function types and return-type legality
+        // remain separate tasks. An incomplete clause cannot identify a type.
         if (!fixedComponent(result, true) || function.suffix().isEmpty()
             || function.isVariadic() || function.isMethodConst()) return;
-        final var parameters = new ArrayList<ComputedType>(function.parameters().size());
-        final var names = new java.util.HashSet<String>();
-        for (final Parameter parameter : function.parameters()) {
-            final ComputedType type = proved.get(parameter);
-            if (!fixedComponent(type, false) || parameter.name().filter(name -> !names.add(name)).isPresent()) return;
-            // A lone parenthesized identifier is still a name-dependent
-            // parameter alternative (#378); the legacy grouped-name syntax
-            // alone is not evidence for a canonical scalar signature.
-            if (parameter.declarator().filter(shape -> shape.group().isPresent()
-                && shape.modifiers().isEmpty()).isPresent()) return;
-            parameters.add(type);
+        final var parameters = fixedParameters(function.parameters(), normalized);
+        if (parameters != null) {
+            writer.addEdge(function, publishFunctionType(writer, types, result, parameters), Relation.HAS_FUNCTION_TYPE);
         }
+    }
+
+    private static List<ComputedType> fixedParameters(final List<Parameter> parameters,
+                                                       final Map<Parameter, ComputedType> normalized) {
+        final var result = new ArrayList<ComputedType>(parameters.size());
+        final var names = new java.util.HashSet<String>();
+        for (final Parameter parameter : parameters) {
+            final ComputedType type = normalized.get(parameter);
+            if (!fixedComponent(type, false) || parameter.name().filter(name -> !names.add(name)).isPresent()) return null;
+            // A lone parenthesized identifier remains name-dependent (#378).
+            if (parameter.declarator().filter(shape -> shape.group().isPresent()
+                && shape.modifiers().isEmpty()).isPresent()) return null;
+            result.add(type);
+        }
+        return result;
+    }
+
+    /** The same identity and indexed slots serve named callables and function-shaped parameters. */
+    private static ComputedType publishFunctionType(final Writer writer, final TypePool types,
+                                                     final ComputedType result, final List<ComputedType> parameters) {
         final var shape = types.function(result, parameters);
-        writer.addEdge(function, shape.type(), Relation.HAS_FUNCTION_TYPE);
         writer.addEdge(shape.type(), result, Relation.TYPE_RESULT);
         for (int index = 0; index < parameters.size(); index++) {
             final var slot = shape.slots().get(index);
             writer.addEdge(shape.type(), slot, Relation.TYPE_PARAMETER);
             writer.addEdge(slot, parameters.get(index), Relation.TYPE_ELEMENT);
         }
+        return shape.type();
     }
 
     private static boolean fixedComponent(final ComputedType type, final boolean result) {
@@ -177,14 +218,16 @@ public final class DeclarationTypePass implements Pass {
 
     private static ComputedType parameterType(final Graph graph, final Writer writer, final TypePool types,
                                              final DeclaratorTypes declarations,
-                                             final Parameter parameter, final boolean reportErrors) {
+                                             final Parameter parameter, final boolean reportErrors,
+                                             final Map<Parameter, ComputedType> normalizedParameters) {
         final var identifier = parameter.typeIdentifier().orElse(null);
         final ComputedType namedBase;
         if (identifier != null) {
             namedBase = declarations.namedBase(identifier);
-            // Named array/reference parameter adjustments are separate tasks.
-            // A shadowed or missing base must never fall back to class lookup.
-            if (namedBase == null || namedBase.kind() == Kind.ARRAY || namedBase.kind() == Kind.REFERENCE) {
+            // Named array aliases can be adjusted too. Reference aliases and
+            // function typedef declarations remain separate contexts.
+            // A shadowed or missing base never falls back to class lookup.
+            if (namedBase == null || namedBase.kind() == Kind.REFERENCE || namedBase.kind() == Kind.FUNCTION) {
                 return null;
             }
         } else {
@@ -195,18 +238,14 @@ public final class DeclarationTypePass implements Pass {
             return written(graph, writer, types, parameter, parameter.normalizedType(), namedBase);
         }
         final var modifiers = declarator.modifiers();
-        // Direct array parameters need adjustment, and reference parameter forms
-        // have a separate grammar/semantic contract. Do not publish an unadjusted
-        // or speculative parameter type before those tasks.
-        if (!modifiers.isEmpty() && (modifiers.getLast() instanceof ArraySpecifier
-            || modifiers.getLast() instanceof ReferenceSpecifier)) {
-            return null;
-        }
+        // Reference parameter binding and functional reference contexts remain
+        // deferred. Arrays and functions have a distinct written and adjusted type.
+        if (!modifiers.isEmpty() && modifiers.getLast() instanceof ReferenceSpecifier) return null;
         final var model = TypePool.model(graph, parameter);
-        final ComputedType base = qualify(writer, types, namedBase == null
+        final ComputedType base = qualifyDeclarationBase(writer, types, namedBase == null
             ? base(graph, writer, types, parameter, parameter.typeName(), model) : namedBase,
             parameter.structuralBaseQualifiers());
-        return liftModifiers(graph, writer, types, base, modifiers, model, reportErrors);
+        return liftModifiers(graph, writer, types, base, modifiers, model, reportErrors, normalizedParameters);
     }
 
     /**
@@ -428,19 +467,38 @@ public final class DeclarationTypePass implements Pass {
     private static ComputedType liftModifiers(final Graph graph, final Writer writer, final TypePool types,
                                                final ComputedType base, final List<DeclaratorModifier> modifiers,
                                                final CppTargetDataModel model, final boolean reportErrors) {
-        if (base == null || modifiers.stream().anyMatch(FunctionSuffix.class::isInstance)) {
-            // #606 records syntax only. Even an outer pointer/array around a
-            // function requires its as-yet unproved canonical element type.
-            // Do not interpret a FunctionSuffix as a pointer in the validation loop.
+        return liftModifiers(graph, writer, types, base, modifiers, model, reportErrors, null);
+    }
+
+    private static ComputedType liftModifiers(final Graph graph, final Writer writer, final TypePool types,
+                                               final ComputedType base, final List<DeclaratorModifier> modifiers,
+                                               final CppTargetDataModel model, final boolean reportErrors,
+                                               final Map<Parameter, ComputedType> normalizedParameters) {
+        if (base == null || normalizedParameters == null && modifiers.stream().anyMatch(FunctionSuffix.class::isInstance)) {
+            // General object and type-id functional declarators remain #375.
+            // Only a parameter context has a proved nested clause map in #374.
             return null;
         }
         Kind current = base.kind();
+        CvQualifiers currentCv = base.qualifiers();
         boolean incomplete = current == Kind.ARRAY && base.arrayBound().isEmpty();
         final var bounds = new IdentityHashMap<ArraySpecifier, BigInteger>();
+        final var clauses = new IdentityHashMap<FunctionSuffix, List<ComputedType>>();
         for (final DeclaratorModifier modifier : modifiers) {
             // Validate the complete recursive sequence before publishing derived types.
             // Historical typedef reference composition is not a direct operator sequence.
-            if (modifier instanceof ArraySpecifier array) {
+            if (modifier instanceof FunctionSuffix function) {
+                // No direct array/function/reference result or unproved cv
+                // return is invented. Their legality/qualification is #375/#376.
+                if (normalizedParameters == null || function.ellipsis().isPresent() || currentCv != CvQualifiers.NONE
+                    || current == Kind.ARRAY || current == Kind.FUNCTION || current == Kind.REFERENCE) return null;
+                final var clause = fixedParameters(function.parameters(), normalizedParameters);
+                if (clause == null) return null;
+                clauses.put(function, clause);
+                current = Kind.FUNCTION;
+                incomplete = false;
+            } else if (modifier instanceof ArraySpecifier array) {
+                if (current == Kind.FUNCTION) return null; // Derived function legality is #376, not a new guess.
                 final String reason = current == Kind.VOID ? "VOID_ELEMENT" : current == Kind.REFERENCE ? "REFERENCE_ELEMENT"
                     : current == Kind.ARRAY && incomplete ? "INCOMPLETE_ARRAY_ELEMENT" : null;
                 if (reason != null) {
@@ -470,6 +528,7 @@ public final class DeclarationTypePass implements Pass {
                 }
                 bounds.put(array, bound);
                 current = Kind.ARRAY;
+                currentCv = CvQualifiers.NONE;
                 incomplete = bound == null;
             } else {
                 final String reason = modifier instanceof ReferenceSpecifier
@@ -480,6 +539,7 @@ public final class DeclarationTypePass implements Pass {
                     return null;
                 }
                 current = modifier instanceof ReferenceSpecifier ? Kind.REFERENCE : Kind.POINTER;
+                currentCv = modifier instanceof PointerSpecifier pointer ? pointer.qualifiers() : CvQualifiers.NONE;
                 incomplete = false;
             }
         }
@@ -494,7 +554,7 @@ public final class DeclarationTypePass implements Pass {
                     writer.addEdge(reference, type, Relation.TYPE_ELEMENT);
                     type = reference;
                 }
-                case FunctionSuffix ignored -> throw new IllegalStateException("Unproved function modifier");
+                case FunctionSuffix function -> type = publishFunctionType(writer, types, type, clauses.get(function));
                 case PointerSpecifier pointer -> {
                     final ComputedType qualified = types.pointer(type, model);
                     writer.addEdge(qualified, type, Relation.TYPE_ELEMENT);
@@ -581,7 +641,7 @@ public final class DeclarationTypePass implements Pass {
             pointers.add(qualifiers);
         }
         final var model = TypePool.model(graph, anchor);
-        final ComputedType qualifiedBase = qualify(writer, types, namedBase == null
+        final ComputedType qualifiedBase = qualifyDeclarationBase(writer, types, namedBase == null
             ? base(graph, writer, types, anchor, name, model) : namedBase, baseQualifiers);
         return lift(writer, types, qualifiedBase, pointers, model);
     }

@@ -124,7 +124,22 @@ class CppRecursiveFunctionDeclaratorTest {
                         final var clause = clauses.get(i);
                         assertSame(shape, graph.parent(clause).orElseThrow());
                         assertTrue(shape.property(Properties.NAME).isEmpty());
-                        assertTrue(targets(graph, parameters.get(i), Relation.HAS_TYPE).isEmpty());
+                        final boolean known = config.analysisMode() != ParserConfiguration.AnalysisMode.SYNTAX_ONLY
+                            && !clauses.get(i).ellipsis().isPresent();
+                        if (known) {
+                            final var adjusted = assertInstanceOf(ComputedType.class,
+                                targets(graph, parameters.get(i), Relation.HAS_TYPE).getFirst());
+                            assertEquals(ComputedType.Kind.POINTER, adjusted.kind());
+                            final var element = assertInstanceOf(ComputedType.class, targets(graph, adjusted, Relation.TYPE_ELEMENT).getFirst());
+                            assertEquals(ComputedType.Kind.FUNCTION, element.kind());
+                            final var signature = graph.functionSignature(element).orElseThrow();
+                            assertEquals(clause.parameters().size(), signature.parameters().size());
+                            final var written = graph.parameterWrittenType(parameters.get(i)).orElseThrow();
+                            assertSame(parameters.get(i).declarator().orElseThrow().modifiers().getLast() instanceof FunctionSuffix
+                                ? element : adjusted, written);
+                        } else {
+                            assertTrue(targets(graph, parameters.get(i), Relation.HAS_TYPE).isEmpty());
+                        }
                         for (final var parameter : clause.parameters()) {
                             assertTrue(parameter.name().isEmpty());
                             assertSame(clause, graph.parent(parameter).orElseThrow());
@@ -132,6 +147,16 @@ class CppRecursiveFunctionDeclaratorTest {
                                 assertEquals(1, targets(graph, parameter, Relation.HAS_TYPE).size());
                             }
                         }
+                    }
+                    if (config.analysisMode() != ParserConfiguration.AnalysisMode.SYNTAX_ONLY) {
+                        assertSame(targets(graph, parameters.get(0), Relation.HAS_TYPE).getFirst(),
+                            targets(graph, parameters.get(1), Relation.HAS_TYPE).getFirst());
+                        assertSame(targets(graph, parameters.get(0), Relation.HAS_TYPE).getFirst(),
+                            targets(graph, parameters.get(6), Relation.HAS_TYPE).getFirst());
+                        assertSame(targets(graph, parameters.get(2), Relation.HAS_TYPE).getFirst(),
+                            targets(graph, parameters.get(7), Relation.HAS_TYPE).getFirst());
+                        assertSame(targets(graph, parameters.get(2), Relation.HAS_TYPE).getFirst(),
+                            targets(graph, parameters.get(8), Relation.HAS_TYPE).getFirst());
                     }
                     final var targets = graph.treeNodes().stream().filter(CppTypeId.class::isInstance).map(CppTypeId.class::cast).toList();
                     assertEquals(List.of("int (*)(int)", "int (int)"), targets.stream().map(t -> text(source, t)).sorted().toList());
@@ -180,7 +205,10 @@ class CppRecursiveFunctionDeclaratorTest {
                 assertEquals(List.of(), targets(graph, reads.get(1), Relation.REFERS_TO));
                 assertEquals(List.of(outer), targets(graph, reads.get(2), Relation.REFERS_TO));
                 assertEquals(List.of(callback), targets(graph, reads.get(3), Relation.REFERS_TO));
-                assertTrue(graph.incoming(reads.get(3), Relation.DFG_READ).isEmpty());
+                // A proved function-pointer parameter is real local storage;
+                // its nested prototype's parameter must never become a local seed.
+                assertEquals(java.util.Set.of(callback), graph.incoming(reads.get(3), Relation.DFG_READ));
+                assertTrue(graph.incoming(reads.get(1), Relation.DFG_READ).isEmpty());
                 assertEquals(java.util.Set.of(outer), graph.incoming(reads.get(2), Relation.DFG_READ));
                 assertTrue(DiagnosticCollector.collect(graph).isEmpty(), source);
             }
@@ -253,7 +281,14 @@ class CppRecursiveFunctionDeclaratorTest {
                     parameters.getLast().declarator().orElseThrow().modifiers().getLast()).qualifiers());
                 assertTrue(DiagnosticCollector.collect(graph).isEmpty());
                 assertTrue(targets(graph, p, Relation.HAS_TYPE).isEmpty());
-                assertTrue(parameters.stream().allMatch(parameter -> targets(graph, parameter, Relation.HAS_TYPE).isEmpty()));
+                assertTrue(targets(graph, parameters.getFirst(), Relation.HAS_TYPE).isEmpty()); // Reference result remains deferred.
+                final var actual = assertInstanceOf(ComputedType.class,
+                    targets(graph, parameters.getLast(), Relation.HAS_TYPE).getFirst());
+                assertEquals(ComputedType.Kind.POINTER, actual.kind());
+                assertEquals(CvQualifiers.CONST, actual.qualifiers());
+                final var functionType = assertInstanceOf(ComputedType.class, targets(graph, actual, Relation.TYPE_ELEMENT).getFirst());
+                assertEquals(ComputedType.Kind.FUNCTION, functionType.kind());
+                assertEquals(ComputedType.Kind.INT, graph.functionSignature(functionType).orElseThrow().result().kind());
             }
         }
     }

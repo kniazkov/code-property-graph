@@ -10,6 +10,7 @@ import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.FunctionTypeParameter;
+import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.Property;
@@ -220,6 +221,29 @@ public final class Graph {
             current = element;
         }
         return Optional.of(current.qualifiers());
+    }
+
+    /**
+     * The parameter's proved type before mandatory array/function adjustment.
+     * If it was not adjusted, the actual HAS_TYPE already describes the written
+     * type. Historical graphs without a written-type edge retain that behavior.
+     */
+    public Optional<ComputedType> parameterWrittenType(final Parameter parameter) {
+        if (!nodes.contains(Objects.requireNonNull(parameter))) return Optional.empty();
+        final var actual = uniqueComputedTarget(parameter, Relation.HAS_TYPE);
+        if (edges(parameter).stream().noneMatch(edge -> edge.relation() == Relation.HAS_WRITTEN_TYPE)) return actual;
+        // Validate the explicit distinction in an imported graph rather than
+        // treating an arbitrary detached written type as a proved adjustment.
+        final var pointer = actual.orElse(null);
+        final var written = uniqueComputedTarget(parameter, Relation.HAS_WRITTEN_TYPE).orElse(null);
+        if (pointer == null || pointer.kind() != ComputedType.Kind.POINTER || written == null) return Optional.empty();
+        final var expected = switch (written.kind()) {
+            case ARRAY -> uniqueComputedTarget(written, Relation.TYPE_ELEMENT).orElse(null);
+            case FUNCTION -> functionSignature(written).isPresent() ? written : null;
+            default -> null;
+        };
+        return expected != null && uniqueComputedTarget(pointer, Relation.TYPE_ELEMENT).orElse(null) == expected
+            ? Optional.of(written) : Optional.empty();
     }
 
     /**

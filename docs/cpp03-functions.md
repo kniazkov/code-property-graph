@@ -194,3 +194,55 @@ nested function and pointer types, additional qualifiers, illegal results
 and parameters, alias-void normalization, and overload/redeclaration
 resolution remain separate tasks #374–#378/#380. The existing written
 syntax and independently proved result and parameter types survive.
+
+## Parameter adjustment and signature qualification (#374)
+
+```cpp
+int f(int a[3], const int b); int f(int *a, int b);
+```
+
+Run the same JAR CLI above. Both declarations have the same
+`HAS_FUNCTION_TYPE` and remain distinct declaration occurrences. A parameter
+variable of written array or function type has an actual `HAS_TYPE` pointer.
+Its additional `HAS_WRITTEN_TYPE` edge retains the canonical type before
+adjustment, including the exact written array bound or the written function
+type. `graph.parameterWrittenType(parameter)` reads that edge (validating the
+actual pointer and element), or returns the unchanged `HAS_TYPE` for ordinary
+parameters and historical JSON.
+
+For `int a[3][4]`, the written type is array 3 of array 4 of int. The actual
+parameter type is pointer to array 4 of int; only the outer dimension is
+adjusted. `int a[][4]` and an equivalent array alias have the same adjusted
+type, and an omitted bound remains explicit in the written type. A proved
+qualifier on an array alias is transferred to its elements, not to the
+new pointer. A written function parameter such as `int cb(int)` becomes a
+pointer to its canonical function type, identical to `int (*cb)(int)`.
+The recursive function suffix within a parameter is constructed from the
+already-adjusted, normalized nested parameters, not by guessing a name.
+
+The parameter object's `HAS_TYPE` retains its top-level cv, for example
+`const int b` or `int *const p`. The function type's ordered positions use
+the unqualified version of that level only. `const int *p` is distinct
+from `int *p` because the const qualifies the pointee, not the pointer.
+A written register specifier remains on the variable without changing its
+canonical signature. The syntax tree always retains original parameter names,
+qualifiers, modifiers, clause structure and source ranges.
+
+The actual pointer parameter participates in the existing variable lookup,
+`sizeof` (target pointer size, not written array size) and supported
+data-flow reads. Exact call matching may use the proved normalized signature;
+the call still has its own result type and actual `CALLS` target. For example,
+a scalar int argument may exactly match a const int by-value parameter, but
+equal signatures of repeated declarations do not yet merge those occurrences.
+Array-argument decay and call-through-pointer resolution are not invented by
+this parameter adjustment.
+
+The general construction of function-pointer objects, function typedefs and
+standalone function type-ids, remaining function cv/exception and variadic
+identity, reference parameter contexts, and invalid derived combinations
+remain #375–#378/#380/#381. A nonconstant/invalid array bound is not treated
+as omitted; a bad header does not erase the next independent function.
+The exact corpus example's braced initializer remains unsupported; the
+function parameter type and written call syntax are retained without
+claiming a target or evaluated value for that unproved call. This section
+extends the conservative #373 profile above only for proved parameter types.
