@@ -31,6 +31,15 @@ public enum Relation {
      */
     HAS_TYPE,
 
+    /** Function occurrence to its proved complete fixed functional type; HAS_TYPE retains its result. */
+    HAS_FUNCTION_TYPE,
+
+    /** Function type to the canonical type of its returned value. */
+    TYPE_RESULT,
+
+    /** Function type to one explicitly indexed parameter slot. */
+    TYPE_PARAMETER,
+
     /**
      * A problematic node refers to a separate diagnostic, not a syntax child.
      */
@@ -79,7 +88,7 @@ public enum Relation {
     /** A lexical scope is immediately enclosed by another scope. */
     PARENT_SCOPE,
 
-    /** A pointer type points at its canonical element type. */
+    /** A derived type or function parameter slot points at its canonical component type. */
     TYPE_ELEMENT,
 
     /** A cv-qualified type points to the unqualified type of the same level and representation. */

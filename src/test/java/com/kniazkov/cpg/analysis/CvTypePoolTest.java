@@ -47,7 +47,8 @@ class CvTypePoolTest {
         assertNotSame(pool.qualify(lpLong, CvQualifiers.CONST).type(), pool.qualify(ilLong, CvQualifiers.CONST).type());
 
         for (final var kind : ComputedType.Kind.values()) {
-            if (kind == ComputedType.Kind.POINTER || kind == ComputedType.Kind.CLASS || kind == ComputedType.Kind.REFERENCE || kind == ComputedType.Kind.ARRAY) {
+            if (kind == ComputedType.Kind.POINTER || kind == ComputedType.Kind.CLASS || kind == ComputedType.Kind.REFERENCE || kind == ComputedType.Kind.ARRAY
+                || kind == ComputedType.Kind.FUNCTION) {
                 continue;
             }
             final var base = pool.builtin(kind, CppTargetDataModel.LP64);
@@ -79,6 +80,14 @@ class CvTypePoolTest {
         assertThrows(IllegalArgumentException.class, () -> pool.qualify(reference, CvQualifiers.CONST));
         assertThrows(IllegalArgumentException.class, () -> pool.reference(reference));
         assertThrows(IllegalArgumentException.class, () -> pool.reference(pool.builtin(ComputedType.Kind.VOID, CppTargetDataModel.LP64)));
+        // Function identity is composed, not a builtin. Direct cv function
+        // qualification has no representation in the supported fixed profile.
+        final var callable = pool.function(intType, java.util.List.of(intType, intType));
+        assertSame(callable, pool.function(intType, java.util.List.of(intType, intType)));
+        assertEquals(ComputedType.Kind.FUNCTION, callable.type().kind());
+        assertEquals(CvQualifiers.NONE, callable.type().qualifiers());
+        assertThrows(IllegalArgumentException.class, () -> pool.builtin(ComputedType.Kind.FUNCTION, CppTargetDataModel.LP64));
+        assertThrows(IllegalArgumentException.class, () -> pool.qualify(callable.type(), CvQualifiers.CONST));
     }
 
     @Test

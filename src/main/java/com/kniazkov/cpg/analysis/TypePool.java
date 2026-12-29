@@ -15,6 +15,7 @@ import com.kniazkov.cpg.parser.cpp.CppFloatingFormat;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.ComputedType.Kind;
 import com.kniazkov.cpg.tree.CvQualifiers;
+import com.kniazkov.cpg.tree.FunctionTypeParameter;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.math.BigInteger;
@@ -22,6 +23,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -33,6 +35,7 @@ final class TypePool {
     private final ConcurrentMap<Key, ComputedType> types = new ConcurrentHashMap<>();
     private final ConcurrentMap<ComputedType, Key> keys = new ConcurrentHashMap<>();
     private final ConcurrentMap<ComputedType, ComputedType> arrayBases = new ConcurrentHashMap<>();
+    private final ConcurrentMap<FunctionKey, FunctionShape> functions = new ConcurrentHashMap<>();
 
     static CppTargetDataModel model(final Graph graph, final Node anchor) {
         // Standalone low-level graphs without a translation unit retain the historical default.
@@ -42,6 +45,21 @@ final class TypePool {
     ComputedType builtin(final Kind kind, final CppTargetDataModel model) {
         return intern(builtinKey(kind, model));
     }
+
+    /** Canonical fixed signature by already-proved component identities, not names or written spellings. */
+    FunctionShape function(final ComputedType result, final List<ComputedType> parameters) {
+        final var key = new FunctionKey(new Identity(result), parameters.stream().map(Identity::new).toList());
+        // The slot list is interned with the function itself: parallel units
+        // may publish the same semantic edges, but never duplicate positions.
+        return functions.computeIfAbsent(key, value -> new FunctionShape(
+            ComputedType.function(value.parameters().size()),
+            java.util.stream.IntStream.range(0, value.parameters().size())
+                .mapToObj(FunctionTypeParameter::new).toList()));
+    }
+
+    record FunctionShape(ComputedType type, List<FunctionTypeParameter> slots) { }
+
+    private record FunctionKey(Identity result, List<Identity> parameters) { }
 
     ComputedType pointer(final ComputedType target, final CppTargetDataModel model) {
         // Equal pointees do not identify pointers in different address-size models.
@@ -240,7 +258,7 @@ final class TypePool {
                 current = element;
             }
         }
-        if (current.kind() == Kind.CLASS) {
+        if (current.kind() == Kind.CLASS || current.kind() == Kind.FUNCTION) {
             return null;
         }
         if (current.qualifiers() != CvQualifiers.NONE) {
@@ -278,7 +296,7 @@ final class TypePool {
             // No bool size or encoding is defined by this model. Do not infer one.
             case BOOL -> new Key(kind, null, model.charBits(), 0, null, null, null);
             case VOID -> new Key(kind, null, 0, 0, null, null, null);
-            case POINTER, CLASS, REFERENCE, ARRAY -> throw new IllegalArgumentException("A related type or declaration is required");
+            case POINTER, CLASS, REFERENCE, ARRAY, FUNCTION -> throw new IllegalArgumentException("A related type or declaration is required");
         };
     }
 

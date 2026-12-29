@@ -294,9 +294,15 @@ public final class ExpressionTypePass implements Pass {
                 writer.addEdge(call, target, Relation.CALLS);
             }
             final Node result = onlyTarget(target, Relation.HAS_TYPE);
+            // Newly proved function types must agree with the historical
+            // result edge. A damaged imported signature cannot establish
+            // a value type; old snapshots without the new relation still work.
+            if (graph.edges(target).stream().anyMatch(edge -> edge.relation() == Relation.HAS_FUNCTION_TYPE)
+                && graph.functionType(target).isEmpty()) return null;
             // Qualified return syntax is known now; the value-level cv rules and
             // function conversions are not yet established by declaration typing.
-            return result instanceof ComputedType type && type.qualifiers() == CvQualifiers.NONE ? type : null;
+            return result instanceof ComputedType type && type.qualifiers() == CvQualifiers.NONE
+                && type.kind() != Kind.FUNCTION ? type : null;
         }
 
         private ComputedType variableType(final Variable variable) {

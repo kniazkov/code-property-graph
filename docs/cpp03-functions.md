@@ -141,3 +141,56 @@ Function-type identity, general qualifiers, derived-type legality, overload
 and additional contextual rules remain #373/#375/#376/#377/#378/#464.
 Mixed declaration lists remain #551, qualified names #409 and friend/function
 specifiers #432/#462. No function type is inferred from the structural chain.
+
+## Canonical fixed function types and result compatibility (#373)
+
+```cpp
+int inc(int x) { return x + 1; } int f() { return inc(2); }
+```
+
+Run `java -jar target/cpg-0.0.1.jar --language cpp03 example.cpp --json example.json --svg example.svg`.
+A function declaration with a proved fixed signature retains its historical
+`HAS_TYPE` edge to the result type. Its separate `HAS_FUNCTION_TYPE` edge
+leads to a detached `ComputedType` of kind `FUNCTION`. The latter has a
+`TYPE_RESULT` edge to the same canonical result type and a
+`functionParameterCount` property. Every `TYPE_PARAMETER` edge leads to a
+detached `FunctionTypeParameter` with an explicit zero-based
+`functionParameterPosition`; its `TYPE_ELEMENT` points to the canonical
+parameter type. Thus `int(int,int)` contains two distinct positions even when
+both refer to the very same int node. Relation iteration order is irrelevant.
+
+```java
+ComputedType type = graph.functionType(inc).orElseThrow();
+FunctionSignature signature = graph.functionSignature(type).orElseThrow();
+ComputedType result = signature.result();
+List<ComputedType> parameters = signature.parameters();
+```
+
+These methods reject missing, inconsistent, or duplicate signature facts
+rather than treating an incomplete list as empty. In particular the function's
+legacy result must agree with its new result edge. Old JSON without a signature
+still supports the original `HAS_TYPE` access; no extra signature is guessed.
+A newly parsed literal `void` clause and empty `()` share a zero-position
+signature. Parameter names, definition bodies and occurrence ranges never
+participate in canonical identity. Interning uses the actual component
+identities, in a thread-safe pool belonging to one analysis run; type-equivalent
+prototypes and definitions share a signature without merging their separate
+declaration occurrences. A differently ordered parameter list, different
+result type or incompatible component representation has a different type.
+
+The written `NamedCall inc(2)` points to `inc` via `CALLS`, whereas its
+`HAS_TYPE` is the result int, never the FUNCTION node. The graph records the
+supported data-flow origins of the return (argument 2 and literal 1), not
+a proof that the program evaluates the expression to 3. Equal signatures
+alone do not select between multiple declaration occurrences.
+
+No fixed signature is published for a missing component, unproved grouped
+parameter interpretation, variadic clause, method const clause or a result
+requiring recursive function/array/reference construction. Direct
+array/function/reference parameters and removal of top-level cv qualification
+are not guessed; their adjustments are #374/#375. A proved pointer-to-const
+parameter remains different from a pointer to mutable int. Canonical
+nested function and pointer types, additional qualifiers, illegal results
+and parameters, alias-void normalization, and overload/redeclaration
+resolution remain separate tasks #374–#378/#380. The existing written
+syntax and independently proved result and parameter types survive.

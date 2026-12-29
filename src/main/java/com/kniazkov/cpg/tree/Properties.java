@@ -133,6 +133,8 @@ public final class Properties {
 
     /** The stable kind of a computed type, distinct from the node's syntax descriptor. */
     public static final Property<String> TYPE_KIND = new Property<>(Identifiers.TYPE_KIND, String.class);
+    public static final Property<Integer> FUNCTION_PARAMETER_COUNT = new Property<>(Identifiers.FUNCTION_PARAMETER_COUNT, Integer.class);
+    public static final Property<Integer> FUNCTION_PARAMETER_POSITION = new Property<>(Identifiers.FUNCTION_PARAMETER_POSITION, Integer.class);
 
     /** A signed 32-bit constant computed by analysis, separate from a literal's written value. */
     public static final Property<Integer> CONSTANT_VALUE = new Property<>(Identifiers.CONSTANT_VALUE, Integer.class);
