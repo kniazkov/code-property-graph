@@ -116,7 +116,7 @@ public final class LocalReachingDefinitions {
         }
         final var seeds = new HashMap<>(incoming);
         for (final Parameter parameter : parameters) {
-            if (parameter.name().isPresent() && !unprovedFunctionDeclarator(parameter)) {
+            if (parameter.name().isPresent() && !unprovedFunctionDeclarator(graph, parameter)) {
                 seeds.put(new StorageLocation.Local(parameter), Set.of(parameter));
             }
         }
@@ -154,13 +154,20 @@ public final class LocalReachingDefinitions {
         return false;
     }
 
-    static boolean unprovedFunctionDeclarator(final Node node) {
+    static boolean unprovedFunctionDeclarator(final Graph graph, final Node node) {
         return switch (node) {
             case Declarator declarator -> declarator.modifiers().stream().anyMatch(FunctionSuffix.class::isInstance);
             case Parameter parameter -> parameter.declarator().stream().flatMap(shape -> shape.modifiers().stream())
-                .anyMatch(FunctionSuffix.class::isInstance);
+                .anyMatch(FunctionSuffix.class::isInstance)
+                && !provedPointerParameter(graph, parameter);
             case null, default -> false;
         };
+    }
+
+    private static boolean provedPointerParameter(final Graph graph, final Parameter parameter) {
+        final var types = targets(graph, parameter, Relation.HAS_TYPE);
+        return types.size() == 1 && types.getFirst() instanceof ComputedType type
+            && type.kind() == ComputedType.Kind.POINTER;
     }
 
     static boolean arrayDeclarator(final Graph graph, final Node node) {
@@ -321,9 +328,10 @@ public final class LocalReachingDefinitions {
             if (!(node instanceof Parameter || node instanceof Declarator)) {
                 return false;
             }
-            if (unprovedFunctionDeclarator(node)) {
-                // A recursive function-shaped declaration is syntax only in
-                // #606; neither storage nor callable identity is established.
+            if (unprovedFunctionDeclarator(graph, node)) {
+                // Function-shaped objects or unproved recursive parameters
+                // still lack a demonstrated storage identity. Adjusted pointer
+                // parameters, however, are real local parameter variables.
                 return false;
             }
             if (node instanceof Declarator && (referenceDeclarator(graph, node) || arrayDeclarator(graph, node) || !(graph.parent(node).orElse(null) instanceof Declaration group)

@@ -191,8 +191,7 @@ class CppFunctionTypeTest {
         try (var parser = new Parser(Language.CPP03)) {
             final var raw = parser.parse(source);
             for (final var graph : List.of(raw, roundTrip(raw))) {
-                for (final String name : List.of("variadic","unresolved","aliasVoid","cv","pointerCv",
-                    "resultCv","array","callback","reference","ambiguous","complex")) {
+                for (final String name : List.of("variadic","unresolved","aliasVoid","resultCv","reference","ambiguous","complex")) {
                     final var function = function(graph, name);
                     assertTrue(graph.functionType(function).isEmpty(), name);
                     assertTrue(targets(graph, function, Relation.HAS_FUNCTION_TYPE).isEmpty(), name);
@@ -200,6 +199,17 @@ class CppFunctionTypeTest {
                 }
                 final var known = function(graph, "known");
                 final var qualified = function(graph, "pointeeCv");
+                for (final String adjusted : List.of("pointerCv", "array")) {
+                    assertSame(graph.functionType(known).orElseThrow(), graph.functionType(function(graph, adjusted)).orElseThrow());
+                }
+                final var cv = function(graph, "cv");
+                assertEquals(CvQualifiers.CONST, assertInstanceOf(ComputedType.class,
+                    target(graph, cv.parameters().getFirst(), Relation.HAS_TYPE)).qualifiers());
+                assertEquals(CvQualifiers.NONE, signature(graph, cv).parameters().getFirst().qualifiers());
+                final var callback = function(graph, "callback");
+                assertEquals(ComputedType.Kind.POINTER, signature(graph, callback).parameters().getFirst().kind());
+                assertEquals(ComputedType.Kind.FUNCTION, assertInstanceOf(ComputedType.class,
+                    target(graph, signature(graph, callback).parameters().getFirst(), Relation.TYPE_ELEMENT)).kind());
                 assertNotSame(graph.functionType(known).orElseThrow(), graph.functionType(qualified).orElseThrow());
                 assertEquals(ComputedType.Kind.POINTER, signature(graph, known).parameters().getFirst().kind());
                 final var element = assertInstanceOf(ComputedType.class,

@@ -153,8 +153,14 @@ final class ExactCallResolver {
             }
             boolean mismatch = false;
             boolean unknown = false;
+            // Compare a proved signature, not top-level cv on the parameter
+            // object. Historical or incomplete graphs keep the prior exact
+            // conservative fallback; no new argument conversions are guessed.
+            final var normalized = graph.functionType(candidate).flatMap(graph::functionSignature)
+                .filter(signature -> signature.parameters().size() == candidate.parameters().size()).orElse(null);
             for (int index = 0; index < arguments.size(); index++) {
-                final Node param = singleTarget(graph, candidate.parameters().get(index), Relation.HAS_TYPE);
+                final Node param = normalized == null ? singleTarget(graph, candidate.parameters().get(index), Relation.HAS_TYPE)
+                    : normalized.parameters().get(index);
                 if (!(param instanceof ComputedType type) || type.qualifiers() != CvQualifiers.NONE) {
                     // Top-level by-value parameter qualification is a signature
                     // adjustment, not exact identity for overload choice.

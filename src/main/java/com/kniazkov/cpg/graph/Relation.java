@@ -31,6 +31,9 @@ public enum Relation {
      */
     HAS_TYPE,
 
+    /** Parameter to its proved declared type before array/function adjustment, when different from HAS_TYPE. */
+    HAS_WRITTEN_TYPE,
+
     /** Function occurrence to its proved complete fixed functional type; HAS_TYPE retains its result. */
     HAS_FUNCTION_TYPE,
 
