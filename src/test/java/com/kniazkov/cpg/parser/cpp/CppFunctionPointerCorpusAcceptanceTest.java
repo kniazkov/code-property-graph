@@ -106,12 +106,15 @@ class CppFunctionPointerCorpusAcceptanceTest {
             final var indirect = calls.stream().filter(n -> n.name().equals("fp")).findFirst().orElseThrow();
             assertEquals("fp()", text(source, indirect));
             assertTrue(targets(graph, indirect, Relation.CALLS).isEmpty());
-            assertTrue(targets(graph, indirect, Relation.HAS_TYPE).isEmpty());
+            assertEquals(List.of(fp), targets(graph, indirect, Relation.REFERS_TO));
+            assertSame(type(graph, f), type(graph, indirect));
             final var first = calls.stream().filter(n -> text(source, n).equals("assert(x == 2)")).findFirst().orElseThrow();
             assertEquals(List.of(function(graph, "assert")), targets(graph, first, Relation.CALLS));
             final var second = calls.stream().filter(n -> text(source, n).equals("assert(fp() == 1)")).findFirst().orElseThrow();
-            assertTrue(targets(graph, second, Relation.CALLS).isEmpty());
-            assertTrue(targets(graph, second, Relation.HAS_TYPE).isEmpty());
+            // The declared pointer signature is sufficient for typing; the
+            // bare-name initializer still has no proved implicit conversion.
+            assertEquals(List.of(function(graph, "assert")), targets(graph, second, Relation.CALLS));
+            assertSame(type(graph, function(graph, "assert")), type(graph, second));
             assertEquals(ComputedType.Kind.INT, type(graph, function(graph, "main")).kind());
             assertTrue(DiagnosticCollector.collect(graph).isEmpty());
         }

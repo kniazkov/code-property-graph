@@ -7,6 +7,7 @@
 package com.kniazkov.cpg.analysis;
 
 import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.CallLookupResult;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.AddressOf;
 import com.kniazkov.cpg.tree.Addition;
@@ -43,6 +44,7 @@ import com.kniazkov.cpg.tree.LessThanOrEqual;
 import com.kniazkov.cpg.tree.LogicalAnd;
 import com.kniazkov.cpg.tree.LogicalOr;
 import com.kniazkov.cpg.tree.Multiplication;
+import com.kniazkov.cpg.tree.NamedCall;
 import com.kniazkov.cpg.tree.Negation;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
@@ -130,6 +132,7 @@ public final class ExpressionTypePass implements Pass {
         private final TypePool pool;
         private final boolean reportErrors;
         private final ExactCallResolver calls;
+        private NameLookupPass.Lookup namedObjects;
         private final boolean publishCalls;
         private final Map<Expression, ComputedType> resolved = new IdentityHashMap<>();
         // New derived types can be consumed again before the writer publishes TYPE_ELEMENT.
@@ -295,14 +298,32 @@ public final class ExpressionTypePass implements Pass {
                 // Unlike direct selection, this proof does not require CALLS
                 // or a callable declaration: the operand already has a type.
                 if (!committedLiteral(call)) return null;
-                final var proof = new IndirectCallSignature(graph, this::typeElement)
-                    .inspect(indirect, indirect.callee(), resolved.get(indirect.callee()), resolved::get);
-                if (reportErrors && proof.error() != null) {
-                    DiagnosticCollector.publish(graph, writer, call, new Diagnostic(
-                        proof.location().fragment().orElse(call.fragment().orElse(null)), Phase.SEMANTIC,
-                        Severity.ERROR, proof.error(), proof.parameters()));
+                return indirectResult(indirect, indirect.callee(), resolved.get(indirect.callee()));
+            }
+            if (call instanceof NamedCall named && graph.edges(named).stream()
+                .anyMatch(edge -> edge.relation() == Relation.REFERS_TO)) {
+                // A lexical binding is independent of direct function lookup.
+                // Malformed imported binding facts must not fall through to
+                // direct target selection or become an arbitrary object type.
+                if (!committedLiteral(named)) return null;
+                final Node object = onlyTarget(named, Relation.REFERS_TO);
+                if (object == null) return null;
+                if (namedObjects == null) namedObjects = new NameLookupPass.Lookup(graph);
+                if (namedObjects.namedObject(named).orElse(null) != object) return null;
+                if (graph.hasCallLookupFacts(named)) {
+                    final var lookup = graph.callLookup(named).orElse(null);
+                    if (lookup == null || lookup.status() != CallLookupResult.Status.HIDDEN
+                        || lookup.scope().isEmpty() || !graph.incoming(object, Relation.DECLARES)
+                            .contains(lookup.scope().orElseThrow())) return null;
+                } else if (publishCalls) {
+                    // The public CALLS pipeline requires its independent lookup
+                    // product. The HAS_TYPE-only plan need not publish it.
+                    return null;
                 }
-                return proof.result();
+                final Node type = onlyTarget(object, Relation.HAS_TYPE);
+                // NamedCall has no separate callee child/range. Anchor a
+                // noncallable diagnostic to the entire actual written call.
+                return type instanceof ComputedType value ? indirectResult(named, named, value) : null;
             }
             final boolean suppressed = suppressCallPublication(call);
             if (calls == null || !publishCalls && !suppressed) {
@@ -327,6 +348,17 @@ public final class ExpressionTypePass implements Pass {
             // value rules and function conversions also remain deferred.
             return result instanceof ComputedType type && type.qualifiers() == CvQualifiers.NONE
                 && type.kind() != Kind.FUNCTION && type.kind() != Kind.REFERENCE ? type : null;
+        }
+
+        private ComputedType indirectResult(final Call call, final Node callee, final ComputedType type) {
+            final var proof = new IndirectCallSignature(graph, this::typeElement)
+                .inspect(call, callee, type, resolved::get);
+            if (reportErrors && proof.error() != null) {
+                DiagnosticCollector.publish(graph, writer, call, new Diagnostic(
+                    proof.location().fragment().orElse(call.fragment().orElse(null)), Phase.SEMANTIC,
+                    Severity.ERROR, proof.error(), proof.parameters()));
+            }
+            return proof.result();
         }
 
         private ComputedType variableType(final Variable variable) {

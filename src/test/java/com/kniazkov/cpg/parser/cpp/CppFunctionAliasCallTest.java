@@ -157,6 +157,9 @@ class CppFunctionAliasCallTest {
                     if (!expected.isEmpty()) {
                         assertEquals(matching,graph.callLookup(call).orElseThrow().candidates());
                         assertSame(type(graph,expected.getFirst()),type(graph,call));
+                    } else if (call.name().equals("good")) {
+                        assertEquals(List.of(good),targets(graph,call,Relation.REFERS_TO));
+                        assertSame(type(graph,function(graph,"solo")),type(graph,call));
                     } else {
                         assertTrue(targets(graph,call,Relation.HAS_TYPE).isEmpty());
                     }

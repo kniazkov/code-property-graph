@@ -103,7 +103,8 @@ class CppIndirectExpressionCallTest {
                 assertSame(orderedSignature.result(),type(graph,ordered));
                 noTarget(graph,ordered);
                 final var named = assertInstanceOf(NamedCall.class,CppFunctionTypeTest.returned(function(graph,"named")));
-                assertTrue(targets(graph,named,Relation.HAS_TYPE).isEmpty()); // Separate #657 task.
+                assertEquals(List.of(function(graph,"named").parameters().getFirst()),targets(graph,named,Relation.REFERS_TO));
+                assertSame(type(graph,apply.getFirst()),type(graph,named));
                 assertTrue(targets(graph,named,Relation.CALLS).isEmpty());
                 assertTrue(DiagnosticCollector.collect(graph).isEmpty());
             }

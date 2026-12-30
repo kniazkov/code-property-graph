@@ -13,11 +13,13 @@ import com.kniazkov.cpg.tree.ArraySpecifier;
 import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.Property;
+import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Identifier;
 import com.kniazkov.cpg.tree.MemberInitializer;
+import com.kniazkov.cpg.tree.NamedCall;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.Scope;
@@ -45,6 +47,7 @@ public final class NameLookupPass implements Pass {
             final Node node = pending.pop();
             final Optional<Node> target = switch (node) {
                 case Variable variable -> lookup.unqualified(variable);
+                case NamedCall call -> lookup.namedObject(call);
                 case Identifier identifier -> lookup.identifier(identifier);
                 default -> Optional.empty();
             };
@@ -62,7 +65,7 @@ public final class NameLookupPass implements Pass {
         }
     }
 
-    private static final class Lookup {
+    static final class Lookup {
 
         private final Graph graph;
         private final UnresolvedNameShadows shadows;
@@ -85,12 +88,37 @@ public final class NameLookupPass implements Pass {
         }
 
         Optional<Node> unqualified(final Variable use) {
+            return unqualified(use, use.name(), false);
+        }
+
+        /** An ungrouped call can name an ordinary object without resolving a function. */
+        Optional<Node> namedObject(final NamedCall call) {
+            try {
+                return unqualified(call, call.name(), true);
+            } catch (final IllegalStateException malformedScope) {
+                // Imported contradictory lexical scopes are not binding evidence.
+                return Optional.empty();
+            }
+        }
+
+        private Optional<Node> unqualified(final Node use, final String name, final boolean namedCall) {
             final var seen = Collections.newSetFromMap(new IdentityHashMap<Scope, Boolean>());
             for (Scope scope = graph.scope(use).orElse(null); scope != null && seen.add(scope);
                  scope = enclosing(scope).orElse(null)) {
-                if (shadows.blocks(scope, use.name(), use)) return Optional.empty();
+                if (shadows.blocks(scope, name, use)) return Optional.empty();
+                if (namedCall && classScope(scope)) {
+                    // Class members, accessibility and inherited names require
+                    // separate lookup proof. Never leak an outer object here.
+                    return Optional.empty();
+                }
                 Node target = null;
-                for (final Node candidate : candidates(scope, use.name())) {
+                // Inspect every declared name for a named call, including
+                // unsupported kinds that must not expose an outer object.
+                final var visibleNames = namedCall ? graph.edges(scope).stream()
+                    .filter(edge -> edge.relation() == Relation.DECLARES
+                        && edge.node().property(Properties.NAME).filter(name::equals).isPresent())
+                    .map(com.kniazkov.cpg.graph.Edge::node).toList() : candidates(scope, name);
+                for (final Node candidate : visibleNames) {
                     // A name is not declared until its own array suffix is complete.
                     // This structural guard also works for macro-produced dimensions.
                     if (ownArrayBound(candidate, use)) {
@@ -99,7 +127,7 @@ public final class NameLookupPass implements Pass {
                     // Complete-class lookup sees members declared later. Local lookup remains
                     // point-sensitive, and an ambiguous inner scope must not fall through.
                     if (!classScope(scope)) {
-                        final var visibility = DeclarationVisibility.at(graph, candidate, use, true);
+                        final var visibility = DeclarationVisibility.at(graph, candidate, use, !namedCall);
                         if (visibility == DeclarationVisibility.UNKNOWN) return Optional.empty();
                         if (visibility == DeclarationVisibility.LATER) continue;
                     }
@@ -115,7 +143,15 @@ public final class NameLookupPass implements Pass {
                     target = candidate;
                 }
                 if (target != null) {
-                    return isValue(target) ? Optional.of(target) : Optional.empty();
+                    if (!namedCall) return isValue(target) ? Optional.of(target) : Optional.empty();
+                    // A function remains a candidate for CALL_LOOKUP, never a
+                    // REFERS_TO target of this syntax. A missing type does not
+                    // invalidate the lexical identity of a genuine object.
+                    final boolean ordinary = target instanceof Parameter || target instanceof Declarator
+                        && graph.parent(target).orElse(null) instanceof Declaration declaration && !declaration.isTypedef();
+                    return ordinary && graph.treeNodes().contains(target)
+                        && graph.incoming(target, Relation.DECLARES).size() == 1
+                        && graph.incoming(target, Relation.DECLARES).contains(scope) ? Optional.of(target) : Optional.empty();
                 }
             }
             return Optional.empty();
@@ -168,7 +204,7 @@ public final class NameLookupPass implements Pass {
             return fields.size() == 1 ? Optional.of(fields.getFirst()) : Optional.empty();
         }
 
-        private boolean ownArrayBound(final Node candidate, final Variable use) {
+        private boolean ownArrayBound(final Node candidate, final Node use) {
             if (!(candidate instanceof Declarator || candidate instanceof Parameter)) {
                 return false;
             }
@@ -185,8 +221,8 @@ public final class NameLookupPass implements Pass {
 
         private Optional<Scope> enclosing(final Scope scope) {
             final var parents = graph.edges(scope).stream().filter(edge -> edge.relation() == Relation.PARENT_SCOPE)
-                .map(edge -> (Scope) edge.node()).toList();
-            return parents.size() == 1 ? Optional.of(parents.getFirst()) : Optional.empty();
+                .map(com.kniazkov.cpg.graph.Edge::node).toList();
+            return parents.size() == 1 && parents.getFirst() instanceof Scope parent ? Optional.of(parent) : Optional.empty();
         }
 
         private List<Node> candidates(final Scope scope, final String name) {
