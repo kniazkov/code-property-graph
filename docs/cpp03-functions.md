@@ -1371,3 +1371,28 @@ invalid nested pointer/typedef clauses) is checked in #663; same-scope
 availability and repeated defaults in #664; declaration-context binding and
 conversions in #383; effective omitted arguments and execution in #384.
 The earlier corpus report remains exact until the concluding #665 acceptance.
+
+## Default argument placement (#663)
+
+In a committed function or constructor declaration, its own name-adjacent
+parameter clause may contain defaults. A recursive function-type clause is
+different: `int (*p)(int = 4)`, `typedef int F(int = 5)`,
+`void nested(int (*cb)(int n = 6))`, and
+`int (*returned(int a = 7))(int z = 8)` retain their written expressions but
+diagnose the concrete defaults 4, 5, 6 and 8, respectively. The outer default
+7 is legal. The same structural rule handles an abstract function-type
+declarator in a supported type-id.
+
+The diagnostic product publishes `syntax.invalidDefaultArgumentPlacement`
+on the committed parameter, using the expression's exact physical fragment
+when available. A missing-expression recovery node retains its original
+syntax report; no additional placement report is fabricated for it. Unresolved
+alternative branches are not committed syntax. No type computation, declaration
+offset/order, default availability, or CALLS is changed by this diagnostic.
+The independently selectable DIAGNOSTICS product and diagnostic threshold
+govern publication; syntax-only graphs and other selected products retain
+their previous contracts. JSON retains the written expression and diagnostic
+without duplication. Unsupported template (#550) and other unsupported
+qualified/member forms are not inferred. Same-scope availability (#664),
+default expression binding (#383), invocation (#384), and corpus acceptance
+(#665) remain separate.

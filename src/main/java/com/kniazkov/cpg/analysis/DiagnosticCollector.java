@@ -17,6 +17,8 @@ import com.kniazkov.cpg.tree.Diagnostic;
 import com.kniazkov.cpg.tree.Diagnostic.Phase;
 import com.kniazkov.cpg.tree.Diagnostic.Severity;
 import com.kniazkov.cpg.tree.Fragment;
+import com.kniazkov.cpg.tree.FunctionSuffix;
+import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.MetadataSource;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Position;
@@ -147,6 +149,15 @@ public final class DiagnosticCollector {
             final Node node = location.node();
             if (node instanceof SyntaxError error && !isPreprocessingInvocation(error.code())) {
                 publish(graph, writer, location, syntaxDiagnostic(graph, location, error));
+            } else if (node instanceof Parameter parameter
+                && ParameterScopeRules.callableOwner(graph, parameter) instanceof FunctionSuffix) {
+                // The committed owner is a recursive function-type clause, not the
+                // declared callable's own clause. Keep the actual written expression;
+                // diagnose its placement independently of computed types and lookup.
+                parameter.defaultArgument().filter(argument -> !(argument instanceof SyntaxError))
+                    .ifPresent(argument -> publish(graph, writer, location,
+                        new Diagnostic(argument.fragment().orElse(null), Phase.SYNTAX, Severity.ERROR,
+                            DiagnosticCodes.INVALID_DEFAULT_ARGUMENT_PLACEMENT, List.of())));
             }
         }
     }
