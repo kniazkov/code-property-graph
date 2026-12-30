@@ -25,6 +25,7 @@ public sealed class Parameter implements Node permits AmbiguousParameter {
     private final String name;
     private final List<Node> declaratorNodes;
     private final List<Node> typeIdentifierNodes;
+    private final List<Node> defaultArgumentNodes;
     private final Map<Property<?>, Object> properties;
 
     /** Creates a parameter with its base name, full type spelling and optional parameter name. */
@@ -67,14 +68,24 @@ public sealed class Parameter implements Node permits AmbiguousParameter {
                      final ParameterDeclarator declarator, final CvQualifiers baseQualifiers,
                      final Identifier typeIdentifier) {
         this(fragment, typeName, typeSpelling, name, order, normalizedType, storage, declSpecifierSpelling,
-            declarator, baseQualifiers, typeIdentifier, false);
+            declarator, baseQualifiers, typeIdentifier, null);
+    }
+
+    /** Retains the written default expression independently of the declarator and function type. */
+    public Parameter(final Fragment fragment, final String typeName, final String typeSpelling,
+                     final String name, final NameOrder order, final String normalizedType,
+                     final StorageClass storage, final String declSpecifierSpelling,
+                     final ParameterDeclarator declarator, final CvQualifiers baseQualifiers,
+                     final Identifier typeIdentifier, final Expression defaultArgument) {
+        this(fragment, typeName, typeSpelling, name, order, normalizedType, storage, declSpecifierSpelling,
+            declarator, baseQualifiers, typeIdentifier, defaultArgument, false);
     }
 
     private Parameter(final Fragment fragment, final String typeName, final String typeSpelling,
                       final String name, final NameOrder order, final String normalizedType,
                       final StorageClass storage, final String declSpecifierSpelling,
                       final ParameterDeclarator declarator, final CvQualifiers baseQualifiers,
-                      final Identifier typeIdentifier, final boolean groupedNameProved) {
+                      final Identifier typeIdentifier, final Expression defaultArgument, final boolean groupedNameProved) {
         if (groupedNameProved && (order.ordinal() == null || !groupedName(name, declarator))) {
             throw new IllegalArgumentException("A proved parenthesized name requires written grouping");
         }
@@ -94,6 +105,7 @@ public sealed class Parameter implements Node permits AmbiguousParameter {
         this.name = name;
         this.declaratorNodes = declarator == null ? List.of() : List.of(declarator);
         this.typeIdentifierNodes = typeIdentifier == null ? List.of() : List.of(typeIdentifier);
+        this.defaultArgumentNodes = defaultArgument == null ? List.of() : List.of(defaultArgument);
         final Map<Property<?>, Object> values = new HashMap<>();
         values.put(Properties.TYPE_NAME, typeName);
         if (baseQualifiers.isConst()) {
@@ -133,7 +145,7 @@ public sealed class Parameter implements Node permits AmbiguousParameter {
     public Parameter provedParenthesizedName() {
         return new Parameter(fragment, typeName, typeSpelling, name, NameOrder.from(this), normalizedType(),
             storageClass().orElse(null), declSpecifierSpelling().orElse(null), declarator().orElse(null),
-            structuralBaseQualifiers(), typeIdentifier().orElse(null), true);
+            structuralBaseQualifiers(), typeIdentifier().orElse(null), defaultArgument().orElse(null), true);
     }
 
     /** Older JSON may store grouped syntax without proving the identifier category. */
@@ -144,6 +156,11 @@ public sealed class Parameter implements Node permits AmbiguousParameter {
     /** The historical tree did not record whether this bare name was a type. */
     public boolean isUnprovedParenthesizedName() {
         return groupedName(name, declarator().orElse(null)) && !isParenthesizedNameProved();
+    }
+
+    /** The expression written at this declaration, not an effective call argument. */
+    public Optional<Expression> defaultArgument() {
+        return defaultArgumentNodes.isEmpty() ? Optional.empty() : Optional.of((Expression) defaultArgumentNodes.getFirst());
     }
 
     /** Returns the written base type name without resolving it. */
@@ -207,7 +224,8 @@ public sealed class Parameter implements Node permits AmbiguousParameter {
     @Override
     public List<Node> children(final String tag) {
         return Identifiers.TYPE_IDENTIFIER.equals(tag) ? typeIdentifierNodes
-            : Identifiers.PARAMETER_DECLARATOR.equals(tag) ? declaratorNodes : List.of();
+            : Identifiers.PARAMETER_DECLARATOR.equals(tag) ? declaratorNodes
+            : Identifiers.DEFAULT_ARGUMENT.equals(tag) ? defaultArgumentNodes : List.of();
     }
 
     private static final class ParameterType implements Type {
@@ -219,7 +237,8 @@ public sealed class Parameter implements Node permits AmbiguousParameter {
             Properties.PARENTHESIZED_NAME_PROVED);
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
             .optional(ParameterDeclarator.TYPE, Identifiers.PARAMETER_DECLARATOR)
-            .optional(Identifier.TYPE, Identifiers.TYPE_IDENTIFIER).create();
+            .optional(Identifier.TYPE, Identifiers.TYPE_IDENTIFIER)
+            .optional(ExpressionType.INSTANCE, Identifiers.DEFAULT_ARGUMENT).create();
 
         @Override
         public String name() {
@@ -254,6 +273,7 @@ public sealed class Parameter implements Node permits AmbiguousParameter {
                 private String name;
                 private ParameterDeclarator declarator;
                 private Identifier typeIdentifier;
+                private Expression defaultArgument;
                 private boolean constQualified;
                 private boolean volatileQualified;
                 private boolean groupedNameProved;
@@ -315,6 +335,17 @@ public sealed class Parameter implements Node permits AmbiguousParameter {
                         }
                         return false;
                     }
+                    if (Identifiers.DEFAULT_ARGUMENT.equals(tag)) {
+                        if (nodes.isEmpty()) {
+                            defaultArgument = null;
+                            return true;
+                        }
+                        if (nodes.size() == 1 && nodes.getFirst() instanceof Expression expression) {
+                            defaultArgument = expression;
+                            return true;
+                        }
+                        return false;
+                    }
                     if (!Identifiers.PARAMETER_DECLARATOR.equals(tag)) {
                         return false;
                     }
@@ -343,7 +374,7 @@ public sealed class Parameter implements Node permits AmbiguousParameter {
                         throw new IllegalStateException("Parameter requires a written type");
                     }
                     return new Parameter(fragment, typeName, spelling == null ? typeName : spelling, name, order.create(), normalizedType, storage, declSpecifierSpelling,
-                        declarator, CvQualifiers.of(constQualified, volatileQualified), typeIdentifier, groupedNameProved);
+                        declarator, CvQualifiers.of(constQualified, volatileQualified), typeIdentifier, defaultArgument, groupedNameProved);
                 }
             };
         }

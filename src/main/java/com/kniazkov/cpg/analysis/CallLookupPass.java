@@ -9,6 +9,7 @@ import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.NamedCall;
+import com.kniazkov.cpg.tree.Identifiers;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Properties;
 import java.util.ArrayDeque;
@@ -35,6 +36,7 @@ public final class CallLookupPass implements Pass {
             final List<? extends Node> rejected = node instanceof AlternativeNode choice
                 ? choice.alternatives() : List.of();
             for (final var role : new ArrayList<>(node.type().children()).reversed()) {
+                if (Identifiers.DEFAULT_ARGUMENT.equals(role.tag())) continue; // #383 declaration-context binding.
                 for (final Node child : node.children(role.tag()).reversed()) {
                     if (rejected.stream().noneMatch(candidate -> candidate == child)) pending.push(child);
                 }

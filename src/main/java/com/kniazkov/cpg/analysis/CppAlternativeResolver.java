@@ -209,13 +209,16 @@ public final class CppAlternativeResolver {
                     continue;
                 }
                 selected = kind == NameKind.TYPE ? choice.typeAlternative() : choice.nameAlternative().provedParenthesizedName();
-                selected.declarator().ifPresent(shape -> inspect(shape, scope));
-                replacements.put(choice, rebuilt(selected));
             } else {
                 selected = parameter;
-                selected.declarator().ifPresent(shape -> inspect(shape, scope));
             }
+            selected.declarator().ifPresent(shape -> inspect(shape, scope));
             selected.name().ifPresent(name -> scope.declare(name, NameKind.VALUE));
+            // Classification of syntax within the written expression uses
+            // this declaration context, not a future call site. Semantic
+            // binding and conversion are separate analysis work (#383).
+            selected.defaultArgument().ifPresent(value -> inspect(value, scope));
+            if (parameter instanceof AmbiguousParameter choice) replacements.put(choice, rebuilt(selected));
         }
     }
 

@@ -20,6 +20,7 @@ import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Identifier;
 import com.kniazkov.cpg.tree.MemberInitializer;
 import com.kniazkov.cpg.tree.NamedCall;
+import com.kniazkov.cpg.tree.Identifiers;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.Scope;
@@ -56,6 +57,9 @@ public final class NameLookupPass implements Pass {
                 ? choice.alternatives() : List.of();
             final var roles = new ArrayList<>(node.type().children());
             for (final var role : roles.reversed()) {
+                // A default argument is not an actual call-site argument.
+                // Its declaration-context semantic binding follows in #383.
+                if (Identifiers.DEFAULT_ARGUMENT.equals(role.tag())) continue;
                 for (final Node child : node.children(role.tag()).reversed()) {
                     if (alternatives.stream().noneMatch(candidate -> candidate == child)) {
                         pending.push(child);
