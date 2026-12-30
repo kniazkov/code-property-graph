@@ -13,6 +13,7 @@ import com.kniazkov.cpg.analysis.AnalysisResult;
 import com.kniazkov.cpg.analysis.DiagnosticCodes;
 import com.kniazkov.cpg.analysis.DiagnosticCollector;
 import com.kniazkov.cpg.graph.DefaultArguments;
+import com.kniazkov.cpg.graph.EffectiveArguments;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Block;
@@ -202,7 +203,7 @@ class CppLocalDefaultArgumentTest {
     }
 
     @Test
-    void writtenLocalDefaultsDoNotChangeActualCallSelectionOrOmittedArguments() throws Exception {
+    void writtenLocalDefaultsSupplyOnlyTheActualVisibleLocalDeclaration() throws Exception {
         final String source = "int f(int a = 9){return a;} int body(){int f(int = 1); f(); return f(2);}";
         try (var parser = new Parser(Language.CPP03)) {
             for (final var graph : variants(parser.parse(source))) {
@@ -211,10 +212,18 @@ class CppLocalDefaultArgumentTest {
                 final var calls = graph.treeNodes().stream().filter(NamedCall.class::isInstance).map(NamedCall.class::cast)
                     .filter(call -> call.name().equals("f")).sorted(Comparator.comparingInt(c -> c.fragment().orElseThrow().begin().offset())).toList();
                 assertTrue(calls.getFirst().arguments().isEmpty());
-                assertTrue(targets(graph,calls.getFirst(),Relation.CALLS).isEmpty());
+                assertEquals(List.of(local),targets(graph,calls.getFirst(),Relation.CALLS));
+                final var plan = graph.effectiveArguments(calls.getFirst()).orElseThrow();
+                assertEquals(EffectiveArguments.Status.COMPLETE,plan.status());
+                assertSame(local,plan.target().orElseThrow());
+                final var slot = assertInstanceOf(EffectiveArguments.Defaulted.class,plan.slots().getFirst());
+                assertSame(local.parameters().getFirst(),slot.parameter());
+                assertSame(slot.parameter().defaultArgument().orElseThrow(),slot.source());
                 assertTrue(graph.incoming(calls.getFirst(),Relation.DFG_RETURN).isEmpty());
                 assertEquals(List.of(local),targets(graph,calls.getLast(),Relation.CALLS));
                 assertEquals(1,calls.getLast().arguments().size());
+                assertSame(calls.getLast().arguments().getFirst(),assertInstanceOf(EffectiveArguments.Written.class,
+                    graph.effectiveArguments(calls.getLast()).orElseThrow().slots().getFirst()).source());
                 final var expression = local.parameters().getFirst().defaultArgument().orElseThrow();
                 assertTrue(graph.edges(expression).stream().noneMatch(e -> e.relation() == Relation.CALLS || e.relation().isDataFlow()));
             }

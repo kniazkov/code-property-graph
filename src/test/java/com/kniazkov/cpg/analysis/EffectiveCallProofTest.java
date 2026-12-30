@@ -39,8 +39,14 @@ class EffectiveCallProofTest {
         final var path = Path.of("src/test/resources/fixtures/cpp/03/functions/effective-default-arguments.cpp");
         final var text = Files.readString(path);
         assertEquals("int next(); int f(int x = next()); int g() { return f() + f(2); }\n",text);
-        try (var parser = new Parser(Language.CPP03)) {
-            for (final var graph : variants(parser.parse(new StringSource(path.toString(),text)))) {
+        try (var parser = preparedParser()) {
+            final var selected = parser.parse(new StringSource(path.toString(),text));
+            final var writtenCall = calls(selected,"f").getLast();
+            final var target = new ExactCallResolver(selected,true).resolve(writtenCall,e -> type(selected,e)).orElseThrow();
+            assertSame(functions(selected,"f").getFirst(),target);
+            final var prepared = selected.edit().addEdge(writtenCall,target,Relation.CALLS)
+                .addEdge(writtenCall,type(selected,target),Relation.HAS_TYPE).create();
+            for (final var graph : variants(prepared)) {
                 final var before = GraphSerializer.serialize(graph);
                 final var f = functions(graph,"f").getFirst();
                 final var calls = calls(graph,"f");
@@ -75,7 +81,7 @@ class EffectiveCallProofTest {
     void latestVisiblePrefixAndRepresentativeRemainIndependentOfLaterDefinition() throws Exception {
         final String source = "int f(int); int f(int=3); int f(int); "
             + "int run(){return f()+f();} int f(int x){return x;} int after(){return f();}";
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = preparedParser()) {
             for (final var graph : variants(parser.parse(source))) {
                 final var fs = functions(graph,"f");
                 final var calls = calls(graph,"f");
@@ -95,7 +101,7 @@ class EffectiveCallProofTest {
 
     @Test
     void inFlightWrittenTypeMayBeSuppliedButCannotOverrideContradictoryImportedType() throws Exception {
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = preparedParser()) {
             final var raw = parser.parse("int f(int a,int b=2); int run(){return f(1);}");
             final var call = calls(raw,"f").getFirst();
             final var arg = call.arguments().getFirst();
@@ -120,7 +126,7 @@ class EffectiveCallProofTest {
     void onlyExistingProvedScalarAndDirectAddressConversionsCanCompleteASlot() throws Exception {
         final String source = "int global; int next(); double f(double x=next()); void address(const int *p=&global);"
             + "double run(){address(); return f();}";
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = preparedParser()) {
             for (final var graph : variants(parser.parse(source))) {
                 for (final var name : List.of("f","address")) {
                     final var p = functions(graph,name).getFirst().parameters().getFirst();
@@ -142,7 +148,7 @@ class EffectiveCallProofTest {
                 assertTrue(targets(graph,functions(graph,name).getFirst().parameters().getFirst(),Relation.HAS_CONVERSION).isEmpty());
             }
         }
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = preparedParser()) {
             final var raw = parser.parse("char f(char x=1); char run(){return f();}");
             final var p = functions(raw,"f").getFirst().parameters().getFirst();
             final var value = p.defaultArgument().orElseThrow();
@@ -161,7 +167,7 @@ class EffectiveCallProofTest {
     @Test
     void classValueIdentityIsNotAProvedDefaultCopyConstruction() throws Exception {
         final String source = "class Widget {}; Widget global; int f(Widget x=global); int run(){return f();}";
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = preparedParser()) {
             for (final var graph : variants(parser.parse(source))) {
                 final var p = functions(graph,"f").getFirst().parameters().getFirst();
                 final var call = calls(graph,"f").getFirst();
@@ -184,7 +190,7 @@ class EffectiveCallProofTest {
             + "int bad(int a=1,int b); int b(){return bad();}"
             + "int inner(int=1); int outer(int=inner()); int o(){return outer();}"
             + "int ref(int &x=global); int r(){return ref();}";
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = preparedParser()) {
             for (final var graph : variants(parser.parse(source))) {
                 final var proof = new EffectiveCallProof(graph);
                 for (final var name : List.of("late","hidden","missing","bad","outer","ref")) {
@@ -205,7 +211,7 @@ class EffectiveCallProofTest {
 
     @Test
     void importedLookupEntityAvailabilityAndConversionContradictionsNeverProveAPlan() throws Exception {
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = preparedParser()) {
             final var raw = parser.parse("int next(); int f(int); int f(int=next()); int run(){return f();} int f(int x){return x;}");
             final var call = calls(raw,"f").getFirst();
             final var fs = functions(raw,"f");
@@ -239,7 +245,7 @@ class EffectiveCallProofTest {
             new Case("int f(int); int f(double,int=1); int run(){return f(1);}",true),
             new Case("int f(int); int f(int,int=1); int f(int,int=2); int run(){return f(1);}",true),
             new Case("int f(int); int f(int,int=1); int run(){int f(int); return f(1);}",false));
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = preparedParser()) {
             for (final var value : cases) {
                 for (final var graph : variants(parser.parse(value.source()))) {
                     final var call = calls(graph,"f").getFirst();
@@ -247,12 +253,22 @@ class EffectiveCallProofTest {
                     final var selected = visible.stream().filter(f -> f.parameters().size()==1).findFirst().orElseThrow();
                     final var before = GraphSerializer.serialize(graph);
                     assertEquals(value.risk(),new EffectiveCallProof(graph).competingDefaultRisk(call,selected),value.source());
-                    // Observe the old resolver, not a new selection performed by the proof.
-                    if (targets(graph,call,Relation.CALLS).size()==1) assertSame(selected,targets(graph,call,Relation.CALLS).getFirst());
+                    // The old exact resolver still chooses written arity in
+                    // these controls. Public selection consumes the new guard separately.
+                    assertSame(selected,new ExactCallResolver(graph,true).resolve(call,e -> type(graph,e)).orElseThrow());
+                    assertTrue(targets(graph,call,Relation.CALLS).isEmpty());
+                    assertFalse(graph.hasEffectiveArgumentFacts(call));
                     assertEquals(before,GraphSerializer.serialize(graph));
                 }
             }
         }
+    }
+
+    private static Parser preparedParser() {
+        return new Parser(ParserConfiguration.builder(Language.CPP03)
+            .analysis(AnalysisResult.HAS_TYPE,AnalysisResult.CALL_LOOKUP,AnalysisResult.DECLARATION_ENTITIES,
+                AnalysisResult.DEFAULT_ARGUMENTS,AnalysisResult.CFG,AnalysisResult.DIAGNOSTICS,AnalysisResult.CONSTANTS)
+            .build());
     }
 
     private static EffectiveArgumentPlan complete(final Graph graph,final EffectiveCallProof proof,final NamedCall call) {

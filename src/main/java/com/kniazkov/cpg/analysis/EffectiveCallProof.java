@@ -22,6 +22,7 @@ import com.kniazkov.cpg.tree.TranslationUnit;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /** Pure ordinary-call evidence. No selection or application is published by this class. */
 final class EffectiveCallProof {
@@ -30,6 +31,7 @@ final class EffectiveCallProof {
     private final DefaultConversionProof defaults;
     private final Map<Node, DefaultArgumentHistory.Index> histories = new IdentityHashMap<>();
     private final Map<Function, DefaultArgumentHistory.Result> prefixes = new IdentityHashMap<>();
+    private final Map<NamedCall, Optional<CallLookupResult>> lookups = new IdentityHashMap<>();
 
     EffectiveCallProof(final Graph graph) {
         this.graph = graph;
@@ -66,6 +68,20 @@ final class EffectiveCallProof {
                     value.conversion().isPresent())) return unknown;
         }
         return plan;
+    }
+
+    /** A default-aware ordinary lookup must be both visible and freshly confirmed. */
+    record LookupContext(boolean affected, boolean ordinary, boolean consistent) { }
+
+    LookupContext context(final NamedCall call) {
+        final var recorded = graph.callLookup(call).orElse(null);
+        final var actual = fresh(call);
+        final var candidates = candidates(recorded);
+        final var visible = candidates(actual);
+        final boolean ordinary = (!candidates.isEmpty() || !visible.isEmpty())
+            && candidates.stream().allMatch(this::ordinary) && visible.stream().allMatch(this::ordinary);
+        return new LookupContext(writtenDefaults(recorded) || writtenDefaults(actual), ordinary,
+            recorded != null && recorded.equals(actual) && recorded.status() == CallLookupResult.Status.FOUND);
     }
 
     /**
@@ -150,11 +166,13 @@ final class EffectiveCallProof {
     }
 
     private CallLookupResult fresh(final NamedCall call) {
-        try {
-            return lexical.find(call);
-        } catch (final IllegalStateException malformedScope) {
-            return null;
-        }
+        return lookups.computeIfAbsent(call, occurrence -> {
+            try {
+                return Optional.of(lexical.find(occurrence));
+            } catch (final IllegalStateException malformedScope) {
+                return Optional.empty();
+            }
+        }).orElse(null);
     }
 
     private static List<Function> candidates(final CallLookupResult lookup) {

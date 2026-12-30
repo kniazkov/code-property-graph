@@ -72,6 +72,7 @@ public final class ExpressionTypePass implements Pass {
     private final boolean resolveCalls;
     private final boolean requireLookup;
     private final PhaseSelection selection;
+    private final boolean applyDefaults;
 
     enum PhaseSelection { ALL, DEFAULTS, ORDINARY }
 
@@ -91,7 +92,13 @@ public final class ExpressionTypePass implements Pass {
 
     ExpressionTypePass(final TypePool pool, final boolean reportErrors, final boolean resolveCalls,
                        final boolean requireLookup, final PhaseSelection selection) {
+        this(pool, reportErrors, resolveCalls, requireLookup, selection, false);
+    }
+
+    ExpressionTypePass(final TypePool pool, final boolean reportErrors, final boolean resolveCalls,
+                       final boolean requireLookup, final PhaseSelection selection, final boolean applyDefaults) {
         this.selection = selection;
+        this.applyDefaults = applyDefaults;
         this.pool = pool;
         this.reportErrors = reportErrors;
         this.resolveCalls = resolveCalls;
@@ -105,7 +112,7 @@ public final class ExpressionTypePass implements Pass {
             types.seedBuiltins(graph);
             types.seedPointers(graph);
         }
-        final var run = new Typing(graph, writer, types, reportErrors, resolveCalls, requireLookup);
+        final var run = new Typing(graph, writer, types, reportErrors, resolveCalls, requireLookup, applyDefaults);
         final var stack = new ArrayDeque<Visit>();
         stack.push(new Visit(graph.root(), false, false));
         while (!stack.isEmpty()) {
@@ -148,6 +155,7 @@ public final class ExpressionTypePass implements Pass {
         private final TypePool pool;
         private final boolean reportErrors;
         private final ExactCallResolver calls;
+        private final EffectiveCallSelection effectiveCalls;
         private NameLookupPass.Lookup namedObjects;
         private final boolean publishCalls;
         private final Map<Expression, ComputedType> resolved = new IdentityHashMap<>();
@@ -155,12 +163,13 @@ public final class ExpressionTypePass implements Pass {
         private final Map<ComputedType, ComputedType> typeElements = new IdentityHashMap<>();
 
         Typing(final Graph graph, final Writer writer, final TypePool pool, final boolean reportErrors,
-               final boolean resolveCalls, final boolean requireLookup) {
+               final boolean resolveCalls, final boolean requireLookup, final boolean applyDefaults) {
             this.graph = graph;
             this.writer = writer;
             this.pool = pool;
             this.reportErrors = reportErrors;
             this.publishCalls = resolveCalls;
+            this.effectiveCalls = resolveCalls && applyDefaults ? new EffectiveCallSelection(graph, writer) : null;
             // An unevaluated call can still have a known result type. A constants-only
             // sizeof request must not manufacture executed call relations.
             this.calls = resolveCalls || DefaultNameContext.hasWrittenNamedCall(graph)
@@ -312,7 +321,7 @@ public final class ExpressionTypePass implements Pass {
 
         private ComputedType callResult(final Call call) {
             // Bind a written default once at its declaration, without
-            // publishing an execution edge. Argument application is #384.
+            // publishing an execution edge. Stored calls never enter ordinary default selection.
             final Parameter owner = DefaultNameContext.writtenOwner(graph, call);
             if (owner != null) {
                 if (!(call instanceof NamedCall named) || calls == null
@@ -363,7 +372,9 @@ public final class ExpressionTypePass implements Pass {
                 return null;
             }
             // Arguments and receiver have already been visited; the result can feed an enclosing call.
-            final var target = calls.resolve(call, resolved::get).orElse(null);
+            final var legacy = calls.resolve(call, resolved::get).orElse(null);
+            final var target = !suppressed && effectiveCalls != null && call instanceof NamedCall named
+                ? effectiveCalls.select(named, legacy, resolved::get, this::directResult) : legacy;
             if (target == null) {
                 return null;
             }

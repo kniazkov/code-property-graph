@@ -17,7 +17,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3.6/5", title = "Default Argument Conversion and Binding", missing = {
-    "T1 binds the written default call at its declaration point and T2 proves narrow copy-initialization conversion, but omitted argument selection, substitution and evaluation at individual calls are not modeled (#384).",
+    "T1 proves identity omitted-argument selection and a detached application of the declaration-bound expression. T2 proves narrow copy-initialization at the written default; applying nonidentity conversions (#693), contextual evaluation and invocation data flow (#686, #687) remain unproved.",
     "Broader copy-initialization constraints, reference binding (#448), user-defined conversions, overload ranking, member and indirect calls in defaults, and unsupported expression or declaration histories remain unproved.",
     "Complete class/member and out-of-class contexts (#385, #386, #415), namespace regions and qualified lookup (#395), and template declaration contexts (#550) are not generalized."
 })
@@ -54,7 +54,7 @@ class CppDefaultConversionBindingStatementTest {
             final var omission = call(graph,"g");
             assertEquals("g()",text(original.source(),omission));
             assertEquals(List.of(g),graph.callLookup(omission).orElseThrow().candidates());
-            noOmittedApplication(graph,omission);
+            identityOmittedApplication(graph,omission,g);
             assertEquals(1,graph.incoming(omission,Relation.CFG_EVALUATES).size()); // actual written call, not the default
             assertTrue(DiagnosticCollector.collect(graph).isEmpty());
         }

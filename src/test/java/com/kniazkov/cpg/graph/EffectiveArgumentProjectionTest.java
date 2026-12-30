@@ -33,15 +33,20 @@ class EffectiveArgumentProjectionTest {
         final var path = Path.of("src/test/resources/fixtures/cpp/03/functions/effective-default-arguments.cpp");
         final String source = Files.readString(path);
         assertEquals("int next(); int f(int x = next()); int g() { return f() + f(2); }\n",source);
-        try (var parser = new Parser(Language.CPP03)) {
-            final var raw = parser.parse(new StringSource(path.toString(),source));
-            final var f = functions(raw,"f").getFirst();
-            final var written = calls(raw,"f");
+        try (var parser = preparedParser()) {
+            final var selected = parser.parse(new StringSource(path.toString(),source));
+            final var f = functions(selected,"f").getFirst();
+            final var written = calls(selected,"f");
+            // This pure projection test supplies an actual historical
+            // explicit target; the selected parser has no CALLS producer.
+            final var raw = selected.edit().addEdge(written.getLast(),f,Relation.CALLS)
+                .addEdge(written.getLast(),signature(selected,f).result(),Relation.HAS_TYPE).create();
             assertEquals(List.of(0,1),written.stream().map(c -> c.arguments().size()).toList());
             assertTrue(written.stream().noneMatch(raw::hasEffectiveArgumentFacts));
             assertTrue(written.stream().allMatch(c -> raw.effectiveArguments(c).isEmpty()));
             assertTrue(raw.nodes().stream().noneMatch(DefaultApplication.class::isInstance));
             assertTrue(targets(raw,written.getFirst(),Relation.CALLS).isEmpty());
+            assertEquals(List.of(f),targets(raw,written.getLast(),Relation.CALLS));
 
             final var type = signature(raw,f).parameters().getFirst();
             final var p = f.parameters().getFirst();
@@ -105,7 +110,7 @@ class EffectiveArgumentProjectionTest {
     void missingAndWrittenSlotsUseCanonicalTypesAndIndependentPerCallConversionRecords() throws Exception {
         final String source = "int next(); double f(int a = 1, double b = next()); "
             + "double g(){return f()+f()+f(3)+f(4,5.0);}";
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = preparedParser()) {
             final var raw = parser.parse(source);
             final var target = functions(raw,"f").getFirst();
             final var params = target.parameters();
@@ -114,6 +119,9 @@ class EffectiveArgumentProjectionTest {
             final var builder = raw.edit();
             for (final var call : calls(raw,"f")) {
                 complete(builder,call,target,2);
+                if (call.arguments().size() == 2) {
+                    builder.addEdge(call,target,Relation.CALLS).addEdge(call,signature(raw,target).result(),Relation.HAS_TYPE);
+                }
                 // Insert in reverse order to ensure the projection sorts by
                 // explicit position, not relation iteration order.
                 for (int index = 1; index >= call.arguments().size(); index--) {
@@ -150,13 +158,14 @@ class EffectiveArgumentProjectionTest {
                     }
                 }
                 assertEquals(5,applications.size());
+                assertEquals(List.of(f),targets(graph,all.getLast(),Relation.CALLS));
             }
         }
     }
 
     @Test
     void visiblePrefixSuppliesDefaultsWithoutSelectingALaterDefinitionOrForeignDeclaration() throws Exception {
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = preparedParser()) {
             final var raw = parser.parse(PREFIX);
             final var fs = functions(raw,"f");
             final var prototype = fs.getFirst();
@@ -192,7 +201,7 @@ class EffectiveArgumentProjectionTest {
 
     @Test
     void absentExplicitUnprovenAndProvedEmptyAreDistinctAfterJson() throws Exception {
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = preparedParser()) {
             final var raw = parser.parse("int empty(); int unknown(); int absent(); int g(){return empty()+unknown()+absent();}");
             final var empty = calls(raw,"empty").getFirst();
             final var unknown = calls(raw,"unknown").getFirst();
@@ -218,7 +227,7 @@ class EffectiveArgumentProjectionTest {
 
     @Test
     void invalidCountsPositionsOriginsTypesRangesAndSharedApplicationsAreRejected() throws Exception {
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = preparedParser()) {
             final var raw = parser.parse(PREFIX);
             final var fs = functions(raw,"f");
             final var target = fs.getFirst();
@@ -280,7 +289,7 @@ class EffectiveArgumentProjectionTest {
 
     @Test
     void malformedConversionGappedAndLatePrefixFactsCannotBecomeEffectiveDefaults() throws Exception {
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = preparedParser()) {
             final var raw = parser.parse("double f(double a = 1); double g(){return f();}");
             final var f = functions(raw,"f").getFirst();
             final var p = f.parameters().getFirst();
@@ -319,7 +328,7 @@ class EffectiveArgumentProjectionTest {
 
     @Test
     void pointerHiddenAmbiguousAndInvalidDefaultNameNeverClaimCompleteness() throws Exception {
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = preparedParser()) {
             final var raw = parser.parse("int f(int a=1); int (*p)(int)=&f; int g(){return p()+(*p)();}");
             final var target = functions(raw,"f").getFirst();
             final var type = signature(raw,target).parameters().getFirst();
@@ -403,6 +412,13 @@ class EffectiveArgumentProjectionTest {
                 assertTrue(graph.effectiveArguments(calls(graph,"f").getFirst()).isEmpty());
             }
         }
+    }
+
+    private static Parser preparedParser() {
+        return new Parser(ParserConfiguration.builder(Language.CPP03)
+            .analysis(AnalysisResult.HAS_TYPE,AnalysisResult.CALL_LOOKUP,AnalysisResult.DECLARATION_ENTITIES,
+                AnalysisResult.DEFAULT_ARGUMENTS,AnalysisResult.CFG,AnalysisResult.DIAGNOSTICS,AnalysisResult.CONSTANTS)
+            .build());
     }
 
     private static Graph.Builder complete(final Graph.Builder builder, final NamedCall call, final Function target, final int count) {

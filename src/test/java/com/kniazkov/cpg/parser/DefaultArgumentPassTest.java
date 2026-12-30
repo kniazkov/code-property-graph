@@ -15,6 +15,7 @@ import com.kniazkov.cpg.analysis.DiagnosticCodes;
 import com.kniazkov.cpg.analysis.DiagnosticCollector;
 import com.kniazkov.cpg.analysis.GraphPassGroup;
 import com.kniazkov.cpg.graph.DefaultArguments;
+import com.kniazkov.cpg.graph.EffectiveArguments;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.ComputedType;
@@ -160,7 +161,7 @@ class DefaultArgumentPassTest {
     }
 
     @Test
-    void completeDefaultsDoNotSelectOmittedCallsOrBindExpressionsAndNotAcrossUnits() throws Exception {
+    void completeIdentityDefaultsSelectOmittedCallsWithoutExecutingTheirSourceAndNotAcrossUnits() throws Exception {
         final String source = "int next(); int f(int a = next()){return a;} "
             + "int given(){return f(2);} int omitted(){return f();}";
         try (var parser = new Parser(Language.CPP03)) {
@@ -177,8 +178,17 @@ class DefaultArgumentPassTest {
                 assertEquals(ComputedType.Kind.INT,assertInstanceOf(ComputedType.class,
                     targets(graph,defaultCall,Relation.HAS_TYPE).getFirst()).kind());
                 assertEquals(List.of(f),targets(graph,given,Relation.CALLS));
-                assertTrue(targets(graph,omitted,Relation.CALLS).isEmpty());
+                assertEquals(List.of(f),targets(graph,omitted,Relation.CALLS));
                 assertTrue(omitted.arguments().isEmpty());
+                final var actual = graph.effectiveArguments(omitted).orElseThrow();
+                assertEquals(EffectiveArguments.Status.COMPLETE,actual.status());
+                assertSame(f,actual.target().orElseThrow());
+                final var slot = assertInstanceOf(EffectiveArguments.Defaulted.class,actual.slots().getFirst());
+                assertSame(defaultCall,slot.source());
+                assertSame(f.parameters().getFirst(),slot.parameter());
+                assertTrue(graph.parent(slot.application()).isEmpty());
+                final var written = graph.effectiveArguments(given).orElseThrow();
+                assertSame(given.arguments().getFirst(),assertInstanceOf(EffectiveArguments.Written.class,written.slots().getFirst()).source());
                 assertTrue(graph.incoming(omitted,Relation.DFG_RETURN).isEmpty());
             }
             for (final var graph : variants(parser.parseProject(List.of(

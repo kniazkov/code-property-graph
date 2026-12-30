@@ -11,6 +11,7 @@ import static com.kniazkov.cpg.parser.cpp.CppParameterAdjustmentTest.*;
 import com.kniazkov.cpg.analysis.AnalysisResult;
 import com.kniazkov.cpg.analysis.DiagnosticCodes;
 import com.kniazkov.cpg.analysis.DiagnosticCollector;
+import com.kniazkov.cpg.graph.EffectiveArguments;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.*;
@@ -59,7 +60,18 @@ class CppDefaultNameBindingTest {
                     noExecution(graph,variable);
                     final var call = assertInstanceOf(NamedCall.class,CppFunctionTypeTest.returned(function(graph,"g")));
                     assertTrue(call.arguments().isEmpty());
-                    assertTrue(targets(graph,call,Relation.CALLS).isEmpty());
+                    if (selection.isEmpty() || selection.contains(AnalysisResult.CALLS)) {
+                        assertEquals(List.of(function(graph,"f")),targets(graph,call,Relation.CALLS));
+                        final var plan = graph.effectiveArguments(call).orElseThrow();
+                        assertEquals(EffectiveArguments.Status.COMPLETE,plan.status());
+                        final var slot = assertInstanceOf(EffectiveArguments.Defaulted.class,plan.slots().getFirst());
+                        assertSame(parameter,slot.parameter());
+                        assertSame(variable,slot.source());
+                        assertTrue(targets(graph,variable,Relation.CALLS).isEmpty());
+                    } else {
+                        assertTrue(targets(graph,call,Relation.CALLS).isEmpty());
+                        assertFalse(graph.hasEffectiveArgumentFacts(call));
+                    }
                 }
             }
         }

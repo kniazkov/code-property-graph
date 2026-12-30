@@ -10,6 +10,7 @@ import static com.kniazkov.cpg.parser.cpp.CppParameterAdjustmentTest.*;
 
 import com.kniazkov.cpg.analysis.AnalysisResult;
 import com.kniazkov.cpg.analysis.DiagnosticCollector;
+import com.kniazkov.cpg.graph.EffectiveArguments;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.*;
@@ -53,7 +54,12 @@ class CppDefaultPhaseTest {
                     final var omit = assertInstanceOf(NamedCall.class, CppFunctionTypeTest.returned(function(graph,"omitted")));
                     assertTrue(omit.arguments().isEmpty());
                     assertTrue(targets(graph,omit,Relation.CALLS).isEmpty());
-                    assertFalse(graph.hasEffectiveArgumentFacts(omit));
+                    if (executed) {
+                        final var unproven = graph.effectiveArguments(omit).orElseThrow();
+                        assertEquals(EffectiveArguments.Status.UNPROVEN,unproven.status());
+                        assertTrue(unproven.target().isEmpty());
+                        assertTrue(unproven.slots().isEmpty());
+                    } else assertFalse(graph.hasEffectiveArgumentFacts(omit));
                     assertTrue(targets(graph,nativeCall,Relation.CALLS).isEmpty());
                     assertEquals(expressionTypes ? List.of(function(graph,"next")) : List.of(),
                         targets(graph,nativeCall,Relation.DEFAULT_CALL_TARGET));

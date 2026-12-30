@@ -19,7 +19,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3.6/7", title = "Local Variables in Default Arguments", missing = {
-    "T1 proves the global binding and T2 rejects evaluated references to local variables, but omitted argument application and execution are not modeled (#384).",
+    "T1 proves the global binding and identity omitted-argument application, and T2 rejects evaluated references to local variables. Contextual evaluation and invocation data flow remain unproved (#686, #687).",
     "The C++03 evidence is limited to committed ordinary translation-unit and explicit-block declarations. Complete class/member (#385, #386, #415), namespace/qualified (#395), template (#550), and unresolved or synthetic scope contexts remain unproved.",
     "Potentially evaluated typeid and other unevaluated or dependent expressions are not generalized. The current GCC/Clang acceptance of sizeof(local) is documented separately from the literal C++03 text."
 })
@@ -43,7 +43,7 @@ class CppLocalVariablesInDefaultsStatementTest {
             final var omitted = call(graph,"f");
             assertEquals("f()",text(original.source(),omitted));
             assertEquals(List.of(f),graph.callLookup(omitted).orElseThrow().candidates());
-            noOmittedApplication(graph,omitted);
+            identityOmittedApplication(graph,omitted,f);
             assertTrue(DiagnosticCollector.collect(graph).isEmpty());
         }
     }

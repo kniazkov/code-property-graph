@@ -69,8 +69,10 @@ public final class AnalysisPipeline {
         Set.of(Relation.CALL_CANDIDATE, Relation.CALL_LOOKUP_SCOPE),
         Set.of(Properties.CALL_LOOKUP_STATUS, Properties.CALL_CANDIDATE_COUNT));
 
-    private static final AnalysisProduct CALL_TARGETS =
-        new AnalysisProduct("call-targets", Set.of(Relation.CALLS), Set.of());
+    private static final AnalysisProduct CALL_TARGETS = new AnalysisProduct("call-targets",
+        Set.of(Relation.CALLS, Relation.EFFECTIVE_TARGET, Relation.HAS_DEFAULT_APPLICATION,
+            Relation.APPLICATION_PARAMETER, Relation.APPLICATION_EXPRESSION, Relation.HAS_TYPE),
+        Set.of(Properties.EFFECTIVE_ARGUMENT_STATUS, Properties.EFFECTIVE_ARGUMENT_COUNT));
 
     private static final AnalysisProduct CONSTANTS =
         new AnalysisProduct("integer-constants", Set.of(), Set.of(Properties.CONSTANT_VALUE, Properties.UNSIGNED_CONSTANT_VALUE,
@@ -237,7 +239,8 @@ public final class AnalysisPipeline {
         final var products = resolveCalls ? List.of(expressionTypes, calls) : List.of(expressionTypes);
         contracts.add(new PassContract("type-expressions", ordinaryPrerequisites, products,
             new ExpressionTypePass(pool, reportErrors, resolveCalls, true, writtenDefaults
-                ? ExpressionTypePass.PhaseSelection.ORDINARY : ExpressionTypePass.PhaseSelection.ALL)));
+                ? ExpressionTypePass.PhaseSelection.ORDINARY : ExpressionTypePass.PhaseSelection.ALL,
+                writtenDefaults && resolveCalls)));
         final var conversions = new ScopedResult(INITIALIZER_CONVERSIONS, graph.root());
         contracts.add(new PassContract("convert-initializers", List.of(expressionTypes), List.of(conversions),
             new InitializerConversionPass(writtenDefaults

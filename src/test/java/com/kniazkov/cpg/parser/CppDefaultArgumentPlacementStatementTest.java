@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test;
 @Statement(corpus = "cpp/03", id = "8.3.6/3", title = "Placement of Default Arguments", missing = {
     "Template-parameter defaults and template declaration contexts (#550) are not modeled.",
     "Complete class/member and qualified declaration contexts (#386, #415), including additional out-of-class forms, are not generalized.",
-    "T1 proves written placement and declaration availability, not declaration-context binding/conversion (#383) or selection and evaluation with omitted call arguments (#384)."
+    "T1 proves written placement, declaration availability and identity omitted-argument selection/application. Nonidentity invocation conversions (#693), contextual evaluation and invocation data flow (#686, #687) remain unproved."
 })
 class CppDefaultArgumentPlacementStatementTest {
     @Test

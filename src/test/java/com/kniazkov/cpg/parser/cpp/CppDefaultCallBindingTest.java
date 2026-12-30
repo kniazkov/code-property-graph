@@ -11,6 +11,7 @@ import static com.kniazkov.cpg.parser.cpp.CppParameterAdjustmentTest.*;
 import com.kniazkov.cpg.analysis.AnalysisResult;
 import com.kniazkov.cpg.analysis.DiagnosticCollector;
 import com.kniazkov.cpg.graph.CallLookupResult.Status;
+import com.kniazkov.cpg.graph.EffectiveArguments;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.*;
@@ -69,11 +70,24 @@ class CppDefaultCallBindingTest {
                         .map(NamedCall.class::cast).filter(c -> c.name().equals("g")).findFirst().orElseThrow();
                     assertTrue(omitted.arguments().isEmpty());
                     assertTrue(targets(graph,omitted,Relation.DEFAULT_CALL_TARGET).isEmpty());
-                    assertTrue(targets(graph,omitted,Relation.HAS_TYPE).isEmpty());
                     noExecution(graph,call);
                     // The already-written g() remains an ordinary CFG occurrence.
-                    // No substituted argument or invocation of the stored f(a) is introduced.
-                    assertTrue(targets(graph,omitted,Relation.CALLS).isEmpty());
+                    // The detached application does not execute the stored f(a).
+                    if (selected.isEmpty() || selected.contains(AnalysisResult.CALLS)) {
+                        final var g = function(graph,"g");
+                        assertEquals(List.of(g),targets(graph,omitted,Relation.CALLS));
+                        assertSame(type(graph,g),type(graph,omitted));
+                        final var plan = graph.effectiveArguments(omitted).orElseThrow();
+                        assertEquals(EffectiveArguments.Status.COMPLETE,plan.status());
+                        final var slot = assertInstanceOf(EffectiveArguments.Defaulted.class,plan.slots().getFirst());
+                        assertSame(parameter,slot.parameter());
+                        assertSame(call,slot.source());
+                        assertTrue(graph.parent(slot.application()).isEmpty());
+                    } else {
+                        assertTrue(targets(graph,omitted,Relation.HAS_TYPE).isEmpty());
+                        assertTrue(targets(graph,omitted,Relation.CALLS).isEmpty());
+                        assertFalse(graph.hasEffectiveArgumentFacts(omitted));
+                    }
                     assertTrue(targets(graph,omitted,Relation.REFERS_TO).isEmpty());
                     assertEquals(selected.isEmpty() ? 1 : 0,graph.incoming(omitted,Relation.CFG_EVALUATES).size());
                     assertTrue(graph.incoming(omitted,Relation.DFG_RETURN).isEmpty());
