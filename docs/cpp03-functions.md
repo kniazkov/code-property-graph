@@ -1281,3 +1281,56 @@ function-name initializer still has no proved decay. Therefore the enclosing
 `assert(fp() == 1)` may have its ordinary direct target when the stub is used;
 this does not evaluate the original assertion. Existing corpus coverage
 metadata will be narrowed only in final acceptance #658.
+
+## Fixed indirect calls: final corpus acceptance (#658, final part of #381)
+
+The two exact issue fixtures `indirect-call.cpp` and `named-indirect-call.cpp`
+under `src/test/resources/fixtures/cpp/03/functions` contain the original
+`(*p)(x)` and the comparison `p(x)` respectively. Their actual expression
+and named-call syntax, canonical function signatures, ordered arguments,
+source ranges, REFERS_TO and absent CALLS are checked separately. The
+integration witnesses also cover `(p)(x)`, an array of function pointers,
+compatible prototypes/definitions, local hiding, invalid arity, proven
+noncallable operands and incompatible arguments, subsequent valid calls,
+selected products, JSON readback and unevaluated sizeof. Structural proof is
+not proof of the run-time pointer value; no indirect target or interprocedural
+flow is inferred. Unknown or nonidentity conversions, reference binding,
+class callability and variadic signatures remain out of scope.
+
+The five existing corpus groups remain PARTIAL:
+
+- **5.2.2/1**: the original T1 source is parsed unchanged with a controlled
+  `cassert` declaration; `add(2, 3)` has exact target, `int` result, ordered
+  arguments and body-dependent flow, not the evaluated value 5. T2 has no
+  distinct corpus file: the original issue fixtures and independent witnesses
+  prove the fixed indirect forms. Textual T3 describes undefined behavior
+  when language linkages mismatch. A separate witness with `extern "C"`
+  recovers an `expectedToken(type name, STRING_LITERAL)` diagnostic on `"C"`;
+  the retained `p(1)` has structural `int` type but no indirect CALLS. Its
+  undefined execution is deliberately not attempted; language linkage
+  (#455/#456), virtual dispatch, member pointers and general overloads remain
+  deferred. Two additional existing-group tests record these boundaries.
+- **7/5 T2**: the exact source's `fp()` proves the declared pointer result
+  without a target; the enclosing `assert(fp() == 1)` has its direct stub
+  target. The bare-name initializer still lacks proved decay (#444).
+- **8.2/7 T2**: the exact source's `f(g)` retains lexical `g` but has no
+  proved converted argument or selected result; `g(C())` still needs class
+  construction/conversion support (#444/#464/#468). The fixed pointer subset
+  does not generalize these forms.
+- **8.3.5/7**: the exact T1 alias prototype and actual definition still
+  select the visible direct function; independent pointer alias witnesses
+  now type both fixed indirect forms without CALLS. T2, linkage, reference
+  and cv/member/decay restrictions remain unchanged.
+- **3.4.1/3**: the textual nonfunction T2 witness retains its NamedCall,
+  lexical object reference and precise `type.nonCallableExpression` with
+  no target. Full semantic parse reclassification is not proved; exact
+  T1 still requires `struct`/`operator()` support (#385/#440), and ADL is separate.
+
+The adjusted callback `cb(2)` belongs to existing **8.3.5/3** and proves
+its actual parameter pointer's result while preserving the written function
+parameter and sizeof controls. Its metadata is unchanged: the exact braced
+initializer/array conversion and general forms are still unproved. Genuine
+C++03 headers and real independent GCC/Clang compilation/execution are used
+for the valid corpus controls; CPG itself does not execute them. The T3
+linkage-mismatch witness is syntax-only. Only the five listed report rows
+change; earlier 48 FULL groups, all 3561 keys, and other 3556 rows remain exact.
