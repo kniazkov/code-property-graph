@@ -78,6 +78,25 @@ final class ExactCallResolver {
         return Optional.empty();
     }
 
+    Optional<Function> resolveDefault(final NamedCall call,
+                                      final java.util.function.Function<Expression, ComputedType> typed) {
+        // Default calls require actual persisted declaration-point lookup.
+        // Reconfirm the visible bucket: a malformed imported fact must not
+        // bypass a closer name or an unresolved lexical shadow.
+        final var proof = graph.callLookup(call).orElse(null);
+        if (proof == null || graph.edges(call).stream().anyMatch(edge -> edge.relation() == Relation.REFERS_TO)) {
+            return Optional.empty();
+        }
+        if (legacyLookup == null) legacyLookup = new CalledNameLookup(graph);
+        if (!proof.equals(legacyLookup.find(call))) return Optional.empty();
+        final var candidates = entities.representatives(proof.candidates());
+        // Other visible overloads may compete through conversions or default
+        // arguments. Restrict this new proof to one known representative.
+        if (candidates.size() != 1 || graph.functionType(candidates.getFirst()).isEmpty()) return Optional.empty();
+        return exact(graph, candidates, call.arguments().stream().map(typed).toList())
+            .filter(function -> accessible(function, call));
+    }
+
     private List<Function> visibleFunctions(final NamedCall call) {
         if (requireLookup || graph.hasCallLookupFacts(call)) {
             // A persisted incomplete or contradictory result is not a reason
