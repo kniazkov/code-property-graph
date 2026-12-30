@@ -98,7 +98,8 @@ class CppFunctionAddressTest {
                 assertEquals("local", indirect.name());
                 final var expressionCall = assertInstanceOf(ExpressionCall.class, assertInstanceOf(ExpressionStatement.class, run.body().statements().get(3)).expression().orElseThrow());
                 assertTrue(targets(graph, indirect, Relation.CALLS).isEmpty());
-                assertTrue(targets(graph, indirect, Relation.HAS_TYPE).isEmpty());
+                assertEquals(List.of(local), targets(graph, indirect, Relation.REFERS_TO));
+                assertSame(type(graph, f), type(graph, indirect));
                 assertTrue(targets(graph, expressionCall, Relation.CALLS).isEmpty());
                 assertSame(type(graph, f), type(graph, expressionCall));
                 final var direct = assertInstanceOf(NamedCall.class, CppFunctionTypeTest.returned(run));

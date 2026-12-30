@@ -226,7 +226,12 @@ class CppParameterAdjustmentTest {
                         function(graph, "callback").body().statements().get(1)).expression().orElseThrow());
                     assertEquals("cb", callbackCall.name());
                     assertTrue(targets(graph, callbackCall, Relation.CALLS).isEmpty());
-                    assertTrue(targets(graph, callbackCall, Relation.HAS_TYPE).isEmpty());
+                    final var callbackParam = function(graph, "callback").parameters().getFirst();
+                    assertEquals(List.of(callbackParam), targets(graph, callbackCall, Relation.REFERS_TO));
+                    final var signature = graph.functionSignature(element(graph,type(graph,callbackParam))).orElseThrow();
+                    assertSame(signature.result(), type(graph,callbackCall));
+                    assertTrue(callbackCall.arguments().stream().allMatch(arg -> targets(graph,arg,Relation.DFG_ARGUMENT).isEmpty()));
+                    assertTrue(graph.incoming(callbackCall, Relation.DFG_RETURN).isEmpty());
                     assertTrue(DiagnosticCollector.collect(graph).isEmpty());
                 }
             }

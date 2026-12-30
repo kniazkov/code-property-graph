@@ -72,7 +72,11 @@ class CppCalledNameLookupStatementTest {
                 assertEquals("f(1)",text(NONFUNCTION_CALL,call));
                 assertEquals(CallLookupResult.Status.HIDDEN,graph.callLookup(call).orElseThrow().status());
                 noTarget(graph,call);
-                assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+                assertEquals(List.of(CppSameUnqualifiedNameStatementTest.objects(graph,"f").getFirst()),targets(graph,call,Relation.REFERS_TO));
+                final var errors = DiagnosticCollector.collect(graph);
+                assertEquals(List.of("type.nonCallableExpression"),errors.stream().map(Diagnostic::code).toList());
+                assertEquals(List.of("INT"),errors.getFirst().parameters());
+                assertEquals("f(1)",text(NONFUNCTION_CALL,errors.getFirst()));
             }
             final var reference = parser.parse(OBJECT_REFERENCE);
             for (final var graph : List.of(reference,CppFunctionTypeTest.roundTrip(reference))) {

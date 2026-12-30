@@ -1242,3 +1242,42 @@ zero to pointer, pointer to bool, numeric conversions and general qualification
 conversions are not falsely rejected; their call-result typing remains deferred.
 Diagnostics OFF suppresses reports, not the proof requirement. Existing
 coverage metadata remains unchanged until the final corpus acceptance #658.
+
+## Ungrouped named pointer calls (#657, second part of #381)
+
+```cpp
+int apply(int (*p)(int), int x) { return p(x); }
+```
+
+The exact fixture remains a NamedCall, not a new ExpressionCall or a
+synthetic variable child. REFERS_TO independently links the written name to
+its unique ordinary object or parameter declaration; even a scalar or
+unknown type does not invalidate that lexical identity. Ordinary call lookup
+still reports HIDDEN with zero function candidates in that declaration's
+scope. Direct function lookup, overload selection and occurrence identity
+are unchanged. A fixed pointer signature and exact ordered argument types
+prove the same result as `(*p)(x)` in #656, using the same conservative
+argument/arity checks. Neither a CALLS edge nor body-dependent DFG is inferred.
+
+REFERS_TO-only publishes no type or lookup facts; CALL_LOOKUP-only publishes
+no object binding or computed type. HAS_TYPE consumes the independent
+lexical proof without demanding CALL_LOOKUP, and full CALLS additionally
+requires a consistent HIDDEN lookup scope. Imported contradictory bindings,
+multiple or missing lookup facts, non-visible and repeated declarations,
+unresolved declaration alternatives and invalid paired-scope redeclarations
+cannot supply a guessed binding or target. Typedefs and functions are not
+ordinary object bindings. Class-member/inheritance lookup and callable class
+semantics remain unproved; a unique ordinary class-valued or unknown-typed
+object can still have a name reference without a call result.
+
+For a proved scalar noncallable operand, `type.nonCallableExpression` is
+anchored to the entire written NamedCall, because that syntax does not store
+a separate callee child. Wrong arity is anchored to the whole call and a
+proved incompatible argument to its actual range, just as in #656. Numeric
+and null-pointer conversions, pointer-to-bool, reference and variadic
+semantics are not falsely rejected. In the exact earlier 7/5 T2 corpus,
+`fp()` now has its declared result type and no CALLS target, while the bare
+function-name initializer still has no proved decay. Therefore the enclosing
+`assert(fp() == 1)` may have its ordinary direct target when the stub is used;
+this does not evaluate the original assertion. Existing corpus coverage
+metadata will be narrowed only in final acceptance #658.
