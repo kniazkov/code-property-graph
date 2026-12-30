@@ -46,6 +46,7 @@ public final class Identifiers {
     public static final String INVALID_FUNCTION_TYPE = "invalidFunctionType";
     public static final String INVALID_DEFAULT_NAME = "invalidDefaultName";
     public static final String FUNCTION_PARAMETER_POSITION = "functionParameterPosition";
+    public static final String DEFAULT_APPLICATION_POSITION = "defaultApplicationPosition";
     public static final String CONSTANT_VALUE = "constantValue";
     public static final String UNSIGNED_CONSTANT_VALUE = "unsignedConstantValue";
     public static final String CPP_CHAR_BITS = "cppCharBits";
@@ -74,6 +75,7 @@ public final class Identifiers {
     public static final String TOKEN_ORDINAL = "tokenOrdinal";
     public static final String DECLARATION_ORDER = "declarationOrder";
     public static final String DATA_FLOW_OCCURRENCE = "dataFlowOccurrence";
+    public static final String DEFAULT_APPLICATION = "defaultApplication";
     public static final String DECLARATION = "declaration";
     public static final String DECLARATION_OCCURRENCE = "declarationOccurrence";
     public static final String DECLARATION_SEQUENCE_KNOWN = "declarationSequenceKnown";
@@ -187,6 +189,8 @@ public final class Identifiers {
     public static final String ENTITY_KIND = "entityKind";
     public static final String DEFAULT_ARGUMENT_STATUS = "defaultArgumentStatus";
     public static final String DEFAULT_ARGUMENT_COUNT = "defaultArgumentCount";
+    public static final String EFFECTIVE_ARGUMENT_STATUS = "effectiveArgumentStatus";
+    public static final String EFFECTIVE_ARGUMENT_COUNT = "effectiveArgumentCount";
 
     public static final String CALL_LOOKUP_STATUS = "callLookupStatus";
     public static final String CALL_CANDIDATE_COUNT = "callCandidateCount";

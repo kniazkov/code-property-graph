@@ -124,6 +124,8 @@ public final class Properties {
     public static final Property<String> DEFAULT_ARGUMENT_STATUS = new Property<>(Identifiers.DEFAULT_ARGUMENT_STATUS, String.class);
 
     public static final Property<Integer> DEFAULT_ARGUMENT_COUNT = new Property<>(Identifiers.DEFAULT_ARGUMENT_COUNT, Integer.class);
+    public static final Property<String> EFFECTIVE_ARGUMENT_STATUS = new Property<>(Identifiers.EFFECTIVE_ARGUMENT_STATUS, String.class);
+    public static final Property<Integer> EFFECTIVE_ARGUMENT_COUNT = new Property<>(Identifiers.EFFECTIVE_ARGUMENT_COUNT, Integer.class);
 
     public static final Property<String> CALL_LOOKUP_STATUS = new Property<>(Identifiers.CALL_LOOKUP_STATUS, String.class);
     /** Number of actual visible candidates; guards incomplete imported candidate sets. */
@@ -151,6 +153,7 @@ public final class Properties {
     public static final Property<Boolean> INVALID_FUNCTION_TYPE = new Property<>(Identifiers.INVALID_FUNCTION_TYPE, Boolean.class);
     public static final Property<Boolean> INVALID_DEFAULT_NAME = new Property<>(Identifiers.INVALID_DEFAULT_NAME, Boolean.class);
     public static final Property<Integer> FUNCTION_PARAMETER_POSITION = new Property<>(Identifiers.FUNCTION_PARAMETER_POSITION, Integer.class);
+    public static final Property<Integer> DEFAULT_APPLICATION_POSITION = new Property<>(Identifiers.DEFAULT_APPLICATION_POSITION, Integer.class);
 
     /** A signed 32-bit constant computed by analysis, separate from a literal's written value. */
     public static final Property<Integer> CONSTANT_VALUE = new Property<>(Identifiers.CONSTANT_VALUE, Integer.class);

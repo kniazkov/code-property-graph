@@ -14,6 +14,7 @@ import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.StorageClass;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.NamedCall;
+import com.kniazkov.cpg.tree.Call;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.FunctionTypeParameter;
@@ -342,6 +343,19 @@ public final class Graph {
      */
     public Optional<DefaultArguments> defaultArguments(final Function function) {
         return DefaultArgumentProjection.read(this, function);
+    }
+
+    /** Whether any persisted effective-argument facts, even malformed ones, exist. */
+    public boolean hasEffectiveArgumentFacts(final Call call) {
+        return property(call, Properties.EFFECTIVE_ARGUMENT_STATUS).isPresent()
+            || property(call, Properties.EFFECTIVE_ARGUMENT_COUNT).isPresent()
+            || edges(call).stream().anyMatch(edge -> edge.relation() == Relation.EFFECTIVE_TARGET
+                || edge.relation() == Relation.HAS_DEFAULT_APPLICATION);
+    }
+
+    /** Reads an ordered effective argument proof without modifying syntax or executing anything. */
+    public Optional<EffectiveArguments> effectiveArguments(final Call call) {
+        return EffectiveArgumentProjection.read(this, call);
     }
 
     /** Whether any facts of the ordinary called-name lookup product are present. */

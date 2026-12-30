@@ -1644,3 +1644,32 @@ and complete-type/member cases (#385, #386), namespaces and qualified
 constructors (#395, #415), reference and broader copy-initialization
 semantics (#448), templates (#550), unresolved scopes, and general
 overload/unevaluated-expression rules.
+
+## Effective argument projection model (#683)
+
+Written call arguments stay as the exact original syntax children of the
+call. The new detached `DefaultApplication` describes a *single* application
+at its zero-based signature position for one actual call. Its optional
+fragment describes the original expression's physical range, not an
+invented call-site token. `HAS_DEFAULT_APPLICATION` links the call to that
+application, `APPLICATION_PARAMETER` and `APPLICATION_EXPRESSION` identify
+the original declaration and its unchanged default child, and
+`APPLICATION_CONVERSION` optionally identifies the original proved conversion.
+The application's `HAS_TYPE` is its canonical effective slot type.
+There is no second structural parent, copied expression, or execution edge.
+
+`Graph.effectiveArguments(Call)` reads the persisted
+`effectiveArgumentStatus`, `effectiveArgumentCount` and `EFFECTIVE_TARGET`
+(nonexecuting selected-declaration provenance). Its immutable ordered slots
+distinguish `Written` (actual written source) and `Defaulted` (separate
+application plus source/parameter/conversion). Absent or malformed facts
+produce an empty Optional; explicit UNPROVEN has no target or slots;
+COMPLETE has a validated target and all positions, including the legitimate
+zero-argument case. The proof checks the actual visible canonical group,
+latest visible declaration prefix, contiguous trailing slots, exact source
+identity, ownership, canonical type and existing conversion record, source
+range, and invalid/recovered written defaults. Foreign, later, duplicated,
+shared, contradictory or partial imported facts do not become an effective
+argument list. This leaf only introduces the model and strict read projection:
+the parser does not yet produce these facts or change CALLS, CFG, DFG or corpus
+coverage. Selection, contextual evaluation and flow follow #685–#687.

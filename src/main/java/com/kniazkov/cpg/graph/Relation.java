@@ -19,6 +19,21 @@ public enum Relation {
     /** A function declaration occurrence to the original parameter supplying an available default. */
     AVAILABLE_DEFAULT,
 
+    /** A nonexecuting effective-argument proof identifies the selected visible callable. */
+    EFFECTIVE_TARGET,
+
+    /** One actual written call to an independent application of a trailing default slot. */
+    HAS_DEFAULT_APPLICATION,
+
+    /** A detached default application to its original declaration parameter. */
+    APPLICATION_PARAMETER,
+
+    /** A detached default application to the unchanged written default expression. */
+    APPLICATION_EXPRESSION,
+
+    /** A detached default application to the original proved conversion, if required. */
+    APPLICATION_CONVERSION,
+
     /** One written occurrence refers to its proved same-region semantic entity. */
     HAS_ENTITY,
 
