@@ -164,7 +164,7 @@ class CppFunctionAliasCallTest {
                 final var indirect = graph.treeNodes().stream().filter(ExpressionCall.class::isInstance).toList();
                 assertEquals(1,indirect.size());
                 assertTrue(targets(graph,indirect.getFirst(),Relation.CALLS).isEmpty());
-                assertTrue(targets(graph,indirect.getFirst(),Relation.HAS_TYPE).isEmpty());
+                assertSame(type(graph,function(graph,"solo")),type(graph,indirect.getFirst()));
             }
         }
     }

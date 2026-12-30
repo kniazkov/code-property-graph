@@ -100,7 +100,7 @@ class CppFunctionAddressTest {
                 assertTrue(targets(graph, indirect, Relation.CALLS).isEmpty());
                 assertTrue(targets(graph, indirect, Relation.HAS_TYPE).isEmpty());
                 assertTrue(targets(graph, expressionCall, Relation.CALLS).isEmpty());
-                assertTrue(targets(graph, expressionCall, Relation.HAS_TYPE).isEmpty());
+                assertSame(type(graph, f), type(graph, expressionCall));
                 final var direct = assertInstanceOf(NamedCall.class, CppFunctionTypeTest.returned(run));
                 assertEquals(List.of(f), targets(graph, direct, Relation.CALLS));
                 assertSame(type(graph, f), type(graph, direct));

@@ -32,6 +32,7 @@ import com.kniazkov.cpg.tree.Diagnostic.Phase;
 import com.kniazkov.cpg.tree.Diagnostic.Severity;
 import com.kniazkov.cpg.tree.EqualTo;
 import com.kniazkov.cpg.tree.Expression;
+import com.kniazkov.cpg.tree.ExpressionCall;
 import com.kniazkov.cpg.tree.FloatingLiteral;
 import com.kniazkov.cpg.tree.GreaterThan;
 import com.kniazkov.cpg.tree.Grouping;
@@ -290,6 +291,19 @@ public final class ExpressionTypePass implements Pass {
         }
 
         private ComputedType callResult(final Call call) {
+            if (call instanceof ExpressionCall indirect) {
+                // Unlike direct selection, this proof does not require CALLS
+                // or a callable declaration: the operand already has a type.
+                if (!committedLiteral(call)) return null;
+                final var proof = new IndirectCallSignature(graph, this::typeElement)
+                    .inspect(indirect, indirect.callee(), resolved.get(indirect.callee()), resolved::get);
+                if (reportErrors && proof.error() != null) {
+                    DiagnosticCollector.publish(graph, writer, call, new Diagnostic(
+                        proof.location().fragment().orElse(call.fragment().orElse(null)), Phase.SEMANTIC,
+                        Severity.ERROR, proof.error(), proof.parameters()));
+                }
+                return proof.result();
+            }
             final boolean suppressed = suppressCallPublication(call);
             if (calls == null || !publishCalls && !suppressed) {
                 return null;
