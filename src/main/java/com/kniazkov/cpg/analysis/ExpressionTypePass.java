@@ -301,7 +301,7 @@ public final class ExpressionTypePass implements Pass {
             if (owner != null) {
                 if (!(call instanceof NamedCall named) || calls == null
                     || !DefaultNameContext.supportedCall(graph, named, owner)
-                    || !DefaultNameContext.cleanCall(graph, named)) return null;
+                    || !DefaultNameContext.cleanExpression(graph, named)) return null;
                 final Function target = calls.resolveDefault(named, resolved::get).orElse(null);
                 if (target == null) return null;
                 final ComputedType result = directResult(target);

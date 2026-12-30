@@ -17,6 +17,7 @@ import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.ImplicitConversion;
 import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Parameter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,12 +27,18 @@ public final class InitializerConversionPass implements Pass {
 
     @Override
     public void run(final Graph graph, final Writer writer) {
+        final var defaults = new DefaultConversionProof(graph);
         final var pending = new ArrayDeque<Node>();
         pending.push(graph.root());
         while (!pending.isEmpty()) {
             final Node node = pending.pop();
             if (node instanceof Declarator declarator) {
                 declarator.initializer().ifPresent(source -> record(graph, writer, declarator, source));
+            } else if (node instanceof Parameter parameter) {
+                // A default conversion applies to the written declaration site,
+                // never to a fabricated argument at a later invocation.
+                parameter.defaultArgument().filter(source -> defaults.proved(parameter, source))
+                    .ifPresent(source -> record(graph, writer, parameter, source));
             } else if (node instanceof Assignment assignment && AddressCompatibility.address(assignment.right())
                 && knownType(graph, assignment) != null) {
                 // A valid modifiable target was established by expression typing.
@@ -49,7 +56,7 @@ public final class InitializerConversionPass implements Pass {
         }
     }
 
-    private static void record(final Graph graph, final Writer writer, final Declarator site,
+    private static void record(final Graph graph, final Writer writer, final Node site,
                                final Expression source) {
         final ComputedType target = knownType(graph, site);
         if (AddressCompatibility.address(source)) {
@@ -57,8 +64,7 @@ public final class InitializerConversionPass implements Pass {
             return;
         }
         final ComputedType original = knownType(graph, source);
-        if (target == null || original == null || target.kind() != Kind.DOUBLE || original.kind() != Kind.INT
-            || target.qualifiers() != CvQualifiers.NONE || original.qualifiers() != CvQualifiers.NONE) {
+        if (!intToDouble(target, original)) {
             // Declaration qualifiers do not by themselves prove the value
             // conversions involved in initializing a qualified object.
             return;
@@ -93,7 +99,13 @@ public final class InitializerConversionPass implements Pass {
         writer.addEdge(conversion, valueType, Relation.HAS_TYPE);
     }
 
-    private static ComputedType knownType(final Graph graph, final Node node) {
+    /** The same narrow scalar rule is used by ordinary and written-default initializers. */
+    static boolean intToDouble(final ComputedType target, final ComputedType original) {
+        return target != null && original != null && target.kind() == Kind.DOUBLE && original.kind() == Kind.INT
+            && target.qualifiers() == CvQualifiers.NONE && original.qualifiers() == CvQualifiers.NONE;
+    }
+
+    static ComputedType knownType(final Graph graph, final Node node) {
         final var edges = graph.edges(node).stream().filter(edge -> edge.relation() == Relation.HAS_TYPE).toList();
         return edges.size() == 1 && edges.getFirst().node() instanceof ComputedType type ? type : null;
     }
