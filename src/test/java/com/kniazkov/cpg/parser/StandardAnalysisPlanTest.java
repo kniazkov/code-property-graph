@@ -124,6 +124,44 @@ class StandardAnalysisPlanTest {
     }
 
     @Test
+    void defaultTypingStagesRunInActualDependencyOrderOnlyForSelectedProducts() {
+        final String source = "int next(); double f(double x=next()); int g(){return sizeof(next());}";
+        final var starts = java.util.Collections.synchronizedList(new java.util.ArrayList<String>());
+        for (final var selected : java.util.List.of(java.util.List.<AnalysisResult>of(),
+            java.util.List.of(AnalysisResult.HAS_TYPE), java.util.List.of(AnalysisResult.CALLS),
+            java.util.List.of(AnalysisResult.DFG), java.util.List.of(AnalysisResult.CONSTANTS),
+            java.util.List.of(AnalysisResult.CALLS, AnalysisResult.HAS_TYPE),
+            java.util.List.of(AnalysisResult.CALL_LOOKUP), java.util.List.of(AnalysisResult.DEFAULT_ARGUMENTS))) {
+            final var config = ParserConfiguration.builder(Language.CPP03);
+            if (!selected.isEmpty()) config.analysis(selected.toArray(AnalysisResult[]::new));
+            final boolean conversions = selected.isEmpty() || selected.contains(AnalysisResult.HAS_TYPE);
+            final boolean types = conversions || selected.contains(AnalysisResult.CALLS)
+                || selected.contains(AnalysisResult.DFG) || selected.contains(AnalysisResult.CONSTANTS);
+            starts.clear();
+            try (var parser = new Parser(config.build(), starts::add)) {
+                parser.parse(source);
+                for (final String name : java.util.List.of("type-default-expressions", "type-expressions")) {
+                    assertEquals(types ? 1 : 0, java.util.Collections.frequency(starts, name), starts.toString());
+                }
+                for (final String name : java.util.List.of("convert-parameter-defaults", "convert-initializers")) {
+                    assertEquals(conversions ? 1 : 0, java.util.Collections.frequency(starts, name), starts.toString());
+                }
+                if (types) assertTrue(starts.indexOf("type-default-expressions") < starts.indexOf("type-expressions"));
+                if (conversions) {
+                    assertTrue(starts.indexOf("type-default-expressions") < starts.indexOf("convert-parameter-defaults"));
+                    assertTrue(starts.indexOf("convert-parameter-defaults") < starts.indexOf("type-expressions"));
+                    assertTrue(starts.indexOf("type-expressions") < starts.indexOf("convert-initializers"));
+                }
+            }
+        }
+        starts.clear();
+        try (var syntax = new Parser(ParserConfiguration.builder(Language.CPP03).syntaxOnly().build(), starts::add)) {
+            syntax.parse(source);
+            assertTrue(starts.isEmpty());
+        }
+    }
+
+    @Test
     void declarationEntityProductRunsOnlyItsPrerequisites() {
         final var counts = new ConcurrentHashMap<String, Integer>();
         try (var selected = new Parser(ParserConfiguration.builder(Language.CPP03)

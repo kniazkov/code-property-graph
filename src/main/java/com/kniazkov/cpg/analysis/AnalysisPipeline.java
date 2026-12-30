@@ -52,8 +52,14 @@ public final class AnalysisPipeline {
     private static final AnalysisProduct EXPRESSION_TYPES = new AnalysisProduct("expression-types",
         Set.of(Relation.HAS_TYPE, Relation.HAS_DIAGNOSTIC, Relation.HAS_CONVERSION, Relation.CONVERSION_SOURCE, Relation.TYPE_ELEMENT, Relation.DEFAULT_CALL_TARGET), Set.of());
 
+    private static final AnalysisProduct DEFAULT_EXPRESSION_TYPES = new AnalysisProduct(
+        "default-expression-types", EXPRESSION_TYPES.relations(), EXPRESSION_TYPES.properties());
+
     private static final AnalysisProduct INITIALIZER_CONVERSIONS = new AnalysisProduct("initializer-conversions",
         Set.of(Relation.HAS_CONVERSION, Relation.CONVERSION_SOURCE, Relation.HAS_TYPE), Set.of());
+
+    private static final AnalysisProduct PARAMETER_CONVERSIONS = new AnalysisProduct(
+        "parameter-conversions", INITIALIZER_CONVERSIONS.relations(), INITIALIZER_CONVERSIONS.properties());
 
     private static final AnalysisProduct DEFAULT_ARGUMENTS = new AnalysisProduct("default-arguments",
         Set.of(Relation.AVAILABLE_DEFAULT, Relation.HAS_DIAGNOSTIC),
@@ -203,13 +209,39 @@ public final class AnalysisPipeline {
             prerequisites.add(callLookup);
             prerequisites.add(entities);
         }
-        // At each occurrence: type children, resolve the target, then publish its result type.
+        final boolean writtenDefaults = graph.treeNodes().stream().anyMatch(node ->
+            node instanceof com.kniazkov.cpg.tree.Parameter parameter && parameter.defaultArgument().isPresent());
+        final boolean reportErrors = configuration.diagnosticLevel().accepts(Severity.ERROR);
+        final List<ScopedResult> ordinaryPrerequisites;
+        if (writtenDefaults) {
+            // The two typing stages share canonical identities, but each sees
+            // committed facts from the preceding phase. A written default is
+            // typed in the declaring environment before any ordinary call.
+            final var nativeDefaults = new ScopedResult(DEFAULT_EXPRESSION_TYPES, graph.root());
+            contracts.add(new PassContract("type-default-expressions", prerequisites, List.of(nativeDefaults),
+                new ExpressionTypePass(pool, reportErrors, resolveCalls, true, ExpressionTypePass.PhaseSelection.DEFAULTS)));
+            if (requested.contains(AnalysisResult.HAS_TYPE)) {
+                final var parameterConversions = new ScopedResult(PARAMETER_CONVERSIONS, graph.root());
+                contracts.add(new PassContract("convert-parameter-defaults", List.of(nativeDefaults),
+                    List.of(parameterConversions), new InitializerConversionPass(InitializerConversionPass.PhaseSelection.PARAMETERS)));
+                ordinaryPrerequisites = List.of(parameterConversions);
+            } else {
+                // CALLS/DFG and constants may require expression types without
+                // requesting initializer conversions. Preserve that public boundary.
+                ordinaryPrerequisites = List.of(nativeDefaults);
+            }
+        } else {
+            ordinaryPrerequisites = prerequisites;
+        }
+        // At each ordinary occurrence: type children, resolve the target, publish its result type.
         final var products = resolveCalls ? List.of(expressionTypes, calls) : List.of(expressionTypes);
-        contracts.add(new PassContract("type-expressions", prerequisites, products,
-            new ExpressionTypePass(pool, configuration.diagnosticLevel().accepts(Severity.ERROR), resolveCalls, true)));
+        contracts.add(new PassContract("type-expressions", ordinaryPrerequisites, products,
+            new ExpressionTypePass(pool, reportErrors, resolveCalls, true, writtenDefaults
+                ? ExpressionTypePass.PhaseSelection.ORDINARY : ExpressionTypePass.PhaseSelection.ALL)));
         final var conversions = new ScopedResult(INITIALIZER_CONVERSIONS, graph.root());
         contracts.add(new PassContract("convert-initializers", List.of(expressionTypes), List.of(conversions),
-            new InitializerConversionPass()));
+            new InitializerConversionPass(writtenDefaults
+                ? InitializerConversionPass.PhaseSelection.ORDINARY : InitializerConversionPass.PhaseSelection.ALL)));
         final var constants = new ScopedResult(CONSTANTS, graph.root());
         // Literal-only forms retain their old independent contract. sizeof
         // needs the type of its unevaluated operand, including resolved declarations.

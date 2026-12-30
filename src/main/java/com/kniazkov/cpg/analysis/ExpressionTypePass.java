@@ -71,6 +71,9 @@ public final class ExpressionTypePass implements Pass {
     private final boolean reportErrors;
     private final boolean resolveCalls;
     private final boolean requireLookup;
+    private final PhaseSelection selection;
+
+    enum PhaseSelection { ALL, DEFAULTS, ORDINARY }
 
     /** Creates a pass for a prepared graph with declaration types and name references. */
     public ExpressionTypePass() {
@@ -83,6 +86,12 @@ public final class ExpressionTypePass implements Pass {
 
     ExpressionTypePass(final TypePool pool, final boolean reportErrors, final boolean resolveCalls,
                        final boolean requireLookup) {
+        this(pool, reportErrors, resolveCalls, requireLookup, PhaseSelection.ALL);
+    }
+
+    ExpressionTypePass(final TypePool pool, final boolean reportErrors, final boolean resolveCalls,
+                       final boolean requireLookup, final PhaseSelection selection) {
+        this.selection = selection;
         this.pool = pool;
         this.reportErrors = reportErrors;
         this.resolveCalls = resolveCalls;
@@ -98,31 +107,38 @@ public final class ExpressionTypePass implements Pass {
         }
         final var run = new Typing(graph, writer, types, reportErrors, resolveCalls, requireLookup);
         final var stack = new ArrayDeque<Visit>();
-        stack.push(new Visit(graph.root(), false));
+        stack.push(new Visit(graph.root(), false, false));
         while (!stack.isEmpty()) {
             final var visit = stack.pop();
             final Node node = visit.node();
             if (visit.childrenReady()) {
-                if (node instanceof Expression expression) {
+                if (node instanceof Expression expression
+                    && (selection == PhaseSelection.ALL || visit.inDefault() == (selection == PhaseSelection.DEFAULTS))) {
                     run.add(expression);
                 }
                 continue;
             }
             // Visit independent child expressions even when the enclosing call cannot be typed.
-            stack.push(new Visit(node, true));
+            stack.push(new Visit(node, true, visit.inDefault()));
             final List<? extends Node> rejected = node instanceof AlternativeNode choice
                 ? choice.alternatives() : List.of();
             for (final var role : new ArrayList<>(node.type().children()).reversed()) {
                 for (final Node child : node.children(role.tag()).reversed()) {
                     if (rejected.stream().noneMatch(candidate -> candidate == child)) {
-                        stack.push(new Visit(child, false));
+                        // Partition at the actual written child, not at the
+                        // declaration's scope or the validity of the placement.
+                        final boolean inDefault = visit.inDefault() || node instanceof Parameter parameter
+                            && parameter.defaultArgument().orElse(null) == child;
+                        if (selection != PhaseSelection.ORDINARY || !inDefault) {
+                            stack.push(new Visit(child, false, inDefault));
+                        }
                     }
                 }
             }
         }
     }
 
-    private record Visit(Node node, boolean childrenReady) {
+    private record Visit(Node node, boolean childrenReady, boolean inDefault) {
     }
 
     private static final class Typing {
