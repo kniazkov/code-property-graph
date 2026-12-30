@@ -28,6 +28,8 @@ public final class PropertyRegistry {
         register(Properties.DECLARATION_KIND);
         register(Properties.DEFAULT_ARGUMENT_STATUS);
         register(Properties.DEFAULT_ARGUMENT_COUNT);
+        register(Properties.EFFECTIVE_ARGUMENT_STATUS);
+        register(Properties.EFFECTIVE_ARGUMENT_COUNT);
         register(Properties.CALL_LOOKUP_STATUS);
         register(Properties.CALL_CANDIDATE_COUNT);
         register(Properties.INVALID_FUNCTION_TYPE);
