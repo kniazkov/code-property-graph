@@ -53,6 +53,10 @@ public final class DiagnosticCodes {
     public static final String UNREPRESENTABLE_INTEGER_LITERAL = "type.unrepresentableIntegerLiteral";
     public static final String UNREPRESENTABLE_FLOATING_LITERAL = "type.unrepresentableFloatingLiteral";
 
+    public static final String DUPLICATE_DEFAULT_ARGUMENT = "scope.duplicateDefaultArgument";
+
+    public static final String MISSING_DEFAULT_ARGUMENT = "scope.missingDefaultArgument";
+
     public static final String INVALID_DEFAULT_ARGUMENT_PLACEMENT = "syntax.invalidDefaultArgumentPlacement";
 
     public static final String INVALID_VOID_PARAMETER = "syntax.invalidVoidParameter";

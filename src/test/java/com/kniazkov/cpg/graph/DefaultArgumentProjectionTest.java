@@ -9,8 +9,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.kniazkov.cpg.algorithms.GraphDeserializer;
 import com.kniazkov.cpg.algorithms.GraphSerializer;
+import com.kniazkov.cpg.analysis.AnalysisResult;
 import com.kniazkov.cpg.parser.Language;
 import com.kniazkov.cpg.parser.Parser;
+import com.kniazkov.cpg.parser.ParserConfiguration;
 import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Node;
@@ -27,11 +29,11 @@ class DefaultArgumentProjectionTest {
     private static final String UNPROVEN = DefaultArguments.Status.UNPROVEN.name();
 
     @Test
-    void originalGoatCanBeRepresentedWithoutMovingExpressionsOrAddingParserFacts() throws Exception {
+    void originalGoatCanBeRepresentedWithoutMovingExpressionsInTypeOnlyGraph() throws Exception {
         final var fixture = Path.of("src/test/resources/fixtures/cpp/03/functions/default-arguments.cpp");
         final String source = Files.readString(fixture);
         assertEquals("int f(int, int = 3); int f(int = 1, int);\n",source);
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03).analysis(AnalysisResult.HAS_TYPE).build())) {
             final var raw = parser.parse(new StringSource(fixture.toString(),source));
             final var first = functions(raw,"f").getFirst();
             final var second = functions(raw,"f").getLast();
@@ -73,7 +75,7 @@ class DefaultArgumentProjectionTest {
 
     @Test
     void absentUnprovenAndProvedEmptyAreDistinctIncludingLegacyImport() throws Exception {
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03).analysis(AnalysisResult.HAS_TYPE).build())) {
             final var raw = parser.parse("int empty(int); int unknown(int); int absent(int);");
             final var builder = raw.edit();
             facts(builder,functions(raw,"empty").getFirst(),COMPLETE,0);
@@ -94,7 +96,7 @@ class DefaultArgumentProjectionTest {
 
     @Test
     void compatiblePrototypesAndDefinitionKeepOriginalSlotsButOverloadsStayIndependent() throws Exception {
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03).analysis(AnalysisResult.HAS_TYPE).build())) {
             final var raw = parser.parse("int f(int, const int = 3); int f(double = 4); "
                 + "int f(int = 1, int); int f(int a,int b){return a+b;} int f(char = 5);");
             final var all = functions(raw,"f");
@@ -119,7 +121,7 @@ class DefaultArgumentProjectionTest {
 
     @Test
     void aliasBackedOccurrenceCanOnlyReferToActuallyWrittenEarlierParameter() throws Exception {
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03).analysis(AnalysisResult.HAS_TYPE).build())) {
             final var raw = parser.parse("typedef int F(int); int f(int = 1); F f;");
             final var fs = functions(raw,"f");
             assertEquals(2,fs.size());
@@ -138,7 +140,7 @@ class DefaultArgumentProjectionTest {
 
     @Test
     void importedCountStatusEndpointsAndSelfConsistentMissingSlotsAreRejected() throws Exception {
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03).analysis(AnalysisResult.HAS_TYPE).build())) {
             final var raw = parser.parse("int f(int, int = 3); int f(int = 1,int); int f(double = 4); int foreign(int = 9);");
             final var fs = functions(raw,"f");
             final var first = fs.getFirst();
@@ -181,7 +183,7 @@ class DefaultArgumentProjectionTest {
             "int f(int (*cb)(int = 2));",
             "typedef int T; int T; int f(int(T) = 0);",
             "int f(Unknown); int f(int = 1);");
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03).analysis(AnalysisResult.HAS_TYPE).build())) {
             for (final var source : inputs) {
                 final var raw = parser.parse(source);
                 final var f = functions(raw,"f").getLast();
@@ -202,7 +204,7 @@ class DefaultArgumentProjectionTest {
 
     @Test
     void foreignUnitAndLocalScopeCannotSupplyADefaultToADirectFunction() throws Exception {
-        try (var parser = new Parser(Language.CPP03)) {
+        try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03).analysis(AnalysisResult.HAS_TYPE).build())) {
             final var raw = parser.parseProject(List.of(new StringSource("a.cpp","int f(int = 1);"),
                 new StringSource("b.cpp","int f(int); void body(){int f(int = 3);}")));
             final var units = assertInstanceOf(Project.class,raw.root()).translationUnits();

@@ -82,6 +82,12 @@ public final class DiagnosticMessages {
         final String typedefConflict = russian ? "Конфликтующий тип повторного typedef {0}"
             : "Conflicting type in repeated typedef {0}";
         return new DiagnosticMessages(locale, Map.ofEntries(
+            Map.entry(DiagnosticCodes.DUPLICATE_DEFAULT_ARGUMENT, russian
+                ? "Повторно задан аргумент по умолчанию для параметра {0}"
+                : "Default argument for parameter {0} is specified more than once"),
+            Map.entry(DiagnosticCodes.MISSING_DEFAULT_ARGUMENT, russian
+                ? "Отсутствует аргумент по умолчанию для последующего параметра {0}"
+                : "Missing default argument for trailing parameter {0}"),
             Map.entry(DiagnosticCodes.INVALID_DEFAULT_ARGUMENT_PLACEMENT, russian
                 ? "Аргумент по умолчанию допустим только в списке параметров объявления функции"
                 : "A default argument is only allowed in a function declaration parameter list"),

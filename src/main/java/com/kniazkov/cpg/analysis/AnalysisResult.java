@@ -31,6 +31,8 @@ public enum AnalysisResult {
     DECLARATIONS,
     /** Compatible declaration occurrences and their proved same-region semantic identities. */
     DECLARATION_ENTITIES,
+    /** Availability of written defaults at function declaration points, not invocation substitution. */
+    DEFAULT_ARGUMENTS,
     /** Constant values for supported integer expressions and Boolean or floating literals. */
     CONSTANTS
 }

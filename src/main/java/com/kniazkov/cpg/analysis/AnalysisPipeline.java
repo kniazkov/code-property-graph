@@ -54,6 +54,10 @@ public final class AnalysisPipeline {
     private static final AnalysisProduct INITIALIZER_CONVERSIONS = new AnalysisProduct("initializer-conversions",
         Set.of(Relation.HAS_CONVERSION, Relation.CONVERSION_SOURCE, Relation.HAS_TYPE), Set.of());
 
+    private static final AnalysisProduct DEFAULT_ARGUMENTS = new AnalysisProduct("default-arguments",
+        Set.of(Relation.AVAILABLE_DEFAULT, Relation.HAS_DIAGNOSTIC),
+        Set.of(Properties.DEFAULT_ARGUMENT_STATUS, Properties.DEFAULT_ARGUMENT_COUNT));
+
     private static final AnalysisProduct CALL_LOOKUP = new AnalysisProduct("ordinary-call-lookup",
         Set.of(Relation.CALL_CANDIDATE, Relation.CALL_LOOKUP_SCOPE),
         Set.of(Properties.CALL_LOOKUP_STATUS, Properties.CALL_CANDIDATE_COUNT));
@@ -76,7 +80,7 @@ public final class AnalysisPipeline {
 
     private static final Set<AnalysisResult> CPP03_RESULTS = Set.of(AnalysisResult.DIAGNOSTICS, AnalysisResult.SCOPES,
         AnalysisResult.DECLARATIONS, AnalysisResult.DECLARATION_ENTITIES, AnalysisResult.REFERS_TO, AnalysisResult.HAS_TYPE, AnalysisResult.CALL_LOOKUP, AnalysisResult.CALLS,
-        AnalysisResult.CONSTANTS, AnalysisResult.CFG, AnalysisResult.DFG);
+        AnalysisResult.CONSTANTS, AnalysisResult.CFG, AnalysisResult.DFG, AnalysisResult.DEFAULT_ARGUMENTS);
 
     private final BiFunction<Graph, ParserConfiguration, Catalog> catalog;
 
@@ -174,6 +178,12 @@ public final class AnalysisPipeline {
         final var entities = new ScopedResult(DECLARATION_ENTITIES, graph.root());
         contracts.add(new PassContract("index-declaration-entities", typed, List.of(entities),
             new DeclarationEntityPass(configuration.diagnosticLevel().accepts(Severity.ERROR))));
+        // Default availability is a declaration-prefix fact. It deliberately
+        // does not depend on global entities (which may include later declarations),
+        // expression lookup, default conversion, or executed calls.
+        final var defaults = new ScopedResult(DEFAULT_ARGUMENTS, graph.root());
+        contracts.add(new PassContract("index-default-arguments", typed, List.of(defaults),
+            new DefaultArgumentPass(configuration.diagnosticLevel().accepts(Severity.ERROR))));
         final var expressionTypes = new ScopedResult(EXPRESSION_TYPES, graph.root());
         // The declaration and reference products must be visible before inspecting expressions.
         final var prerequisites = new ArrayList<>(typed);
@@ -214,7 +224,7 @@ public final class AnalysisPipeline {
         return new Catalog(contracts, Map.ofEntries(
             Map.entry(AnalysisResult.DIAGNOSTICS, List.of(output)), Map.entry(AnalysisResult.SCOPES, List.of(scopes)),
             Map.entry(AnalysisResult.DECLARATIONS, List.of(declarations)), Map.entry(AnalysisResult.DECLARATION_ENTITIES, List.of(entities)),
-            Map.entry(AnalysisResult.REFERS_TO, List.of(references)), Map.entry(AnalysisResult.HAS_TYPE, List.of(conversions)),
+            Map.entry(AnalysisResult.REFERS_TO, List.of(references)), Map.entry(AnalysisResult.DEFAULT_ARGUMENTS, List.of(defaults)), Map.entry(AnalysisResult.HAS_TYPE, List.of(conversions)),
             Map.entry(AnalysisResult.CALL_LOOKUP, List.of(callLookup)), Map.entry(AnalysisResult.CALLS, List.of(calls)),
             Map.entry(AnalysisResult.CONSTANTS, List.of(constants)), Map.entry(AnalysisResult.CFG, List.of(flow)),
             Map.entry(AnalysisResult.DFG, List.of(data))));
