@@ -39,12 +39,12 @@ final class EffectiveArgumentProjection {
     static Optional<EffectiveArguments> read(final Graph graph, final Call call) {
         Objects.requireNonNull(call);
         if (!graph.treeNodes().contains(call) || !committed(graph, call)) return Optional.empty();
-        final var value = graph.property(call, Properties.EFFECTIVE_ARGUMENT_STATUS).orElse(null);
+        final var statusText = graph.property(call, Properties.EFFECTIVE_ARGUMENT_STATUS).orElse(null);
         final var count = graph.property(call, Properties.EFFECTIVE_ARGUMENT_COUNT).orElse(null);
-        if (value == null || count == null || count < 0) return Optional.empty();
+        if (statusText == null || count == null || count < 0) return Optional.empty();
         final EffectiveArguments.Status status;
         try {
-            status = EffectiveArguments.Status.valueOf(value);
+            status = EffectiveArguments.Status.valueOf(statusText);
         } catch (final IllegalArgumentException invalid) {
             return Optional.empty();
         }
@@ -56,24 +56,12 @@ final class EffectiveArgumentProjection {
         }
         if (!(call instanceof NamedCall named) || inWrittenDefault(graph, call)
             || targets.size() != 1 || !(targets.getFirst() instanceof Function target)) return Optional.empty();
-        final Visible visible = visible(graph, named);
-        if (visible == null || visible.target() != target) return Optional.empty();
+        final var plan = prepare(graph, named, expression -> knownType(graph, expression));
+        if (plan.status() != EffectiveArguments.Status.COMPLETE || plan.target().orElse(null) != target) return Optional.empty();
         final var executed = targets(graph, call, Relation.CALLS);
         if (!executed.isEmpty() && !executed.equals(List.of(target))) return Optional.empty();
-        final var argumentTypes = visible.signature().parameters();
         final int written = call.arguments().size();
-        if (count != argumentTypes.size() || written > count || applications.size() != count - written) {
-            return Optional.empty();
-        }
-        final var available = DefaultArgumentHistory.provedSlots(graph, visible.latest()).orElse(null);
-        if (available == null) return Optional.empty();
-        // Imported availability is optional, but a contradictory claim is
-        // not grounds for silently substituting a different declaration prefix.
-        if (graph.hasDefaultArgumentFacts(visible.latest())) {
-            final var recorded = graph.defaultArguments(visible.latest()).orElse(null);
-            if (recorded == null || recorded.status() != DefaultArguments.Status.COMPLETE
-                || !recorded.slots().equals(available)) return Optional.empty();
-        }
+        if (count != plan.slots().size() || applications.size() != count - written) return Optional.empty();
         final Map<Integer, DefaultApplication> byPosition = new HashMap<>();
         for (final Node node : applications) {
             if (!(node instanceof DefaultApplication application) || graph.treeNodes().contains(application)
@@ -82,30 +70,80 @@ final class EffectiveArgumentProjection {
                 || byPosition.put(application.position(), application) != null) return Optional.empty();
         }
         final var slots = new ArrayList<EffectiveArguments.Slot>();
-        for (int index = 0; index < count; index++) {
+        for (final var slot : plan.slots()) {
+            if (slot instanceof EffectiveArgumentPlan.Written value) {
+                slots.add(new EffectiveArguments.Written(value.position(), value.source(), value.type()));
+            } else if (slot instanceof EffectiveArgumentPlan.Defaulted value) {
+                final var application = byPosition.get(value.position());
+                if (application == null
+                    || !targets(graph, application, Relation.APPLICATION_PARAMETER).equals(List.of(value.parameter()))
+                    || !targets(graph, application, Relation.APPLICATION_EXPRESSION).equals(List.of(value.source()))
+                    || knownType(graph, application) != value.type() || !sameRange(application, value.source())
+                    || !targets(graph, application, Relation.APPLICATION_CONVERSION).equals(value.conversion().stream().toList())) {
+                    return Optional.empty();
+                }
+                slots.add(new EffectiveArguments.Defaulted(value.position(), value.source(), value.type(), application,
+                    value.parameter(), value.conversion()));
+            }
+        }
+        return Optional.of(new EffectiveArguments(status, Optional.of(target), slots));
+    }
+
+    /**
+     * Pure graph-side proof also used by the persisted projection. A typing
+     * visitor can supply its in-flight written types; defaults themselves must
+     * already have committed declaration-context type and conversion facts.
+     */
+    static EffectiveArgumentPlan prepare(final Graph graph, final NamedCall call,
+        final java.util.function.Function<Expression, ComputedType> typed) {
+        Objects.requireNonNull(typed);
+        final var lookup = graph.callLookup(call).orElse(null);
+        final boolean affected = lookup != null && lookup.candidates().stream().anyMatch(EffectiveArgumentProjection::writesDefault);
+        final var unknown = EffectiveArgumentPlan.unproven(affected);
+        if (!graph.treeNodes().contains(call) || !committed(graph, call) || inWrittenDefault(graph, call)
+            || !targets(graph, call, Relation.REFERS_TO).isEmpty()) return unknown;
+        final Visible visible = visible(graph, call);
+        if (visible == null) return unknown;
+        final var executed = targets(graph, call, Relation.CALLS);
+        if (!executed.isEmpty() && !executed.equals(List.of(visible.target()))) return unknown;
+        final var argumentTypes = visible.signature().parameters();
+        final int written = call.arguments().size();
+        if (written > argumentTypes.size()) return unknown;
+        final var available = DefaultArgumentHistory.provedSlots(graph, visible.latest()).orElse(null);
+        if (available == null) return unknown;
+        if (graph.hasDefaultArgumentFacts(visible.latest())) {
+            final var recorded = graph.defaultArguments(visible.latest()).orElse(null);
+            if (recorded == null || recorded.status() != DefaultArguments.Status.COMPLETE
+                || !recorded.slots().equals(available)) return unknown;
+        }
+        final var slots = new ArrayList<EffectiveArgumentPlan.Slot>();
+        for (int index = 0; index < argumentTypes.size(); index++) {
             final ComputedType type = argumentTypes.get(index);
-            // No reference binding, decay, or unknown value conversion is
-            // implied by a structurally canonical function signature.
             if (type.qualifiers() != CvQualifiers.NONE || type.kind() == ComputedType.Kind.REFERENCE
                 || type.kind() == ComputedType.Kind.FUNCTION || type.kind() == ComputedType.Kind.ARRAY
-                || type.kind() == ComputedType.Kind.VOID) return Optional.empty();
+                || type.kind() == ComputedType.Kind.VOID) return unknown;
             if (index < written) {
                 final Expression source = call.arguments().get(index);
-                if (graph.parent(source).orElse(null) != call || knownType(graph, source) != type
-                    || !cleanSyntax(graph, source)) return Optional.empty();
-                slots.add(new EffectiveArguments.Written(index, source, type));
+                if (graph.parent(source).orElse(null) != call || typed.apply(source) != type
+                    || !cleanSyntax(graph, source)
+                    || !targets(graph, source, Relation.HAS_TYPE).isEmpty() && knownType(graph, source) != type) return unknown;
+                slots.add(new EffectiveArgumentPlan.Written(index, source, type));
             } else {
                 Parameter parameter = null;
                 for (final var slot : available) {
                     if (slot.position() == index) parameter = slot.parameter();
                 }
-                final var application = byPosition.get(index);
-                final var defaulted = defaulted(graph, application, parameter, type);
-                if (defaulted == null) return Optional.empty();
-                slots.add(defaulted);
+                final var value = defaulted(graph, index, parameter, type);
+                if (value == null) return unknown;
+                slots.add(value);
             }
         }
-        return Optional.of(new EffectiveArguments(status, Optional.of(target), slots));
+        return new EffectiveArgumentPlan(affected, EffectiveArguments.Status.COMPLETE,
+            Optional.of(visible.target()), Optional.of(visible.latest()), slots);
+    }
+
+    private static boolean writesDefault(final Function function) {
+        return function.parameters().stream().anyMatch(parameter -> parameter.defaultArgument().isPresent());
     }
 
     /**
@@ -146,33 +184,26 @@ final class EffectiveArgumentProjection {
             && graph.entityDefinition(entity).orElse(null) == definitions.getFirst() : recorded.isEmpty();
     }
 
-    private static EffectiveArguments.Defaulted defaulted(final Graph graph, final DefaultApplication application,
-                                                            final Parameter parameter, final ComputedType type) {
-        if (application == null || parameter == null) return null;
+    private static EffectiveArgumentPlan.Defaulted defaulted(final Graph graph, final int position,
+                                                               final Parameter parameter, final ComputedType type) {
+        if (parameter == null) return null;
         final var source = parameter.defaultArgument().orElse(null);
-        if (source == null || graph.parent(source).orElse(null) != parameter
-            || !targets(graph, application, Relation.APPLICATION_PARAMETER).equals(List.of(parameter))
-            || !targets(graph, application, Relation.APPLICATION_EXPRESSION).equals(List.of(source))
-            || knownType(graph, application) != type || !sameRange(application, source)
-            || !cleanDefault(graph, source)) return null;
+        if (source == null || graph.parent(source).orElse(null) != parameter || !cleanDefault(graph, source)) return null;
         final var original = knownType(graph, source);
         if (original == null) return null;
-        final var conversions = targets(graph, application, Relation.APPLICATION_CONVERSION);
         final var recorded = targets(graph, parameter, Relation.HAS_CONVERSION);
         ImplicitConversion conversion = null;
         if (original == type) {
-            if (!conversions.isEmpty() || !recorded.isEmpty()) return null;
+            if (!recorded.isEmpty()) return null;
         } else {
-            if (conversions.size() != 1 || !conversions.equals(recorded)
-                || !(conversions.getFirst() instanceof ImplicitConversion actual)
+            if (recorded.size() != 1 || !(recorded.getFirst() instanceof ImplicitConversion actual)
                 || graph.treeNodes().contains(actual)
                 || !graph.incoming(actual, Relation.HAS_CONVERSION).equals(Set.of(parameter))
                 || !targets(graph, actual, Relation.CONVERSION_SOURCE).equals(List.of(source))
                 || knownType(graph, actual) != type || !sameRange(actual, source)) return null;
             conversion = actual;
         }
-        return new EffectiveArguments.Defaulted(application.position(), source, type, application,
-            parameter, Optional.ofNullable(conversion));
+        return new EffectiveArgumentPlan.Defaulted(position, source, type, parameter, Optional.ofNullable(conversion));
     }
 
     private static boolean sameRange(final Node a, final Node b) {
