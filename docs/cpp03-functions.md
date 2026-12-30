@@ -1673,3 +1673,24 @@ shared, contradictory or partial imported facts do not become an effective
 argument list. This leaf only introduces the model and strict read projection:
 the parser does not yet produce these facts or change CALLS, CFG, DFG or corpus
 coverage. Selection, contextual evaluation and flow follow #685–#687.
+
+## Declaration-context typing phases (#684)
+
+When written defaults occur, the analysis plan first types the committed
+default-expression subtrees (including recovery/invalid placement wherever
+the former expression pass typed them). The same per-run canonical
+`TypePool` is used for declarations, default expressions and ordinary
+expressions. Proven `DEFAULT_CALL_TARGET` and native expression types are
+published before parameter initializer conversions, and these conversions
+before ordinary expression and call typing. Ordinary declarator and
+assignment conversions still run afterwards, also for their occurrences
+inside written defaults. The standalone pass constructors retain their
+all-sites behavior.
+
+The parameter-only conversion stage is selected only when the public
+`HAS_TYPE` result requests initializer conversions: `CALLS`, `DFG` and
+operand-dependent constants alone do not acquire these facts. Independently
+requested lookup, availability or syntax products do not trigger the new
+phases; the no-default plan remains unchanged. This is a phase separation,
+not an application of defaults at calls: no new target, omitted argument,
+evaluation, data-flow edge or diagnostic is inferred.

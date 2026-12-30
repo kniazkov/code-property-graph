@@ -24,6 +24,18 @@ import java.util.List;
 
 /** Records proven initializer and direct address conversions from existing type facts. */
 public final class InitializerConversionPass implements Pass {
+    enum PhaseSelection { ALL, PARAMETERS, ORDINARY }
+
+    private final PhaseSelection selection;
+
+    /** Preserves the standalone pass contract: all supported conversion sites. */
+    public InitializerConversionPass() {
+        this(PhaseSelection.ALL);
+    }
+
+    InitializerConversionPass(final PhaseSelection selection) {
+        this.selection = selection;
+    }
 
     @Override
     public void run(final Graph graph, final Writer writer) {
@@ -32,18 +44,21 @@ public final class InitializerConversionPass implements Pass {
         pending.push(graph.root());
         while (!pending.isEmpty()) {
             final Node node = pending.pop();
-            if (node instanceof Declarator declarator) {
+            if (selection != PhaseSelection.PARAMETERS && node instanceof Declarator declarator) {
                 declarator.initializer().ifPresent(source -> record(graph, writer, declarator, source));
-            } else if (node instanceof Parameter parameter) {
+            } else if (selection != PhaseSelection.ORDINARY && node instanceof Parameter parameter) {
                 // A default conversion applies to the written declaration site,
                 // never to a fabricated argument at a later invocation.
                 parameter.defaultArgument().filter(source -> defaults.proved(parameter, source))
                     .ifPresent(source -> record(graph, writer, parameter, source));
-            } else if (node instanceof Assignment assignment && AddressCompatibility.address(assignment.right())
+            } else if (selection != PhaseSelection.PARAMETERS && node instanceof Assignment assignment
+                && AddressCompatibility.address(assignment.right())
                 && knownType(graph, assignment) != null) {
                 // A valid modifiable target was established by expression typing.
                 recordAddress(graph, writer, assignment, knownType(graph, assignment.left()), assignment.right());
             }
+            // Only site kinds are partitioned here. An assignment inside a
+            // written default still belongs to the ordinary conversion phase.
             final List<? extends Node> rejected = node instanceof AlternativeNode choice
                 ? choice.alternatives() : List.of();
             for (final var role : new ArrayList<>(node.type().children()).reversed()) {
