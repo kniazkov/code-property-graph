@@ -88,6 +88,9 @@ public final class DiagnosticMessages {
             Map.entry(DiagnosticCodes.MISSING_DEFAULT_ARGUMENT, russian
                 ? "Отсутствует аргумент по умолчанию для последующего параметра {0}"
                 : "Missing default argument for trailing parameter {0}"),
+            Map.entry(DiagnosticCodes.INVALID_DEFAULT_NAME, russian
+                ? "Имя {0} недопустимо в вычисляемом аргументе по умолчанию"
+                : "Name {0} is not permitted in an evaluated default argument"),
             Map.entry(DiagnosticCodes.INVALID_DEFAULT_ARGUMENT_PLACEMENT, russian
                 ? "Аргумент по умолчанию допустим только в списке параметров объявления функции"
                 : "A default argument is only allowed in a function declaration parameter list"),

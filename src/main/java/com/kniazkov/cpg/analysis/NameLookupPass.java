@@ -9,6 +9,10 @@ package com.kniazkov.cpg.analysis;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.AlternativeNode;
+import com.kniazkov.cpg.tree.Diagnostic;
+import com.kniazkov.cpg.tree.ErrorExpression;
+import com.kniazkov.cpg.tree.cpp.Sizeof;
+import com.kniazkov.cpg.tree.cpp.Typeid;
 import com.kniazkov.cpg.tree.ArraySpecifier;
 import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.TranslationUnit;
@@ -39,30 +43,54 @@ import java.util.Optional;
 /** Links simple unqualified C++03 name uses without resolving calls or overload sets. */
 public final class NameLookupPass implements Pass {
 
+    private final boolean reportErrors;
+
+    public NameLookupPass() { this(true); }
+
+    public NameLookupPass(final boolean reportErrors) { this.reportErrors = reportErrors; }
+
+    private record Visit(Node node, boolean inDefault, boolean unevaluated) { }
+
     @Override
     public void run(final Graph input, final Writer writer) {
         final var lookup = new Lookup(input);
-        final var pending = new ArrayDeque<Node>();
-        pending.push(input.root());
+        final var pending = new ArrayDeque<Visit>();
+        pending.push(new Visit(input.root(), false, false));
         while (!pending.isEmpty()) {
-            final Node node = pending.pop();
+            final var visit = pending.pop();
+            final Node node = visit.node();
+            // A recovered expression is not proof of evaluation or a name use.
+            if (visit.inDefault() && node instanceof ErrorExpression) continue;
             final Optional<Node> target = switch (node) {
-                case Variable variable -> lookup.unqualified(variable);
-                case NamedCall call -> lookup.namedObject(call);
+                case Variable variable -> visit.inDefault() ? lookup.defaultVariable(variable) : lookup.unqualified(variable);
+                case NamedCall call -> visit.inDefault() ? Optional.empty() : lookup.namedObject(call);
                 case Identifier identifier -> lookup.identifier(identifier);
                 default -> Optional.empty();
             };
-            target.ifPresent(declaration -> writer.addEdge(node, declaration, Relation.REFERS_TO));
+            target.ifPresent(declaration -> {
+                writer.addEdge(node, declaration, Relation.REFERS_TO);
+                if (visit.inDefault() && !visit.unevaluated() && node instanceof Variable variable
+                    && DefaultNameContext.forbidden(input, declaration)) {
+                    // Preserve the actual lexical target, even when evaluation is illegal.
+                    writer.addProperty(node, Properties.INVALID_DEFAULT_NAME, true);
+                    if (reportErrors) DiagnosticCollector.publish(input, writer, node,
+                        new Diagnostic(node.fragment().orElse(null), Diagnostic.Phase.SEMANTIC,
+                            Diagnostic.Severity.ERROR, DiagnosticCodes.INVALID_DEFAULT_NAME, List.of(variable.name())));
+                }
+            });
             final List<? extends Node> alternatives = node instanceof AlternativeNode choice
                 ? choice.alternatives() : List.of();
             final var roles = new ArrayList<>(node.type().children());
             for (final var role : roles.reversed()) {
-                // A default argument is not an actual call-site argument.
-                // Its declaration-context semantic binding follows in #383.
-                if (Identifiers.DEFAULT_ARGUMENT.equals(role.tag())) continue;
+                final boolean defaultRole = Identifiers.DEFAULT_ARGUMENT.equals(role.tag());
+                if (defaultRole && (!(node instanceof Parameter parameter)
+                    || !DefaultNameContext.supported(input, parameter))) continue;
                 for (final Node child : node.children(role.tag()).reversed()) {
                     if (alternatives.stream().noneMatch(candidate -> candidate == child)) {
-                        pending.push(child);
+                        // sizeof is unevaluated. typeid evaluation needs later proof:
+                        // binding its name is safe, diagnosing evaluation is not.
+                        pending.push(new Visit(child, visit.inDefault() || defaultRole,
+                            visit.unevaluated() || node instanceof Sizeof || node instanceof Typeid));
                     }
                 }
             }
@@ -93,6 +121,19 @@ public final class NameLookupPass implements Pass {
 
         Optional<Node> unqualified(final Variable use) {
             return unqualified(use, use.name(), false);
+        }
+
+        Optional<Node> defaultVariable(final Variable use) {
+            try {
+                return unqualified(use).filter(target -> {
+                    // Imported DECLARES facts must agree with the actual syntax owner.
+                    final var owner = graph.parent(target).flatMap(graph::scope);
+                    return owner.isPresent() && graph.incoming(target, Relation.DECLARES)
+                        .equals(java.util.Set.of(owner.orElseThrow()));
+                });
+            } catch (final IllegalStateException malformedScope) {
+                return Optional.empty();
+            }
         }
 
         /** An ungrouped call can name an ordinary object without resolving a function. */

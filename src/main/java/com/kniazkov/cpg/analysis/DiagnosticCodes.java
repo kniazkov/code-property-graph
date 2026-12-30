@@ -58,6 +58,7 @@ public final class DiagnosticCodes {
     public static final String MISSING_DEFAULT_ARGUMENT = "scope.missingDefaultArgument";
 
     public static final String INVALID_DEFAULT_ARGUMENT_PLACEMENT = "syntax.invalidDefaultArgumentPlacement";
+    public static final String INVALID_DEFAULT_NAME = "scope.invalidDefaultName";
 
     public static final String INVALID_VOID_PARAMETER = "syntax.invalidVoidParameter";
     public static final String INVALID_PARAMETER_ELLIPSIS = "syntax.invalidParameterEllipsis";

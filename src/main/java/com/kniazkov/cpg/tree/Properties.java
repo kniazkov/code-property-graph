@@ -149,6 +149,7 @@ public final class Properties {
 
     /** Positive semantic proof of an invalid callable type, independent of diagnostic visibility. */
     public static final Property<Boolean> INVALID_FUNCTION_TYPE = new Property<>(Identifiers.INVALID_FUNCTION_TYPE, Boolean.class);
+    public static final Property<Boolean> INVALID_DEFAULT_NAME = new Property<>(Identifiers.INVALID_DEFAULT_NAME, Boolean.class);
     public static final Property<Integer> FUNCTION_PARAMETER_POSITION = new Property<>(Identifiers.FUNCTION_PARAMETER_POSITION, Integer.class);
 
     /** A signed 32-bit constant computed by analysis, separate from a literal's written value. */

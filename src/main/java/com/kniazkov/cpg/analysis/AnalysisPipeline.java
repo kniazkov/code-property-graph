@@ -42,7 +42,8 @@ public final class AnalysisPipeline {
             Relation.HAS_DIAGNOSTIC), Set.of());
 
     private static final AnalysisProduct REFERENCES =
-        new AnalysisProduct("name-references", Set.of(Relation.REFERS_TO), Set.of());
+        new AnalysisProduct("name-references", Set.of(Relation.REFERS_TO, Relation.HAS_DIAGNOSTIC),
+            Set.of(Properties.INVALID_DEFAULT_NAME));
 
     private static final AnalysisProduct DECLARATION_TYPES = new AnalysisProduct("declaration-types",
         Set.of(Relation.HAS_TYPE, Relation.HAS_WRITTEN_TYPE, Relation.HAS_FUNCTION_TYPE, Relation.TYPE_RESULT, Relation.TYPE_PARAMETER,
@@ -159,7 +160,7 @@ public final class AnalysisPipeline {
             new DeclarationPass(configuration.diagnosticLevel().accepts(Severity.ERROR)));
         final var references = new ScopedResult(REFERENCES, graph.root());
         final var lookupPass = new PassContract("resolve-simple-names", List.of(declarations), List.of(references),
-            new NameLookupPass());
+            new NameLookupPass(configuration.diagnosticLevel().accepts(Severity.ERROR)));
         // Each unit is a parallel job; the pool belongs to this catalog/run, never to the Parser.
         final var contracts = new ArrayList<>(List.of(pass, scopePass, declarationPass, lookupPass));
         final List<? extends Node> units = graph.root() instanceof Project project
