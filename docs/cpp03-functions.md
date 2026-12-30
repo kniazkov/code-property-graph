@@ -1213,3 +1213,32 @@ syntax with NOT_FOUND lookup, no guessed target. ADL and qualified lookup
 
 Only §3.4.1/3 becomes PARTIAL; four corpus acceptance tests document the exact
 supported subset and explicit missing requirements, not FULL coverage.
+
+## Fixed indirect expression-call typing (#656, first part of #381)
+
+```cpp
+int apply(int (*p)(int), int x) { return (*p)(x); }
+```
+
+The exact issue fixture preserves ExpressionCall, grouping, dereference, the
+written variable `p` and its REFERS_TO parameter, and the argument `x`. The
+computed pointer element has a complete canonical function signature, so an
+exact ordered argument match proves the `int` result without proving the
+pointer value. `(p)(x)` and `slots[i](x)` use the same rule with their existing
+operand types. No CALLS target or interprocedural argument/return flow is
+manufactured, even for a pointer with a known written initializer. Ordinary
+named `p(x)` is intentionally unchanged until #657. Type-only analysis and
+unevaluated sizeof can consume this result without requesting direct targets.
+
+The fixed signature supplies arity proof independently of argument types.
+A known noncallable scalar or nonfunction pointer has `type.nonCallableExpression`
+at the callee; wrong arity has `type.invalidCallArity` at the complete call;
+provably impossible argument conversion (e.g. double to pointer, pointer to
+int) has `type.incompatibleCallArgument` at the actual argument. Remaining
+syntax is retained, later valid calls still type. Unknown or malformed types,
+missing or cyclic signature facts, class and reference semantics, variadic
+signatures and nonidentity conversions are not guessed. In particular integer
+zero to pointer, pointer to bool, numeric conversions and general qualification
+conversions are not falsely rejected; their call-result typing remains deferred.
+Diagnostics OFF suppresses reports, not the proof requirement. Existing
+coverage metadata remains unchanged until the final corpus acceptance #658.

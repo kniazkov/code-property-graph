@@ -9,6 +9,12 @@ package com.kniazkov.cpg.analysis;
 /** Stable message identifiers shared by semantic passes and their presentations. */
 public final class DiagnosticCodes {
 
+    public static final String NON_CALLABLE_EXPRESSION = "type.nonCallableExpression";
+
+    public static final String INVALID_CALL_ARITY = "type.invalidCallArity";
+
+    public static final String INCOMPATIBLE_CALL_ARGUMENT = "type.incompatibleCallArgument";
+
     public static final String INVALID_DEREFERENCE = "type.invalidDereference";
 
     public static final String INVALID_ADDRESS_OF = "type.invalidAddressOf";

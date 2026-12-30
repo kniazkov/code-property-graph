@@ -102,6 +102,13 @@ public final class DiagnosticMessages {
             Map.entry(DiagnosticCodes.PARAMETER_REDECLARATION, parameterRedeclaration),
             Map.entry(DiagnosticCodes.INVALID_DECLARATION_SPECIFIERS, declaration),
             Map.entry(DiagnosticCodes.INVALID_DEREFERENCE, dereference),
+            Map.entry(DiagnosticCodes.NON_CALLABLE_EXPRESSION, russian
+                ? "Выражение типа {0} не является вызываемым" : "An expression of type {0} is not callable"),
+            Map.entry(DiagnosticCodes.INVALID_CALL_ARITY, russian
+                ? "Ожидается аргументов: {0}, передано: {1}" : "Expected {0} arguments, got {1}"),
+            Map.entry(DiagnosticCodes.INCOMPATIBLE_CALL_ARGUMENT, russian
+                ? "Несовместимый аргумент {0}: ожидался {1}, получен {2}"
+                : "Incompatible argument {0}: expected {1}, got {2}"),
             Map.entry(DiagnosticCodes.UNREPRESENTABLE_INTEGER_LITERAL, integer),
             Map.entry(DiagnosticCodes.UNREPRESENTABLE_FLOATING_LITERAL, floating),
             Map.entry(DiagnosticCodes.INVALID_TYPE_SPECIFIERS, specifiers),
