@@ -17,6 +17,7 @@ import com.kniazkov.cpg.analysis.GraphPassGroup;
 import com.kniazkov.cpg.graph.DefaultArguments;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
+import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.Diagnostic;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.NamedCall;
@@ -170,7 +171,11 @@ class DefaultArgumentPassTest {
                 final var omitted = returned(functions(graph,"omitted").getFirst());
                 assertTrue(graph.edges(defaultCall).stream().noneMatch(e -> e.relation() == Relation.CALLS
                     || e.relation() == Relation.REFERS_TO || e.relation().isDataFlow()));
-                assertFalse(graph.hasCallLookupFacts(defaultCall));
+                final var next = functions(graph,"next").getFirst();
+                assertEquals(List.of(next),graph.callLookup(defaultCall).orElseThrow().candidates());
+                assertEquals(List.of(next),targets(graph,defaultCall,Relation.DEFAULT_CALL_TARGET));
+                assertEquals(ComputedType.Kind.INT,assertInstanceOf(ComputedType.class,
+                    targets(graph,defaultCall,Relation.HAS_TYPE).getFirst()).kind());
                 assertEquals(List.of(f),targets(graph,given,Relation.CALLS));
                 assertTrue(targets(graph,omitted,Relation.CALLS).isEmpty());
                 assertTrue(omitted.arguments().isEmpty());

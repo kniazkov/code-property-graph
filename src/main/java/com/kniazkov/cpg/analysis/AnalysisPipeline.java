@@ -50,7 +50,7 @@ public final class AnalysisPipeline {
             Relation.TYPE_ELEMENT, Relation.TYPE_UNQUALIFIED, Relation.TYPE_DECLARATION), Set.of(Properties.INVALID_FUNCTION_TYPE));
 
     private static final AnalysisProduct EXPRESSION_TYPES = new AnalysisProduct("expression-types",
-        Set.of(Relation.HAS_TYPE, Relation.HAS_DIAGNOSTIC, Relation.HAS_CONVERSION, Relation.CONVERSION_SOURCE, Relation.TYPE_ELEMENT), Set.of());
+        Set.of(Relation.HAS_TYPE, Relation.HAS_DIAGNOSTIC, Relation.HAS_CONVERSION, Relation.CONVERSION_SOURCE, Relation.TYPE_ELEMENT, Relation.DEFAULT_CALL_TARGET), Set.of());
 
     private static final AnalysisProduct INITIALIZER_CONVERSIONS = new AnalysisProduct("initializer-conversions",
         Set.of(Relation.HAS_CONVERSION, Relation.CONVERSION_SOURCE, Relation.HAS_TYPE), Set.of());
@@ -196,7 +196,10 @@ public final class AnalysisPipeline {
         final boolean resolveCalls = requested.contains(AnalysisResult.CALLS) || requested.contains(AnalysisResult.DFG);
         // sizeof may need an unevaluated call's result even when executed
         // CALLS were not requested. Both paths consume the ordinary lookup.
-        if (resolveCalls || graph.treeNodes().stream().anyMatch(com.kniazkov.cpg.tree.cpp.Sizeof.class::isInstance)) {
+        // Written defaults can have a known declaration-context call type
+        // without implying execution or selecting the CALLS product.
+        if (resolveCalls || DefaultNameContext.hasWrittenNamedCall(graph)
+            || graph.treeNodes().stream().anyMatch(com.kniazkov.cpg.tree.cpp.Sizeof.class::isInstance)) {
             prerequisites.add(callLookup);
             prerequisites.add(entities);
         }

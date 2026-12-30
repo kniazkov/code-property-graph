@@ -156,11 +156,19 @@ class CppDefaultArgumentStorageTest {
                     final var first = assertInstanceOf(NamedCall.class,f.parameters().getFirst().defaultArgument().orElseThrow());
                     final var second = assertInstanceOf(Variable.class,f.parameters().get(1).defaultArgument().orElseThrow());
                     assertTrue(targets(graph,first,Relation.CALLS).isEmpty());
-                    assertTrue(targets(graph,first,Relation.HAS_TYPE).isEmpty());
                     assertTrue(targets(graph,first,Relation.REFERS_TO).isEmpty());
-                    assertFalse(graph.hasCallLookupFacts(first));
                     final boolean typed = selected.isEmpty() || selected.contains(AnalysisResult.HAS_TYPE)
                         || selected.contains(AnalysisResult.CALLS);
+                    if (typed || selected.contains(AnalysisResult.CALL_LOOKUP)) {
+                        assertEquals(List.of(function(graph,"next")),graph.callLookup(first).orElseThrow().candidates());
+                    } else assertFalse(graph.hasCallLookupFacts(first));
+                    if (typed) {
+                        assertEquals(List.of(function(graph,"next")),targets(graph,first,Relation.DEFAULT_CALL_TARGET));
+                        assertEquals(ComputedType.Kind.INT,type(graph,first).kind());
+                    } else {
+                        assertTrue(targets(graph,first,Relation.DEFAULT_CALL_TARGET).isEmpty());
+                        assertTrue(targets(graph,first,Relation.HAS_TYPE).isEmpty());
+                    }
                     if (typed || selected.contains(AnalysisResult.REFERS_TO)) {
                         final var global = graph.treeNodes().stream().filter(Declarator.class::isInstance)
                             .map(Declarator.class::cast).filter(d -> d.name().equals("x")).findFirst().orElseThrow();

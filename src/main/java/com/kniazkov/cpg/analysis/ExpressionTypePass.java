@@ -147,7 +147,8 @@ public final class ExpressionTypePass implements Pass {
             this.publishCalls = resolveCalls;
             // An unevaluated call can still have a known result type. A constants-only
             // sizeof request must not manufacture executed call relations.
-            this.calls = resolveCalls || graph.treeNodes().stream().anyMatch(Sizeof.class::isInstance)
+            this.calls = resolveCalls || DefaultNameContext.hasWrittenNamedCall(graph)
+                || graph.treeNodes().stream().anyMatch(Sizeof.class::isInstance)
                 ? new ExactCallResolver(graph, requireLookup) : null;
         }
 
@@ -294,11 +295,21 @@ public final class ExpressionTypePass implements Pass {
         }
 
         private ComputedType callResult(final Call call) {
-            // A default expression is stored once, not executed at its
-            // declaration. Call binding/application are deferred to #383/#384.
-            for (Node child = call, parent = graph.parent(child).orElse(null); parent != null;
-                 child = parent, parent = graph.parent(child).orElse(null)) {
-                if (parent instanceof Parameter parameter && parameter.defaultArgument().orElse(null) == child) return null;
+            // Bind a written default once at its declaration, without
+            // publishing an execution edge. Argument application is #384.
+            final Parameter owner = DefaultNameContext.writtenOwner(graph, call);
+            if (owner != null) {
+                if (!(call instanceof NamedCall named) || calls == null
+                    || !DefaultNameContext.supportedCall(graph, named, owner)
+                    || !DefaultNameContext.cleanCall(graph, named)) return null;
+                final Function target = calls.resolveDefault(named, resolved::get).orElse(null);
+                if (target == null) return null;
+                final ComputedType result = directResult(target);
+                if (result == null) return null;
+                final var existing = graph.edges(named).stream().filter(e -> e.relation() == Relation.DEFAULT_CALL_TARGET).toList();
+                if (!existing.isEmpty() && (existing.size() != 1 || existing.getFirst().node() != target)) return null;
+                writer.addEdge(named, target, Relation.DEFAULT_CALL_TARGET);
+                return result;
             }
             if (call instanceof ExpressionCall indirect) {
                 // Unlike direct selection, this proof does not require CALLS
@@ -343,6 +354,10 @@ public final class ExpressionTypePass implements Pass {
             if (!suppressed) {
                 writer.addEdge(call, target, Relation.CALLS);
             }
+            return directResult(target);
+        }
+
+        private ComputedType directResult(final Function target) {
             final Node result = onlyTarget(target, Relation.HAS_TYPE);
             // Newly proved function types must agree with the historical
             // result edge. A damaged imported signature cannot establish

@@ -1543,3 +1543,27 @@ parameter type and omitted argument application remain #676, #677 and #384.
 Unsupported callable placement, unresolved alternatives and recovery do not
 provide new name-binding proof. No executed CALLS/DFG or replacement AST is
 introduced. This change does not yet claim any new corpus statement coverage.
+
+## Named calls in written defaults (#676)
+
+A committed named call in a supported written default has ordinary
+`CALL_LOOKUP` facts from the point where the default is declared. Candidate
+occurrences are retained independently of selection, including an earlier
+prototype rather than a definition that appears only later. A proved
+single visible representative with a canonical fixed signature and exact
+argument types can supply the distinct `DEFAULT_CALL_TARGET` relation and
+its result `HAS_TYPE`. This is a static declaration-context fact, never a
+`CALLS` or a data-flow edge. Written argument and source identities are
+unchanged. Omitted call arguments still have no substituted syntax or
+execution target (#384).
+
+A supported written named call conditionally adds the ordinary lookup and
+declaration-entity prerequisites to a type-only request, like `sizeof`;
+without such a call the prior dependency contract is unchanged.
+`CALL_LOOKUP` alone does not type the call or select its target, and
+`REFERS_TO` alone still binds only simple argument names. Incompatible or
+unknown types, another visible overload, unresolved lookup, malformed
+imported facts, and illegal evaluated local names do not prove a target.
+No argument conversion, member/indirect call proof, or overload ranking is
+inferred. The ordinary executed call path is unchanged. Corpus statement
+coverage is deferred to #678.

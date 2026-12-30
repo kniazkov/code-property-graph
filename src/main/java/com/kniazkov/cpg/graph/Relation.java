@@ -47,6 +47,9 @@ public enum Relation {
      */
     CALLS,
 
+    /** A written default-expression call to its proved declaration-context target, not an executed call site. */
+    DEFAULT_CALL_TARGET,
+
     /**
      * A node refers to its computed type.
      */
