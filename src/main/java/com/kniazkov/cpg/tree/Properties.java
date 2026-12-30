@@ -121,6 +121,10 @@ public final class Properties {
     public static final Property<String> DECLARATION_KIND = new Property<>(Identifiers.DECLARATION_KIND, String.class);
     public static final Property<String> ENTITY_KIND = new Property<>(Identifiers.ENTITY_KIND, String.class);
     /** Result of ordinary lexical lookup of a written unqualified called name. */
+    public static final Property<String> DEFAULT_ARGUMENT_STATUS = new Property<>(Identifiers.DEFAULT_ARGUMENT_STATUS, String.class);
+
+    public static final Property<Integer> DEFAULT_ARGUMENT_COUNT = new Property<>(Identifiers.DEFAULT_ARGUMENT_COUNT, Integer.class);
+
     public static final Property<String> CALL_LOOKUP_STATUS = new Property<>(Identifiers.CALL_LOOKUP_STATUS, String.class);
     /** Number of actual visible candidates; guards incomplete imported candidate sets. */
     public static final Property<Integer> CALL_CANDIDATE_COUNT = new Property<>(Identifiers.CALL_CANDIDATE_COUNT, Integer.class);

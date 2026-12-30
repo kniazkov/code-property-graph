@@ -184,6 +184,9 @@ public final class Identifiers {
     public static final String SCOPE = "scope";
     public static final String DECLARATION_ENTITY = "declarationEntity";
     public static final String ENTITY_KIND = "entityKind";
+    public static final String DEFAULT_ARGUMENT_STATUS = "defaultArgumentStatus";
+    public static final String DEFAULT_ARGUMENT_COUNT = "defaultArgumentCount";
+
     public static final String CALL_LOOKUP_STATUS = "callLookupStatus";
     public static final String CALL_CANDIDATE_COUNT = "callCandidateCount";
     public static final String FUNCTION_ENTRY = "functionEntry";
