@@ -11,6 +11,7 @@ import static com.kniazkov.cpg.parser.cpp.CppParameterAdjustmentTest.*;
 import com.kniazkov.cpg.analysis.AnalysisResult;
 import com.kniazkov.cpg.analysis.DiagnosticCodes;
 import com.kniazkov.cpg.analysis.DiagnosticCollector;
+import com.kniazkov.cpg.graph.EffectiveArguments;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.*;
@@ -69,6 +70,12 @@ class CppDefaultConversionTest {
                     final var omitted = assertInstanceOf(NamedCall.class,CppFunctionTypeTest.returned(function(graph,"use")));
                     assertTrue(omitted.arguments().isEmpty());
                     assertTrue(targets(graph,omitted,Relation.CALLS).isEmpty());
+                    if (selection.isEmpty() || selection.contains(AnalysisResult.CALLS)) {
+                        final var unproven = graph.effectiveArguments(omitted).orElseThrow();
+                        assertEquals(EffectiveArguments.Status.UNPROVEN,unproven.status());
+                        assertTrue(unproven.target().isEmpty());
+                        assertTrue(unproven.slots().isEmpty());
+                    } else assertFalse(graph.hasEffectiveArgumentFacts(omitted));
                     assertTrue(targets(graph,omitted,Relation.HAS_CONVERSION).isEmpty());
                     assertTrue(targets(graph,omitted,Relation.DEFAULT_CALL_TARGET).isEmpty());
                     assertTrue(graph.incoming(omitted,Relation.DFG_RETURN).isEmpty());

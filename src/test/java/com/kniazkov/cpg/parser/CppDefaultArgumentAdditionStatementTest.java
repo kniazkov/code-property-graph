@@ -20,7 +20,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3.6/4", title = "Adding and Redefining Default Arguments", missing = {
-    "T1 proves availability at the original declarations but not omitted-call selection, substitution or evaluation (#384), or declaration-context name binding and conversion (#383).",
+    "T1 proves availability at the original declarations and identity omitted-argument application from the visible prefix. Nonidentity invocation conversions (#693), contextual evaluation and invocation data flow (#686, #687) remain unproved.",
     "Complete class/member and out-of-class contexts (#386, #415), namespace regions and qualified lookup (#395), and template declarations (#550) remain outside the supported prefix proof.",
     "Unbraced synthetic and labeled declaration scopes, unresolved alternatives and other unproved declaration/type histories do not establish a complete default set."
 })
@@ -109,7 +109,7 @@ class CppDefaultArgumentAdditionStatementTest {
         evidence.prototypeDefinitionOverloadAndAliasUseTheExactSameCanonicalTypeOnly();
         evidence.duplicateAndGapReportsAnchorOnlyTheActualOffendingDeclaration();
         evidence.laterUnknownCannotPoisonEarlierProofUnknownAndInvalidNestedRemainUnproven();
-        evidence.completeDefaultsDoNotSelectOmittedCallsOrBindExpressionsAndNotAcrossUnits();
+        evidence.completeIdentityDefaultsSelectOmittedCallsWithoutExecutingTheirSourceAndNotAcrossUnits();
         evidence.otherSelectedProductsAndSyntaxOnlyDoNotIndexAvailabilityOrReportItsErrors();
         evidence.selectedPassPreservesMalformedImportedFactsWithoutFallbackAndIsIdempotent();
     }
@@ -122,6 +122,6 @@ class CppDefaultArgumentAdditionStatementTest {
         evidence.directShadowConflictAndHeaderConflictNeverSupplyDefaultButNestedShadowCan();
         evidence.labelledMemberAndOtherUnsupportedScopesDoNotBecomeSources();
         evidence.importedForeignSiblingLateOrCorruptOwnerCannotProveALocalSlot();
-        evidence.writtenLocalDefaultsDoNotChangeActualCallSelectionOrOmittedArguments();
+        evidence.writtenLocalDefaultsSupplyOnlyTheActualVisibleLocalDeclaration();
     }
 }

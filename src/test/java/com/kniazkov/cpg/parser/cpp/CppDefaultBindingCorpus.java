@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static com.kniazkov.cpg.parser.cpp.CppParameterAdjustmentTest.*;
 
 import com.kniazkov.cpg.analysis.DiagnosticCollector;
+import com.kniazkov.cpg.graph.EffectiveArguments;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.*;
@@ -86,13 +87,24 @@ final class CppDefaultBindingCorpus {
         assertTrue(graph.edges(value).stream().noneMatch(e -> e.relation().isDataFlow()));
     }
 
-    static void noOmittedApplication(final Graph graph, final NamedCall call) {
+    static void identityOmittedApplication(final Graph graph, final NamedCall call, final Function target) {
         assertTrue(call.arguments().isEmpty());
-        assertTrue(targets(graph,call,Relation.CALLS).isEmpty());
+        assertEquals(List.of(target),targets(graph,call,Relation.CALLS));
         assertTrue(targets(graph,call,Relation.DEFAULT_CALL_TARGET).isEmpty());
-        assertTrue(targets(graph,call,Relation.HAS_TYPE).isEmpty());
+        assertSame(type(graph,target),type(graph,call));
         assertTrue(targets(graph,call,Relation.HAS_CONVERSION).isEmpty());
         assertTrue(graph.incoming(call,Relation.DFG_RETURN).isEmpty());
+        final var plan = graph.effectiveArguments(call).orElseThrow();
+        assertEquals(EffectiveArguments.Status.COMPLETE,plan.status());
+        assertSame(target,plan.target().orElseThrow());
+        final var slot = assertInstanceOf(EffectiveArguments.Defaulted.class,plan.slots().getFirst());
+        assertSame(target.parameters().getFirst(),slot.parameter());
+        assertSame(slot.parameter().defaultArgument().orElseThrow(),slot.source());
+        assertSame(slot.parameter(),graph.parent(slot.source()).orElseThrow());
+        assertTrue(graph.parent(slot.application()).isEmpty());
+        assertEquals(java.util.Set.of(call),graph.incoming(slot.application(),Relation.HAS_DEFAULT_APPLICATION));
+        assertTrue(slot.conversion().isEmpty());
+        noStoredExecution(graph,slot.source());
     }
 
     static void exactFinding(final String source, final DiagnosticCollector.Finding finding,

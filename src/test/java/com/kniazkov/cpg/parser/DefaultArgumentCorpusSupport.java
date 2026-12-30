@@ -11,6 +11,7 @@ import com.kniazkov.cpg.algorithms.GraphDeserializer;
 import com.kniazkov.cpg.algorithms.GraphSerializer;
 import com.kniazkov.cpg.analysis.AnalysisResult;
 import com.kniazkov.cpg.graph.DefaultArguments;
+import com.kniazkov.cpg.graph.EffectiveArguments;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.ComputedType;
@@ -110,16 +111,43 @@ final class DefaultArgumentCorpusSupport {
 
     static void omitted(final Graph graph, final NamedCall call, final List<Function> candidates,
                         final boolean selected) {
-        // Declaration availability is not effective invocation semantics.
-        // In particular, no extra written argument or target is fabricated.
-        assertTrue(targets(graph,call,Relation.CALLS).isEmpty());
-        assertTrue(targets(graph,call,Relation.HAS_TYPE).isEmpty());
         assertTrue(graph.incoming(call,Relation.DFG_RETURN).isEmpty());
         assertTrue(call.arguments().stream().allMatch(arg -> targets(graph,arg,Relation.DFG_ARGUMENT).isEmpty()));
         if (selected) {
+            // Availability remains independently selected, not an invocation product.
+            assertTrue(targets(graph,call,Relation.CALLS).isEmpty());
+            assertTrue(targets(graph,call,Relation.HAS_TYPE).isEmpty());
             assertFalse(graph.hasCallLookupFacts(call));
+            assertFalse(graph.hasEffectiveArgumentFacts(call));
         } else {
             assertEquals(candidates,graph.callLookup(call).orElseThrow().candidates());
+            final var target = candidates.stream().filter(f -> f.bodyOptional().isPresent()).findFirst()
+                .orElse(candidates.getFirst());
+            final var plan = graph.effectiveArguments(call).orElseThrow();
+            assertEquals(EffectiveArguments.Status.COMPLETE,plan.status());
+            assertSame(target,plan.target().orElseThrow());
+            assertEquals(List.of(target),targets(graph,call,Relation.CALLS));
+            assertSame(type(graph,target),type(graph,call));
+            final var available = graph.defaultArguments(candidates.getLast()).orElseThrow();
+            final var signature = graph.functionSignature(graph.functionType(target).orElseThrow()).orElseThrow();
+            assertEquals(signature.parameters().size(),plan.slots().size());
+            for (final var slot : plan.slots()) {
+                assertSame(signature.parameters().get(slot.position()),slot.type());
+                if (slot.position() < call.arguments().size()) {
+                    assertSame(call.arguments().get(slot.position()),assertInstanceOf(EffectiveArguments.Written.class,slot).source());
+                } else {
+                    final var value = assertInstanceOf(EffectiveArguments.Defaulted.class,slot);
+                    final var origin = available.slots().stream().filter(d -> d.position() == slot.position()).findFirst().orElseThrow();
+                    assertSame(origin.parameter(),value.parameter());
+                    assertSame(origin.expression(),value.source());
+                    assertSame(value.parameter(),graph.parent(value.source()).orElseThrow());
+                    assertTrue(graph.parent(value.application()).isEmpty());
+                    assertEquals(java.util.Set.of(call),graph.incoming(value.application(),Relation.HAS_DEFAULT_APPLICATION));
+                    assertTrue(value.conversion().isEmpty());
+                    assertTrue(targets(graph,value.source(),Relation.CALLS).isEmpty());
+                    assertTrue(graph.incoming(value.source(),Relation.CFG_EVALUATES).isEmpty());
+                }
+            }
         }
     }
 }

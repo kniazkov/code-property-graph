@@ -12,6 +12,7 @@ import com.kniazkov.cpg.algorithms.GraphDeserializer;
 import com.kniazkov.cpg.algorithms.GraphSerializer;
 import com.kniazkov.cpg.analysis.AnalysisResult;
 import com.kniazkov.cpg.analysis.DiagnosticCollector;
+import com.kniazkov.cpg.graph.EffectiveArguments;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.*;
@@ -183,10 +184,27 @@ class CppDefaultArgumentStorageTest {
                     final var absent = assertInstanceOf(NamedCall.class,CppFunctionTypeTest.returned(function(graph,"absent")));
                     assertEquals(3,full.arguments().size());
                     assertTrue(absent.arguments().isEmpty());
-                    assertTrue(targets(graph,absent,Relation.CALLS).isEmpty());
                     if (selected.isEmpty() || selected.contains(AnalysisResult.CALLS)) {
+                        assertEquals(List.of(f),targets(graph,absent,Relation.CALLS));
+                        final var plan = graph.effectiveArguments(absent).orElseThrow();
+                        assertEquals(EffectiveArguments.Status.COMPLETE,plan.status());
+                        assertEquals(3,plan.slots().size());
+                        for (int index = 0; index < 3; index++) {
+                            final var slot = assertInstanceOf(EffectiveArguments.Defaulted.class,plan.slots().get(index));
+                            assertSame(f.parameters().get(index),slot.parameter());
+                            assertSame(slot.parameter().defaultArgument().orElseThrow(),slot.source());
+                            assertTrue(graph.parent(slot.application()).isEmpty());
+                        }
+                        final var explicit = graph.effectiveArguments(full).orElseThrow();
+                        assertEquals(3,explicit.slots().size());
+                        for (int index = 0; index < 3; index++)
+                            assertSame(full.arguments().get(index),assertInstanceOf(EffectiveArguments.Written.class,explicit.slots().get(index)).source());
                         assertEquals(List.of(function(graph,"next")),targets(graph,body,Relation.CALLS));
                         assertEquals(List.of(f),targets(graph,full,Relation.CALLS));
+                    } else {
+                        assertTrue(targets(graph,absent,Relation.CALLS).isEmpty());
+                        assertFalse(graph.hasEffectiveArgumentFacts(absent));
+                        assertFalse(graph.hasEffectiveArgumentFacts(full));
                     }
                 }
             }

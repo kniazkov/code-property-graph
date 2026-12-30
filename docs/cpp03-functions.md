@@ -1719,3 +1719,36 @@ A proved insufficient default set is not a competitor through omission.
 This is not overload ranking or general conversion analysis. These are
 pure prepared-graph proofs: no actual call selection, effective argument
 application, execution, or coverage change is introduced by this task.
+
+## Identity default applications at ordinary calls (#692)
+
+When CALLS (or DFG through its CALLS dependency) is requested, the ordinary
+expression-typing phase can use the pure visible-prefix proof before
+publishing the direct target. Only committed ordinary named calls with
+visible defaults participate. Suppressed contexts such as sizeof/typeid,
+stored default expressions, member and pointer calls, and unproved
+lexical/unsupported declaration contexts do not acquire new applications.
+HAS_TYPE-only, lookup-only and availability-only contracts remain
+independent; CALLS-only does not publish parameter initializer conversions.
+Class-by-value arguments and results without copy semantics remain unproved.
+
+For a complete singleton visible signature, identity-typed omissions
+create one detached DefaultApplication per call and position. Each retains
+the original parameter, expression, range and effective type; nothing is
+inserted into the written argument list. The explicit call f(2) to a
+default-bearing singleton also has a complete Written slot, without a
+detached application. The ordinary CALLS target and native result type
+are available before enclosing expression typing. A potentially competing
+longer overload with visible defaults prevents the legacy exact-arity
+choice. Affected but unproved attempts have UNPROVEN effective arguments;
+an independently valid explicit target remains if no such competitor
+exists. Default conversions are still not applied at invocations (#693).
+Existing imported claims are not repaired or duplicated.
+
+The stored next() expression retains its declaration-context target, not
+execution CALLS. No CFG or DFG execution is added for omitted arguments:
+the current invocation data-flow boundary still requires equal written
+arity. Independently supported ordinary downstream rules may now consume
+the opaque proved result (for example the explicit outer(f()) call or an
+ordinary scalar initializer conversion), without inventing a default
+expression's value or contextual execution (#686, #687).
