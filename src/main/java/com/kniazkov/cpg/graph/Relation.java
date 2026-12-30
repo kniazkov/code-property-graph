@@ -16,6 +16,9 @@ public enum Relation {
      */
     DECLARES,
 
+    /** A function declaration occurrence to the original parameter supplying an available default. */
+    AVAILABLE_DEFAULT,
+
     /** One written occurrence refers to its proved same-region semantic entity. */
     HAS_ENTITY,
 

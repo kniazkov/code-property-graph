@@ -1396,3 +1396,27 @@ without duplication. Unsupported template (#550) and other unsupported
 qualified/member forms are not inferred. Same-scope availability (#664),
 default expression binding (#383), invocation (#384), and corpus acceptance
 (#665) remain separate.
+
+## Persisted default availability model (#668)
+
+`AVAILABLE_DEFAULT` links a particular Function declaration occurrence to
+the original Parameter that owns the expression. This is not a structural
+child, a copy of the expression, or a call argument. The persisted properties
+`defaultArgumentStatus` and `defaultArgumentCount` distinguish an absent
+result from `UNPROVEN` (no asserted availability) and `COMPLETE` (including an
+empty set). `Graph.defaultArguments(Function)` reads an immutable list of
+signature-indexed slots in ascending order, preserving both parameter and
+expression identity. `Graph.hasDefaultArgumentFacts(Function)` also detects
+partial or malformed imported facts instead of treating them like old JSON
+with no product.
+
+A COMPLETE marker alone is not evidence. The projection cross-checks the
+actual declaration prefix in a known direct translation-unit lexical scope,
+canonical fixed signature, written owner and parameters, and the contiguous
+default suffix. It rejects a forged count, missing or conflicting slots,
+foreign/late occurrences, invalid nested defaults, damaged syntax and
+unproved name categories. A later declaration is not a source for an earlier
+point. This step provides only the model and read-only validation; the
+parser does not publish availability facts yet. The selected producer and
+its diagnostics follow in #669; block scopes follow in #670. No CALLS, DFG,
+default-expression binding or substitution are introduced.

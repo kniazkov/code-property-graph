@@ -327,6 +327,23 @@ public final class Graph {
         return Optional.ofNullable(result);
     }
 
+    /** Whether any persisted default-availability facts (even malformed ones) exist for this occurrence. */
+    public boolean hasDefaultArgumentFacts(final Function function) {
+        return property(function, Properties.DEFAULT_ARGUMENT_STATUS).isPresent()
+            || property(function, Properties.DEFAULT_ARGUMENT_COUNT).isPresent()
+            || edges(function).stream().anyMatch(edge -> edge.relation() == Relation.AVAILABLE_DEFAULT);
+    }
+
+    /**
+     * Projects persisted availability in signature-slot order. Absent or
+     * inconsistent facts are not an explicitly UNPROVEN result, and a
+     * COMPLETE result may legitimately have no available defaults.
+     * Neither the original expression nor the graph is modified.
+     */
+    public Optional<DefaultArguments> defaultArguments(final Function function) {
+        return DefaultArgumentProjection.read(this, function);
+    }
+
     /** Whether any facts of the ordinary called-name lookup product are present. */
     public boolean hasCallLookupFacts(final NamedCall call) {
         return property(call, Properties.CALL_LOOKUP_STATUS).isPresent()
