@@ -1451,3 +1451,35 @@ indexed yet (#670); unsupported class/template contexts remain outside
 this step. Neither expression binding/conversion (#383) nor omitted
 argument selection/evaluation (#384) changes: a complete default set is not
 a CALLS edge or an effective argument list.
+
+## Separate local default scopes (#670)
+
+The same prefix evaluator now indexes supported ordinary prototypes that
+are direct statements of an explicit Block under a direct translation-unit
+function body, including nested, sibling and controlled compound statements.
+The actual lexical scope owner and each parent-scope link must be proved.
+The block's ordered statements form a separate declaration history:
+`int f(int = 9); void body(){int f(int); int f(int = 1);}` has an empty
+local result at the first prototype, then a local default of 1. The outer
+default of 9 is never inherited; sibling and nested scopes start their own
+history regardless of the function's canonical type identity.
+
+The outermost body cannot redeclare a parameter; a block immediately
+controlled by a declaration header cannot silently redeclare that header
+name. A nested block may shadow those names. A conflicting object, an
+unproved same-name declaration or an earlier unsupported labeled declaration
+prevents a complete local result. A proved later statement does not poison
+an earlier point. Duplicate and gap diagnostics retain the actual current
+expression/parameter ranges. Even if a later damaged statement affects the
+enclosing definition's classification, its earlier lexical scope remains
+provable from the actual owner chain.
+
+Unbraced synthetic substatement scopes, direct member declarations,
+local prototypes inside unsupported member/constructor bodies, and
+uncommitted alternatives are not indexed. The reader rejects forged
+outer/sibling/later sources and inconsistent scope chains. Both full and
+selected availability analysis use this same proof. The default product
+still does not add arguments, select an omitted call, bind its expression,
+or change CALLS/DFG. This completes the availability work in #664; original
+corpus acceptance remains #665, with expression binding/conversion and
+effective invocation deferred to #383/#384.

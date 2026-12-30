@@ -153,8 +153,7 @@ class DefaultArgumentPassTest {
                 assertEquals(1,defaults(graph,functions(graph,"tail").getFirst(),COMPLETE).slots().size());
                 final var local = graph.treeNodes().stream().filter(Function.class::isInstance).map(Function.class::cast)
                     .filter(f -> f.name().equals("local")).findFirst().orElseThrow();
-                assertFalse(graph.hasDefaultArgumentFacts(local)); // Local regions follow in #670.
-                assertTrue(graph.defaultArguments(local).isEmpty());
+                assertEquals(1,defaults(graph,local,COMPLETE).slots().size()); // This direct block now has its own prefix.
             }
         }
     }

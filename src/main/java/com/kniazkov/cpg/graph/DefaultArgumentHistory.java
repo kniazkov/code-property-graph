@@ -6,10 +6,16 @@
 package com.kniazkov.cpg.graph;
 
 import com.kniazkov.cpg.tree.AlternativeNode;
+import com.kniazkov.cpg.tree.Block;
+import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.For;
+import com.kniazkov.cpg.tree.If;
+import com.kniazkov.cpg.tree.Switch;
+import com.kniazkov.cpg.tree.While;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.Properties;
@@ -59,34 +65,102 @@ public final class DefaultArgumentHistory {
     private static final Result UNKNOWN = new Result(DefaultArguments.Status.UNPROVEN, List.of(), List.of());
 
     static Optional<List<DefaultArguments.Slot>> provedSlots(final Graph graph, final Function function) {
-        if (!(graph.parent(function).orElse(null) instanceof TranslationUnit unit)) return Optional.empty();
-        final var result = prepare(graph, unit).inspect(function);
+        final var result = switch (graph.parent(function).orElse(null)) {
+            case TranslationUnit unit -> prepare(graph, unit).inspect(function);
+            case Block block -> prepare(graph, block).inspect(function);
+            case null, default -> UNKNOWN;
+        };
         return result.status() == DefaultArguments.Status.COMPLETE ? Optional.of(result.slots()) : Optional.empty();
     }
 
     /** Indexes the lexical sequence once for all functions in this unit; no graph facts are changed. */
     public static Index prepare(final Graph graph, final TranslationUnit unit) {
-        return new Index(graph, unit);
+        return new Index(graph, unit, unit.declarationSequenceKnown(), unit.declarations());
+    }
+
+    /** Local defaults are a separate lexical history, never inherited from a parent scope. */
+    public static Index prepare(final Graph graph, final Block block) {
+        return new Index(graph, block, supportedBlock(graph, block), block.statements());
+    }
+
+    /**
+     * Only actual explicit blocks under a direct ordinary function body are
+     * supported. Validate the entire lexical scope chain rather than assuming
+     * an imported HAS_SCOPE edge or a synthetic substatement scope is enough.
+     */
+    public static boolean supportedBlock(final Graph graph, final Block block) {
+        final var scopes = new ArrayList<Scope>();
+        Node child = null;
+        boolean body = false;
+        for (Node node = block; node != null; child = node, node = graph.parent(node).orElse(null)) {
+            if (node instanceof AlternativeNode || node instanceof SyntaxError
+                || node instanceof CppClass || node instanceof Constructor) return false;
+            if (node instanceof Function function) {
+                if (body || function.bodyOptional().orElse(null) != child
+                    || !(graph.parent(function).orElse(null) instanceof TranslationUnit unit)
+                    || !unit.declarationSequenceKnown() || function.isMethodConst()) return false;
+                // A later syntax error in this body can invalidate the
+                // enclosing definition kind, but not the earlier lexical
+                // declaration points. Prove actual ownership, not that role.
+                final var unitScope = unique(graph, unit, Relation.HAS_SCOPE, Scope.class);
+                if (unitScope == null || !graph.incoming(function, Relation.DECLARES).equals(Set.of(unitScope))) return false;
+                body = true;
+            }
+            if (ambiguousHeader(node)) return false;
+            final boolean opens = node instanceof Block || node instanceof Function || node instanceof TranslationUnit
+                || node instanceof For || node instanceof If branch && branch.conditionDeclaration().isPresent()
+                || node instanceof While loop && loop.conditionDeclaration().isPresent()
+                || node instanceof Switch branch && branch.conditionDeclaration().isPresent();
+            final var actual = graph.edges(node).stream().filter(e -> e.relation() == Relation.HAS_SCOPE).toList();
+            if (opens) {
+                if (actual.size() != 1 || !(actual.getFirst().node() instanceof Scope scope)
+                    || !graph.incoming(scope, Relation.HAS_SCOPE).equals(Set.of(node))) return false;
+                scopes.add(scope);
+            } else if (!actual.isEmpty()) {
+                return false;
+            }
+            if (node instanceof TranslationUnit) {
+                if (!body) return false;
+                for (int index = 0; index < scopes.size(); index++) {
+                    final var links = graph.edges(scopes.get(index)).stream().filter(e -> e.relation() == Relation.PARENT_SCOPE).toList();
+                    if (index + 1 == scopes.size() ? !links.isEmpty()
+                        : links.size() != 1 || links.getFirst().node() != scopes.get(index + 1)) return false;
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean ambiguousHeader(final Node node) {
+        return switch (node) {
+            case If branch -> branch.conditionAmbiguity().isPresent();
+            case While loop -> loop.conditionAmbiguity().isPresent();
+            case For loop -> loop.conditionAmbiguity().isPresent()
+                || loop.initializer().filter(AlternativeNode.class::isInstance).isPresent();
+            case Switch branch -> branch.conditionAmbiguity().isPresent();
+            default -> false;
+        };
     }
 
     public static final class Index {
         private final Graph graph;
-        private final TranslationUnit unit;
+        private final Node region;
         private final Scope scope;
         private final Map<Node, Integer> positions = new IdentityHashMap<>();
         private final Map<String, List<Node>> names = new LinkedHashMap<>();
         private final Map<String, List<Node>> declarations = new LinkedHashMap<>();
         private int firstUnknown = Integer.MAX_VALUE;
 
-        private Index(final Graph graph, final TranslationUnit unit) {
+        private Index(final Graph graph, final Node region, final boolean known, final List<? extends Node> sequence) {
             this.graph = graph;
-            this.unit = unit;
-            final var candidate = unique(graph, unit, Relation.HAS_SCOPE, Scope.class);
-            scope = candidate != null && unit.declarationSequenceKnown()
-                && graph.incoming(candidate, Relation.HAS_SCOPE).equals(Set.of(unit)) ? candidate : null;
+            this.region = region;
+            final var candidate = unique(graph, region, Relation.HAS_SCOPE, Scope.class);
+            scope = candidate != null && known
+                && graph.incoming(candidate, Relation.HAS_SCOPE).equals(Set.of(region)) ? candidate : null;
             if (scope == null) return;
             int position = 0;
-            for (final var occurrence : unit.declarations()) {
+            for (final var occurrence : sequence) {
                 positions.put(occurrence, position);
                 switch (occurrence) {
                     case Function function -> add(names, function.name(), function);
@@ -122,15 +196,15 @@ public final class DefaultArgumentHistory {
         public Result inspect(final Function function) {
             final var position = positions.get(function);
             if (scope == null || position == null || position >= firstUnknown
-                || graph.parent(function).orElse(null) != unit) return UNKNOWN;
-            final var current = prove(graph, function, scope);
+                || graph.parent(function).orElse(null) != region) return UNKNOWN;
+            final var current = proveOccurrence(function);
             if (current == null) return UNKNOWN;
             final var slots = new Parameter[current.signature().parameters().size()];
             final Set<Node> seen = Collections.newSetFromMap(new IdentityHashMap<>());
             int previous = -1;
             for (final Node occurrence : names.getOrDefault(function.name(), List.of())) {
                 if (!(occurrence instanceof Function other)) return UNKNOWN;
-                final var item = prove(graph, other, scope);
+                final var item = proveOccurrence(other);
                 if (item == null || item.ordinal() <= previous || item.ordinal() > current.ordinal()) return UNKNOWN;
                 previous = item.ordinal();
                 seen.add(other);
@@ -142,12 +216,12 @@ public final class DefaultArgumentHistory {
                     if (!problems.isEmpty()) {
                         // Earlier errors do not become reports at later points;
                         // the availability of that tainted prefix is unknown.
-                        return other == function && completeIndex(function.name(), current.ordinal(), seen)
+                        return other == function && completeIndex(function.name(), current.ordinal(), position, seen)
                             ? new Result(DefaultArguments.Status.UNPROVEN, List.of(), problems) : UNKNOWN;
                     }
                 }
                 if (occurrence == function) {
-                    if (!completeIndex(function.name(), current.ordinal(), seen)) return UNKNOWN;
+                    if (!completeIndex(function.name(), current.ordinal(), position, seen)) return UNKNOWN;
                     final var result = new ArrayList<DefaultArguments.Slot>();
                     for (int index = 0; index < slots.length; index++) {
                         if (slots[index] != null) result.add(new DefaultArguments.Slot(index, slots[index]));
@@ -158,7 +232,13 @@ public final class DefaultArgumentHistory {
             return UNKNOWN;
         }
 
-        private boolean completeIndex(final String name, final int ordinal, final Set<Node> seen) {
+        private Header proveOccurrence(final Function function) {
+            if (region instanceof Block block && (function.bodyOptional().isPresent()
+                || conflictsWithHeader(graph, block, function.name()))) return null;
+            return prove(graph, function, scope);
+        }
+
+        private boolean completeIndex(final String name, final int ordinal, final int position, final Set<Node> seen) {
             for (final var node : declarations.getOrDefault(name, List.of())) {
                 final var point = node.property(Properties.TOKEN_ORDINAL).orElse(null);
                 // The structural prefix is authoritative. Do not accept an
@@ -167,11 +247,41 @@ public final class DefaultArgumentHistory {
                 final var parent = graph.parent(node).orElse(null);
                 // A later local declaration is not in this sequence; a later
                 // direct object may exist but cannot invalidate an earlier prefix.
-                if (parent != unit && (!(parent instanceof Declaration)
-                    || graph.parent(parent).orElse(null) != unit)) return false;
+                if (parent != region && (!(parent instanceof Declaration)
+                    || graph.parent(parent).orElse(null) != region)) {
+                    if (!(region instanceof Block) || point <= ordinal) return false;
+                    // A labeled or otherwise unsupported later statement
+                    // cannot poison a preceding direct declaration if its
+                    // actual position in this block is proved.
+                    Node direct = node;
+                    while (direct != null && graph.parent(direct).orElse(null) != region) {
+                        direct = graph.parent(direct).orElse(null);
+                    }
+                    if (direct == null || positions.getOrDefault(direct, -1) <= position) return false;
+                }
             }
             return true;
         }
+    }
+
+    private static boolean conflictsWithHeader(final Graph graph, final Block block, final String name) {
+        // An outermost function body cannot redeclare a parameter. An explicit
+        // nested block may shadow it and starts a different default history.
+        return switch (graph.parent(block).orElse(null)) {
+            case Function owner -> owner.bodyOptional().orElse(null) == block && owner.parameters().stream()
+                .anyMatch(parameter -> parameter instanceof AlternativeNode || parameter.isUnprovedParenthesizedName()
+                    || parameter.name().filter(name::equals).isPresent());
+            case If branch -> declares(branch.conditionDeclaration(), name);
+            case While loop -> declares(loop.conditionDeclaration(), name);
+            case Switch branch -> declares(branch.conditionDeclaration(), name);
+            case For loop -> declares(loop.conditionDeclaration(), name)
+                || declares(loop.initializer().filter(Declaration.class::isInstance).map(Declaration.class::cast), name);
+            case null, default -> false;
+        };
+    }
+
+    private static boolean declares(final Optional<Declaration> declaration, final String name) {
+        return declaration.stream().flatMap(group -> group.declarators().stream()).anyMatch(d -> d.name().equals(name));
     }
 
     private record Header(ComputedType type, FunctionSignature signature, int ordinal) { }
