@@ -1567,3 +1567,27 @@ imported facts, and illegal evaluated local names do not prove a target.
 No argument conversion, member/indirect call proof, or overload ranking is
 inferred. The ordinary executed call path is unchanged. Corpus statement
 coverage is deferred to #678.
+
+## Copy-initialization conversions at written defaults (#677)
+
+The written expression remains the parameter's own syntax child and keeps its
+native `HAS_TYPE`. The established unqualified int-to-double conversion and
+direct address immediate-pointee qualification addition can now also be
+recorded at a written parameter default. A detached `ImplicitConversion`
+is linked by `HAS_CONVERSION` from that parameter (not from the expression or
+an invocation); `CONVERSION_SOURCE` identifies the unchanged expression and
+the conversion's `HAS_TYPE` is the proved converted type. The source's exact
+physical range is retained, including through JSON.
+
+The pass independently inspects the actual same-region declaration prefix
+using the pure availability proof; it does not publish availability when
+only types are requested. Duplicate/gapped/unknown headers, missing or
+contradictory canonical types, recovery, invalid evaluated names even with
+diagnostics off, and unproved default-context calls cannot prove a conversion.
+Existing application facts are not duplicated or silently repaired.
+Identity types, other numeric conversions, top-level cv/adjusted or reference
+initialization, and pointer conversions outside the existing direct-address
+qualification rule remain unresolved by this addition; no new diagnostic
+claims are invented. Ordinary declaration initializers retain their former
+behavior. No call-site substitution, execution, or data-flow relation is
+introduced (#384), and corpus coverage is deferred to #678.

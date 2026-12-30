@@ -1,0 +1,1 @@
+int global; int next(int); double literal(double x=42); double variable(double x=global); double call(double x=next(global)); void body(){double local(double x=global);} double ordinary=42; double use(){return literal();} int run(){return next(1);}

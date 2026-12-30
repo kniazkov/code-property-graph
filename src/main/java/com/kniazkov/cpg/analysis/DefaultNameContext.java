@@ -109,10 +109,10 @@ final class DefaultNameContext {
         }
     }
 
-    /** A locally invalid or recovered argument must not acquire a target through a known enclosing type. */
-    static boolean cleanCall(final Graph graph, final NamedCall call) {
+    /** A locally invalid or recovered expression must not gain semantic proof through an enclosing type. */
+    static boolean cleanExpression(final Graph graph, final Node expression) {
         final var pending = new ArrayDeque<Node>();
-        pending.push(call);
+        pending.push(expression);
         while (!pending.isEmpty()) {
             final Node current = pending.pop();
             if (current instanceof SyntaxError || current instanceof AlternativeNode
