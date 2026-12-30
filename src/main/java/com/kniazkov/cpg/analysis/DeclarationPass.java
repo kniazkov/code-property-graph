@@ -279,7 +279,8 @@ public final class DeclarationPass implements Pass {
             // A grouped name is not necessarily the last token. Its point of
             // declaration follows the complete direct-declarator, not a name
             // guessed by re-lexing the physical text.
-            return Optional.of(range.end().offset());
+            return parameter.defaultArgument().isPresent() ? parameter.declarator().orElseThrow().fragment()
+                .filter(piece -> piece.source() == source).map(piece -> piece.end().offset()) : Optional.of(range.end().offset());
         }
         if (node instanceof Declarator declarator
             && declarator.modifiers().stream().anyMatch(FunctionSuffix.class::isInstance)) {
@@ -301,6 +302,15 @@ public final class DeclarationPass implements Pass {
                 // The result type can have the same spelling; only the name opens the parameter list.
                 if (index + 1 < end && tokens.get(index + 1).kind() == Kind.LEFT_PAREN) {
                     return callablePoint(tokens, index + 1, end);
+                }
+            } else if (node instanceof Parameter parameter && parameter.defaultArgument().isPresent()) {
+                // The name is no longer the last token of the whole parameter.
+                // A directly written '=' proves its preceding declarator end.
+                final var expression = parameter.defaultArgument().orElseThrow().fragment().orElse(null);
+                if (expression != null && expression.source() == source && index + 1 < end
+                    && tokens.get(index + 1).kind() == Kind.ASSIGN
+                    && tokens.get(index + 1).fragment().end().offset() <= expression.begin().offset()) {
+                    return Optional.of(token.fragment().end().offset());
                 }
             } else if (!(node instanceof Parameter) || index + 1 == end) {
                 // In this grammar variable declarators end at their names, before initialization.

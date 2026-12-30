@@ -37,7 +37,10 @@ public final class AmbiguousParameter extends Parameter implements AlternativeNo
             || !groupedName(named.name().orElse(null),named.declarator().orElse(null))
             || NameOrder.from(named).ordinal() == null
             || typed.structuralBaseQualifiers() != named.structuralBaseQualifiers()
-            || !typed.storageClass().equals(named.storageClass())) return false;
+            || !typed.storageClass().equals(named.storageClass())
+            || typed.defaultArgument().isPresent() != named.defaultArgument().isPresent()
+            || typed.defaultArgument().isPresent() && (typed.defaultArgument().orElseThrow() == named.defaultArgument().orElseThrow()
+                || !typed.defaultArgument().orElseThrow().fragment().equals(named.defaultArgument().orElseThrow().fragment()))) return false;
         final var suffixes = typed.declarator().stream().flatMap(shape -> shape.modifiers().stream())
             .filter(FunctionSuffix.class::isInstance).map(FunctionSuffix.class::cast).toList();
         if (suffixes.size() != 1 || suffixes.getFirst().parameters().size() != 1) return false;

@@ -116,6 +116,7 @@ public final class CppParser {
     // A strict fork may interpret exactly one written opening as the
     // alternative function clause; the normal cursor is never rewound.
     private int abstractParameterOpening = -1;
+    private final List<DefaultTokens> defaultTokens = new ArrayList<>();
     private boolean reportedEndOfInput;
     private int switchDepth;
 
@@ -611,6 +612,7 @@ public final class CppParser {
 
     private Parameter parameter() {
         final int start = tokens.position();
+        final int nestedDefaults = defaultTokens.size();
         final var definition = classDefinitionAt(tokens);
         if (definition != null) {
             tokens.restore(definition.end());
@@ -638,14 +640,18 @@ public final class CppParser {
                         type.base().constQualified() || type.base().volatileQualified() ? "qualified" : "notSole"))
                     .withPreciseLocation();
             }
-            final Fragment range = name == null ? type.fragment() : span(type.fragment(), name.fragment());
-            // Keep historical simple parameter metadata and JSON exactly as before.
+            final Fragment declared = name == null ? type.fragment() : span(type.fragment(), name.fragment());
+            final int declarationBoundary = tokens.position();
+            final Expression argument = defaultArgument();
+            final Fragment range = argument == null ? declared : span(type.fragment(), coordinates.last(argument));
+            // The point of declaration is before the initializer, while the
+            // whole source occurrence includes its written expression.
             return new Parameter(range, type.name(), type.spelling(), name == null ? null : name.nameSpelling(),
-                name == null ? NameOrder.ABSENT : new NameOrder(direct.ordinal(), tokens.position()), type.normalized(),
-                type.base().storage(), type.base().metadataSpelling(), null, CvQualifiers.NONE, type.base().typeIdentifier());
+                name == null ? NameOrder.ABSENT : new NameOrder(direct.ordinal(), declarationBoundary), type.normalized(),
+                type.base().storage(), type.base().metadataSpelling(), null, CvQualifiers.NONE, type.base().typeIdentifier(), argument);
         }
         final Fragment end = lastTokenFragment();
-        final Fragment range = span(type.fragment(), end);
+        final Fragment declared = span(type.fragment(), end);
         final Fragment shapeRange = span(tokens.tokenAt(type.afterBase()).fragment(), end);
         final var shape = new ParameterDeclarator(shapeRange, outer, direct.group(), direct.suffixes());
         // With an embedded name there is no contiguous type-only source slice.
@@ -660,8 +666,9 @@ public final class CppParser {
         if (type.base().volatileQualified()) {
             normalized.add("volatile");
         }
-        for (int index = type.firstIndex(); index < tokens.position(); index++) {
-            if (name != null && index == direct.ordinal()) {
+        final int declarationBoundary = tokens.position();
+        for (int index = type.firstIndex(); index < declarationBoundary; index++) {
+            if (name != null && index == direct.ordinal() || defaultToken(index, nestedDefaults)) {
                 continue;
             }
             final CppToken token = tokens.tokenAt(index);
@@ -673,11 +680,34 @@ public final class CppParser {
                 normalized.add(token.nameSpelling());
             }
         }
+        final Expression argument = defaultArgument();
+        final Fragment range = argument == null ? declared : span(type.fragment(), coordinates.last(argument));
         final var parsed = new Parameter(range, type.name(), written.toString(), name == null ? null : name.nameSpelling(),
-            name == null ? NameOrder.ABSENT : new NameOrder(direct.ordinal(), tokens.position()), normalized.toString(),
+            name == null ? NameOrder.ABSENT : new NameOrder(direct.ordinal(), declarationBoundary), normalized.toString(),
             type.base().storage(), type.base().metadataSpelling(), shape,
-            CvQualifiers.of(type.base().constQualified(), type.base().volatileQualified()), type.base().typeIdentifier());
+            CvQualifiers.of(type.base().constQualified(), type.base().volatileQualified()), type.base().typeIdentifier(), argument);
         return parameterAlternative(start, direct, parsed);
+    }
+
+    private record DefaultTokens(int begin, int end) { }
+
+    private Expression defaultArgument() {
+        if (tokens.peek().kind() != Kind.ASSIGN) return null;
+        final int start = tokens.position();
+        tokens.advance();
+        final Expression argument = expression();
+        // The enclosing declarator may include a nested function suffix.
+        // Its actual child stays in the syntax, but not in type spelling.
+        defaultTokens.add(new DefaultTokens(start, tokens.position()));
+        return argument;
+    }
+
+    private boolean defaultToken(final int ordinal, final int first) {
+        for (int index = first; index < defaultTokens.size(); index++) {
+            final var excluded = defaultTokens.get(index);
+            if (excluded.begin() <= ordinal && ordinal < excluded.end()) return true;
+        }
+        return false;
     }
 
     /**

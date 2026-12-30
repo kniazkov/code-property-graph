@@ -294,6 +294,12 @@ public final class ExpressionTypePass implements Pass {
         }
 
         private ComputedType callResult(final Call call) {
+            // A default expression is stored once, not executed at its
+            // declaration. Call binding/application are deferred to #383/#384.
+            for (Node child = call, parent = graph.parent(child).orElse(null); parent != null;
+                 child = parent, parent = graph.parent(child).orElse(null)) {
+                if (parent instanceof Parameter parameter && parameter.defaultArgument().orElse(null) == child) return null;
+            }
             if (call instanceof ExpressionCall indirect) {
                 // Unlike direct selection, this proof does not require CALLS
                 // or a callable declaration: the operand already has a type.

@@ -1334,3 +1334,40 @@ C++03 headers and real independent GCC/Clang compilation/execution are used
 for the valid corpus controls; CPG itself does not execute them. The T3
 linkage-mismatch witness is syntax-only. Only the five listed report rows
 change; earlier 48 FULL groups, all 3561 keys, and other 3556 rows remain exact.
+
+## Written parameter defaults (#662, first part of #382)
+
+```cpp
+int f(int, int = 3); int f(int = 1, int);
+```
+
+Each Parameter now optionally owns one `defaultArgument` expression child.
+The exact issue fixture preserves the two different written occurrences:
+only parameter 2 has the default `3` in the first declaration and only
+parameter 1 has `1` in the second. This is syntax, not accumulated availability.
+Both declarations retain their two-parameter canonical function type and
+proved declaration identity. No default expression is duplicated at a call
+site or inserted into the signature. A named or unnamed parameter, a recursive
+function-pointer/typedef suffix and a selected parenthesized-name alternative
+retain the actual written child; both unresolved syntax alternatives have their
+own independent children rather than a shared structural parent.
+
+The full parameter range contains the default, while its direct declarator,
+type-only spelling, and logical declaration boundary stop before its own `=`.
+Nested defaults remain actual syntax in their own suffix and are not part of
+the enclosing type spelling. A physically provable named declaration offset
+uses the pre-default name/declarator end. Cross-source or unknown ranges are
+not synthesized from an expression's different origin. Existing parameters
+without defaults and older JSON remain unchanged; new JSON roundtrips the
+written child, range and occurrence independently. A missing expression retains
+its existing `missingExpression` recovery child and later declarations survive.
+
+The default expression is not evaluated at declaration time. No CALL_LOOKUP,
+REFERS_TO or CALLS is inferred inside its subtree yet, and it creates no
+execution CFG/DFG at the declaration. Parser category classification remains
+syntax-only, and literal expression facts may still be present. Real explicit
+body calls retain their existing semantics. Placement of defaults (including
+invalid nested pointer/typedef clauses) is checked in #663; same-scope
+availability and repeated defaults in #664; declaration-context binding and
+conversions in #383; effective omitted arguments and execution in #384.
+The earlier corpus report remains exact until the concluding #665 acceptance.
