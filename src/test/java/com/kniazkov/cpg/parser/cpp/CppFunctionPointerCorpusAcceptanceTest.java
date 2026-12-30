@@ -74,7 +74,7 @@ class CppFunctionPointerCorpusAcceptanceTest {
     }
 
     @Test
-    void exactTypedefCorpusT2DeclaresObjectButDoesNotInventDecayOrIndirectCall() throws Exception {
+    void exactTypedefCorpusT2TypesIndirectCallWithoutInventingDecayOrTarget() throws Exception {
         final String source = Files.readString(TYPEDEF);
         final var raw = exactCorpus(TYPEDEF, source);
         for (final var graph : List.of(raw, CppFunctionTypeTest.roundTrip(raw))) {

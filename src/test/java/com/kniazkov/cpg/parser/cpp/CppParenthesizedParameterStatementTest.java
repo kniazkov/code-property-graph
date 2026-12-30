@@ -21,7 +21,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.2/7", title = "Parenthesized Type-Name in Parameters", missing = {
-    "T2: the exact original f(g) is retained with g resolved lexically; implicit function-to-pointer conversion and indirect-call typing are not proved (#381, #468).",
+    "T2: the exact original f(g) retains lexical g but no proved argument type or call result; implicit function-to-pointer conversion (#444, #468) and class-valued argument semantics remain unproved. Fixed indirect pointer calls with supported arguments are a separate proved subset.",
     "The exact g(C()) argument needs function-style construction/temporary and conversion semantics (#464, #451, #468); no runtime assertion is evaluated by CPG.",
     "Standalone bare function type-id computation, other recursive grouped/suffixed declarators and contextual type-id/cast forms beyond bare names and redundant grouping remain separate (#414, #464, #551); full error recovery for unproved types is not generalized."
 })

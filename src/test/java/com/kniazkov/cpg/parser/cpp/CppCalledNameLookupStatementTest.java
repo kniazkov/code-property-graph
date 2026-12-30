@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "3.4.1/3", title = "Lookup for a Called Name", missing = {
     "T1: callable objects and operator() need struct/class-key and operator declaration/selection support (tasks #385, #440); exact corpus currently recovers with no proved call target.",
-    "T2: full semantic parse reclassification of a nonfunction postfix-name is not proved; the written NamedCall is retained without a selected target, while plain object references remain variables.",
+    "T2: the written nonfunction NamedCall now has its lexical object reference and precise noncallable diagnostic, but no selected target; full semantic parse reclassification is not proved, and plain object references remain variables.",
     "Argument-dependent and qualified lookup (tasks #435–#437), templates (#550) and general overload conversions (§13) remain outside ordinary exact selection."
 })
 class CppCalledNameLookupStatementTest {
