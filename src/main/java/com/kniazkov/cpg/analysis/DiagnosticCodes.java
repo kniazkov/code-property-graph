@@ -53,6 +53,8 @@ public final class DiagnosticCodes {
     public static final String UNREPRESENTABLE_INTEGER_LITERAL = "type.unrepresentableIntegerLiteral";
     public static final String UNREPRESENTABLE_FLOATING_LITERAL = "type.unrepresentableFloatingLiteral";
 
+    public static final String INVALID_DEFAULT_ARGUMENT_PLACEMENT = "syntax.invalidDefaultArgumentPlacement";
+
     public static final String INVALID_VOID_PARAMETER = "syntax.invalidVoidParameter";
     public static final String INVALID_PARAMETER_ELLIPSIS = "syntax.invalidParameterEllipsis";
     public static final String FUNCTION_ALIAS_DEFINITION = "syntax.functionAliasDefinition";

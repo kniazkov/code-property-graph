@@ -102,7 +102,9 @@ class CppDefaultArgumentStorageTest {
                 assertDefault(graph,FORMS,def.parameters().getFirst(),"int a = 2","2");
                 final var call = assertInstanceOf(NamedCall.class,CppFunctionTypeTest.returned(function(graph,"use")));
                 assertEquals(List.of(def),targets(graph,call,Relation.CALLS));
-                assertTrue(DiagnosticCollector.collect(graph).isEmpty()); // Placement validation follows in #663.
+                final var reports = DiagnosticCollector.collect(graph);
+                assertEquals(List.of("4","5","6"),reports.stream().map(d -> text(FORMS,d)).toList());
+                assertTrue(reports.stream().allMatch(d -> d.code().equals("syntax.invalidDefaultArgumentPlacement")));
             }
         }
     }
