@@ -358,6 +358,16 @@ public final class Graph {
         return EffectiveArgumentProjection.read(this, call);
     }
 
+    /**
+     * Plans positional arguments from persisted lexical/type evidence without
+     * publishing new application facts. A language analysis may additionally
+     * reconfirm its lexical and conversion semantics before using the plan.
+     */
+    public EffectiveArgumentPlan planEffectiveArguments(final NamedCall call,
+        final java.util.function.Function<com.kniazkov.cpg.tree.Expression, ComputedType> typed) {
+        return EffectiveArgumentProjection.prepare(this, call, typed);
+    }
+
     /** Whether any facts of the ordinary called-name lookup product are present. */
     public boolean hasCallLookupFacts(final NamedCall call) {
         return property(call, Properties.CALL_LOOKUP_STATUS).isPresent()

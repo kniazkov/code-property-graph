@@ -1694,3 +1694,28 @@ requested lookup, availability or syntax products do not trigger the new
 phases; the no-default plan remains unchanged. This is a phase separation,
 not an application of defaults at calls: no new target, omitted argument,
 evaluation, data-flow edge or diagnostic is inferred.
+
+## Pure effective argument planning (#691)
+
+The graph-side plan and persisted effective argument projection now share
+the visible singleton canonical group, latest declaration-prefix, and
+ordered slot proof. The plan retains the representative (a unique visible
+definition or earliest visible occurrence) separately from the latest
+visible declaration. Written arguments may use in-flight type identities;
+published conflicting type facts are not overridden. An omitted slot
+references its original Parameter, expression, canonical type and existing
+unique conversion, without creating an application node. The immutable
+plan distinguishes an affected default-bearing call from unrelated calls,
+and COMPLETE from UNPROVEN (no target or slots).
+
+The language proof also reconfirms the persisted lookup with the actual
+lexical search, declaration-context bindings and existing narrow scalar
+or direct-address conversion rules. Structural identity of a class value
+does not establish its by-value copy construction. A separate risk predicate detects a
+distinct longer visible overload that may accept the written arity using
+trailing defaults. Inherited defaults and tainted/unproved prefixes are
+conservative; later or hidden declarations do not enter the visible set.
+A proved insufficient default set is not a competitor through omission.
+This is not overload ranking or general conversion analysis. These are
+pure prepared-graph proofs: no actual call selection, effective argument
+application, execution, or coverage change is introduced by this task.

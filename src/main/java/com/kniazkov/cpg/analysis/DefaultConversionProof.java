@@ -11,6 +11,7 @@ import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Call;
+import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.ComputedType.Kind;
 import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Expression;
@@ -53,6 +54,14 @@ final class DefaultConversionProof {
         final boolean address = AddressCompatibility.address(source) && target.kind() == Kind.POINTER
             && original.kind() == Kind.POINTER;
         if (!scalar && !address) return false;
+        return provesSource(parameter, source);
+    }
+
+    /** The same declaration-context proof is required for an identity default. */
+    boolean provesSource(final Parameter parameter, final Expression source) {
+        if (!DefaultNameContext.supported(graph, parameter)
+            || graph.parent(source).orElse(null) != parameter
+            || parameter.defaultArgument().orElse(null) != source) return false;
         final Node owner = ParameterScopeRules.callableOwner(graph, parameter);
         if (!(owner instanceof Function function)) return false;
         final var history = declarations.computeIfAbsent(function, this::inspect);
@@ -61,6 +70,25 @@ final class DefaultConversionProof {
         if (history == null || history.status() != DefaultArguments.Status.COMPLETE
             || history.slots().stream().noneMatch(slot -> slot.parameter() == parameter)) return false;
         return DefaultNameContext.cleanExpression(graph, source) && provedNamesAndCalls(source, parameter);
+    }
+
+    /**
+     * Reconfirm the kind of a previously recorded conversion. Shape, unique
+     * owner, source and range are checked by the graph-side effective plan.
+     * This does not record a conversion or reinterpret arbitrary type edges.
+     */
+    boolean provesEffectiveType(final Parameter parameter, final Expression source,
+                                final ComputedType target, final boolean converted) {
+        final var original = InitializerConversionPass.knownType(graph, source);
+        if (original == null || InitializerConversionPass.knownType(graph, parameter) != target
+            || graph.parameterWrittenType(parameter).orElse(null) != target
+            || original.qualifiers() != CvQualifiers.NONE || target.qualifiers() != CvQualifiers.NONE
+            || !provesSource(parameter, source)) return false;
+        if (!converted) return target == original;
+        return InitializerConversionPass.intToDouble(target, original)
+            || AddressCompatibility.address(source) && AddressCompatibility.compare(graph, target, original,
+                type -> AddressCompatibility.related(graph, type, Relation.TYPE_ELEMENT),
+                type -> AddressCompatibility.unqualified(graph, type)) == AddressCompatibility.Result.ADD_CV;
     }
 
     private DefaultArgumentHistory.Result inspect(final Function function) {
