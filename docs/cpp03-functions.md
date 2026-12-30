@@ -1591,3 +1591,56 @@ qualification rule remain unresolved by this addition; no new diagnostic
 claims are invented. Ordinary declaration initializers retain their former
 behavior. No call-site substitution, execution, or data-flow relation is
 introduced (#384), and corpus coverage is deferred to #678.
+
+## Default-expression binding and conversion corpus acceptance (#678)
+
+The four leaves #675–#678 implement the supported declaration-context subset
+of #383. The exact original Goat-emitted source is preserved in
+`src/test/resources/fixtures/cpp/03/functions/default-name-binding.cpp`:
+
+```cpp
+int x; int f(int a = x); int g() { int x = 2; return f(); }
+```
+
+The original default has exactly one reference to global `x`; the caller's
+local declaration cannot change that target. The original parameter and
+expression retain their physical ranges and native types in JSON. An
+evaluated previous/self parameter or local name still refers to its actual
+lexical declaration but is marked `invalidDefaultName`; the precise
+`scope.invalidDefaultName` report can be suppressed without creating a
+valid value type. Recovery retains later independently valid declarations.
+
+The corpus tests use the unchanged original files
+`8.3.6-5/t_8_3_6_5_001.cpp`, `8.3.6-7/t_8_3_6_7_001.cpp`, and
+`3.4.1-11/t_3_4_1_11_001.cpp`. The CPG parser uses a controlled declaration
+for the `cassert` include; the independent GCC and Clang C++03 programs
+use the real standard header and are executed. The first original's
+`f(a)` binds to the earlier prototype, not the later definition sharing its
+canonical signature; the global `a` is the original expression target.
+Its omitted `g()` and the second original's `f()` have no substituted
+argument, selected execution target, or derived return flow in CPG.
+Textual T2 witnesses independently check the narrow conversion
+`int` to `double`, the separately valid direct-address qualification
+addition, and the prohibition on evaluated local names. GCC and Clang
+under C++03 accept the unevaluated `sizeof(local)` / `sizeof(parameter)`
+controls (including later defect-resolution behavior); that observed
+boundary is not a general claim about unevaluated expressions.
+
+The third exact original uses `struct Widget`. CPG retains the two observed
+syntax errors at `struct` and `Widget w(5);`, preserves the recovered main
+body and return, and does not fabricate constructor/member bindings.
+The independent supported declaration
+`class Widget { public: int stored; Widget(int stored) : stored(stored) {} };`
+proves that the mem-initializer identifier refers to the field, while its
+argument's same spelling refers to the parameter. This separate witness
+does not replace the original corpus file; the T2 shadowing witness likewise
+retains the true parameter target even though its evaluated use in a default
+is forbidden.
+
+Only §8.3.6/5, §8.3.6/7 and §3.4.1/11 become PARTIAL (four, three and three
+passing tests). No FULL status or other corpus row is changed. Remaining
+boundaries include omitted-argument application (#384), class/struct
+and complete-type/member cases (#385, #386), namespaces and qualified
+constructors (#395, #415), reference and broader copy-initialization
+semantics (#448), templates (#550), unresolved scopes, and general
+overload/unevaluated-expression rules.
