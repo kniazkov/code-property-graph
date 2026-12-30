@@ -144,7 +144,7 @@ class CppDefaultArgumentStorageTest {
     }
 
     @Test
-    void selectedProductsDoNotBindOrExecuteDefaultExpressionsAndExplicitCallsRemainIndependent() throws Exception {
+    void selectedProductsBindSimpleDefaultNamesWithoutExecutionAndExplicitCallsRemainIndependent() throws Exception {
         for (final var selected : List.of(List.of(AnalysisResult.REFERS_TO),List.of(AnalysisResult.HAS_TYPE),
             List.of(AnalysisResult.CALL_LOOKUP),List.of(AnalysisResult.CALLS),List.<AnalysisResult>of())) {
             final var builder = ParserConfiguration.builder(Language.CPP03);
@@ -159,8 +159,15 @@ class CppDefaultArgumentStorageTest {
                     assertTrue(targets(graph,first,Relation.HAS_TYPE).isEmpty());
                     assertTrue(targets(graph,first,Relation.REFERS_TO).isEmpty());
                     assertFalse(graph.hasCallLookupFacts(first));
-                    assertTrue(targets(graph,second,Relation.REFERS_TO).isEmpty());
-                    assertTrue(targets(graph,second,Relation.HAS_TYPE).isEmpty());
+                    final boolean typed = selected.isEmpty() || selected.contains(AnalysisResult.HAS_TYPE)
+                        || selected.contains(AnalysisResult.CALLS);
+                    if (typed || selected.contains(AnalysisResult.REFERS_TO)) {
+                        final var global = graph.treeNodes().stream().filter(Declarator.class::isInstance)
+                            .map(Declarator.class::cast).filter(d -> d.name().equals("x")).findFirst().orElseThrow();
+                        assertEquals(List.of(global), targets(graph, second, Relation.REFERS_TO));
+                    } else assertTrue(targets(graph,second,Relation.REFERS_TO).isEmpty());
+                    if (typed) assertEquals(ComputedType.Kind.INT, type(graph, second).kind());
+                    else assertTrue(targets(graph,second,Relation.HAS_TYPE).isEmpty());
                     assertTrue(graph.incoming(first,Relation.CFG_EVALUATES).isEmpty());
                     assertTrue(graph.incoming(first,Relation.DFG_RETURN).isEmpty());
                     final var body = assertInstanceOf(NamedCall.class,CppFunctionTypeTest.returned(function(graph,"use")));

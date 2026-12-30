@@ -368,6 +368,8 @@ public final class ExpressionTypePass implements Pass {
         }
 
         private ComputedType variableType(final Variable variable) {
+            // Lexical identity is independent of legality in an evaluated default.
+            if (graph.property(variable, Properties.INVALID_DEFAULT_NAME).orElse(false)) return null;
             final Node target = onlyTarget(variable, Relation.REFERS_TO);
             if (target instanceof Function function) {
                 // A function designator is proved only in its explicit address

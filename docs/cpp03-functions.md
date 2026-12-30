@@ -1521,3 +1521,25 @@ omitted-call substitution/evaluation (#384), complete class/member
 and qualified contexts (#386, #415), namespace scopes (#395), template
 declarations (#550), and unsupported synthetic/labeled/ambiguous
 scope histories remain outside the proved coverage. No FULL claim is made.
+
+## Simple names in written defaults (#675)
+
+For a committed ordinary function declaration at translation-unit scope or a
+proved explicit block scope, simple name lookup visits the written default
+in the declaration's lexical environment. It retains the ordinary exclusive
+declaration boundary, including the parameter's own name. A later declaration
+or a caller's local variable cannot substitute the lexical target. An
+evaluated reference to a local variable or parameter keeps its actual
+`REFERS_TO` edge and has the independent `invalidDefaultName` marker.
+The semantic error `scope.invalidDefaultName` is anchored at that occurrence;
+disabling diagnostics does not remove the marker or make its value type valid.
+A proven `sizeof` operand is unevaluated; no such error is inferred there.
+Evaluation in `typeid` is not decided by this pass.
+
+This is a name-reference product, not argument execution or availability.
+Name references alone do not produce expression types; a type analysis can
+type a valid bound variable. Named calls in defaults, conversion to the
+parameter type and omitted argument application remain #676, #677 and #384.
+Unsupported callable placement, unresolved alternatives and recovery do not
+provide new name-binding proof. No executed CALLS/DFG or replacement AST is
+introduced. This change does not yet claim any new corpus statement coverage.
