@@ -1483,3 +1483,41 @@ still does not add arguments, select an omitted call, bind its expression,
 or change CALLS/DFG. This completes the availability work in #664; original
 corpus acceptance remains #665, with expression binding/conversion and
 effective invocation deferred to #383/#384.
+
+## Original default-placement and addition corpus acceptance (#665, #382)
+
+The original §8.3.6/3 T1 file
+`specifications/cpp/03/tests/8.3.6-3/t_8_3_6_3_001.cpp` retains
+`int f(int a = 2)`: its own parameter and expression have their written
+ranges, the canonical signature contains one int slot, and COMPLETE
+availability points to that parameter at slot 0. The original §8.3.6/4
+T1 file `specifications/cpp/03/tests/8.3.6-4/t_8_3_6_4_001.cpp`
+retains all three same-signature declarations. The first has an empty
+complete set; the second and the definition both refer to slot 1 of
+the second declaration, the written `int = 7`. The actual calls
+`f()` and `f(3)` respectively retain zero and one written argument.
+Their ordinary lookup is proved, but there is no CALLS target, result
+type, interprocedural argument/return flow or effective argument
+substitution yet. CPG parses the unchanged files with a controlled
+`void assert(bool);` header; independent GCC/Clang C++03 executions
+use the real standard cassert and pass both original assertions.
+
+Neither group's T2 has a separate corpus .cpp. Independent textual
+witnesses preserve an invalid default inside a function pointer and a
+repeated identical default, respectively, report the precise actual
+expression, and preserve subsequent declarations. GCC and Clang reject
+both. Other witnesses cover recursive pointer/typedef/abstract/returned
+clauses, actual constructors, the exact Goat source (slot 1 only in the
+first declaration, slots 0 and 1 in the second), middle/trailing gaps,
+canonical prototypes and definitions, overload separation, selected
+products, JSON import and independent outer, sibling and nested blocks.
+No invalid or ambiguous prefix supplies invented availability.
+
+Only §8.3.6/3 (Placement of Default Arguments) and §8.3.6/4 (Adding and
+Redefining Default Arguments) become PARTIAL (three and four passing
+statement tests). The remaining 3559 report rows and earlier 48 FULL
+statements are unchanged. Declaration-context binding/conversion (#383),
+omitted-call substitution/evaluation (#384), complete class/member
+and qualified contexts (#386, #415), namespace scopes (#395), template
+declarations (#550), and unsupported synthetic/labeled/ambiguous
+scope histories remain outside the proved coverage. No FULL claim is made.
