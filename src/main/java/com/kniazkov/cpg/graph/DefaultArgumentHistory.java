@@ -23,75 +23,155 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Objects;
 import java.util.Set;
 
-/** Read-only proof of a supported declaration prefix for a persisted availability projection. */
-final class DefaultArgumentHistory {
+/** Pure proof of default availability in actual declaration prefixes, shared by writing and reading. */
+public final class DefaultArgumentHistory {
     private DefaultArgumentHistory() { }
 
+    public enum ProblemKind { DUPLICATE, MISSING }
+
+    /** A problem proved at the current written declaration, never at an earlier occurrence. */
+    public record Problem(ProblemKind kind, int position, Parameter parameter) {
+        public Problem {
+            Objects.requireNonNull(kind);
+            Objects.requireNonNull(parameter);
+            if (position < 0) throw new IllegalArgumentException("A problem requires an actual parameter position");
+        }
+    }
+
+    /** UNPROVEN never exposes slots. Problems, if any, belong only to the queried point. */
+    public record Result(DefaultArguments.Status status, List<DefaultArguments.Slot> slots, List<Problem> problems) {
+        public Result {
+            Objects.requireNonNull(status);
+            slots = List.copyOf(slots);
+            problems = List.copyOf(problems);
+            if (status == DefaultArguments.Status.COMPLETE ? !problems.isEmpty() : !slots.isEmpty()) {
+                throw new IllegalArgumentException("Inconsistent default availability proof");
+            }
+        }
+    }
+
+    private static final Result UNKNOWN = new Result(DefaultArguments.Status.UNPROVEN, List.of(), List.of());
+
     static Optional<List<DefaultArguments.Slot>> provedSlots(final Graph graph, final Function function) {
-        if (!(graph.parent(function).orElse(null) instanceof TranslationUnit unit)
-            || !unit.declarationSequenceKnown()) return Optional.empty();
-        final var scope = unique(graph, unit, Relation.HAS_SCOPE, Scope.class);
-        if (scope == null || !graph.incoming(scope, Relation.HAS_SCOPE).equals(Set.of(unit))) return Optional.empty();
-        final var current = prove(graph, function, scope);
-        if (current == null) return Optional.empty();
-        final var slots = new Parameter[current.signature().parameters().size()];
-        final Set<Node> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-        int previous = -1;
-        for (final Node occurrence : unit.declarations()) {
-            if (unknownName(occurrence, function.name())) return Optional.empty();
-            if (occurrence instanceof Function other && other.name().equals(function.name())) {
+        if (!(graph.parent(function).orElse(null) instanceof TranslationUnit unit)) return Optional.empty();
+        final var result = prepare(graph, unit).inspect(function);
+        return result.status() == DefaultArguments.Status.COMPLETE ? Optional.of(result.slots()) : Optional.empty();
+    }
+
+    /** Indexes the lexical sequence once for all functions in this unit; no graph facts are changed. */
+    public static Index prepare(final Graph graph, final TranslationUnit unit) {
+        return new Index(graph, unit);
+    }
+
+    public static final class Index {
+        private final Graph graph;
+        private final TranslationUnit unit;
+        private final Scope scope;
+        private final Map<Node, Integer> positions = new IdentityHashMap<>();
+        private final Map<String, List<Node>> names = new LinkedHashMap<>();
+        private final Map<String, List<Node>> declarations = new LinkedHashMap<>();
+        private int firstUnknown = Integer.MAX_VALUE;
+
+        private Index(final Graph graph, final TranslationUnit unit) {
+            this.graph = graph;
+            this.unit = unit;
+            final var candidate = unique(graph, unit, Relation.HAS_SCOPE, Scope.class);
+            scope = candidate != null && unit.declarationSequenceKnown()
+                && graph.incoming(candidate, Relation.HAS_SCOPE).equals(Set.of(unit)) ? candidate : null;
+            if (scope == null) return;
+            int position = 0;
+            for (final var occurrence : unit.declarations()) {
+                positions.put(occurrence, position);
+                switch (occurrence) {
+                    case Function function -> add(names, function.name(), function);
+                    case Declaration declaration -> {
+                        // Grouped declarators are still distinct names at this actual source position.
+                        declaration.declarators().forEach(d -> add(names, d.name(), declaration));
+                    }
+                    case CppClass clazz -> add(names, clazz.name(), clazz);
+                    case SyntaxError error -> {
+                        if (error.rejectedHeader().isPresent()) {
+                            add(names, error.rejectedHeader().orElseThrow().name().name(), error);
+                        } else {
+                            firstUnknown = Math.min(firstUnknown, position);
+                        }
+                    }
+                    case AlternativeNode ignored -> firstUnknown = Math.min(firstUnknown, position);
+                    default -> { }
+                }
+                position++;
+            }
+            for (final var edge : graph.edges(scope)) {
+                if (edge.relation() == Relation.DECLARES) {
+                    edge.node().property(Properties.NAME).ifPresent(name -> add(declarations, name, edge.node()));
+                }
+            }
+        }
+
+        private static void add(final Map<String, List<Node>> index, final String name, final Node node) {
+            index.computeIfAbsent(name, unused -> new ArrayList<>()).add(node);
+        }
+
+        /** Computes one point, using only earlier declarations in this same lexical sequence. */
+        public Result inspect(final Function function) {
+            final var position = positions.get(function);
+            if (scope == null || position == null || position >= firstUnknown
+                || graph.parent(function).orElse(null) != unit) return UNKNOWN;
+            final var current = prove(graph, function, scope);
+            if (current == null) return UNKNOWN;
+            final var slots = new Parameter[current.signature().parameters().size()];
+            final Set<Node> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+            int previous = -1;
+            for (final Node occurrence : names.getOrDefault(function.name(), List.of())) {
+                if (!(occurrence instanceof Function other)) return UNKNOWN;
                 final var item = prove(graph, other, scope);
-                if (item == null || item.ordinal() <= previous || item.ordinal() > current.ordinal()) return Optional.empty();
+                if (item == null || item.ordinal() <= previous || item.ordinal() > current.ordinal()) return UNKNOWN;
                 previous = item.ordinal();
                 seen.add(other);
                 // A proved different parameter vector is an overload. The
                 // result is not an overload discriminator.
                 if (item.signature().parameters().equals(current.signature().parameters())) {
-                    if (item.type() != current.type() || !validHeader(graph, other) || !accumulate(other, slots)) return Optional.empty();
+                    if (item.type() != current.type() || !validHeader(graph, other)) return UNKNOWN;
+                    final var problems = accumulate(other, slots);
+                    if (!problems.isEmpty()) {
+                        // Earlier errors do not become reports at later points;
+                        // the availability of that tainted prefix is unknown.
+                        return other == function && completeIndex(function.name(), current.ordinal(), seen)
+                            ? new Result(DefaultArguments.Status.UNPROVEN, List.of(), problems) : UNKNOWN;
+                    }
+                }
+                if (occurrence == function) {
+                    if (!completeIndex(function.name(), current.ordinal(), seen)) return UNKNOWN;
+                    final var result = new ArrayList<DefaultArguments.Slot>();
+                    for (int index = 0; index < slots.length; index++) {
+                        if (slots[index] != null) result.add(new DefaultArguments.Slot(index, slots[index]));
+                    }
+                    return new Result(DefaultArguments.Status.COMPLETE, result, List.of());
                 }
             }
-            if (occurrence == function) {
-                if (!completeIndex(graph, unit, scope, function.name(), current.ordinal(), seen)) return Optional.empty();
-                final var result = new ArrayList<DefaultArguments.Slot>();
-                for (int index = 0; index < slots.length; index++) {
-                    if (slots[index] != null) result.add(new DefaultArguments.Slot(index, slots[index]));
-                }
-                return Optional.of(List.copyOf(result));
+            return UNKNOWN;
+        }
+
+        private boolean completeIndex(final String name, final int ordinal, final Set<Node> seen) {
+            for (final var node : declarations.getOrDefault(name, List.of())) {
+                final var point = node.property(Properties.TOKEN_ORDINAL).orElse(null);
+                // The structural prefix is authoritative. Do not accept an
+                // imported earlier/unknown name that was absent from that prefix.
+                if (point == null || point <= ordinal && !seen.contains(node)) return false;
+                final var parent = graph.parent(node).orElse(null);
+                // A later local declaration is not in this sequence; a later
+                // direct object may exist but cannot invalidate an earlier prefix.
+                if (parent != unit && (!(parent instanceof Declaration)
+                    || graph.parent(parent).orElse(null) != unit)) return false;
             }
+            return true;
         }
-        return Optional.empty();
-    }
-
-    private static boolean unknownName(final Node node, final String name) {
-        return switch (node) {
-            case Declaration declaration -> declaration.declarators().stream().anyMatch(d -> d.name().equals(name));
-            case CppClass clazz -> clazz.name().equals(name);
-            case SyntaxError error -> error.rejectedHeader().map(header -> header.name().name().equals(name)).orElse(true);
-            case AlternativeNode ignored -> true;
-            default -> false;
-        };
-    }
-
-    private static boolean completeIndex(final Graph graph, final TranslationUnit unit, final Scope scope, final String name,
-                                         final int ordinal, final Set<Node> seen) {
-        for (final var edge : graph.edges(scope)) {
-            final var node = edge.node();
-            if (edge.relation() != Relation.DECLARES
-                || node.property(Properties.NAME).filter(name::equals).isEmpty()) continue;
-            final var point = node.property(Properties.TOKEN_ORDINAL).orElse(null);
-            // The structural prefix is authoritative. Do not accept an
-            // imported earlier/unknown name that was absent from that prefix.
-            if (point == null || point <= ordinal && !seen.contains(node)) return false;
-            final var parent = graph.parent(node).orElse(null);
-            // A later local declaration is not in this sequence; a later
-            // direct object may exist but cannot invalidate an earlier prefix.
-            if (parent != unit && (!(parent instanceof Declaration)
-                || graph.parent(parent).orElse(null) != unit)) return false;
-        }
-        return true;
     }
 
     private record Header(ComputedType type, FunctionSignature signature, int ordinal) { }
@@ -148,21 +228,28 @@ final class DefaultArgumentHistory {
         return true;
     }
 
-    private static boolean accumulate(final Function function, final Parameter[] slots) {
+    private static List<Problem> accumulate(final Function function, final Parameter[] slots) {
+        final var problems = new ArrayList<Problem>();
         for (int index = 0; index < function.parameters().size(); index++) {
             final var parameter = function.parameters().get(index);
             if (parameter.defaultArgument().isEmpty()) continue;
-            if (slots[index] != null) return false;
-            slots[index] = parameter;
+            if (slots[index] != null) {
+                // Even identical text is a second written definition.
+                problems.add(new Problem(ProblemKind.DUPLICATE, index, parameter));
+            } else {
+                slots[index] = parameter;
+            }
         }
         // The known defaults must be a contiguous suffix at every declaration
         // point. A later declaration cannot retroactively fix an earlier gap.
         boolean defaultSeen = false;
-        for (final var slot : slots) {
-            if (slot != null) defaultSeen = true;
-            else if (defaultSeen) return false;
+        for (int index = 0; index < slots.length; index++) {
+            if (slots[index] != null) defaultSeen = true;
+            else if (defaultSeen && index < function.parameters().size()) {
+                problems.add(new Problem(ProblemKind.MISSING, index, function.parameters().get(index)));
+            }
         }
-        return true;
+        return problems;
     }
 
     private static <T extends Node> T unique(final Graph graph, final Node source, final Relation relation, final Class<T> kind) {

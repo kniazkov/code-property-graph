@@ -1420,3 +1420,34 @@ point. This step provides only the model and read-only validation; the
 parser does not publish availability facts yet. The selected producer and
 its diagnostics follow in #669; block scopes follow in #670. No CALLS, DFG,
 default-expression binding or substitution are introduced.
+
+## Availability in translation-unit declaration prefixes (#669)
+
+The independently selectable `DEFAULT_ARGUMENTS` analysis uses lexical
+scopes, direct declarations, and canonical declaration types, but not global
+declaration entities or call lookup. Its shared pure history index records
+the actual unit order once; subsequent points examine only the matching
+name prefix. A compatible earlier declaration may supply a slot, but a
+proved overload is a separate signature. Later declarations (including
+unproved types) do not retroactively affect a previous result. An alias-backed
+declaration can inherit an earlier written parameter without inventing a
+parameter clause of its own.
+
+For `int f(int, int = 3); int f(int = 1, int);` the first result contains
+slot 1 (zero-based), the second slots 0 and 1. The second's slot 1 remains
+the first written parameter. A repeated default, even the same expression,
+reports `scope.duplicateDefaultArgument` on the second expression.
+A trailing parameter with no accumulated default after an earlier default
+reports `scope.missingDefaultArgument` on that written parameter. Both
+report the one-based parameter number. A damaged or incompatible prefix,
+a duplicate or a gap yields UNPROVEN with no availability edges; later
+points cannot repair an earlier violation. Unknown forms are not guessed.
+The ordinary diagnostic threshold governs publication, not completeness.
+
+Full analysis publishes the new product; explicit type or call analysis
+alone still does not. Imported claimed facts are not overwritten, and the
+reader checks their exact written prefix independently. Block scope is not
+indexed yet (#670); unsupported class/template contexts remain outside
+this step. Neither expression binding/conversion (#383) nor omitted
+argument selection/evaluation (#384) changes: a complete default set is not
+a CALLS edge or an effective argument list.
