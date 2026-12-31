@@ -9,12 +9,16 @@ import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.cpp.CppTargetDataModel;
 import com.kniazkov.cpg.tree.ComputedType;
+import com.kniazkov.cpg.tree.Declaration;
+import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Expression;
+import com.kniazkov.cpg.tree.Identifier;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.Variable;
 import com.kniazkov.cpg.tree.cpp.Sizeof;
+import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.math.BigInteger;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -26,14 +30,19 @@ final class SizeofProof {
     record Result(CppIntegralType resultType, BigInteger size, String error) { }
     private static final Result UNKNOWN = new Result(null, null, null);
 
-    private SizeofProof() { }
+    private final Graph graph;
+    private NameLookupPass.Lookup lookup;
 
-    static Result inspect(final Graph graph, final Sizeof expression, final Function<Expression, ComputedType> resolved) {
-        return inspect(graph, expression, resolved, type -> related(graph, type, Relation.TYPE_ELEMENT));
+    SizeofProof(final Graph graph) {
+        this.graph = graph;
     }
 
-    static Result inspect(final Graph graph, final Sizeof expression, final Function<Expression, ComputedType> resolved,
-                          final Function<ComputedType, ComputedType> elements) {
+    Result inspect(final Sizeof expression, final Function<Expression, ComputedType> resolved) {
+        return inspect(expression, resolved, type -> related(graph, type, Relation.TYPE_ELEMENT));
+    }
+
+    Result inspect(final Sizeof expression, final Function<Expression, ComputedType> resolved,
+                   final Function<ComputedType, ComputedType> elements) {
         final CppTargetDataModel model = TypePool.model(graph, expression);
         // These are explicit project profiles, not an inference of size_t from
         // arbitrary pointer widths or from the JVM. Custom profiles have no
@@ -47,6 +56,7 @@ final class SizeofProof {
         if (type == null) {
             return UNKNOWN;
         }
+        final ComputedType original = type;
         final int sizeBits = resultType == null ? 0 : resultType.layout(model).orElseThrow().bits();
         BigInteger count = BigInteger.ONE;
         boolean tooLarge = false;
@@ -80,10 +90,13 @@ final class SizeofProof {
         if (resultType == null) {
             return UNKNOWN;
         }
+        if (type.kind() == ComputedType.Kind.CLASS) {
+            return classSize(expression, original, type, resultType);
+        }
         final int bits = bits(type, model);
         if (bits == 0) {
             // These are known language types, but their storage size is not
-            // given by the profile. Class completeness is not yet established.
+            // given by the profile.
             return switch (type.kind()) {
                 case BOOL, FLOAT, DOUBLE, LONG_DOUBLE -> new Result(resultType, null, null);
                 default -> UNKNOWN;
@@ -98,6 +111,90 @@ final class SizeofProof {
         final BigInteger size = count.multiply(BigInteger.valueOf(bits / model.charBits()));
         return size.bitLength() <= sizeBits ? new Result(resultType, size, null)
             : new Result(null, null, "UNREPRESENTABLE_SIZE");
+    }
+
+    /**
+     * The known array dimensions do not establish a class's physical layout.
+     * Prove its canonical leaf and actual lexical use, not the declaration's
+     * own position or an arbitrary expression type from a malformed graph.
+     */
+    private Result classSize(final Sizeof expression, final ComputedType original,
+                             final ComputedType leaf, final CppIntegralType resultType) {
+        if (!committed(expression) || ArrayClassElement.leaf(graph, original) != leaf || classBase(leaf) == null) return UNKNOWN;
+        final Node use = classUse(expression, original, leaf);
+        if (use == null) return UNKNOWN;
+        return switch (ClassNameIndex.completeness(graph, leaf, use)) {
+            case INCOMPLETE -> new Result(null, null, "INCOMPLETE_CLASS");
+            case COMPLETE -> new Result(resultType, null, null);
+            case UNKNOWN -> UNKNOWN;
+        };
+    }
+
+    private boolean committed(final Sizeof expression) {
+        // A rejected parse alternative remains syntax in the imported tree.
+        // Even attached type facts cannot make it the actual operand.
+        for (Node node = expression; node != null; ) {
+            final Node parent = graph.parent(node).orElse(null);
+            if (parent instanceof AlternativeNode choice && choice.alternatives().contains(node)) return false;
+            if (parent == null) return node == graph.root();
+            node = parent;
+        }
+        return false;
+    }
+
+    private Node classUse(final Sizeof expression, final ComputedType original, final ComputedType leaf) {
+        if (lookup == null) lookup = new NameLookupPass.Lookup(graph);
+        try {
+            if (expression.typeId().isPresent()) {
+                final var typeId = expression.typeId().orElseThrow();
+                final Identifier name = typeId.typeIdentifier().orElse(null);
+                if (name == null || graph.parent(typeId).orElse(null) != expression
+                    || graph.parent(name).orElse(null) != typeId) return null;
+                return matchingNamedClass(name, classBase(leaf)) ? name : null;
+            }
+            final Expression operand = expression.expression().orElse(null);
+            if (operand == null || !(AddressCompatibility.ungroup(operand) instanceof Variable variable)) return null;
+            final Node target = only(graph, variable, Relation.REFERS_TO);
+            if (target == null || nodeType(graph, target) != original
+                || lookup.defaultVariable(variable).orElse(null) != target) return null;
+            final Identifier declaredName = switch (target) {
+                case Declarator declarator -> graph.parent(declarator).filter(Declaration.class::isInstance)
+                    .map(Declaration.class::cast).flatMap(Declaration::typeIdentifier).orElse(null);
+                case Parameter parameter -> parameter.typeIdentifier().orElse(null);
+                case null, default -> null;
+            };
+            return declaredName != null && matchingNamedClass(declaredName, classBase(leaf)) ? variable : null;
+        } catch (final IllegalStateException malformedScope) {
+            return null;
+        }
+    }
+
+    private boolean matchingNamedClass(Identifier name, final ComputedType expected) {
+        final Set<Node> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        // The committed type can be cv-qualified or array-shaped. Follow
+        // only actual named alias occurrences to its exact class anchor;
+        // two consistently forged HAS_TYPE edges still are not proof.
+        while (name != null && seen.add(name)) {
+            final Node target = only(graph, name, Relation.REFERS_TO);
+            if (target == null || lookup.identifier(name).orElse(null) != target) return false;
+            final ComputedType referred = ArrayClassElement.leaf(graph, nodeType(graph, target));
+            if (referred == null || classBase(referred) != expected) return false;
+            if (target instanceof CppClass clazz) {
+                return ClassNameIndex.anchor(graph, clazz) == only(graph, expected, Relation.TYPE_DECLARATION);
+            }
+            if (!(target instanceof Declarator alias) || !TypeNameLookup.isAlias(graph, alias)) return false;
+            name = graph.parent(alias).filter(Declaration.class::isInstance).map(Declaration.class::cast)
+                .flatMap(Declaration::typeIdentifier).orElse(null);
+        }
+        return false;
+    }
+
+    private ComputedType classBase(final ComputedType type) {
+        final ComputedType base = AddressCompatibility.unqualified(graph, type);
+        return base != null && base.kind() == ComputedType.Kind.CLASS
+            && graph.edges(base).stream().noneMatch(edge -> edge.relation() == Relation.TYPE_UNQUALIFIED)
+            && only(graph, base, Relation.TYPE_DECLARATION) instanceof CppClass
+            && only(graph, type, Relation.TYPE_DECLARATION) == only(graph, base, Relation.TYPE_DECLARATION) ? base : null;
     }
 
     private static ComputedType operandType(final Graph graph, final Expression operand,

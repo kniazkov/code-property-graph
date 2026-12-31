@@ -156,6 +156,7 @@ public final class ExpressionTypePass implements Pass {
         private final boolean reportErrors;
         private final ExactCallResolver calls;
         private final EffectiveCallSelection effectiveCalls;
+        private final SizeofProof sizeof;
         private NameLookupPass.Lookup namedObjects;
         private final boolean publishCalls;
         private final Map<Expression, ComputedType> resolved = new IdentityHashMap<>();
@@ -165,6 +166,7 @@ public final class ExpressionTypePass implements Pass {
         Typing(final Graph graph, final Writer writer, final TypePool pool, final boolean reportErrors,
                final boolean resolveCalls, final boolean requireLookup, final boolean applyDefaults) {
             this.graph = graph;
+            this.sizeof = new SizeofProof(graph);
             this.writer = writer;
             this.pool = pool;
             this.reportErrors = reportErrors;
@@ -289,7 +291,7 @@ public final class ExpressionTypePass implements Pass {
         }
 
         private ComputedType sizeofType(final Sizeof expression) {
-            final var proof = SizeofProof.inspect(graph, expression, resolved::get, this::typeElement);
+            final var proof = sizeof.inspect(expression, resolved::get, this::typeElement);
             if (proof.error() != null && reportErrors) {
                 final Node operand = expression.typeId().<Node>map(type -> type)
                     .orElseGet(() -> expression.expression().orElseThrow());
