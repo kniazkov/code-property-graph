@@ -677,3 +677,28 @@ This adds no analysis prerequisites or execution/layout facts. Unknown
 bound reconciliation and captured alias identity remain as before (#387),
 and function definition completeness and sizeof are handled separately
 (#712–#713).
+
+### Complete class types in a written function definition (#712)
+
+The [original Goat example](../src/test/resources/fixtures/cpp/03/functions/incomplete-class-function.cpp)
+distinguishes the valid incomplete-class prototype `S f(S);`, the invalid
+definition `S bad(S s) { return s; }` and a valid definition after the
+class body. The result and parameter diagnostics
+`type.invalidFunctionResult` and `type.invalidFunctionParameter` identify
+the actual written type identifier with reason `INCOMPLETE_CLASS`.
+The parameter retains its written canonical type and lexical reference.
+A proven-invalid function is marked independently of diagnostic level:
+it has no computed result/signature or call target, and is not linked
+to a call's argument or return data flow. A valid visible prototype
+does not prove a later function's body.
+
+The [positive control](../src/test/resources/fixtures/cpp/03/functions/incomplete-class-function-positive.cpp)
+includes pointers, references (without general reference binding),
+array-parameter adjustment and a static self-member definition. Only the
+actual immediate named class's member-specification exception is proved,
+using the same canonical class anchor, complete written enclosing body
+and exact ordered scope. An unrelated incomplete class is still incomplete
+there. Ordinary data members are not covered by this exception query.
+Nested/qualified declarations, damaged or imported unknown prefixes and
+general class-member typing remain conservative; no complete object,
+layout or execution is inferred by this check.

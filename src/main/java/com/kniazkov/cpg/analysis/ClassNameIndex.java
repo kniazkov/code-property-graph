@@ -11,6 +11,7 @@ import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.ComputedType;
+import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Scope;
@@ -90,6 +91,60 @@ public final class ClassNameIndex {
         final var visible = completionPrefix(graph, anchor, use);
         if (visible.isEmpty()) return Completeness.UNKNOWN;
         return visible.stream().anyMatch(CppClass::isDefinition) ? Completeness.COMPLETE : Completeness.INCOMPLETE;
+    }
+
+    /**
+     * The completeness rule of a written function definition, including only the
+     * immediate containing class's member-specification exception. This is not
+     * a general class-scope completeness query.
+     */
+    static Completeness functionCompleteness(final Graph graph, final CppClass anchor,
+                                              final Function function) {
+        if (anchor == null || !graph.treeNodes().contains(function)
+            || function.bodyOptional().isEmpty() || function.declarator().isEmpty()
+            || function.suffix().isEmpty()
+            || graph.declarationKind(function).orElse(null) != DeclarationKind.DEFINITION
+            || function.property(Properties.TOKEN_ORDINAL).isEmpty()
+            || !graph.property(function, Properties.TOKEN_ORDINAL).equals(function.property(Properties.TOKEN_ORDINAL))) {
+            return Completeness.UNKNOWN;
+        }
+        final Node syntax = graph.parent(function).orElse(null);
+        final Scope owner = owner(graph, anchor);
+        final TranslationUnit unit = owner == null ? null : unit(graph, owner);
+        if (unit == null || !unit.declarationSequenceKnown() || !scopeReaches(graph, function, owner)) {
+            return Completeness.UNKNOWN;
+        }
+        if (syntax == unit && unit.declarations().contains(function)
+            && graph.incoming(function, Relation.DECLARES).equals(Set.of(owner))) {
+            return completeness(graph, anchor, function);
+        }
+        if (!(syntax instanceof CppClass member) || !member.members().contains(function)
+            || graph.parent(member).orElse(null) != unit || owner(graph, member) != owner
+            || !member.isDefinition() || !valid(graph, member) || !bodyScope(graph, member, owner)
+            || ordered(graph, List.of(member)).isEmpty()
+            || !graph.property(member, Properties.TOKEN_ORDINAL).equals(member.property(Properties.TOKEN_ORDINAL))
+            || !graph.property(member, Properties.DECLARATION_ORDER).equals(member.property(Properties.DECLARATION_ORDER))
+            || !graph.incoming(function, Relation.DECLARES).equals(Set.of(single(graph, member, Relation.HAS_SCOPE)))) {
+            return Completeness.UNKNOWN;
+        }
+        final int position = unit.declarations().indexOf(member);
+        final var all = unit.classes().stream().filter(clazz -> clazz.name().equals(anchor.name())).toList();
+        if (position < 0 || ordered(graph, all).isEmpty() || all.stream().anyMatch(clazz ->
+            !graph.property(clazz, Properties.TOKEN_ORDINAL).equals(clazz.property(Properties.TOKEN_ORDINAL))
+                || !graph.property(clazz, Properties.DECLARATION_ORDER).equals(clazz.property(Properties.DECLARATION_ORDER)))) {
+            return Completeness.UNKNOWN;
+        }
+        // Only the exact containing class is complete within its own member
+        // definition; later classes and unrelated forward declarations are not.
+        final var prior = all.stream().filter(clazz -> unit.declarations().indexOf(clazz) < position
+            || clazz == member).toList();
+        final var actual = visible(graph, owner, anchor.name(), function, null);
+        if (actual == null || !actual.equals(prior) || actual.isEmpty()
+            || actual.stream().anyMatch(clazz -> !valid(graph, clazz)
+                || clazz.isDefinition() && !bodyScope(graph, clazz, owner))) return Completeness.UNKNOWN;
+        final var proof = prefix(graph, owner, actual).filter(p -> p.anchor() == anchor).orElse(null);
+        return proof == null ? Completeness.UNKNOWN
+            : proof.definition() == null ? Completeness.INCOMPLETE : Completeness.COMPLETE;
     }
 
     /** The equivalent proof for a committed (possibly imported) type graph. */

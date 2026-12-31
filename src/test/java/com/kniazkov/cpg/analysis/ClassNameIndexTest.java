@@ -17,6 +17,7 @@ import com.kniazkov.cpg.parser.Language;
 import com.kniazkov.cpg.parser.Parser;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.Declaration;
+import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.NameOrder;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Properties;
@@ -133,6 +134,33 @@ class ClassNameIndexTest {
             assertEquals(ClassNameIndex.Completeness.UNKNOWN, ClassNameIndex.completeness(graph, anchor, use));
             assertEquals(ClassNameIndex.Completeness.COMPLETE, ClassNameIndex.completeness(graph, anchor,
                 ((Declaration) unit.declarations().getLast()).declarators().getFirst()));
+        }
+    }
+
+    @Test
+    void functionMemberProofDoesNotExtendToOrdinaryMembersOrDamagedOwners() throws Exception {
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse("struct T; struct S; struct S { S field; static S self(S s){return s;} "
+                + "static T other(T t){return t;} }; struct T {}; T after(T t){return t;}");
+            for (final var restored : List.of(graph, GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(graph)))) {
+                final var root = (TranslationUnit) restored.root();
+                final var t = root.classes().getFirst();
+                final var s = root.classes().get(1);
+                final var body = root.classes().get(2);
+                final var self = (Function) body.members().get(1);
+                final var other = (Function) body.members().get(2);
+                final var after = root.functions().getFirst();
+                assertEquals(ClassNameIndex.Completeness.COMPLETE, ClassNameIndex.functionCompleteness(restored, s, self));
+                assertEquals(ClassNameIndex.Completeness.INCOMPLETE, ClassNameIndex.functionCompleteness(restored, t, other));
+                assertEquals(ClassNameIndex.Completeness.COMPLETE, ClassNameIndex.functionCompleteness(restored, t, after));
+                assertEquals(ClassNameIndex.Completeness.UNKNOWN, ClassNameIndex.completeness(restored, s, self));
+                final var wrongOwner = restored.edit().addEdge(restored.scope(root).orElseThrow(), self, Relation.DECLARES).create();
+                final var duplicateBodyScope = restored.edit().addEdge(body, new Scope(null), Relation.HAS_SCOPE).create();
+                final var wrongScope = restored.edit().addEdge(other, new Scope(null), Relation.HAS_SCOPE).create();
+                assertEquals(ClassNameIndex.Completeness.UNKNOWN, ClassNameIndex.functionCompleteness(wrongOwner, s, self));
+                assertEquals(ClassNameIndex.Completeness.UNKNOWN, ClassNameIndex.functionCompleteness(duplicateBodyScope, s, self));
+                assertEquals(ClassNameIndex.Completeness.UNKNOWN, ClassNameIndex.functionCompleteness(wrongScope, t, other));
+            }
         }
     }
 

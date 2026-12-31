@@ -47,6 +47,7 @@ public final class DiagnosticCodes {
     public static final String INVALID_ARRAY_PARAMETER = "type.invalidArrayParameter";
 
     public static final String INVALID_FUNCTION_RESULT = "type.invalidFunctionResult";
+    public static final String INVALID_FUNCTION_PARAMETER = "type.invalidFunctionParameter";
 
     public static final String INCOMPLETE_ARRAY_DEFINITION = "type.incompleteArrayDefinition";
     public static final String INCOMPLETE_OBJECT_DEFINITION = "type.incompleteObjectDefinition";
