@@ -477,8 +477,8 @@ meaning: the optional `classKey` property is omitted for class, and
 `forwardDeclaration` is only emitted for a declaration without braces.
 The syntax/classification task did not itself establish canonical identity
 or completeness. Named class identity and visible definitions are covered
-by #701 below; elaborated type specifiers (#702), anonymous unions (#703),
-inheritance, nested contexts and union layout remain separate. The original compound-type and
+by #701 below; the narrow ordinary elaborated form is covered in #702.
+Anonymous unions (#703), inheritance, nested contexts and union layout remain separate. The original compound-type and
 parameter-initializer corpus now has actual struct nodes, but field-access
 types and direct object initialization respectively remain unproved.
 
@@ -510,7 +510,36 @@ for initialization), independent of the first canonical anchor. No
 target or field-flow fact is invented for an earlier pointer call before
 the definition, or after a conflicting definition. Existing access and
 receiver constraints remain; general incomplete-object legality (#387),
-member-expression typing (#392), elaborated names (#702), nested and
+member-expression typing (#392), general elaborated names (#390), nested and
 qualified lookup, inheritance and class/union physical layout remain
 outside this proof. The [malformed graph controls](../src/test/java/com/kniazkov/cpg/analysis/ClassNameIndexTest.java)
 check duplicated type anchors, wrong scopes and unknown declaration order.
+
+
+### Ordinary elaborated class-key base specifiers (#702)
+
+The [exact Goat fixture](../src/test/resources/fixtures/cpp/03/declarations/elaborated-object-declaration.cpp)
+and [regression tests](../src/test/java/com/kniazkov/cpg/parser/cpp/CppElaboratedObjectDeclarationTest.java)
+demonstrate the supported direct object declaration at translation-unit or
+block scope: a written class/struct/union key, an unqualified identifier,
+optional cv and direct pointer declarators. The named base retains an
+optional `elaboratedClassKey` property, exact type spelling and the actual
+identifier token fragment; old unmarked declaration JSON is unchanged.
+The matching class/struct family or union uses the already-proved visible
+occurrence and its canonical #701 type. A mismatch such as the written
+union key for a proved class produces `type.conflictingElaboratedClassKey`
+on the actual identifier, with name, written key and visible key parameters.
+It has no proved type or name-reference target, while the following
+independent declarations are retained.
+
+No class name is introduced implicitly by this subset. A legal elaborated
+use that would require a new forward declaration or lookup past a hiding
+object or alias remains unproved (#390); absence of a type is not evidence
+of ill-formedness. The original [§7.1.5.3/1 negative](../specifications/cpp/03/tests/7.1.5.3-1/t_7_1_5_3_1_001.fail.cpp)
+still rejects the standalone enum and [§7.1.5.3/3 negative](../specifications/cpp/03/tests/7.1.5.3-3/t_7_1_5_3_3_001.fail.cpp)
+retains the precise incompatible kind. The [unchanged positive Markdown declaration example](../src/test/resources/fixtures/cpp/03/declarations/elaborated-declaration-positive.cpp)
+and [positive matching key example](../src/test/resources/fixtures/cpp/03/declarations/elaborated-kind-positive.cpp)
+are independent tested sources; member-expression typing and assertion
+execution are not inferred. Member/header/parameter/function/type-id,
+qualified, friend, template, typedef and general enum forms remain outside
+this narrow task; existing forbidden-header recovery is unchanged.

@@ -134,9 +134,24 @@ class CppNamedClassOccurrenceTest {
             for (final var graph : List.of(raw, DirectiveLifecycleChecks.roundTrip(raw))) {
                 final var unit = assertInstanceOf(TranslationUnit.class, graph.root());
                 assertEquals(List.of("OK"), unit.classes().stream().map(CppClass::name).toList());
-                assertEquals(3, unit.declarations().stream().filter(ErrorDeclaration.class::isInstance).count());
-                assertEquals("tail", unit.declarations().stream().filter(Declaration.class::isInstance)
-                    .map(Declaration.class::cast).findFirst().orElseThrow().declarators().getFirst().name());
+                assertEquals(2, unit.declarations().stream().filter(ErrorDeclaration.class::isInstance).count());
+                final var unresolved = assertInstanceOf(Declaration.class, unit.declarations().get(1));
+                assertEquals("union U* p;", CppMacroArgumentCountStatementTest.text(source, unresolved));
+                assertEquals("union", unresolved.elaboratedClassKey().orElseThrow());
+                assertEquals("U", unresolved.typeName());
+                final var name = unresolved.typeIdentifier().orElseThrow();
+                assertEquals("U", CppMacroArgumentCountStatementTest.text(source, name));
+                final var p = unresolved.declarators().getFirst();
+                assertEquals("p", p.name());
+                assertTrue(DirectiveLifecycleChecks.targets(graph, name, Relation.REFERS_TO).isEmpty());
+                assertTrue(DirectiveLifecycleChecks.targets(graph, p, Relation.HAS_TYPE).isEmpty());
+                assertEquals(List.of("tail"), unit.declarations().stream().filter(Declaration.class::isInstance)
+                    .map(Declaration.class::cast).filter(group -> group != unresolved)
+                    .flatMap(group -> group.declarators().stream()).map(node -> node.name()).toList());
+                final var errors = DiagnosticCollector.collect(graph);
+                assertEquals(List.of("expectedToken", "expectedToken"), errors.stream().map(d -> d.code()).toList());
+                assertEquals(List.of(List.of("LEFT_BRACE", "COLON"), List.of("type name", "ENUM")),
+                    errors.stream().map(d -> d.parameters()).toList());
                 assertTrue(unit.declarations().stream().filter(ErrorDeclaration.class::isInstance)
                     .allMatch(n -> graph.declarationKind(n).isEmpty()));
             }

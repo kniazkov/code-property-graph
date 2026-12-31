@@ -233,6 +233,8 @@ public final class CppParser {
                     tokens.advance();
                 } else if (tokens.peek().kind() == Kind.ASM) {
                     declarations.add(asmDeclaration());
+                } else if (elaboratedObjectStart()) {
+                    declarations.add(topLevelDeclaration(true));
                 } else if (namedClassOccurrence()) {
                     declarations.add(classDeclaration());
                 } else if (functionStart(false)) {
@@ -325,6 +327,7 @@ public final class CppParser {
 
     /** Recognize a possible new supported header without changing the actual cursor. */
     private boolean restartsDeclaration() {
+        if (elaboratedObjectStart()) return true;
         if (namedClassOccurrence()) {
             // A class keyword used as a broken function name (int class();) is
             // not an independent new header without a following class name.
@@ -393,6 +396,35 @@ public final class CppParser {
             // even if its recursive declarator cannot finish a strict probe.
             return rejected.code.equals(TYPE_DEFINITION_IN_HEADER);
         }
+    }
+
+    /** Recognizes only an ordinary object declarator after a named elaborated base. */
+    private boolean elaboratedObjectStart() {
+        final var look = tokens.fork();
+        while (isQualifier(look.peek().kind()) || isDeclarationSpecifier(look.peek().kind())) {
+            if (look.advance().kind() == Kind.TYPEDEF) return false;
+        }
+        if (!isClassKey(look.peek().kind())) return false;
+        look.advance();
+        if (look.peek().kind() != Kind.IDENTIFIER) return false;
+        look.advance();
+        while (isQualifier(look.peek().kind())) look.advance();
+        while (look.peek().kind() == Kind.STAR) {
+            look.advance();
+            while (isQualifier(look.peek().kind())) look.advance();
+        }
+        if (look.peek().kind() != Kind.IDENTIFIER) return false;
+        look.advance();
+        // No function/array/reference/grouped declarator or new type definition is
+        // inferred by this gate. Those forms retain their previous recovery.
+        return switch (look.peek().kind()) {
+            case SEMICOLON, COMMA, ASSIGN -> true;
+            default -> false;
+        };
+    }
+
+    private static boolean isClassKey(final Kind kind) {
+        return kind == Kind.CLASS || kind == Kind.STRUCT || kind == Kind.UNION;
     }
 
     private boolean namedClassOccurrence() {
@@ -877,6 +909,10 @@ public final class CppParser {
 
     /** Parses one shared base sequence in local declarations, function results and parameters. */
     private BaseType baseType() {
+        return baseType(false);
+    }
+
+    private BaseType baseType(final boolean elaborated) {
         final int start = tokens.position();
         final CppToken first = tokens.peek();
         final var words = new ArrayList<Kind>();
@@ -890,8 +926,10 @@ public final class CppParser {
         final var baseTokens = new ArrayList<CppToken>();
         final var nonTypeTokens = new ArrayList<CppToken>();
         Identifier typeIdentifier = null;
+        String elaboratedKey = null;
         while (isQualifier(tokens.peek().kind()) || isBuiltinType(tokens.peek().kind()) || isDeclarationSpecifier(tokens.peek().kind())
-            || named == null && words.isEmpty() && tokens.peek().kind() == Kind.IDENTIFIER) {
+            || named == null && words.isEmpty() && (tokens.peek().kind() == Kind.IDENTIFIER
+                || elaborated && isClassKey(tokens.peek().kind()))) {
             final CppToken token = tokens.advance();
             if (isDeclarationSpecifier(token.kind())) {
                 nonTypeTokens.add(token);
@@ -921,6 +959,14 @@ public final class CppParser {
                     repeatedQualifier |= volatileQualified;
                     volatileQualified = true;
                 }
+                case CLASS, STRUCT, UNION -> {
+                    final CppToken name = require(Kind.IDENTIFIER);
+                    baseTokens.add(name);
+                    named = name.nameSpelling();
+                    elaboratedKey = token.kind().name().toLowerCase(java.util.Locale.ROOT);
+                    typeIdentifier = new Identifier(name.fragment(), named,
+                        recoveringArgument ? NameOrder.ABSENT : new NameOrder(tokens.position() - 1, null));
+                }
                 case IDENTIFIER -> {
                     named = token.nameSpelling();
                     typeIdentifier = new Identifier(token.fragment(), named,
@@ -949,7 +995,8 @@ public final class CppParser {
                 com.kniazkov.cpg.analysis.DiagnosticCodes.INVALID_TYPE_SPECIFIERS,
                 List.of(spelling, repeatedQualifier ? "duplicateQualifier" : "incompatibleTypeSpecifiers"));
         }
-        return new BaseType(normalized, spelling, constQualified, volatileQualified, range, storage, typedef, raw, typeIdentifier);
+        return new BaseType(normalized, spelling, constQualified, volatileQualified, range, storage, typedef, raw,
+            typeIdentifier, elaboratedKey);
     }
 
     private SyntaxException invalidDeclarationSpecifiers(final Fragment range, final String spelling, final String reason) {
@@ -1051,7 +1098,8 @@ public final class CppParser {
     }
 
     private record BaseType(String name, String spelling, boolean constQualified, boolean volatileQualified,
-                            Fragment fragment, StorageClass storage, boolean typedef, String declSpecifierSpelling, Identifier typeIdentifier) {
+                            Fragment fragment, StorageClass storage, boolean typedef, String declSpecifierSpelling,
+                            Identifier typeIdentifier, String elaboratedKey) {
         String metadataSpelling() {
             return storage != null || typedef ? declSpecifierSpelling : null;
         }
@@ -1097,7 +1145,7 @@ public final class CppParser {
         final CppToken start = require(Kind.LEFT_BRACE);
         final var statements = new ArrayList<Statement>();
         while (tokens.peek().kind() != Kind.RIGHT_BRACE && tokens.peek().kind() != Kind.EOF) {
-            statements.add(statement(false));
+            statements.add(statement(false, true));
         }
         final CppToken end;
         if (recovering && tokens.peek().kind() == Kind.EOF) {
@@ -1115,6 +1163,10 @@ public final class CppParser {
     }
 
     private Statement statement(final boolean preserveElse) {
+        return statement(preserveElse, false);
+    }
+
+    private Statement statement(final boolean preserveElse, final boolean elaborated) {
         final int start = tokens.position();
         try {
             return switch (tokens.peek().kind()) {
@@ -1127,7 +1179,7 @@ public final class CppParser {
                 case SWITCH -> switchStatement(preserveElse);
                 case CASE, DEFAULT -> switchLabel(preserveElse);
                 case CONTINUE -> continueStatement();
-                default -> declarationOrExpression();
+                default -> declarationOrExpression(elaborated);
             };
         } catch (final SyntaxException failure) {
             if (!recovering) {
@@ -1336,7 +1388,7 @@ public final class CppParser {
             initializer = null;
         } else {
             // The initializer owns the first semicolon, unlike the condition or step.
-            initializer = declarationOrExpression();
+            initializer = declarationOrExpression(false);
         }
         final Node condition = tokens.peek().kind() == Kind.SEMICOLON ? null : controlCondition(Kind.SEMICOLON);
         require(Kind.SEMICOLON);
@@ -1483,8 +1535,9 @@ public final class CppParser {
         return new Continue(span(start.fragment(), end.fragment()));
     }
 
-    private Statement declarationOrExpression() {
+    private Statement declarationOrExpression(final boolean elaborated) {
         rejectReturnDefinition(false);
+        if (elaborated && elaboratedObjectStart()) return declaration(false, true);
         final var rejected = rejectedAliasHeader();
         if (rejected != null) {
             return new ErrorStatement(rejected.extent(), EXPECTED_TOKEN, List.of(Kind.SEMICOLON.name(), Kind.LEFT_BRACE.name()),
@@ -1640,7 +1693,11 @@ public final class CppParser {
 
     /** The new unit-scope path keeps damaged init-declarator slots alongside its valid siblings. */
     private Node topLevelDeclaration() {
-        final Declaration declaration = declaration(recovering);
+        return topLevelDeclaration(false);
+    }
+
+    private Node topLevelDeclaration(final boolean elaborated) {
+        final Declaration declaration = declaration(recovering, elaborated);
         if (declaration.initDeclarators().size() == 1 && declaration.initDeclarators().getFirst() instanceof ErrorDeclarator error) {
             // With no valid sibling the entire declaration is damaged, as in the
             // previous unit-recovery contract (e.g. "const x;").
@@ -1651,8 +1708,12 @@ public final class CppParser {
     }
 
     private Declaration declaration(final boolean recoverElements) {
+        return declaration(recoverElements, false);
+    }
+
+    private Declaration declaration(final boolean recoverElements, final boolean elaborated) {
         final CppToken first = tokens.peek();
-        final BaseType base = baseType();
+        final BaseType base = baseType(elaborated);
 
         final var declarators = new ArrayList<Node>();
         declarators.add(recoverElements ? recoverableDeclarator() : declarator());
@@ -1660,9 +1721,20 @@ public final class CppParser {
             tokens.advance();
             declarators.add(recoverElements ? recoverableDeclarator() : declarator());
         }
+        if (base.elaboratedKey() != null) {
+            // A mixed list cannot silently turn an unsupported function or grouped
+            // declarator into an object after recognizing its first direct name.
+            for (final Node item : declarators) {
+                if (item instanceof Declarator actual && (actual.group().isPresent()
+                    || actual.modifiers().stream().anyMatch(modifier -> !(modifier instanceof PointerSpecifier)))) {
+                    throw unexpected("ordinary object declarator").withPreciseLocation();
+                }
+            }
+        }
         final CppToken end = require(Kind.SEMICOLON);
         return new Declaration(span(first.fragment(), end.fragment()), base.name(), base.spelling(),
-            base.constQualified(), base.volatileQualified(), base.typedef(), declarators, base.storage(), base.metadataSpelling(), base.typeIdentifier());
+            base.constQualified(), base.volatileQualified(), base.typedef(), declarators, base.storage(),
+            base.metadataSpelling(), base.typeIdentifier(), base.elaboratedKey());
     }
 
     /** A delimiter belongs to the list, never to its failed element. */

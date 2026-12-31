@@ -111,6 +111,9 @@ public final class Properties {
 
     /** Written class key, omitted for the legacy class definition encoding. */
     public static final Property<String> CLASS_KEY = new Property<>(Identifiers.CLASS_KEY, String.class);
+    /** Explicit class key of a named base specifier on an ordinary declaration. */
+    public static final Property<String> ELABORATED_CLASS_KEY =
+        new Property<>(Identifiers.ELABORATED_CLASS_KEY, String.class);
     /** True for a named declaration without braces, distinct from an empty definition. */
     public static final Property<Boolean> FORWARD_DECLARATION =
         new Property<>(Identifiers.FORWARD_DECLARATION, Boolean.class);
