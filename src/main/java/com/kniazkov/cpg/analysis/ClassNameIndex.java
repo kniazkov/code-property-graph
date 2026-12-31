@@ -173,7 +173,7 @@ public final class ClassNameIndex {
         return (first.key() == CppClass.Key.UNION) == (next.key() == CppClass.Key.UNION);
     }
 
-    private static boolean valid(final Graph graph, final CppClass clazz) {
+    static boolean valid(final Graph graph, final CppClass clazz) {
         return graph.declarationKind(clazz).orElse(null) == (clazz.isDefinition()
             ? DeclarationKind.TYPE_DEFINITION : DeclarationKind.TYPE_DECLARATION) && noRecovery(clazz);
     }

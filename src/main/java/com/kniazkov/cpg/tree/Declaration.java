@@ -83,6 +83,18 @@ public final class Declaration implements Statement {
                        final boolean constQualified, final boolean volatileQualified, final boolean typedef,
                        final List<? extends Node> declarators, final StorageClass storage,
                        final String declSpecifierSpelling, final Identifier typeIdentifier) {
+        this(fragment, typeName, typeSpelling, constQualified, volatileQualified, typedef, declarators,
+            storage, declSpecifierSpelling, typeIdentifier, null);
+    }
+
+    /** Preserves the written elaborated class key separately from the exact name token. */
+    public Declaration(final Fragment fragment, final String typeName, final String typeSpelling,
+                       final boolean constQualified, final boolean volatileQualified, final boolean typedef,
+                       final List<? extends Node> declarators, final StorageClass storage,
+                       final String declSpecifierSpelling, final Identifier typeIdentifier, final String elaboratedClassKey) {
+        if (elaboratedClassKey != null && (!validElaboratedKey(elaboratedClassKey) || typeIdentifier == null || typedef)) {
+            throw new IllegalArgumentException("An elaborated object declaration requires a class key and named base");
+        }
         if (typedef && storage != null) {
             throw new IllegalArgumentException("Typedef has no storage class");
         }
@@ -97,7 +109,8 @@ public final class Declaration implements Statement {
         this.volatileQualified = volatileQualified;
         this.typedef = typedef;
         this.childNodes = List.copyOf(declarators);
-        if (!validOccurrences(childNodes)) {
+        if (!validOccurrences(childNodes)
+            || elaboratedClassKey != null && !ordinaryElaboratedDeclarators(childNodes)) {
             throw new IllegalArgumentException("Invalid init-declarator occurrence");
         }
         this.declarators = childNodes.stream().filter(Declarator.class::isInstance).map(Declarator.class::cast).toList();
@@ -106,6 +119,9 @@ public final class Declaration implements Statement {
         values.put(Properties.TYPE_NAME, typeName);
         if (!typeName.equals(typeSpelling)) {
             values.put(Properties.TYPE_SPELLING, typeSpelling);
+        }
+        if (elaboratedClassKey != null) {
+            values.put(Properties.ELABORATED_CLASS_KEY, elaboratedClassKey);
         }
         if (constQualified) {
             values.put(Properties.CONST, true);
@@ -137,6 +153,20 @@ public final class Declaration implements Statement {
     /** Exact named-base syntax; fundamental names and historical nodes have no such child. */
     public Optional<Identifier> typeIdentifier() {
         return typeIdentifierNodes.isEmpty() ? Optional.empty() : Optional.of((Identifier) typeIdentifierNodes.getFirst());
+    }
+
+    /** The written key, present only in the supported elaborated object declaration form. */
+    public Optional<String> elaboratedClassKey() {
+        return property(Properties.ELABORATED_CLASS_KEY);
+    }
+
+    private static boolean ordinaryElaboratedDeclarators(final List<? extends Node> nodes) {
+        return nodes.stream().filter(Declarator.class::isInstance).map(Declarator.class::cast)
+            .allMatch(decl -> decl.group().isEmpty() && decl.modifiers().stream().allMatch(PointerSpecifier.class::isInstance));
+    }
+
+    private static boolean validElaboratedKey(final String key) {
+        return "class".equals(key) || "struct".equals(key) || "union".equals(key);
     }
 
     /** Returns the original base type spelling, including any written qualifier. */
@@ -223,7 +253,7 @@ public final class Declaration implements Statement {
         private static final Set<AbstractType> PARENTS = Set.of(StatementType.INSTANCE, DeclarationOccurrenceType.INSTANCE);
         private static final Set<Property<?>> PROPERTIES = Set.of(
             Properties.TYPE_NAME, Properties.TYPE_SPELLING, Properties.CONST, Properties.VOLATILE, Properties.TYPEDEF,
-            Properties.STORAGE_CLASS, Properties.DECL_SPECIFIER_SPELLING);
+            Properties.STORAGE_CLASS, Properties.DECL_SPECIFIER_SPELLING, Properties.ELABORATED_CLASS_KEY);
 
         @Override
         public String name() {
@@ -266,6 +296,7 @@ public final class Declaration implements Statement {
         private String declSpecifierSpelling;
         private List<Node> declarators;
         private Identifier typeIdentifier;
+        private String elaboratedClassKey;
 
         /**
          * Sets the declared type name.
@@ -307,6 +338,9 @@ public final class Declaration implements Statement {
                 this.typeName = name;
             } else if (Properties.TYPE_SPELLING.equals(key) && value instanceof String spelling) {
                 this.typeSpelling = spelling;
+            } else if (Properties.ELABORATED_CLASS_KEY.equals(key) && value instanceof String written) {
+                if (!validElaboratedKey(written)) return false;
+                elaboratedClassKey = written;
             } else if (Properties.CONST.equals(key) && value instanceof Boolean qualifier) {
                 this.constQualified = qualifier;
             } else if (Properties.VOLATILE.equals(key) && value instanceof Boolean qualifier) {
@@ -350,7 +384,8 @@ public final class Declaration implements Statement {
         @Override
         public boolean valid() {
             return typeName != null && declarators != null && !(typedef && storage != null)
-                && (typeIdentifier == null || typeName.equals(typeIdentifier.name()));
+                && (typeIdentifier == null || typeName.equals(typeIdentifier.name()))
+                && (elaboratedClassKey == null || typeIdentifier != null && !typedef && ordinaryElaboratedDeclarators(declarators));
         }
 
         @Override
@@ -361,7 +396,8 @@ public final class Declaration implements Statement {
                 );
             }
             return new Declaration(fragment, typeName,
-                typeSpelling == null ? typeName : typeSpelling, constQualified, volatileQualified, typedef, declarators, storage, declSpecifierSpelling, typeIdentifier);
+                typeSpelling == null ? typeName : typeSpelling, constQualified, volatileQualified, typedef, declarators,
+                storage, declSpecifierSpelling, typeIdentifier, elaboratedClassKey);
         }
     }
 }

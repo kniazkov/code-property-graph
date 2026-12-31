@@ -154,7 +154,8 @@ public final class CppFunctionAliasClassifier {
     }
 
     private static boolean candidate(final Graph graph, final Declaration group) {
-        if (group.isTypedef() || group.isConst() || group.isVolatile() || group.typeIdentifier().isEmpty()
+        if (group.elaboratedClassKey().isPresent() || group.isTypedef() || group.isConst() || group.isVolatile()
+            || group.typeIdentifier().isEmpty()
             || group.initDeclarators().size() != 1 || group.declarators().size() != 1
             || !supportedContext(graph.parent(group).orElse(null), group.storageClass().orElse(null))) return false;
         final Declarator item = group.declarators().getFirst();
