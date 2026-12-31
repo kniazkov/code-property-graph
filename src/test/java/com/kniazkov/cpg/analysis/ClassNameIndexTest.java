@@ -80,6 +80,62 @@ class ClassNameIndexTest {
         }
     }
 
+    @Test
+    void completenessDistinguishesProvedForwardBodyAndUnprovedImportedFacts() throws Exception {
+        try (var parser = new Parser(Language.CPP03)) {
+            final var parsed = parser.parse("struct S; S a; struct S {}; S b; class U {}; U u;");
+            final var unit = (TranslationUnit) parsed.root();
+            final var anchor = unit.classes().getFirst();
+            final var body = unit.classes().get(1);
+            final var foreign = unit.classes().getLast();
+            final var firstUse = ((Declaration) unit.declarations().get(1)).declarators().getFirst();
+            final var lastUse = ((Declaration) unit.declarations().get(3)).declarators().getFirst();
+            final var canonical = type(parsed, anchor);
+            assertEquals(ClassNameIndex.Completeness.INCOMPLETE, ClassNameIndex.completeness(parsed, anchor, firstUse));
+            assertEquals(ClassNameIndex.Completeness.COMPLETE, ClassNameIndex.completeness(parsed, canonical, lastUse));
+            assertEquals(ClassNameIndex.Completeness.INCOMPLETE, ClassNameIndex.completeness(parsed, canonical, firstUse));
+            assertEquals(ClassNameIndex.Completeness.UNKNOWN, ClassNameIndex.completeness(parsed, body, firstUse));
+            final var duplicateAnchor = parsed.edit().addEdge(canonical, body, Relation.TYPE_DECLARATION).create();
+            final var extraOwner = parsed.edit().addEdge(parsed.scope(foreign).orElseThrow(), anchor, Relation.DECLARES).create();
+            final var wrongBodyType = parsed.edit().addEdge(body, type(parsed, foreign), Relation.HAS_TYPE).create();
+            final var wrongUseScope = parsed.edit().addEdge(lastUse, parsed.scope(foreign).orElseThrow(), Relation.HAS_SCOPE).create();
+            final var duplicateUseScope = parsed.edit().addEdge(lastUse, new Scope(null), Relation.HAS_SCOPE)
+                .addEdge(lastUse, new Scope(null), Relation.HAS_SCOPE).create();
+            for (final var malformed : List.of(duplicateAnchor, extraOwner, wrongBodyType, wrongUseScope, duplicateUseScope)) {
+                for (final var graph : List.of(malformed, GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(malformed)))) {
+                    final var root = (TranslationUnit) graph.root();
+                    final var current = type(graph, root.classes().getFirst());
+                    final var use = ((Declaration) root.declarations().get(3)).declarators().getFirst();
+                    assertEquals(ClassNameIndex.Completeness.UNKNOWN, ClassNameIndex.completeness(graph, current, use));
+                }
+            }
+            // A body with no modern name order does not become a proof just
+            // because a legacy tree contains the spelling and braces.
+            final var legacy = new CppClass(body.fragment().orElseThrow(), "S", List.of(), NameOrder.ABSENT, body.key(), true);
+            final var oldUnit = new TranslationUnit(unit.fragment().orElseThrow(), List.of(anchor, legacy, unit.declarations().get(3)));
+            final var scope = new Scope(null);
+            final var oldGraph = Graph.builder().setRoot(oldUnit).addEdge(oldUnit, scope, Relation.HAS_SCOPE)
+                .addEdge(scope, anchor, Relation.DECLARES).addEdge(scope, legacy, Relation.DECLARES)
+                .addProperty(anchor, Properties.DECLARATION_KIND, DeclarationKind.TYPE_DECLARATION.name())
+                .addProperty(legacy, Properties.DECLARATION_KIND, DeclarationKind.TYPE_DEFINITION.name()).create();
+            assertEquals(ClassNameIndex.Completeness.UNKNOWN, ClassNameIndex.completeness(oldGraph, anchor, lastUse));
+        }
+    }
+
+    @Test
+    void noCompletionInferenceInsideMemberSpecification() throws Exception {
+        try (var parser = new Parser(Language.CPP03)) {
+            final var graph = parser.parse("struct S; class S { S object; }; S after;");
+            final var unit = (TranslationUnit) graph.root();
+            final var anchor = unit.classes().getFirst();
+            final var body = unit.classes().getLast();
+            final var use = ((Declaration) body.members().getFirst()).declarators().getFirst();
+            assertEquals(ClassNameIndex.Completeness.UNKNOWN, ClassNameIndex.completeness(graph, anchor, use));
+            assertEquals(ClassNameIndex.Completeness.COMPLETE, ClassNameIndex.completeness(graph, anchor,
+                ((Declaration) unit.declarations().getLast()).declarators().getFirst()));
+        }
+    }
+
     private static ComputedType type(final Graph graph, final Node node) {
         final var matches = graph.edges(node).stream().filter(e -> e.relation() == Relation.HAS_TYPE).toList();
         assertEquals(1, matches.size());

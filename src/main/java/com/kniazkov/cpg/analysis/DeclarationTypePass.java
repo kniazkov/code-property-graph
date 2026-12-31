@@ -543,6 +543,21 @@ public final class DeclarationTypePass implements Pass {
                     Diagnostic.Phase.SEMANTIC, Diagnostic.Severity.ERROR, DiagnosticCodes.INCOMPLETE_ARRAY_DEFINITION,
                     List.of(declarator.name())));
             }
+            if (computed != null && computed.kind() == Kind.CLASS && reportErrors
+                && graph.declarationKind(declarator).orElse(null) == com.kniazkov.cpg.graph.DeclarationKind.DEFINITION
+                && (graph.parent(declaration).orElse(null) instanceof TranslationUnit
+                    || graph.parent(declaration).orElse(null) instanceof Block)
+                && graph.scope(declaration).filter(scope -> graph.incoming(declarator, Relation.DECLARES).equals(Set.of(scope))).isPresent()) {
+                final CppClass anchor = types.classAnchor(computed);
+                if (ClassNameIndex.completeness(graph, anchor, declarator) == ClassNameIndex.Completeness.INCOMPLETE) {
+                    // The declared type remains known even though this
+                    // particular definition is ill-formed.
+                    DiagnosticCollector.publish(graph, writer, declarator, new Diagnostic(
+                        DeclarationPass.objectNameFragment(graph, declarator),
+                        Diagnostic.Phase.SEMANTIC, Diagnostic.Severity.ERROR, DiagnosticCodes.INCOMPLETE_OBJECT_DEFINITION,
+                        List.of(declarator.name(), anchor.name())));
+                }
+            }
             return computed;
         }
     }

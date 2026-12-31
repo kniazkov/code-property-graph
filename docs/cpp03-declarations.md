@@ -608,3 +608,39 @@ injection, and derived-class/member contexts remain deferred.
 To inspect a fixture through the public CLI, use
 `java -jar target/cpg-0.0.1.jar --language cpp03 <fixture> --json graph.json`.
 The negative fixtures return a diagnostic exit status.
+
+### Class completeness at a direct object definition (#710)
+
+The [exact Goat output](../src/test/resources/fixtures/cpp/03/declarations/incomplete-class-object.cpp)
+distinguishes a pointer to a forward-declared type, an ill-formed object
+definition, and an object defined after the class body. All three use the
+same canonical S type; the pointer has that exact element, and the
+written names resolve to the corresponding visible occurrence. Only
+`bad` receives `type.incompleteObjectDefinition` on its actual name with
+the object and canonical class names as parameters. The error does not
+erase the already-proved type or name facts, and the later definition
+remains independently analyzable.
+
+The [positive control](../src/test/resources/fixtures/cpp/03/declarations/incomplete-class-object-positive.cpp)
+also covers an extern declaration, a typedef, pointers and references to
+an incomplete class, and a cv-qualified object after completion.
+An initialized extern declaration is a definition, not an exception.
+Only a proved direct class object definition at TU or block scope is
+checked; pointer/reference/typedef and mere declarations are not rejected.
+
+Class completeness is three-valued at a specific occurrence. Only the
+strict modern ordered prefix and the actual owning TU/scope can
+establish a forward-only incomplete class or a complete prior definition.
+The class name's declaration point is not the end of its body. Damaged,
+conflicting, imported ambiguous and legacy uncertain prefixes stay
+unknown, without a new diagnostic; a later body never validates an
+earlier definition. Macro/include order follows the actual preprocessed
+stream; if the name was generated, the diagnostic retains the real
+invocation range rather than constructing a physical spelling.
+
+The rule uses the existing declaration-typing analysis product. OFF
+suppresses its diagnostic, not the known type or reference. Syntax,
+lookup and other independent products do not acquire new prerequisites.
+No new execution or layout facts are asserted. Recursive class array,
+by-value function definitions, class member-specific completeness and
+sizeof are handled in the subsequent tasks (#711–#714).

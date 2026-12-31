@@ -49,6 +49,7 @@ public final class DiagnosticCodes {
     public static final String INVALID_FUNCTION_RESULT = "type.invalidFunctionResult";
 
     public static final String INCOMPLETE_ARRAY_DEFINITION = "type.incompleteArrayDefinition";
+    public static final String INCOMPLETE_OBJECT_DEFINITION = "type.incompleteObjectDefinition";
 
     public static final String UNREPRESENTABLE_INTEGER_LITERAL = "type.unrepresentableIntegerLiteral";
     public static final String UNREPRESENTABLE_FLOATING_LITERAL = "type.unrepresentableFloatingLiteral";
