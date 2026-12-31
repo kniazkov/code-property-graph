@@ -53,13 +53,29 @@ class CppDefaultPhaseTest {
                     final var ordinaryCall = CppFunctionTypeTest.returned(function(graph,"run"));
                     final var omit = assertInstanceOf(NamedCall.class, CppFunctionTypeTest.returned(function(graph,"omitted")));
                     assertTrue(omit.arguments().isEmpty());
-                    assertTrue(targets(graph,omit,Relation.CALLS).isEmpty());
                     if (executed) {
-                        final var unproven = graph.effectiveArguments(omit).orElseThrow();
-                        assertEquals(EffectiveArguments.Status.UNPROVEN,unproven.status());
-                        assertTrue(unproven.target().isEmpty());
-                        assertTrue(unproven.slots().isEmpty());
-                    } else assertFalse(graph.hasEffectiveArgumentFacts(omit));
+                        final var effective = graph.effectiveArguments(omit).orElseThrow();
+                        if (conversions) {
+                            final var f = function(graph,"f");
+                            assertEquals(EffectiveArguments.Status.COMPLETE,effective.status());
+                            assertSame(f,effective.target().orElseThrow());
+                            assertEquals(List.of(f),targets(graph,omit,Relation.CALLS));
+                            assertSame(type(graph,f),type(graph,omit));
+                            final var slot = assertInstanceOf(EffectiveArguments.Defaulted.class,effective.slots().getFirst());
+                            assertSame(parameter,slot.parameter());
+                            assertSame(nativeCall,slot.source());
+                            assertSame(target(graph,parameter,Relation.HAS_CONVERSION),slot.conversion().orElseThrow());
+                            assertSame(type(graph,parameter),type(graph,slot.application()));
+                        } else {
+                            assertTrue(targets(graph,omit,Relation.CALLS).isEmpty());
+                            assertEquals(EffectiveArguments.Status.UNPROVEN,effective.status());
+                            assertTrue(effective.target().isEmpty());
+                            assertTrue(effective.slots().isEmpty());
+                        }
+                    } else {
+                        assertTrue(targets(graph,omit,Relation.CALLS).isEmpty());
+                        assertFalse(graph.hasEffectiveArgumentFacts(omit));
+                    }
                     assertTrue(targets(graph,nativeCall,Relation.CALLS).isEmpty());
                     assertEquals(expressionTypes ? List.of(function(graph,"next")) : List.of(),
                         targets(graph,nativeCall,Relation.DEFAULT_CALL_TARGET));

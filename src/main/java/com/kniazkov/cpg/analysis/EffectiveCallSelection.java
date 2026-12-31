@@ -26,7 +26,7 @@ import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.util.List;
 
-/** Selects identity-only default applications during ordinary expression typing. */
+/** Selects proved effective arguments during ordinary expression typing. */
 final class EffectiveCallSelection {
     private final Graph graph;
     private final Writer writer;
@@ -57,7 +57,7 @@ final class EffectiveCallSelection {
         final Function proposed = plan.target().orElse(null);
         final ComputedType canonicalResult = proposed == null ? null : resultType.apply(proposed);
         final boolean complete = !risky && plan.status() == EffectiveArguments.Status.COMPLETE
-            && proposed != null && identityOnly(plan)
+            && proposed != null
             && (call.arguments().size() < plan.slots().size() || legacy == proposed)
             && canonicalResult != null && canonicalResult.kind() != ComputedType.Kind.CLASS
             && compatibleResult(call, canonicalResult);
@@ -91,13 +91,6 @@ final class EffectiveCallSelection {
             if (current instanceof TranslationUnit) return true;
         }
         return false;
-    }
-
-    private static boolean identityOnly(final EffectiveArgumentPlan plan) {
-        // A later leaf consumes a separately proved declaration conversion;
-        // do not silently apply it at an invocation in this phase.
-        return plan.slots().stream().noneMatch(slot -> slot instanceof EffectiveArgumentPlan.Defaulted value
-            && value.conversion().isPresent());
     }
 
     private boolean compatibleResult(final NamedCall call, final ComputedType result) {
@@ -141,6 +134,11 @@ final class EffectiveCallSelection {
                 writer.addEdge(application, value.parameter(), Relation.APPLICATION_PARAMETER);
                 writer.addEdge(application, value.source(), Relation.APPLICATION_EXPRESSION);
                 writer.addEdge(application, value.type(), Relation.HAS_TYPE);
+                // inspect() already proved the unique declaration conversion, including
+                // source, range, owner and narrow language rule. Reference that proof;
+                // never manufacture another conversion or copy the written expression.
+                value.conversion().ifPresent(conversion ->
+                    writer.addEdge(application, conversion, Relation.APPLICATION_CONVERSION));
             }
         }
     }

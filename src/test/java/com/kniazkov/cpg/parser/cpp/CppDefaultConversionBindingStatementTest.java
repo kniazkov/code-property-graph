@@ -17,7 +17,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3.6/5", title = "Default Argument Conversion and Binding", missing = {
-    "T1 proves identity omitted-argument selection and a detached application of the declaration-bound expression. T2 proves narrow copy-initialization at the written default; applying nonidentity conversions (#693), contextual evaluation and invocation data flow (#686, #687) remain unproved.",
+    "T1 proves identity omitted-argument selection and a detached application of the declaration-bound expression. T2 proves narrow copy-initialization at the written default and application of its existing proved conversion at an ordinary omitted-argument call. Contextual evaluation and invocation data flow (#686, #687) remain unproved.",
     "Broader copy-initialization constraints, reference binding (#448), user-defined conversions, overload ranking, member and indirect calls in defaults, and unsupported expression or declaration histories remain unproved.",
     "Complete class/member and out-of-class contexts (#385, #386, #415), namespace regions and qualified lookup (#395), and template declaration contexts (#550) are not generalized."
 })

@@ -202,7 +202,7 @@ class CppEffectiveDefaultApplicationTest {
     }
 
     @Test
-    void unknownTypesNonidentityAndUnsupportedDefaultContextsStayConservative() throws Exception {
+    void knownConversionAndUnknownOrUnsupportedDefaultContextsStayConservative() throws Exception {
         final String source = "int next(); double conv(double x=next()); double a(){return conv();} "
             + "double b(){return conv(2.0);} int f(int x,int y=1); int bad(){return f(1.5);} "
             + "int unknown(){return f(missing);} int inner(int=1); int outer(int n=inner()); int o(){return outer();} "
@@ -217,8 +217,14 @@ class CppEffectiveDefaultApplicationTest {
             try (var parser = new Parser(config.build())) {
                 for (final var graph : variants(parser.parse(source))) {
                     final var conv = calls(graph,"conv");
-                    unproven(graph,conv.getFirst());
-                    assertTrue(targets(graph,conv.getFirst(),Relation.CALLS).isEmpty());
+                    if (selection.isEmpty()) {
+                        final var slot = assertInstanceOf(EffectiveArguments.Defaulted.class,
+                            complete(graph,conv.getFirst(),function(graph,"conv")).slots().getFirst());
+                        assertConvertedApplication(graph,conv.getFirst(),slot,function(graph,"conv").parameters().getFirst());
+                    } else {
+                        unproven(graph,conv.getFirst());
+                        assertTrue(targets(graph,conv.getFirst(),Relation.CALLS).isEmpty());
+                    }
                     assertInstanceOf(EffectiveArguments.Written.class,complete(graph,conv.getLast(),function(graph,"conv")).slots().getFirst());
                     final var parameter = function(graph,"conv").parameters().getFirst();
                     assertEquals(selection.isEmpty()?1:0,targets(graph,parameter,Relation.HAS_CONVERSION).size());
@@ -234,14 +240,14 @@ class CppEffectiveDefaultApplicationTest {
                     final var memberCall = graph.treeNodes().stream().filter(MemberCall.class::isInstance).findFirst().orElseThrow();
                     assertFalse(graph.hasEffectiveArgumentFacts((MemberCall)memberCall));
                     assertTrue(targets(graph,memberCall,Relation.CALLS).isEmpty());
-                    assertTrue(graph.nodes().stream().noneMatch(DefaultApplication.class::isInstance));
+                    assertEquals(selection.isEmpty()?1:0,graph.nodes().stream().filter(DefaultApplication.class::isInstance).count());
                 }
             }
         }
     }
 
     @Test
-    void pointerIdentityUsesTheActualAddressButQualificationConversionIsDeferred() throws Exception {
+    void pointerIdentityAndProvedQualificationUseTheActualAddress() throws Exception {
         final String source = "int global; void same(int *p=&global); void qualify(const int *p=&global); "
             + "void run(){same();qualify();}";
         for (final var selected : List.of(List.<AnalysisResult>of(),List.of(AnalysisResult.CALLS),List.of(AnalysisResult.DFG))) {
@@ -256,12 +262,92 @@ class CppEffectiveDefaultApplicationTest {
                     assertApplication(graph,call,slot,same.parameters().getFirst());
                     assertInstanceOf(AddressOf.class,slot.source());
                     final var qualify = calls(graph,"qualify").getFirst();
-                    unproven(graph,qualify);
-                    assertTrue(targets(graph,qualify,Relation.CALLS).isEmpty());
+                    if (selected.isEmpty()) {
+                        final var converted = assertInstanceOf(EffectiveArguments.Defaulted.class,
+                            complete(graph,qualify,function(graph,"qualify")).slots().getFirst());
+                        assertConvertedApplication(graph,qualify,converted,function(graph,"qualify").parameters().getFirst());
+                    } else {
+                        unproven(graph,qualify);
+                        assertTrue(targets(graph,qualify,Relation.CALLS).isEmpty());
+                    }
                     assertEquals(selected.isEmpty()?1:0,targets(graph,
                         function(graph,"qualify").parameters().getFirst(),Relation.HAS_CONVERSION).size());
-                    assertEquals(1,graph.nodes().stream().filter(DefaultApplication.class::isInstance).count());
+                    assertEquals(selected.isEmpty()?2:1,graph.nodes().stream().filter(DefaultApplication.class::isInstance).count());
                 }
+            }
+        }
+    }
+
+    @Test
+    void mixedRepeatedOmissionsReuseTheProvedConvertersButNeverShareApplications() throws Exception {
+        final String source = "int global; const int cg=0; int next(); double mix(int a,double b=next(),int c=2,const int *d=&global); "
+            + "double outer(double a); double run(){return outer(mix(1))+mix(2)+mix(3,4.0,5,&cg);}";
+        for (final var selected : List.of(List.<AnalysisResult>of(),List.of(AnalysisResult.CALLS,AnalysisResult.HAS_TYPE),
+            List.of(AnalysisResult.CALLS),List.of(AnalysisResult.DFG),List.of(AnalysisResult.HAS_TYPE))) {
+            final var config = ParserConfiguration.builder(Language.CPP03);
+            if (!selected.isEmpty()) config.analysis(selected.toArray(AnalysisResult[]::new));
+            final boolean applies = selected.isEmpty() || selected.contains(AnalysisResult.CALLS)
+                && selected.contains(AnalysisResult.HAS_TYPE);
+            try (var parser = new Parser(config.build())) {
+                for (final var graph : variants(parser.parse(source))) {
+                    final var mix = function(graph,"mix");
+                    final var calls = calls(graph,"mix");
+                    assertEquals(List.of(1,1,4),calls.stream().map(c -> c.arguments().size()).toList());
+                    if (!applies) {
+                        for (final var call : calls.subList(0,2)) {
+                            if (selected.contains(AnalysisResult.HAS_TYPE)) assertFalse(graph.hasEffectiveArgumentFacts(call));
+                            else unproven(graph,call);
+                            assertTrue(targets(graph,call,Relation.CALLS).isEmpty());
+                        }
+                        continue;
+                    }
+                    final var applications = new HashSet<DefaultApplication>();
+                    for (final var call : calls.subList(0,2)) {
+                        final var plan = complete(graph,call,mix);
+                        assertSame(call.arguments().getFirst(),assertInstanceOf(EffectiveArguments.Written.class,plan.slots().getFirst()).source());
+                        for (int position=1;position<4;position++) {
+                            final var slot = assertInstanceOf(EffectiveArguments.Defaulted.class,plan.slots().get(position));
+                            assertEquals(position,slot.position());
+                            final var p = mix.parameters().get(position);
+                            if (position==2) assertApplication(graph,call,slot,p);
+                            else assertConvertedApplication(graph,call,slot,p);
+                            assertTrue(applications.add(slot.application()));
+                        }
+                        assertTrue(graph.incoming(call,Relation.DFG_RETURN).isEmpty());
+                    }
+                    assertEquals(6,applications.size());
+                    final var explicit = complete(graph,calls.getLast(),mix);
+                    for (final var slot : explicit.slots()) {
+                        assertSame(calls.getLast().arguments().get(slot.position()),
+                            assertInstanceOf(EffectiveArguments.Written.class,slot).source());
+                    }
+                    final var outer = calls(graph,"outer").getFirst();
+                    assertEquals(List.of(function(graph,"outer")),targets(graph,outer,Relation.CALLS));
+                    assertSame(type(graph,mix),type(graph,outer));
+                    // No omitted argument becomes an AST child or creates an invocation boundary.
+                    assertEquals(1,calls.getFirst().arguments().size());
+                    assertEquals(1,calls.get(1).arguments().size());
+                    assertEquals(6,graph.nodes().stream().filter(DefaultApplication.class::isInstance).count());
+                }
+            }
+        }
+    }
+
+    @Test
+    void unsupportedConversionsDoNotAcquireAnEffectiveSlot() throws Exception {
+        final String source = "int i; double d; const int ci=0; "
+            + "double unsignedValue(double x=2u); double unknown(double x=missing); "
+            + "void wrong(int *p=&d); void removed(int *p=&ci); void broad(void *p=&i); "
+            + "void top(const int *const p=&i); "
+            + "void run(){unsignedValue();unknown();wrong();removed();broad();top();}";
+        try (var parser = new Parser(Language.CPP03)) {
+            for (final var graph : variants(parser.parse(source))) {
+                for (final var name : List.of("unsignedValue","unknown","wrong","removed","broad","top")) {
+                    final var call = calls(graph,name).getFirst();
+                    unproven(graph,call);
+                    assertTrue(targets(graph,call,Relation.CALLS).isEmpty(),name);
+                }
+                assertTrue(graph.nodes().stream().noneMatch(DefaultApplication.class::isInstance));
             }
         }
     }
@@ -308,6 +394,29 @@ class CppEffectiveDefaultApplicationTest {
 
     private static void assertApplication(final Graph graph,final NamedCall call,final EffectiveArguments.Defaulted slot,
                                           final Parameter parameter) {
+        assertApplicationOrigin(graph,call,slot,parameter);
+        assertSame(type(graph,slot.source()),slot.type());
+        assertTrue(slot.conversion().isEmpty());
+        assertTrue(targets(graph,slot.application(),Relation.APPLICATION_CONVERSION).isEmpty());
+    }
+
+    private static void assertConvertedApplication(final Graph graph,final NamedCall call,
+            final EffectiveArguments.Defaulted slot,final Parameter parameter) {
+        assertApplicationOrigin(graph,call,slot,parameter);
+        final var conversion = assertInstanceOf(ImplicitConversion.class,target(graph,parameter,Relation.HAS_CONVERSION));
+        assertSame(conversion,slot.conversion().orElseThrow());
+        assertEquals(List.of(conversion),targets(graph,slot.application(),Relation.APPLICATION_CONVERSION));
+        assertSame(slot.source(),target(graph,conversion,Relation.CONVERSION_SOURCE));
+        assertEquals(Set.of(parameter),graph.incoming(conversion,Relation.HAS_CONVERSION));
+        assertTrue(graph.parent(conversion).isEmpty());
+        assertSame(type(graph,parameter),slot.type());
+        assertSame(type(graph,conversion),slot.type());
+        assertNotSame(type(graph,slot.source()),slot.type());
+        noStoredExecution(graph,slot.source());
+    }
+
+    private static void assertApplicationOrigin(final Graph graph,final NamedCall call,
+            final EffectiveArguments.Defaulted slot,final Parameter parameter) {
         assertSame(parameter,slot.parameter());
         assertSame(parameter.defaultArgument().orElseThrow(),slot.source());
         assertSame(parameter,graph.parent(slot.source()).orElseThrow());
@@ -315,8 +424,6 @@ class CppEffectiveDefaultApplicationTest {
         assertFalse(graph.treeNodes().contains(slot.application()));
         assertEquals(Set.of(call),graph.incoming(slot.application(),Relation.HAS_DEFAULT_APPLICATION));
         assertSame(slot.type(),type(graph,slot.application()));
-        assertSame(type(graph,slot.source()),slot.type());
-        assertTrue(slot.conversion().isEmpty());
         final var range = slot.source().fragment().orElseThrow();
         final var copied = slot.application().fragment().orElseThrow();
         assertEquals(range.source().name(),copied.source().name());
