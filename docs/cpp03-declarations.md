@@ -516,7 +516,7 @@ outside this proof. The [malformed graph controls](../src/test/java/com/kniazkov
 check duplicated type anchors, wrong scopes and unknown declaration order.
 
 
-### Ordinary elaborated class-key base specifiers (#702)
+### Ordinary elaborated class-key base specifiers (#702, extended by #725)
 
 The [exact Goat fixture](../src/test/resources/fixtures/cpp/03/declarations/elaborated-object-declaration.cpp)
 and [regression tests](../src/test/java/com/kniazkov/cpg/parser/cpp/CppElaboratedObjectDeclarationTest.java)
@@ -533,16 +533,21 @@ It has no proved type or name-reference target, while the following
 independent declarations are retained.
 
 No class name is introduced implicitly by this subset. A legal elaborated
-use that would require a new forward declaration or lookup past a hiding
-object or alias remains unproved (#390); absence of a type is not evidence
-of ill-formedness. The original [§7.1.5.3/1 negative](../specifications/cpp/03/tests/7.1.5.3-1/t_7_1_5_3_1_001.fail.cpp)
+use that would require a new forward declaration remains unproved (#726);
+absence of a class type is not evidence of ill-formedness. The separate
+unqualified lookup proof in #725 now skips actual non-type declarations,
+but never a proved typedef or an unresolved possible type. The original [§7.1.5.3/1 negative](../specifications/cpp/03/tests/7.1.5.3-1/t_7_1_5_3_1_001.fail.cpp)
 still rejects the standalone enum and [§7.1.5.3/3 negative](../specifications/cpp/03/tests/7.1.5.3-3/t_7_1_5_3_3_001.fail.cpp)
 retains the precise incompatible kind. The [unchanged positive Markdown declaration example](../src/test/resources/fixtures/cpp/03/declarations/elaborated-declaration-positive.cpp)
 and [positive matching key example](../src/test/resources/fixtures/cpp/03/declarations/elaborated-kind-positive.cpp)
 are independent tested sources; member-expression typing and assertion
-execution are not inferred. Member/header/parameter/function/type-id,
-qualified, friend, template, typedef and general enum forms remain outside
-this narrow task; existing forbidden-header recovery is unchanged.
+execution are not inferred. #725 adds the direct containing-class member
+`struct Node* next;` and the negative direct object form `enum Missing* p;`.
+It retains the existing `elaboratedClassKey` property for the written enum
+key without introducing enumeration identity. Other member/header/parameter/
+function/type-id, qualified, friend, template, typedef and general enum
+forms remain outside the narrow task; existing forbidden-header recovery
+is unchanged.
 
 ### Global static anonymous union (#703)
 

@@ -66,8 +66,7 @@ class CppInjectedClassMemberTest {
                 final var body = ((TranslationUnit)graph.root()).classes().getFirst();
                 assertOwnPointer(graph,body,body,object(graph,"own"));
                 final var deferred = object(graph,"deferred");
-                assertTrue(targets(graph,base(graph,deferred),Relation.REFERS_TO).isEmpty());
-                assertTrue(targets(graph,deferred,Relation.HAS_TYPE).isEmpty());
+                assertOwnPointer(graph,body,body,deferred);
             }
             final String collision = "struct C { int C; C* blocked; };";
             for (final var graph : variants(parser.parse(collision))) {

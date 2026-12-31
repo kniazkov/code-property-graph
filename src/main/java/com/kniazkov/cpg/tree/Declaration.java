@@ -87,13 +87,13 @@ public final class Declaration implements Statement {
             storage, declSpecifierSpelling, typeIdentifier, null);
     }
 
-    /** Preserves the written elaborated class key separately from the exact name token. */
+    /** Preserves the written elaborated key separately from the exact name token. */
     public Declaration(final Fragment fragment, final String typeName, final String typeSpelling,
                        final boolean constQualified, final boolean volatileQualified, final boolean typedef,
                        final List<? extends Node> declarators, final StorageClass storage,
                        final String declSpecifierSpelling, final Identifier typeIdentifier, final String elaboratedClassKey) {
         if (elaboratedClassKey != null && (!validElaboratedKey(elaboratedClassKey) || typeIdentifier == null || typedef)) {
-            throw new IllegalArgumentException("An elaborated object declaration requires a class key and named base");
+            throw new IllegalArgumentException("An elaborated object declaration requires a key and named base");
         }
         if (typedef && storage != null) {
             throw new IllegalArgumentException("Typedef has no storage class");
@@ -166,7 +166,7 @@ public final class Declaration implements Statement {
     }
 
     private static boolean validElaboratedKey(final String key) {
-        return "class".equals(key) || "struct".equals(key) || "union".equals(key);
+        return "class".equals(key) || "struct".equals(key) || "union".equals(key) || "enum".equals(key);
     }
 
     /** Returns the original base type spelling, including any written qualifier. */

@@ -90,6 +90,8 @@ public final class DiagnosticCodes {
 
     public static final String CONFLICTING_CLASS_KEY = "type.conflictingClassKey";
     public static final String CONFLICTING_ELABORATED_CLASS_KEY = "type.conflictingElaboratedClassKey";
+    public static final String INVALID_ELABORATED_ALIAS = "type.invalidElaboratedAlias";
+    public static final String MISSING_ELABORATED_ENUM = "type.missingElaboratedEnum";
     public static final String DUPLICATE_CLASS_DEFINITION = "scope.duplicateClassDefinition";
 
     private DiagnosticCodes() { }
