@@ -17,6 +17,7 @@ import com.kniazkov.cpg.parser.Parser;
 import com.kniazkov.cpg.parser.ParserConfiguration;
 import com.kniazkov.cpg.tree.DefaultApplication;
 import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.ImplicitConversion;
 import com.kniazkov.cpg.tree.NamedCall;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Properties;
@@ -38,6 +39,71 @@ class EffectiveCallImportedFactsTest {
                 assertUnchanged(graph,result);
                 assertSame(application,assertInstanceOf(EffectiveArguments.Defaulted.class,
                     result.effectiveArguments(call).orElseThrow().slots().getFirst()).application());
+            }
+        }
+    }
+
+    @Test
+    void convertedApplicationsReuseTheirOriginalProofAfterImport() throws Exception {
+        try (var parser = new Parser(Language.CPP03); var worker = Executors.newSingleThreadExecutor()) {
+            final var raw = parser.parse("double f(double=1); double run(){return f()+f();}");
+            for (final var graph : variants(raw)) {
+                final var calls = calls(graph,"f");
+                final var first = assertInstanceOf(EffectiveArguments.Defaulted.class,
+                    graph.effectiveArguments(calls.getFirst()).orElseThrow().slots().getFirst());
+                final var second = assertInstanceOf(EffectiveArguments.Defaulted.class,
+                    graph.effectiveArguments(calls.getLast()).orElseThrow().slots().getFirst());
+                assertNotSame(first.application(),second.application());
+                assertSame(first.conversion().orElseThrow(),second.conversion().orElseThrow());
+                final var result = GraphPassGroup.run(graph,List.of(producer()),worker);
+                assertUnchanged(graph,result);
+            }
+        }
+    }
+
+    @Test
+    void foreignDuplicateAndMalformedConversionEvidenceCannotCreateAnApplication() throws Exception {
+        final var config = ParserConfiguration.builder(Language.CPP03)
+            .analysis(AnalysisResult.HAS_TYPE,AnalysisResult.CALL_LOOKUP,AnalysisResult.DECLARATION_ENTITIES,
+                AnalysisResult.DEFAULT_ARGUMENTS).build();
+        try (var parser = new Parser(config); var worker = Executors.newSingleThreadExecutor()) {
+            final var raw = parser.parse("double f(double=1); double other(double=2); double run(){return f();}");
+            final var call = calls(raw,"f").getFirst();
+            final var f = functions(raw,"f").getFirst();
+            final var p = f.parameters().getFirst();
+            final var other = functions(raw,"other").getFirst().parameters().getFirst();
+            final var converter = targets(raw,p,Relation.HAS_CONVERSION).getFirst();
+            final var foreign = targets(raw,other,Relation.HAS_CONVERSION).getFirst();
+            final var source = p.defaultArgument().orElseThrow();
+            // Foreign ownership, duplicated record, and contradictory source each invalidate proof.
+            final var cases = List.of(raw.edit().addEdge(p,foreign,Relation.HAS_CONVERSION).create(),
+                raw.edit().addEdge(p,new ImplicitConversion(null),Relation.HAS_CONVERSION).create(),
+                raw.edit().addEdge(converter,other.defaultArgument().orElseThrow(),Relation.CONVERSION_SOURCE).create(),
+                raw.edit().addEdge(other,converter,Relation.HAS_CONVERSION).create());
+            for (final var malformed : cases) for (final var graph : variants(malformed)) {
+                final var use = calls(graph,"f").getFirst();
+                final var result = GraphPassGroup.run(graph,List.of(producer()),worker);
+                assertTrue(targets(result,use,Relation.CALLS).isEmpty());
+                assertTrue(targets(result,use,Relation.HAS_DEFAULT_APPLICATION).isEmpty());
+                assertEquals(EffectiveArguments.Status.UNPROVEN,result.effectiveArguments(use).orElseThrow().status());
+                final var original = functions(graph,"f").getFirst().parameters().getFirst();
+                assertEquals(graph.edges(original),result.edges(original));
+                for (final var fact : targets(graph,original,Relation.HAS_CONVERSION))
+                    assertEquals(graph.edges(fact),result.edges(fact));
+            }
+            final var app = new DefaultApplication(source.fragment().orElseThrow(),0);
+            final var prepared = raw.edit().addProperty(call,Properties.EFFECTIVE_ARGUMENT_STATUS,"COMPLETE")
+                .addProperty(call,Properties.EFFECTIVE_ARGUMENT_COUNT,1).addEdge(call,f,Relation.EFFECTIVE_TARGET)
+                .addEdge(call,app,Relation.HAS_DEFAULT_APPLICATION).addEdge(app,p,Relation.APPLICATION_PARAMETER)
+                .addEdge(app,source,Relation.APPLICATION_EXPRESSION)
+                .addEdge(app,InitializerConversionPass.knownType(raw,p),Relation.HAS_TYPE)
+                .addEdge(app,converter,Relation.APPLICATION_CONVERSION).create();
+            assertTrue(prepared.effectiveArguments(call).isPresent());
+            final var badApp = prepared.edit().addEdge(app,foreign,Relation.APPLICATION_CONVERSION).create();
+            for (final var imported : List.of(prepared,badApp)) for (final var graph : variants(imported)) {
+                final var result = GraphPassGroup.run(graph,List.of(producer()),worker);
+                assertUnchanged(graph,result);
+                assertTrue(targets(result,calls(graph,"f").getFirst(),Relation.CALLS).isEmpty());
             }
         }
     }

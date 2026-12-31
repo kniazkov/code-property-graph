@@ -1742,7 +1742,7 @@ are available before enclosing expression typing. A potentially competing
 longer overload with visible defaults prevents the legacy exact-arity
 choice. Affected but unproved attempts have UNPROVEN effective arguments;
 an independently valid explicit target remains if no such competitor
-exists. Default conversions are still not applied at invocations (#693).
+exists. Default conversions were not yet applied at invocations in #692.
 Existing imported claims are not repaired or duplicated.
 
 The stored next() expression retains its declaration-context target, not
@@ -1752,3 +1752,25 @@ arity. Independently supported ordinary downstream rules may now consume
 the opaque proved result (for example the explicit outer(f()) call or an
 ordinary scalar initializer conversion), without inventing a default
 expression's value or contextual execution (#686, #687).
+
+
+## Applying existing default conversions (#693)
+
+A complete ordinary-call proof may now use a unique previously recorded
+parameter initializer conversion of the narrow supported kinds (INT to
+DOUBLE, or direct-address ADD_CV). The application references that exact
+conversion with APPLICATION_CONVERSION; its HAS_TYPE is the effective type,
+whereas the declaration's expression keeps its native type and written
+range. Every invocation and omitted slot has its own application identity;
+the original conversion and expression remain shared declaration facts.
+No new conversion or contextual evaluation is inferred.
+
+This extends FULL and CALLS + HAS_TYPE, where parameter conversions have
+already been recorded. CALLS-only and DFG-only still lack a nonidentity
+conversion proof and retain UNPROVEN for such omitted calls. HAS_TYPE-only
+does not publish application or CALLS facts. Identity and written slots
+retain #692 behavior; malformed, contradictory, unsupported or imported
+unproved claims still cannot establish a new application. The ordinary
+opaque result type can feed already supported enclosing rules, but no
+omitted-arity data-flow or contextual default execution is added (#686,
+#687).

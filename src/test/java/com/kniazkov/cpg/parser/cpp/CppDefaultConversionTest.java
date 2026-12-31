@@ -36,6 +36,7 @@ class CppDefaultConversionTest {
         assertEquals(GOOD+"\n",written);
         for (final var selection : List.of(List.<AnalysisResult>of(),List.of(AnalysisResult.HAS_TYPE),
             List.of(AnalysisResult.REFERS_TO),List.of(AnalysisResult.CALL_LOOKUP),List.of(AnalysisResult.CALLS),
+            List.of(AnalysisResult.CALLS,AnalysisResult.HAS_TYPE),
             List.of(AnalysisResult.DEFAULT_ARGUMENTS),List.of(AnalysisResult.DIAGNOSTICS))) {
             final var builder = ParserConfiguration.builder(Language.CPP03);
             if (!selection.isEmpty()) builder.analysis(selection.toArray(AnalysisResult[]::new));
@@ -69,13 +70,32 @@ class CppDefaultConversionTest {
                     }
                     final var omitted = assertInstanceOf(NamedCall.class,CppFunctionTypeTest.returned(function(graph,"use")));
                     assertTrue(omitted.arguments().isEmpty());
-                    assertTrue(targets(graph,omitted,Relation.CALLS).isEmpty());
                     if (selection.isEmpty() || selection.contains(AnalysisResult.CALLS)) {
-                        final var unproven = graph.effectiveArguments(omitted).orElseThrow();
-                        assertEquals(EffectiveArguments.Status.UNPROVEN,unproven.status());
-                        assertTrue(unproven.target().isEmpty());
-                        assertTrue(unproven.slots().isEmpty());
-                    } else assertFalse(graph.hasEffectiveArgumentFacts(omitted));
+                        final var effective = graph.effectiveArguments(omitted).orElseThrow();
+                        if (typed) {
+                            final var literal = function(graph,"literal");
+                            final var p = literal.parameters().getFirst();
+                            final var slot = assertInstanceOf(EffectiveArguments.Defaulted.class,effective.slots().getFirst());
+                            assertEquals(EffectiveArguments.Status.COMPLETE,effective.status());
+                            assertSame(literal,effective.target().orElseThrow());
+                            assertEquals(List.of(literal),targets(graph,omitted,Relation.CALLS));
+                            assertSame(type(graph,literal),type(graph,omitted));
+                            assertSame(p,slot.parameter());
+                            assertSame(p.defaultArgument().orElseThrow(),slot.source());
+                            assertSame(conversion(graph,p),slot.conversion().orElseThrow());
+                            assertSame(type(graph,p),type(graph,slot.application()));
+                            assertEquals(List.of(slot.conversion().orElseThrow()),
+                                targets(graph,slot.application(),Relation.APPLICATION_CONVERSION));
+                        } else {
+                            assertTrue(targets(graph,omitted,Relation.CALLS).isEmpty());
+                            assertEquals(EffectiveArguments.Status.UNPROVEN,effective.status());
+                            assertTrue(effective.target().isEmpty());
+                            assertTrue(effective.slots().isEmpty());
+                        }
+                    } else {
+                        assertTrue(targets(graph,omitted,Relation.CALLS).isEmpty());
+                        assertFalse(graph.hasEffectiveArgumentFacts(omitted));
+                    }
                     assertTrue(targets(graph,omitted,Relation.HAS_CONVERSION).isEmpty());
                     assertTrue(targets(graph,omitted,Relation.DEFAULT_CALL_TARGET).isEmpty());
                     assertTrue(graph.incoming(omitted,Relation.DFG_RETURN).isEmpty());

@@ -71,7 +71,8 @@ public final class AnalysisPipeline {
 
     private static final AnalysisProduct CALL_TARGETS = new AnalysisProduct("call-targets",
         Set.of(Relation.CALLS, Relation.EFFECTIVE_TARGET, Relation.HAS_DEFAULT_APPLICATION,
-            Relation.APPLICATION_PARAMETER, Relation.APPLICATION_EXPRESSION, Relation.HAS_TYPE),
+            Relation.APPLICATION_PARAMETER, Relation.APPLICATION_EXPRESSION, Relation.APPLICATION_CONVERSION,
+            Relation.HAS_TYPE),
         Set.of(Properties.EFFECTIVE_ARGUMENT_STATUS, Properties.EFFECTIVE_ARGUMENT_COUNT));
 
     private static final AnalysisProduct CONSTANTS =
