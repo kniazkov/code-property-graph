@@ -1,0 +1,1 @@
+struct S; extern S data[2]; typedef S Array[2]; typedef S Matrix[2][3]; Array* p; extern Array& ref; struct S { int n; }; Array ok; Matrix matrix; extern const Matrix cv; typedef void V; V* opaque; void f(void) {}

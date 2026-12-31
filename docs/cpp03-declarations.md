@@ -644,3 +644,36 @@ lookup and other independent products do not acquire new prerequisites.
 No new execution or layout facts are asserted. Recursive class array,
 by-value function definitions, class member-specific completeness and
 sizeof are handled in the subsequent tasks (#711–#714).
+
+### Object-type categories and known-bound class arrays (#711)
+
+The [exact Goat fixture](../src/test/resources/fixtures/cpp/03/declarations/incomplete-class-array.cpp)
+uses one canonical class and array identity for an extern declaration,
+an early ill-formed array definition, a typedef and a later valid
+definition. Only the early actual definition is diagnosed. Known
+dimensions and the exact leaf type are kept, and qualification belongs
+to the actual element chain. The same rule works for a nested or alias
+array, checking its class leaf at the actual definition.
+
+The [positive control](../src/test/resources/fixtures/cpp/03/declarations/incomplete-class-array-positive.cpp)
+covers external incomplete arrays, array typedefs, pointer and reference
+forms and completion of the named element later in the source. A
+pointer or reference is not an array layer to be traversed for an
+object-definition completeness check. Unknown bounds keep the previous
+omitted-bound diagnostics and limitations; no duplicate class-element
+diagnostic is emitted and no bound or physical representation is guessed.
+Imported missing, ambiguous or cyclic type relations are not proof.
+
+`ComputedType.isObjectType()` is derived from the kind, not a serialized
+property: function, reference and void types are not object types;
+the other modeled types are, including an incomplete class or array.
+A direct named void object declaration or definition has
+`type.invalidObjectType` at its actual name (also for typedef aliases
+and extern declarations), but its known type remains. A void typedef,
+void pointer, void function result or sole void parameter is not this
+invalid object declaration.
+
+This adds no analysis prerequisites or execution/layout facts. Unknown
+bound reconciliation and captured alias identity remain as before (#387),
+and function definition completeness and sizeof are handled separately
+(#712–#713).

@@ -84,6 +84,14 @@ public final class ComputedType implements Node {
         return kind;
     }
 
+    /** Whether this is an object type, independently of its completeness or qualification. */
+    public boolean isObjectType() {
+        return switch (kind) {
+            case VOID, REFERENCE, FUNCTION -> false;
+            default -> true;
+        };
+    }
+
     /** Returns qualifiers of this level only, not of a pointer's element. */
     public CvQualifiers qualifiers() {
         return qualifiers;

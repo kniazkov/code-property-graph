@@ -543,19 +543,30 @@ public final class DeclarationTypePass implements Pass {
                     Diagnostic.Phase.SEMANTIC, Diagnostic.Severity.ERROR, DiagnosticCodes.INCOMPLETE_ARRAY_DEFINITION,
                     List.of(declarator.name())));
             }
-            if (computed != null && computed.kind() == Kind.CLASS && reportErrors
-                && graph.declarationKind(declarator).orElse(null) == com.kniazkov.cpg.graph.DeclarationKind.DEFINITION
+            if (computed != null && reportErrors
                 && (graph.parent(declaration).orElse(null) instanceof TranslationUnit
                     || graph.parent(declaration).orElse(null) instanceof Block)
                 && graph.scope(declaration).filter(scope -> graph.incoming(declarator, Relation.DECLARES).equals(Set.of(scope))).isPresent()) {
-                final CppClass anchor = types.classAnchor(computed);
-                if (ClassNameIndex.completeness(graph, anchor, declarator) == ClassNameIndex.Completeness.INCOMPLETE) {
-                    // The declared type remains known even though this
-                    // particular definition is ill-formed.
+                final var kind = graph.declarationKind(declarator).orElse(null);
+                if (computed.kind() == Kind.VOID && (kind == com.kniazkov.cpg.graph.DeclarationKind.DEFINITION
+                    || kind == com.kniazkov.cpg.graph.DeclarationKind.DECLARATION_ONLY)) {
+                    // Even an extern object cannot have void type. A typedef,
+                    // pointer or callable result is not this object declaration.
                     DiagnosticCollector.publish(graph, writer, declarator, new Diagnostic(
                         DeclarationPass.objectNameFragment(graph, declarator),
-                        Diagnostic.Phase.SEMANTIC, Diagnostic.Severity.ERROR, DiagnosticCodes.INCOMPLETE_OBJECT_DEFINITION,
-                        List.of(declarator.name(), anchor.name())));
+                        Diagnostic.Phase.SEMANTIC, Diagnostic.Severity.ERROR, DiagnosticCodes.INVALID_OBJECT_TYPE,
+                        List.of(declarator.name(), computed.kind().name())));
+                } else if (kind == com.kniazkov.cpg.graph.DeclarationKind.DEFINITION) {
+                    final ComputedType leaf = ArrayClassElement.leaf(types, computed);
+                    final CppClass anchor = leaf == null ? null : types.classAnchor(leaf);
+                    if (ClassNameIndex.completeness(graph, anchor, declarator) == ClassNameIndex.Completeness.INCOMPLETE) {
+                        // The declared type remains known even though this
+                        // particular definition is ill-formed.
+                        DiagnosticCollector.publish(graph, writer, declarator, new Diagnostic(
+                            DeclarationPass.objectNameFragment(graph, declarator),
+                            Diagnostic.Phase.SEMANTIC, Diagnostic.Severity.ERROR, DiagnosticCodes.INCOMPLETE_OBJECT_DEFINITION,
+                            List.of(declarator.name(), anchor.name())));
+                    }
                 }
             }
             return computed;
