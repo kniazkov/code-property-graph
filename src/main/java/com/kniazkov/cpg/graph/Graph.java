@@ -509,6 +509,39 @@ public final class Graph {
         return ordinaryObjectShape(type) ? Optional.of(type) : Optional.empty();
     }
 
+    /**
+     * Proves an outer array-bound refinement for direct ordinary object declarations.
+     * The effective entity type is a real written member type, not a replacement
+     * for any occurrence's original type.
+     */
+    public Optional<ArrayCompletion> ordinaryArrayCompletion(final List<Declarator> occurrences) {
+        return ArrayCompletionProof.prove(this, occurrences);
+    }
+
+    /** An exact compatible completion, or exact conflicting declarations (never both). */
+    public record ArrayCompletion(ComputedType type, List<Declarator> conflicts) {
+        public ArrayCompletion {
+            conflicts = List.copyOf(conflicts);
+        }
+    }
+
+    Optional<ComputedType> completionArrayType(final Declarator occurrence) {
+        if (!(parent(occurrence).orElse(null) instanceof Declaration group)
+            || !(parent(group).orElse(null) instanceof TranslationUnit unit)
+            || !unit.declarationSequenceKnown() || group.isTypedef()
+            || group.storageClass().filter(storage -> storage != StorageClass.EXTERN).isPresent()) return Optional.empty();
+        final var expected = group.storageClass().orElse(null) == StorageClass.EXTERN && occurrence.initializer().isEmpty()
+            ? DeclarationKind.DECLARATION_ONLY : DeclarationKind.DEFINITION;
+        if (declarationKind(occurrence).orElse(null) != expected) return Optional.empty();
+        final var type = uniqueComputedTarget(occurrence, Relation.HAS_TYPE).orElse(null);
+        if (type == null || type.kind() != ComputedType.Kind.ARRAY
+            || type.arrayBound().isEmpty() && expected != DeclarationKind.DECLARATION_ONLY
+            || effectiveCvQualifiers(type).map(CvQualifiers::isConst).orElse(true)) return Optional.empty();
+        final var element = uniqueComputedTarget(type, Relation.TYPE_ELEMENT).orElse(null);
+        return element != null && element.kind() != ComputedType.Kind.VOID
+            && ordinaryObjectShape(element) ? Optional.of(type) : Optional.empty();
+    }
+
     private boolean ordinaryObjectShape(final ComputedType type) {
         // A pointer may point at void, but an ordinary object or array element
         // cannot be void. Unknown array bounds, class/reference/function shapes
@@ -586,13 +619,21 @@ public final class Graph {
                 && (!(occurrence instanceof Function function)
                     || role != (function.bodyOptional().isPresent() ? DeclarationKind.DEFINITION : DeclarationKind.DECLARATION_ONLY)
                     || functionType(function).orElse(null) != type)) return List.of();
-            if (entity.kind() == DeclarationEntity.Kind.OBJECT
-                && (!(occurrence instanceof Declarator declarator)
-                    || ordinaryObjectDeclarationType(declarator).orElse(null) != type)) return List.of();
+            if (entity.kind() == DeclarationEntity.Kind.OBJECT && !(occurrence instanceof Declarator)) return List.of();
             result.add(occurrence);
         }
         if (entity.kind() == DeclarationEntity.Kind.OBJECT && result.size() < 2) return List.of();
         result.sort(java.util.Comparator.comparingInt(node -> node.property(Properties.TOKEN_ORDINAL).orElseThrow()));
+        if (entity.kind() == DeclarationEntity.Kind.OBJECT) {
+            final var objects = result.stream().map(Declarator.class::cast).toList();
+            // A truncated imported array membership cannot hide another
+            // written occurrence, including a prior unknown-bound declaration.
+            if (type.kind() == ComputedType.Kind.ARRAY
+                && !ArrayCompletionProof.bucket(unit, entity.name()).equals(objects)) return List.of();
+            if (objects.stream().anyMatch(item -> ordinaryObjectDeclarationType(item).orElse(null) != type)
+                && ordinaryArrayCompletion(objects).filter(proof -> proof.type() == type
+                    && proof.conflicts().isEmpty()).isEmpty()) return List.of();
+        }
         return List.copyOf(result);
     }
 

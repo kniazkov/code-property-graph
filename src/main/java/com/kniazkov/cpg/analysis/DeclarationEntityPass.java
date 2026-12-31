@@ -80,13 +80,24 @@ public final class DeclarationEntityPass implements Pass {
         names.computeIfAbsent(name, unused -> new ArrayList<>()).add(occurrence);
     }
 
-    private record ObjectOccurrence(Declarator syntax, ComputedType type, DeclarationKind role) { }
+    private record ObjectOccurrence(Declarator syntax, ComputedType type) { }
 
     private void indexObjects(final Graph graph, final Writer writer, final Scope scope,
                               final String name, final List<Node> occurrences) {
         // This stage adds identity for repeated ordinary objects only. A
         // single declaration does not require a separate identity vertex yet.
         if (occurrences.size() < 2) return;
+        final var declarators = occurrences.stream().map(Declarator.class::cast).toList();
+        final var completion = graph.ordinaryArrayCompletion(declarators).orElse(null);
+        if (completion != null) {
+            for (final var conflict : completion.conflicts()) {
+                reportObject(graph, writer, conflict, DiagnosticCodes.CONFLICTING_OBJECT_TYPE, name);
+            }
+            if (completion.type() != null) {
+                publishObject(graph, writer, scope, name, declarators, completion.type());
+            }
+            return;
+        }
         final Set<Integer> ordinals = new HashSet<>();
         final List<ObjectOccurrence> group = new ArrayList<>();
         for (final Node node : occurrences) {
@@ -96,7 +107,7 @@ public final class DeclarationEntityPass implements Pass {
             final var type = graph.ordinaryObjectDeclarationType(declarator).orElse(null);
             if (declaring.size() != 1 || !declaring.contains(scope) || ordinal == null
                 || !ordinals.add(ordinal) || type == null) return;
-            group.add(new ObjectOccurrence(declarator, type, graph.declarationKind(declarator).orElseThrow()));
+            group.add(new ObjectOccurrence(declarator, type));
         }
         // A conflicting type invalidates the whole object bucket. Objects
         // cannot overload by type. Canonical identity is the positive proof;
@@ -111,20 +122,26 @@ public final class DeclarationEntityPass implements Pass {
             }
         }
         if (conflict) return;
-        if (group.stream().anyMatch(item -> graph.edges(item.syntax()).stream()
+        publishObject(graph, writer, scope, name, declarators, first.type());
+    }
+
+    private void publishObject(final Graph graph, final Writer writer, final Scope scope, final String name,
+                               final List<Declarator> declarations, final ComputedType type) {
+        if (declarations.stream().anyMatch(item -> graph.edges(item).stream()
             .anyMatch(edge -> edge.relation() == Relation.HAS_ENTITY))) return;
         final var entity = new DeclarationEntity(name, DeclarationEntity.Kind.OBJECT);
-        for (final var item : group) writer.addEdge(item.syntax(), entity, Relation.HAS_ENTITY);
+        for (final var item : declarations) writer.addEdge(item, entity, Relation.HAS_ENTITY);
         writer.addEdge(entity, scope, Relation.ENTITY_SCOPE);
-        writer.addEdge(entity, first.type(), Relation.ENTITY_TYPE);
-        final var definitions = group.stream().filter(item -> item.role() == DeclarationKind.DEFINITION).toList();
+        writer.addEdge(entity, type, Relation.ENTITY_TYPE);
+        final var definitions = declarations.stream()
+            .filter(item -> graph.declarationKind(item).orElse(null) == DeclarationKind.DEFINITION).toList();
         if (definitions.size() == 1) {
-            writer.addEdge(entity, definitions.getFirst().syntax(), Relation.ENTITY_DEFINITION);
+            writer.addEdge(entity, definitions.getFirst(), Relation.ENTITY_DEFINITION);
         } else if (definitions.size() > 1) {
             // The supported same-region declarations denote one object,
             // but each later definition violates the one-definition rule.
             for (final var duplicate : definitions.subList(1, definitions.size())) {
-                reportObject(graph, writer, duplicate.syntax(), DiagnosticCodes.DUPLICATE_OBJECT_DEFINITION, name);
+                reportObject(graph, writer, duplicate, DiagnosticCodes.DUPLICATE_OBJECT_DEFINITION, name);
             }
         }
     }
