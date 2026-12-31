@@ -766,3 +766,46 @@ member-pointer/enum types (#412, #424), reference binding/storage
 sizeof, general class layout and actual assertion execution are not
 claimed. The test witnesses do not broaden the implemented production
 rules.
+
+### Distinct class completion and array-bound completion (#387)
+
+```cpp
+struct S; extern S data[2]; struct S { int v; }; extern int a[]; int a[3];
+typedef int A[]; A* p; extern A arr; int arr[3]; A* q;
+typedef int UNKA[]; UNKA invalid;
+```
+
+The exact [Goat fixture](../src/test/resources/fixtures/cpp/03/declarations/array-completion.cpp)
+and [capture fixture](../src/test/resources/fixtures/cpp/03/declarations/array-alias-capture.cpp)
+use the public CPP03 Parser or CLI JSON/SVG. The canonical class
+TYPE_DECLARATION is the same forward anchor before and after the body.
+Known-bound arrays retain their element and identity; their class
+completeness is proved at each actual use. The two written object
+declarations for a or arr retain distinct array types (unknown and
+known bound), and the same entity with its actual known member type.
+A and the pointers p and q still capture the original incomplete array.
+
+The exact original [3.9/7 T2](../specifications/cpp/03/tests/3.9-7/t_3_9_7_002.fail.cpp)
+is a bare object definition through typedef, not a pointer declaration.
+It now reports `type.incompleteArrayDefinition [arr]` on the actual name,
+preserving the written HAS_TYPE and alias REFERS_TO even if diagnostics
+are disabled. A direct written [] retains its original array-suffix
+diagnostic. Only an actual modern, visible, same-unit typedef chain and
+an isolated ordinary definition without initializer prove this alias
+diagnostic. Extern declarations, pointer captures and initializer
+cases are not diagnosed by this rule; inferred initializer bounds
+and inherited omitted-bound definitions remain separate.
+
+The [CV witness](../src/test/resources/fixtures/cpp/03/declarations/class-array-cv-completion.cpp)
+checks four class, known-bound array and unknown-bound array variants
+and captured pointers before/after the actual class body. Complete
+class operands yield size_t type only in the supported profiles; no
+numeric class layout/alignment or evaluation is inferred. Unknown
+array bounds remain unknown. The original T1 has two written xp
+declarations sharing a pointer type, not a proved common entity or
+repeated-use lookup. Existing CFG/DFG syntax facts are preserved,
+without deriving its assignment or returned conditional. Native GCC
+and Clang execute T1 and the separate
+[CV representation witness](../src/test/resources/fixtures/cpp/03/declarations/class-array-cv-native.cpp);
+that observation is not CPG execution or layout proof. The corpus
+3.9/7 and existing 3.9.3/1 groups remain PARTIAL.

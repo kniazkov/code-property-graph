@@ -126,9 +126,14 @@ class CppIncompleteClassArrayTest {
         try (var parser = new Parser(Language.CPP03)) {
             for (final var graph : variants(parser.parse(source))) {
                 final var errors = DiagnosticCollector.collect(graph);
-                assertEquals(List.of(DiagnosticCodes.INCOMPLETE_ARRAY_DEFINITION, DiagnosticCodes.INVALID_ARRAY_ELEMENT),
-                    errors.stream().map(Diagnostic::code).toList());
+                assertEquals(List.of(DiagnosticCodes.INCOMPLETE_ARRAY_DEFINITION, DiagnosticCodes.INCOMPLETE_ARRAY_DEFINITION,
+                    DiagnosticCodes.INVALID_ARRAY_ELEMENT), errors.stream().map(Diagnostic::code).toList());
                 assertEquals(List.of("omitted"), errors.getFirst().parameters());
+                assertEquals(List.of("alias"), errors.get(1).parameters());
+                assertEquals(source.indexOf("alias"), errors.get(1).fragment().orElseThrow().begin().offset());
+                assertEquals(source.indexOf("alias") + "alias".length(), errors.get(1).fragment().orElseThrow().end().offset());
+                assertEquals(List.of(errors.get(1)), targets(graph, object(graph, "alias"), Relation.HAS_DIAGNOSTIC));
+                assertSame(type(graph, object(graph, "A")), type(graph, object(graph, "alias")));
                 assertTrue(type(graph, object(graph, "omitted")).arrayBound().isEmpty());
                 assertTrue(type(graph, object(graph, "declared")).arrayBound().isEmpty());
                 assertTrue(type(graph, object(graph, "alias")).arrayBound().isEmpty());
