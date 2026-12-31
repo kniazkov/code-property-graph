@@ -98,6 +98,13 @@ final class TypeNameLookup {
                 }
                 return Optional.empty();
             }
+            // An actual injected name is found in its own class scope,
+            // before an unrelated enclosing ordinary declaration can hide it.
+            if (elaboratedKey(graph, use).isEmpty() && graph.incoming(scope, Relation.HAS_SCOPE).stream().anyMatch(owner ->
+                owner instanceof CppClass clazz && clazz.name().equals(use.name()))) {
+                final var injected = ClassNameIndex.injectedClassName(graph, scope, use);
+                if (injected.isPresent()) return injected.map(node -> (Node) node);
+            }
         }
         return Optional.empty();
     }
