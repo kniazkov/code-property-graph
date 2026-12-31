@@ -190,6 +190,12 @@ final class TypePool {
         return intern(new Key(Kind.CLASS, new Identity(declaration), 0, 0, model, null, null));
     }
 
+    /** The exact class anchor already interned in this run, including qualified variants. */
+    CppClass classAnchor(final ComputedType type) {
+        final Key key = keys.get(type);
+        return key != null && key.kind() == Kind.CLASS && key.identity().node() instanceof CppClass clazz ? clazz : null;
+    }
+
     /** Returns the canonical merged cv version and its exact unqualified representation. */
     Qualification qualify(final ComputedType type, final CvQualifiers addition) {
         final Key key = keys.get(type);

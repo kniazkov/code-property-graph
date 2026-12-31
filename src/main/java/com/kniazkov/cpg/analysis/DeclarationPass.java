@@ -376,6 +376,25 @@ public final class DeclarationPass implements Pass {
         return Optional.empty();
     }
 
+    /** The actual directly written object name, or its real expanded range. */
+    static Fragment objectNameFragment(final Graph graph, final Declarator declarator) {
+        final Fragment range = declarator.fragment().orElse(null);
+        if (range == null || !(range.source() instanceof StringSource source)) return range;
+        final Integer end = graph.property(declarator, Properties.DECLARATION_OFFSET).orElse(null);
+        if (end == null) return range;
+        final var tokens = CppLexer.lex(source).tokens();
+        final int start = firstToken(tokens, range.begin().offset());
+        final int limit = firstToken(tokens, range.end().offset());
+        for (int index = start; index < limit; index++) {
+            final CppToken token = tokens.get(index);
+            if (token.kind() == Kind.IDENTIFIER && token.nameSpelling().equals(declarator.name())
+                && token.fragment().end().offset() == end && end <= range.end().offset()) return token.fragment();
+        }
+        // A macro can replace the physical name. Do not invent a token
+        // position from the length of the generated spelling.
+        return range;
+    }
+
     private static Optional<Integer> callablePoint(final List<CppToken> tokens, final int start, final int end) {
         int depth = 0;
         for (int index = start; index < end; index++) {

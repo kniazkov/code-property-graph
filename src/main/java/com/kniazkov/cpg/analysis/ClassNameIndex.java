@@ -78,6 +78,92 @@ public final class ClassNameIndex {
                 && bodyScope(graph, definition, owner));
     }
 
+    /** Completeness at a use is distinct from the identity of its named type. */
+    enum Completeness { COMPLETE, INCOMPLETE, UNKNOWN }
+
+    /**
+     * A strictly proved outside-class prefix. In particular, a missing body
+     * in an unproved or damaged prefix must not become a negative proof.
+     * This path is usable before the current typing pass commits its edges.
+     */
+    static Completeness completeness(final Graph graph, final CppClass anchor, final Node use) {
+        final var visible = completionPrefix(graph, anchor, use);
+        if (visible.isEmpty()) return Completeness.UNKNOWN;
+        return visible.stream().anyMatch(CppClass::isDefinition) ? Completeness.COMPLETE : Completeness.INCOMPLETE;
+    }
+
+    /** The equivalent proof for a committed (possibly imported) type graph. */
+    static Completeness completeness(final Graph graph, final ComputedType type, final Node use) {
+        if (type.kind() != ComputedType.Kind.CLASS
+            || !(single(graph, type, Relation.TYPE_DECLARATION) instanceof CppClass anchor)) return Completeness.UNKNOWN;
+        final ComputedType base = AddressCompatibility.unqualified(graph, type);
+        if (base == null || single(graph, base, Relation.TYPE_DECLARATION) != anchor
+            || single(graph, anchor, Relation.HAS_TYPE) != base) return Completeness.UNKNOWN;
+        final var visible = completionPrefix(graph, anchor, use);
+        if (visible.isEmpty() || visible.stream().anyMatch(clazz -> single(graph, clazz, Relation.HAS_TYPE) != base)) {
+            return Completeness.UNKNOWN;
+        }
+        return visible.stream().anyMatch(CppClass::isDefinition) ? Completeness.COMPLETE : Completeness.INCOMPLETE;
+    }
+
+    private static List<CppClass> completionPrefix(final Graph graph, final CppClass anchor, final Node use) {
+        if (anchor == null || !graph.treeNodes().contains(use) || use.property(Properties.TOKEN_ORDINAL).isEmpty()
+            || !graph.property(use, Properties.TOKEN_ORDINAL).equals(use.property(Properties.TOKEN_ORDINAL))) return List.of();
+        final Scope owner = owner(graph, anchor);
+        final TranslationUnit unit = owner == null ? null : unit(graph, owner);
+        if (unit == null || !unit.declarationSequenceKnown() || !scopeReaches(graph, use, owner)) return List.of();
+        Node enclosing = use;
+        for (Node parent = graph.parent(enclosing).orElse(null); parent != unit;
+             parent = graph.parent(enclosing).orElse(null)) {
+            // The current class's member-specification exception is a
+            // separate rule, not a consequence of its name being declared.
+            if (parent == null || parent instanceof CppClass || parent instanceof TranslationUnit) return List.of();
+            enclosing = parent;
+        }
+        final int position = unit.declarations().indexOf(enclosing);
+        if (position < 0 || enclosing instanceof CppClass) return List.of();
+        final var all = unit.classes().stream().filter(clazz -> clazz.name().equals(anchor.name())).toList();
+        if (ordered(graph, all).isEmpty() || all.stream().anyMatch(clazz ->
+            !graph.property(clazz, Properties.TOKEN_ORDINAL).equals(clazz.property(Properties.TOKEN_ORDINAL))
+                || !graph.property(clazz, Properties.DECLARATION_ORDER).equals(clazz.property(Properties.DECLARATION_ORDER)))) {
+            return List.of();
+        }
+        final var actual = visible(graph, owner, anchor.name(), use, null);
+        // A class name is declared before its body ends. Only an earlier
+        // enclosing TU occurrence proves its whole definition has ended.
+        final var prior = all.stream().filter(clazz -> unit.declarations().indexOf(clazz) < position).toList();
+        if (actual == null || !actual.equals(prior) || actual.isEmpty()
+            || actual.stream().anyMatch(clazz -> !valid(graph, clazz)
+                || clazz.isDefinition() && !bodyScope(graph, clazz, owner))) return List.of();
+        return prefix(graph, owner, actual).filter(p -> p.anchor() == anchor).isPresent() ? actual : List.of();
+    }
+
+    private static boolean scopeReaches(final Graph graph, final Node use, final Scope owner) {
+        // Imported facts can attach multiple scopes or invent an enclosing
+        // scope owned by an unrelated syntax occurrence. Do not use the
+        // ordinary scope convenience method, which assumes a prepared graph.
+        final Set<Node> ancestors = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        Scope nearest = null;
+        for (Node node = use; node != null; node = graph.parent(node).orElse(null)) {
+            if (!ancestors.add(node)) return false;
+            final var scopes = graph.edges(node).stream().filter(edge -> edge.relation() == Relation.HAS_SCOPE).toList();
+            if (scopes.size() > 1) return false;
+            if (nearest == null && !scopes.isEmpty()) {
+                if (!(scopes.getFirst().node() instanceof Scope actual)) return false;
+                nearest = actual;
+            }
+        }
+        final Set<Scope> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (Scope scope = nearest; scope != null && seen.add(scope); ) {
+            final Set<Node> syntax = graph.incoming(scope, Relation.HAS_SCOPE);
+            if (syntax.size() != 1 || !ancestors.contains(syntax.iterator().next())) return false;
+            if (scope == owner) return true;
+            final Node enclosing = single(graph, scope, Relation.PARENT_SCOPE);
+            scope = enclosing instanceof Scope parent ? parent : null;
+        }
+        return false;
+    }
+
     private static Node single(final Graph graph, final Node node, final Relation relation) {
         final var edges = graph.edges(node).stream().filter(edge -> edge.relation() == relation).toList();
         return edges.size() == 1 ? edges.getFirst().node() : null;
