@@ -55,7 +55,16 @@ class CppDefaultConversionBindingStatementTest {
             assertEquals("g()",text(original.source(),omission));
             assertEquals(List.of(g),graph.callLookup(omission).orElseThrow().candidates());
             identityOmittedApplication(graph,omission,g);
-            assertEquals(1,graph.incoming(omission,Relation.CFG_EVALUATES).size()); // actual written call, not the default
+            // The existing ordinary call now has a separate contextual predecessor.
+            // Neither the original expression nor the declaration is executed.
+            assertTrue(graph.incoming(omission,Relation.CFG_EVALUATES).isEmpty());
+            final var occurrences = graph.incoming(omission,Relation.CFG_DEFAULT_CALL);
+            assertEquals(1,occurrences.size());
+            final Node occurrence = assertInstanceOf(DefaultEvaluation.class,occurrences.iterator().next());
+            assertEquals(List.of(value),targets(graph,occurrence,Relation.CFG_DEFAULT_ORIGIN));
+            assertEquals(List.of(prototype),targets(graph,occurrence,Relation.CFG_DEFAULT_CALL_TARGET));
+            assertEquals(List.of(omission),targets(graph,occurrence,Relation.CFG_NEXT));
+            assertEquals(1,graph.incoming(occurrence,Relation.CFG_EVALUATES).size());
             assertTrue(DiagnosticCollector.collect(graph).isEmpty());
         }
         new CppDefaultCallBindingTest().exactOriginalDeclarationPointRetainsEarlierPrototypeAndNoExecution();

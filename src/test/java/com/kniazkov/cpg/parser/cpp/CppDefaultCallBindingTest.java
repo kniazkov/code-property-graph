@@ -89,7 +89,16 @@ class CppDefaultCallBindingTest {
                         assertFalse(graph.hasEffectiveArgumentFacts(omitted));
                     }
                     assertTrue(targets(graph,omitted,Relation.REFERS_TO).isEmpty());
-                    assertEquals(selected.isEmpty() ? 1 : 0,graph.incoming(omitted,Relation.CFG_EVALUATES).size());
+                    assertTrue(graph.incoming(omitted,Relation.CFG_EVALUATES).isEmpty());
+                    final var evaluations = graph.incoming(omitted,Relation.CFG_DEFAULT_CALL);
+                    assertEquals(selected.isEmpty() ? 1 : 0,evaluations.size());
+                    if (selected.isEmpty()) {
+                        final Node occurrence = assertInstanceOf(DefaultEvaluation.class,evaluations.iterator().next());
+                        assertEquals(List.of(call),targets(graph,occurrence,Relation.CFG_DEFAULT_ORIGIN));
+                        assertEquals(List.of(prototype),targets(graph,occurrence,Relation.CFG_DEFAULT_CALL_TARGET));
+                        assertEquals(List.of(omitted),targets(graph,occurrence,Relation.CFG_NEXT));
+                        assertEquals(1,graph.incoming(occurrence,Relation.CFG_EVALUATES).size());
+                    }
                     assertTrue(graph.incoming(omitted,Relation.DFG_RETURN).isEmpty());
                     assertTrue(graph.edges(omitted).stream().noneMatch(e -> e.relation().isDataFlow()));
                     assertTrue(DiagnosticCollector.collect(graph).isEmpty());
