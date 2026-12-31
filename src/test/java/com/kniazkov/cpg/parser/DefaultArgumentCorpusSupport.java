@@ -15,6 +15,8 @@ import com.kniazkov.cpg.graph.EffectiveArguments;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.ComputedType;
+import com.kniazkov.cpg.tree.DataFlowOccurrence;
+import com.kniazkov.cpg.tree.Return;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.NamedCall;
 import com.kniazkov.cpg.tree.Node;
@@ -111,9 +113,9 @@ final class DefaultArgumentCorpusSupport {
 
     static void omitted(final Graph graph, final NamedCall call, final List<Function> candidates,
                         final boolean selected) {
-        assertTrue(graph.incoming(call,Relation.DFG_RETURN).isEmpty());
-        assertTrue(call.arguments().stream().allMatch(arg -> targets(graph,arg,Relation.DFG_ARGUMENT).isEmpty()));
         if (selected) {
+            assertTrue(graph.incoming(call,Relation.DFG_RETURN).isEmpty());
+            assertTrue(call.arguments().stream().allMatch(arg -> targets(graph,arg,Relation.DFG_ARGUMENT).isEmpty()));
             // Availability remains independently selected, not an invocation product.
             assertTrue(targets(graph,call,Relation.CALLS).isEmpty());
             assertTrue(targets(graph,call,Relation.HAS_TYPE).isEmpty());
@@ -146,8 +148,38 @@ final class DefaultArgumentCorpusSupport {
                     assertTrue(value.conversion().isEmpty());
                     assertTrue(targets(graph,value.source(),Relation.CALLS).isEmpty());
                     assertTrue(graph.incoming(value.source(),Relation.CFG_EVALUATES).isEmpty());
+                    assertTrue(graph.edges(value.source()).stream().noneMatch(edge -> edge.relation().isDataFlow()));
+                    assertTrue(graph.incoming(value.source(),Relation.DFG_RETURN).isEmpty());
                 }
             }
+            // The two original T1 bodies return exactly their actual formal values.
+            // Written sources remain written; omitted values are opaque applications.
+            final List<Node> origins = plan.slots().stream().map(slot ->
+                slot instanceof EffectiveArguments.Defaulted value ? (Node)value.application() : slot.source()).toList();
+            assertInvocation(graph,call,target,origins);
         }
+    }
+
+    static void assertInvocation(final Graph graph, final NamedCall call, final Function target, final List<Node> origins) {
+        final var resultNodes = graph.incoming(call,Relation.DFG_RETURN);
+        assertEquals(1,resultNodes.size());
+        final var result = assertInstanceOf(DataFlowOccurrence.class,resultNodes.iterator().next());
+        assertEquals(List.of(call),targets(graph,result,Relation.FLOW_CALL));
+        assertEquals(List.of(assertInstanceOf(Return.class,target.body().statements().getFirst())),
+            targets(graph,result,Relation.FLOW_ORIGIN));
+        assertEquals(List.of(call),targets(graph,result,Relation.DFG_RETURN));
+        final var expected = new java.util.HashSet<Node>(origins);
+        for (int position=0;position<origins.size();position++) {
+            final Node origin = origins.get(position);
+            final var formals = targets(graph,origin,Relation.DFG_ARGUMENT);
+            assertEquals(1,formals.size());
+            final var formal = assertInstanceOf(DataFlowOccurrence.class,formals.getFirst());
+            assertEquals(List.of(target.parameters().get(position)),targets(graph,formal,Relation.FLOW_ORIGIN));
+            assertEquals(List.of(call),targets(graph,formal,Relation.FLOW_CALL));
+            assertEquals(List.of(result),targets(graph,formal,Relation.DFG_RETURN));
+            assertEquals(List.of(result),targets(graph,origin,Relation.DFG_RETURN));
+            expected.add(formal);
+        }
+        assertEquals(expected,graph.incoming(result,Relation.DFG_RETURN));
     }
 }

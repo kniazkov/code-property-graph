@@ -99,7 +99,11 @@ class CppDefaultCallBindingTest {
                         assertEquals(List.of(omitted),targets(graph,occurrence,Relation.CFG_NEXT));
                         assertEquals(1,graph.incoming(occurrence,Relation.CFG_EVALUATES).size());
                     }
-                    assertTrue(graph.incoming(omitted,Relation.DFG_RETURN).isEmpty());
+                    if (selected.isEmpty()) {
+                        final var slot = assertInstanceOf(EffectiveArguments.Defaulted.class,
+                            graph.effectiveArguments(omitted).orElseThrow().slots().getFirst());
+                        CppEffectiveDefaultDataFlowTest.assertOpaqueFlow(graph,omitted,slot,function(graph,"g"),true);
+                    } else assertTrue(graph.incoming(omitted,Relation.DFG_RETURN).isEmpty());
                     assertTrue(graph.edges(omitted).stream().noneMatch(e -> e.relation().isDataFlow()));
                     assertTrue(DiagnosticCollector.collect(graph).isEmpty());
                 }

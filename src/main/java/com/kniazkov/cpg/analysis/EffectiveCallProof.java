@@ -13,12 +13,19 @@ import com.kniazkov.cpg.graph.EffectiveArguments;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Block;
+import com.kniazkov.cpg.tree.SyntaxError;
+import com.kniazkov.cpg.tree.Parameter;
+import com.kniazkov.cpg.tree.MemberInitializer;
+import com.kniazkov.cpg.tree.Constructor;
+import com.kniazkov.cpg.tree.ArraySpecifier;
+import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.NamedCall;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.TranslationUnit;
+import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -185,5 +192,61 @@ final class EffectiveCallProof {
 
     private static boolean writesDefault(final Function function) {
         return function.parameters().stream().anyMatch(parameter -> parameter.defaultArgument().isPresent());
+    }
+    boolean ordinaryOccurrence(final NamedCall call) {
+        for (Node current = call; current != null; current = graph.parent(current).orElse(null)) {
+            if (current instanceof SyntaxError || current instanceof AlternativeNode || current instanceof Parameter
+                || current instanceof CppClass || current instanceof Constructor || current instanceof MemberInitializer
+                || current instanceof ArraySpecifier) return false;
+            if (current instanceof TranslationUnit) return true;
+        }
+        return false;
+    }
+
+    /** Recheck every prior slot and actual execution/type claim before a consumer uses it. */
+    List<EffectiveArguments.Defaulted> actualApplications(final NamedCall call) {
+        if (!ordinaryOccurrence(call)) return List.of();
+        final var context = context(call);
+        if (!context.affected() || !context.ordinary() || !context.consistent()) return List.of();
+        final var plan = inspect(call, expression -> InitializerConversionPass.knownType(graph, expression));
+        final Function target = plan.target().orElse(null);
+        if (plan.status() != EffectiveArguments.Status.COMPLETE || target == null) return List.of();
+        final var result = InitializerConversionPass.knownType(graph, target);
+        if (result == null || result.qualifiers() != com.kniazkov.cpg.tree.CvQualifiers.NONE
+            || result.kind() == ComputedType.Kind.CLASS || result.kind() == ComputedType.Kind.FUNCTION
+            || result.kind() == ComputedType.Kind.REFERENCE
+            || graph.edges(target).stream().anyMatch(edge -> edge.relation() == Relation.HAS_FUNCTION_TYPE)
+                && graph.functionType(target).isEmpty()
+            || !existingMatches(call, plan, result)) return List.of();
+        return graph.effectiveArguments(call).orElseThrow().slots().stream()
+            .filter(EffectiveArguments.Defaulted.class::isInstance)
+            .map(EffectiveArguments.Defaulted.class::cast).toList();
+    }
+
+    boolean existingMatches(final NamedCall call, final EffectiveArgumentPlan plan, final ComputedType result) {
+        final var recorded = graph.effectiveArguments(call).orElse(null);
+        final var target = plan.target().orElseThrow();
+        // A prepared application without actual execution is not authority to
+        // invent a CALLS edge on reanalysis. Reuse only proved existing calls.
+        if (recorded == null || recorded.status() != EffectiveArguments.Status.COMPLETE
+            || recorded.target().orElse(null) != target || recorded.slots().size() != plan.slots().size()
+            || !targets(call, Relation.CALLS).equals(List.of(target))
+            || !targets(call, Relation.HAS_TYPE).equals(List.of(result))) return false;
+        for (int index = 0; index < plan.slots().size(); index++) {
+            final var expected = plan.slots().get(index);
+            final var actual = recorded.slots().get(index);
+            if (actual.position() != expected.position() || actual.source() != expected.source()
+                || actual.type() != expected.type()) return false;
+            if (expected instanceof EffectiveArgumentPlan.Written) {
+                if (!(actual instanceof EffectiveArguments.Written)) return false;
+            } else if (!(expected instanceof EffectiveArgumentPlan.Defaulted value)
+                || !(actual instanceof EffectiveArguments.Defaulted applied)
+                || applied.parameter() != value.parameter() || !applied.conversion().equals(value.conversion())) return false;
+        }
+        return true;
+    }
+
+    private List<Node> targets(final Node source, final Relation relation) {
+        return graph.edges(source).stream().filter(edge -> edge.relation() == relation).map(edge -> edge.node()).toList();
     }
 }
