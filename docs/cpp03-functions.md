@@ -1859,3 +1859,30 @@ The exact missing conditions remain in the two statement groups;
 follow-up work includes #385, #386, #395, #409, #412, #415, #416, #435,
 #448 and #550. The new tests retain the prior stored-expression,
 unordered CFG, actual invocation DFG and source/JSON boundaries.
+
+### Outer array-bound refinement (#720)
+
+```cpp
+struct S; extern S data[2]; struct S { int v; };
+extern int a[]; int a[3];
+typedef int A[]; A* p; extern A b; int b[3]; A* q;
+```
+
+The public JSON graph retains both written array types for a (and for b).
+Their single detached object entity has ENTITY_TYPE at the actual sized
+member type and ENTITY_DEFINITION at the unique definition. An earlier
+unknown-bound type is never rewritten. A and both pointers still refer
+to the same unknown-bound array. The class leaf of data retains its
+canonical identity; its completeness is still proved at each use.
+
+The proof is restricted to an actual modern same-unit ordinary object
+bucket with default/extern storage, an unknown outer bound in a
+declaration-only occurrence, one exact known bound, identical canonical
+element shape and supported qualifiers. Two conflicting known bounds
+are rejected even if the first declaration lacks a bound. It does not
+infer a bound from an initializer or an omitted-bound definition,
+reconcile pointer/reference wrappers, infer top-level const linkage,
+or extend ordinary use lookup. Malformed or incomplete imported
+membership and type edges cannot establish this entity. Inspect the
+written HAS_TYPE, HAS_ENTITY, ENTITY_TYPE and ENTITY_DEFINITION separately.
+Coverage annotation remains unchanged in this implementation step.
