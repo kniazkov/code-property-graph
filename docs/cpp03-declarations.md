@@ -731,3 +731,38 @@ operand is unevaluated: the check does not publish operand CALLS or
 new CFG/DFG execution facts. This is shared by expression typing and
 constant analysis, and does not add analysis prerequisites or numeric
 class-size computations.
+
+### Corpus acceptance of completeness and object types (#386, #714)
+
+The [original Goat input](../src/test/resources/fixtures/cpp/03/declarations/incomplete-class-object.cpp)
+keeps the same canonical class type at its forward declaration and later
+definition. Only the early actual object definition `bad` is diagnosed;
+the pointer and later object definition remain valid. The #710–#713
+fixtures above and their separate tests check extern declarations,
+same-named types in different translation units, known/unknown array
+bounds, function declaration versus body, and sizeof at the actual use.
+All these witnesses preserve the written syntax, type links and
+diagnostic positions after JSON serialization.
+
+| Statement | Exact corpus programs and separate witnesses | Observed result |
+| --- | --- | --- |
+| [3.1/6](../specifications/cpp/03/statements/3.1-6.md) | [Original negative](../specifications/cpp/03/tests/3.1-6/t_3_1_6_002.fail.cpp), [original positive](../specifications/cpp/03/tests/3.1-6/t_3_1_6_001.cpp), separately [literal T1](../src/test/resources/fixtures/cpp/03/declarations/incomplete-object-markdown-t1.cpp) and [literal T2](../src/test/resources/fixtures/cpp/03/declarations/incomplete-object-markdown-t2.cpp) from the Markdown table | Early object diagnostic with exact name, later object canonical type; original positive field accesses remain untyped (existing receiver/DFG facts retained), no computed conditional return value. |
+| [3.9/6](../specifications/cpp/03/statements/3.9-6.md) | [Original pointer example](../specifications/cpp/03/tests/3.9-6/t_3_9_6_001.cpp), [original negative](../specifications/cpp/03/tests/3.9-6/t_3_9_6_002.fail.cpp), separately [minimal pointer](../src/test/resources/fixtures/cpp/03/declarations/incomplete-types-pointer-witness.cpp) and [minimal object](../src/test/resources/fixtures/cpp/03/declarations/incomplete-types-object-witness.cpp) witnesses for the descriptive Markdown vectors | Original pointer type and integer zero retained; no null-pointer conversion is invented, and the original `(void)p;` retains its existing syntax recovery. Minimal pointer declaration is clean; the incomplete object is diagnosed. |
+| [3.9/9](../specifications/cpp/03/statements/3.9-9.md) | [Original cassert example](../specifications/cpp/03/tests/3.9-9/t_3_9_9_001.cpp), separately [type-spelling aliases](../src/test/resources/fixtures/cpp/03/declarations/object-category-type-vectors.cpp) for T1/T2/T3 and [modeled categories](../src/test/resources/fixtures/cpp/03/declarations/object-category-modeled-witness.cpp) | Integer/qualified pointer/array and incomplete named class are object types; reference, function and void are not. The original pointer's cv conversion and dereference type are proved. |
+
+The original corpus programs are not modified. The test of the cassert
+program supplies only a declaration stub `void assert(bool);` under the
+original include, and checks the resulting call to that declaration
+without a body or asserted runtime result. Independent GCC and Clang
+checks use the original standard header and run the positive original
+programs. Native execution is not a CPG execution claim.
+
+The three groups remain PARTIAL (4, 6 and 4 passing analyzer tests).
+The missing entries retain field access and write-target legality
+(#392, #445), cast and null-pointer conversion (#443, #465), unknown-bound
+completion and unsupported class contexts (#387, #393, #409, #492),
+member-pointer/enum types (#412, #424), reference binding/storage
+(#448, #454), and target representation limits (#514). Class numeric
+sizeof, general class layout and actual assertion execution are not
+claimed. The test witnesses do not broaden the implemented production
+rules.
