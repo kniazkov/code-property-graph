@@ -6,6 +6,7 @@
 
 package com.kniazkov.cpg.analysis.dataflow;
 
+import com.kniazkov.cpg.analysis.ClassNameIndex;
 import com.kniazkov.cpg.analysis.CallableClauseProof;
 import com.kniazkov.cpg.graph.Edge;
 import com.kniazkov.cpg.graph.Graph;
@@ -308,7 +309,7 @@ public final class LocalReachingDefinitions {
             if (target instanceof MemberAccess access && access.access() == MemberAccessKind.DOT
                 && access.receiver() instanceof Variable
                 && singleTarget(access.receiver(), Relation.REFERS_TO) instanceof Declarator receiver
-                && objectClass(receiver) instanceof CppClass clazz) {
+                && objectClass(receiver, access) instanceof CppClass clazz) {
                 final var matches = clazz.members().stream().filter(Declaration.class::isInstance)
                     .map(Declaration.class::cast).filter(decl -> !decl.isTypedef())
                     .flatMap(decl -> decl.declarators().stream())
@@ -324,7 +325,7 @@ public final class LocalReachingDefinitions {
             return matches.size() == 1 ? matches.getFirst() : null;
         }
 
-        Node objectClass(final Declarator receiver) {
+        Node objectClass(final Declarator receiver, final Node use) {
             if (!isLocal(receiver) || !(singleTarget(receiver, Relation.HAS_TYPE) instanceof ComputedType type)
                 || type.kind() != ComputedType.Kind.CLASS) {
                 return null;
@@ -336,11 +337,11 @@ public final class LocalReachingDefinitions {
                     return null;
                 }
             }
-            return singleTarget(type, Relation.TYPE_DECLARATION);
+            return ClassNameIndex.visibleDefinition(graph, type, use).orElse(null);
         }
 
         private void initializeFields(final Declarator receiver, final Map<StorageLocation, Set<Node>> out) {
-            if (receiver.initializer().isPresent() || !(objectClass(receiver) instanceof CppClass clazz)) {
+            if (receiver.initializer().isPresent() || !(objectClass(receiver, receiver) instanceof CppClass clazz)) {
                 return;
             }
             final var constructors = clazz.members().stream().filter(Constructor.class::isInstance)

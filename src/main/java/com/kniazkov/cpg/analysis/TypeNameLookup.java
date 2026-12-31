@@ -47,9 +47,12 @@ final class TypeNameLookup {
             }
             if (!found.isEmpty()) {
                 // The first matching scope wins even if the name denotes a value.
+                if (found.stream().allMatch(CppClass.class::isInstance)) {
+                    return ClassNameIndex.target(graph, scope, found, use);
+                }
                 if (found.size() == 1) {
                     final Node only = found.getFirst();
-                    return only instanceof CppClass || isAlias(graph, only) ? Optional.of(only) : Optional.empty();
+                    return isAlias(graph, only) ? Optional.of(only) : Optional.empty();
                 }
                 // Repeated typedef names are permitted outside class scope only
                 // when their actual canonical types are proved equivalent.

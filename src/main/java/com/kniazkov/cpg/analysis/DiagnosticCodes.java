@@ -85,5 +85,8 @@ public final class DiagnosticCodes {
     public static final String CONFLICTING_OBJECT_TYPE = "type.conflictingObjectType";
     public static final String DUPLICATE_OBJECT_DEFINITION = "scope.duplicateObjectDefinition";
 
+    public static final String CONFLICTING_CLASS_KEY = "type.conflictingClassKey";
+    public static final String DUPLICATE_CLASS_DEFINITION = "scope.duplicateClassDefinition";
+
     private DiagnosticCodes() { }
 }

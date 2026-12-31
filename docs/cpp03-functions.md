@@ -660,8 +660,8 @@ clause. The legacy result spelling is absent. p is still a pointer
 object. Since #700 the [original struct C fixture](../src/test/resources/fixtures/cpp/03/functions/function-alias-declaration.cpp)
 has its actual public-default member occurrence and the same proved
 alias-backed declaration, without copied parameters. The independent class
-witness remains tested. Canonical class redeclarations and broader member
-scope rules remain separate.
+witness remains tested. #701 establishes compatible same-scope redeclaration
+identity and unique visible definitions; broader member scope rules remain separate.
 
 Classification is a private semantic syntax selection: after ordinary
 alternatives are resolved, the same lexical scope/declaration passes

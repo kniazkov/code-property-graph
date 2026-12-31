@@ -10,7 +10,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "3.9.3/1", title = "CV-Qualified Types", missing = {
-    "CV variants through incomplete/enumeration object types (tasks #385, #387, #422)",
+    "CV variants through remaining incomplete object and enumeration types (tasks #387, #422)",
     "Explicit target alignment contract for integral and character representation (task #514)"
 })
 class CppCvQualifiedTypesStatementTest {
@@ -51,5 +51,9 @@ class CppCvQualifiedTypesStatementTest {
     @Test
     void repeatedTypedefsUseCanonicalQualifiedCompoundIdentity() throws Exception {
         new CppRepeatedTypedefTest().cvPointerArrayAndPlainReferenceAliasesCompareByExactCanonicalType();
+    }
+    @Test
+    void namedClassCvSharesEarlyCanonicalAnchorAcrossVisibleDefinitions() throws Exception {
+        new CppCanonicalClassPrefixTest().exactGoatAnchorsEarlyIdentityAndAllCvVariantsWithoutLateVisibility();
     }
 }
