@@ -403,13 +403,19 @@ public final class CppParser {
 
     /** Recognizes only an ordinary object declarator after a named elaborated base. */
     private boolean elaboratedObjectStart() {
+        return elaboratedObjectStart(null);
+    }
+
+    /** Direct class members are limited to the written containing class name. */
+    private boolean elaboratedObjectStart(final String ownClass) {
         final var look = tokens.fork();
         while (isQualifier(look.peek().kind()) || isDeclarationSpecifier(look.peek().kind())) {
             if (look.advance().kind() == Kind.TYPEDEF) return false;
         }
-        if (!isClassKey(look.peek().kind())) return false;
+        if (!isClassKey(look.peek().kind()) && (ownClass != null || look.peek().kind() != Kind.ENUM)) return false;
         look.advance();
-        if (look.peek().kind() != Kind.IDENTIFIER) return false;
+        if (look.peek().kind() != Kind.IDENTIFIER
+            || ownClass != null && !ownClass.equals(look.peek().nameSpelling())) return false;
         look.advance();
         while (isQualifier(look.peek().kind())) look.advance();
         while (look.peek().kind() == Kind.STAR) {
@@ -534,6 +540,7 @@ public final class CppParser {
 
     private Node classMember(final String className) {
         rejectReturnDefinition(true);
+        if (elaboratedObjectStart(className)) return declaration(false, true);
         final CppToken first = tokens.peek();
         // Only a return-type-less name matching the current class starts this constructor form.
         if (first.kind() == Kind.IDENTIFIER && className.equals(first.nameSpelling())
@@ -977,7 +984,7 @@ public final class CppParser {
         String elaboratedKey = null;
         while (isQualifier(tokens.peek().kind()) || isBuiltinType(tokens.peek().kind()) || isDeclarationSpecifier(tokens.peek().kind())
             || named == null && words.isEmpty() && (tokens.peek().kind() == Kind.IDENTIFIER
-                || elaborated && isClassKey(tokens.peek().kind()))) {
+                || elaborated && (isClassKey(tokens.peek().kind()) || tokens.peek().kind() == Kind.ENUM))) {
             final CppToken token = tokens.advance();
             if (isDeclarationSpecifier(token.kind())) {
                 nonTypeTokens.add(token);
@@ -1007,7 +1014,7 @@ public final class CppParser {
                     repeatedQualifier |= volatileQualified;
                     volatileQualified = true;
                 }
-                case CLASS, STRUCT, UNION -> {
+                case CLASS, STRUCT, UNION, ENUM -> {
                     final CppToken name = require(Kind.IDENTIFIER);
                     baseTokens.add(name);
                     named = name.nameSpelling();

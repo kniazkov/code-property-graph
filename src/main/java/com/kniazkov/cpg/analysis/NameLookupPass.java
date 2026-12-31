@@ -79,10 +79,8 @@ public final class NameLookupPass implements Pass {
                 }
             });
             if (reportErrors && target.isEmpty() && node instanceof Identifier name) {
-                lookup.incompatibleElaboratedClass(name).ifPresent(clazz -> DiagnosticCollector.publish(input, writer, name,
-                    new Diagnostic(name.fragment().orElse(null), Diagnostic.Phase.SEMANTIC, Diagnostic.Severity.ERROR,
-                        DiagnosticCodes.CONFLICTING_ELABORATED_CLASS_KEY,
-                        List.of(name.name(), TypeNameLookup.elaboratedKey(input, name).orElseThrow(), clazz.key().spelling()))));
+                lookup.elaboratedDiagnostic(name).ifPresent(diagnostic ->
+                    DiagnosticCollector.publish(input, writer, name, diagnostic));
             }
             final List<? extends Node> alternatives = node instanceof AlternativeNode choice
                 ? choice.alternatives() : List.of();
@@ -219,8 +217,10 @@ public final class NameLookupPass implements Pass {
             return initializerField(use);
         }
 
-        Optional<CppClass> incompatibleElaboratedClass(final Identifier use) {
-            return TypeNameLookup.incompatibleElaboratedClass(graph, use, shadows);
+        Optional<Diagnostic> elaboratedDiagnostic(final Identifier use) {
+            if (TypeNameLookup.elaboratedKey(graph, use).isEmpty()) return Optional.empty();
+            final var proof = ElaboratedLookup.prove(graph, use, shadows);
+            return proof.diagnostic(use, TypeNameLookup.elaboratedKey(graph, use).orElseThrow());
         }
 
         private Optional<Declarator> equivalentAliases(final List<Declarator> declarations) {

@@ -812,3 +812,30 @@ changing the input graph.
 ```sh
 java -jar target/cpg-0.0.1.jar --language cpp03 src/test/resources/fixtures/cpp/03/lookup/nested-ambiguity.cpp --json nested-ambiguity.json --svg nested-ambiguity.svg
 ```
+
+## Unqualified elaborated lookup of existing names (#725)
+
+```cpp
+class C;
+void f() { int C; struct C* p; }
+typedef int I;
+struct I* invalid;
+enum Missing* absent;
+```
+
+The written elaborated base uses a separate, position-sensitive proof; ordinary
+name lookup is unchanged. A compatible actual visible class prefix supplies the
+lexical `REFERS_TO` and canonical `TYPE_DECLARATION`. A genuine non-type declaration
+does not hide that prefix. The nearest proved typedef or incompatible class key
+is invalid on the actual identifier (no fallback). An absent class still has
+no type or new declaration until #726. Only a complete modern chain can prove
+absence; unknown order, recovery, an ambiguous shadow, a foreign or duplicate
+scope or unsupported enumeration remains unknown, never a negative proof.
+A proved absent enum gives `type.missingElaboratedEnum`; no enum type is created.
+
+The original Node/cassert input and the separate positive S Markdown witness
+are tested with a declaration-only cassert stub in CPG; native C++ compiler
+checks use the real standard header. Only an actual direct own-class member or its actual method-local object
+can use #388 injected-class proof; external/member access,
+qualified names, header and general enumeration support remain deferred.
+Inspect with `java -jar target/cpg-0.0.1.jar --language cpp03 input.cpp --json graph.json`.

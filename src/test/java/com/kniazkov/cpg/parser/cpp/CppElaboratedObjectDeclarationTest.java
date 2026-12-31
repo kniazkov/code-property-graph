@@ -130,7 +130,7 @@ class CppElaboratedObjectDeclarationTest {
                 final var unit = (TranslationUnit) graph.root();
                 final var clazz = unit.classes().getFirst();
                 assertEquals(List.of(clazz), unit.classes());
-                for (final String unresolved : List.of("a", "b", "c")) {
+                for (final String unresolved : List.of("a", "b")) {
                     final var item = object(graph, unresolved);
                     final var group = declaration(graph, item);
                     assertTrue(group.elaboratedClassKey().isPresent());
@@ -140,7 +140,12 @@ class CppElaboratedObjectDeclarationTest {
                 assertSame(type(graph, clazz), element(graph, type(graph, object(graph, "after"))));
                 assertReference(graph, object(graph, "after"), clazz);
                 assertEquals(ComputedType.Kind.INT, type(graph, object(graph, "tail")).kind());
-                assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+                assertSame(type(graph, clazz), element(graph, type(graph, object(graph, "c"))));
+                assertReference(graph, object(graph, "c"), clazz);
+                final var errors = DiagnosticCollector.collect(graph);
+                assertEquals(1, errors.size());
+                assertEquals(DiagnosticCodes.INVALID_ELABORATED_ALIAS, errors.getFirst().code());
+                assertEquals("Alias", text(source, errors.getFirst()));
             }
         }
     }
@@ -316,7 +321,7 @@ class CppElaboratedObjectDeclarationTest {
         assertTrue(old.elaboratedClassKey().isEmpty());
         final var builder = Declaration.TYPE.builder();
         assertTrue(builder.setProperty(Properties.TYPE_NAME, "C"));
-        assertFalse(builder.setProperty(Properties.ELABORATED_CLASS_KEY, "enum"));
+        assertFalse(builder.setProperty(Properties.ELABORATED_CLASS_KEY, "invalid"));
         assertTrue(builder.setProperty(Properties.ELABORATED_CLASS_KEY, "class"));
         assertTrue(builder.setChildren(Identifiers.DECLARATOR, List.of(new Declarator(null, "c"))));
         assertFalse(builder.valid());
