@@ -138,6 +138,7 @@ public final class TypeFactory {
         register(ComputedType.TYPE);
         register(FunctionTypeParameter.TYPE);
         register(DefaultApplication.TYPE);
+        register(DefaultEvaluation.TYPE);
         register(ImplicitConversion.TYPE);
         register(AmbiguousStatement.TYPE);
         register(AmbiguousCondition.TYPE);

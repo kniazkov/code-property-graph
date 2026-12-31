@@ -1774,3 +1774,22 @@ unproved claims still cannot establish a new application. The ordinary
 opaque result type can feed already supported enclosing rules, but no
 omitted-arity data-flow or contextual default execution is added (#686,
 #687).
+
+
+## Contextual CFG for applied defaults (#686)
+
+When CFG and ordinary call selection are requested together, each reachable,
+fully proved omitted slot receives its own detached DefaultEvaluation.
+CFG_DEFAULT_ORIGIN, CFG_DEFAULT_CALL and CFG_DEFAULT_APPLICATION reference
+the original expression, actual ordinary call and existing application.
+A root named call additionally copies only the confirmed declaration-context
+target as CFG_DEFAULT_CALL_TARGET. These are provenance edges, not control
+transitions or CALLS. Composite defaults remain opaque: their nested effects,
+values and order are not inferred. A lone default precedes the actual call;
+multiple or mixed arguments form an unordered evaluation group. No ordering
+is introduced between independent operands. CFG alone remains independent;
+CALLS without CFG does not add occurrences. Conversion availability remains
+unchanged. Stored defaults are not executed, unsupported or unproved slots
+do not acquire evaluations, and omitted-arity DFG remains deferred (#687).
+The solver-only projection ignores opaque default effects and preserves
+existing guaranteed written-operand transfers.

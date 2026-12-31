@@ -76,6 +76,104 @@ class CppEffectiveDefaultApplicationTest {
     }
 
     @Test
+    void contextualEvaluationsBelongToTheirActualSlotsWithoutOrderingIndependentArguments() throws Exception {
+        final String source = "int next(); int f(int a,int b=next(),int c=2); "
+            + "int run(){return f(1)+f(1)+f(4,5,6);}";
+        try (var parser = new Parser(Language.CPP03)) {
+            for (final var graph : variants(parser.parse(source))) {
+                final var uses = calls(graph,"f");
+                final var seen = new HashSet<Node>();
+                for (final var use : uses) {
+                    final var plan = graph.effectiveArguments(use).orElseThrow();
+                    final var evaluations = graph.incoming(use,Relation.CFG_DEFAULT_CALL);
+                    assertEquals(3-use.arguments().size(),evaluations.size());
+                    for (final var slot : plan.slots()) if (slot instanceof EffectiveArguments.Defaulted value) {
+                        final Node occurrence = graph.incoming(value.application(),Relation.CFG_DEFAULT_APPLICATION)
+                            .stream().findFirst().orElseThrow();
+                        assertInstanceOf(DefaultEvaluation.class,occurrence);
+                        assertTrue(seen.add(occurrence));
+                        assertTrue(evaluations.contains(occurrence));
+                        assertEquals(List.of(value.source()),targets(graph,occurrence,Relation.CFG_DEFAULT_ORIGIN));
+                        final var originalRange = value.source().fragment().orElseThrow();
+                        final var actualRange = occurrence.fragment().orElseThrow();
+                        assertEquals(originalRange.source().name(),actualRange.source().name());
+                        assertEquals(originalRange.begin(),actualRange.begin());
+                        assertEquals(originalRange.end(),actualRange.end());
+                        assertEquals(value.source() instanceof NamedCall ? List.of(function(graph,"next")) : List.of(),
+                            targets(graph,occurrence,Relation.CFG_DEFAULT_CALL_TARGET));
+                        assertTrue(targets(graph,occurrence,Relation.CFG_NEXT).isEmpty());
+                        assertTrue(targets(graph,occurrence,Relation.CALLS).isEmpty());
+                        assertTrue(graph.parent(occurrence).isEmpty());
+                        noStoredExecution(graph,value.source());
+                        final Node group = graph.incoming(occurrence,Relation.CFG_EVALUATES).stream().findFirst().orElseThrow();
+                        assertInstanceOf(UnorderedEvaluation.class,group);
+                        assertEquals(List.of(use),targets(graph,group,Relation.CFG_NEXT));
+                        assertEquals(3,targets(graph,group,Relation.CFG_EVALUATES).size());
+                    }
+                }
+                assertEquals(4,seen.size());
+            }
+        }
+    }
+
+    @Test
+    void selectedContextPreservesSuppressionAndRequiresTheExistingConversionProduct() throws Exception {
+        final String source = "int next(); double f(double=next()); int i(int=next()); "
+            + "int run(){if(i())return sizeof(i());return i(); i();} double converted(){return f();}";
+        for (final var selected : List.of(List.<AnalysisResult>of(),List.of(AnalysisResult.CFG),
+            List.of(AnalysisResult.CFG,AnalysisResult.HAS_TYPE),List.of(AnalysisResult.CALLS),
+            List.of(AnalysisResult.DFG),List.of(AnalysisResult.CFG,AnalysisResult.CALLS),
+            List.of(AnalysisResult.CFG,AnalysisResult.CALLS,AnalysisResult.HAS_TYPE))) {
+            final var config = ParserConfiguration.builder(Language.CPP03);
+            if (!selected.isEmpty()) config.analysis(selected.toArray(AnalysisResult[]::new));
+            final boolean enabled = selected.isEmpty() || selected.contains(AnalysisResult.DFG)
+                || selected.contains(AnalysisResult.CFG) && selected.contains(AnalysisResult.CALLS);
+            try (var parser = new Parser(config.build())) {
+                for (final var graph : variants(parser.parse(source))) {
+                    final var i = calls(graph,"i");
+                    assertEquals(4,i.size());
+                    assertEquals(enabled ? 1 : 0,graph.incoming(i.getFirst(),Relation.CFG_DEFAULT_CALL).size());
+                    assertTrue(graph.incoming(i.get(1),Relation.CFG_DEFAULT_CALL).isEmpty()); // sizeof
+                    assertEquals(enabled ? 1 : 0,graph.incoming(i.get(2),Relation.CFG_DEFAULT_CALL).size());
+                    assertTrue(graph.incoming(i.getLast(),Relation.CFG_DEFAULT_CALL).isEmpty()); // unreachable
+                    final var occurrence = graph.incoming(calls(graph,"f").getFirst(),Relation.CFG_DEFAULT_CALL);
+                    assertEquals(enabled && (selected.isEmpty() || selected.contains(AnalysisResult.HAS_TYPE)) ? 1 : 0,
+                        occurrence.size());
+                    if (enabled) {
+                        final Node point = graph.incoming(i.getFirst(),Relation.CFG_DEFAULT_CALL).iterator().next();
+                        assertEquals(List.of(i.getFirst()),targets(graph,point,Relation.CFG_NEXT));
+                        assertFalse(graph.incoming(point,Relation.CFG_NEXT).isEmpty());
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void opaqueDefaultNeverAddsStaleDefinitionsForGuaranteedWrittenOperands() throws Exception {
+        final String source = "int f(int a,int b=1); int inner(int z=2); "
+            + "int simple(){int x=0; f(++x); return x;} "
+            + "int nested(){int x=0; f(f(++x)); return x;} "
+            + "int conditional(int c){int x=0; f(c ? ++x : ++x); return x;} "
+            + "int innerOnly(){return f(inner());}";
+        try (var parser = new Parser(Language.CPP03)) {
+            for (final var graph : variants(parser.parse(source))) {
+                for (final String name : List.of("simple","nested","conditional")) {
+                    final var run = function(graph,name);
+                    final var returned = CppFunctionTypeTest.returned(run);
+                    final var definitions = graph.incoming(returned,Relation.DFG_READ);
+                    assertEquals(name.equals("conditional") ? 2 : 1,definitions.size(),name);
+                    assertTrue(definitions.stream().allMatch(PreIncrement.class::isInstance),name);
+                }
+                final var subcall = calls(graph,"inner").getFirst();
+                final Node occurrence = graph.incoming(subcall,Relation.CFG_DEFAULT_CALL).iterator().next();
+                assertFalse(graph.incoming(occurrence,Relation.CFG_EVALUATES).isEmpty());
+                assertEquals(List.of(subcall),targets(graph,occurrence,Relation.CFG_NEXT));
+            }
+        }
+    }
+
+    @Test
     void repeatedCallsOwnDistinctApplicationsForEachTrailingPosition() throws Exception {
         final String source = "int next(); int f(int a,int b=next(),int c=2); "
             + "int run(){return f(1)+f(1)+f(4,5,6);}";

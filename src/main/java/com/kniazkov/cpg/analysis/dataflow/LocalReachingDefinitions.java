@@ -18,6 +18,7 @@ import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.Constructor;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
+import com.kniazkov.cpg.tree.DefaultEvaluation;
 import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.Function;
@@ -431,6 +432,7 @@ public final class LocalReachingDefinitions {
 
         private final Graph graph;
         private final Map<Node, List<Node>> additions = new HashMap<>();
+        private final Set<Node> noBypass = new HashSet<>();
 
         OperandFlow(final Graph graph, final Node entry) {
             this.graph = graph;
@@ -444,15 +446,29 @@ public final class LocalReachingDefinitions {
                 }
                 work.addAll(CfgSuccessors.of(graph, point));
                 if (point instanceof UnorderedEvaluation) {
-                    final List<Node> members = targets(graph, point, Relation.CFG_EVALUATES);
+                    final List<Node> all = targets(graph, point, Relation.CFG_EVALUATES);
+                    final var continuation = CfgSuccessors.of(graph, point);
+                    // An ordinary written subcall can itself start at its own default evaluation.
+                    // Only the opaque defaults belonging to THIS group's call are excluded.
+                    final List<Node> members = all.stream().filter(member ->
+                        !(member instanceof DefaultEvaluation)
+                            || !targets(graph, member, Relation.CFG_DEFAULT_CALL).equals(continuation)
+                            || !CfgSuccessors.of(graph, member).isEmpty()).toList();
                     additions.computeIfAbsent(point, ignored -> new ArrayList<>()).addAll(members);
                     work.addAll(members);
-                    connectMemberTails(point, members);
+                    if (all.size() != members.size() && members.size() == 1) {
+                        // Opaque defaults have no modeled data effects. Preserve the old
+                        // guaranteed written operand transfer without imposing a public CFG order.
+                        noBypass.add(point);
+                        connectMemberTails(members, CfgSuccessors.of(graph, point));
+                    } else {
+                        connectMemberTails(members, List.of(point));
+                    }
                 }
             }
         }
 
-        private void connectMemberTails(final Node group, final List<Node> members) {
+        private void connectMemberTails(final List<Node> members, final List<Node> continuations) {
             final var pending = new ArrayDeque<>(members);
             final var seen = new HashSet<Node>();
             while (!pending.isEmpty()) {
@@ -463,7 +479,7 @@ public final class LocalReachingDefinitions {
                 final List<Node> next = CfgSuccessors.of(graph, point);
                 if (next.isEmpty()) {
                     // Returning effects to the group models unknown order without permuting the operands.
-                    additions.computeIfAbsent(point, ignored -> new ArrayList<>()).add(group);
+                    additions.computeIfAbsent(point, ignored -> new ArrayList<>()).addAll(continuations);
                 } else {
                     pending.addAll(next);
                 }
@@ -472,7 +488,7 @@ public final class LocalReachingDefinitions {
 
         List<Node> successors(final Node point) {
             final var extra = additions.get(point);
-            final var next = CfgSuccessors.of(graph, point);
+            final var next = noBypass.contains(point) ? List.<Node>of() : CfgSuccessors.of(graph, point);
             if (extra == null) {
                 return next;
             }

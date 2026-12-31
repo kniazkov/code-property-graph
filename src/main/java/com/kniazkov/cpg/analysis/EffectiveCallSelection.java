@@ -93,6 +93,29 @@ final class EffectiveCallSelection {
         return false;
     }
 
+    /** Recheck every prior slot and actual execution/type claim before a CFG consumer uses it. */
+    List<EffectiveArguments.Defaulted> validatedApplications(final NamedCall call) {
+        if (!ordinaryOccurrence(call)
+            || !graph.incoming(call, Relation.CFG_DEFAULT_CALL).isEmpty()) return List.of();
+        final var context = proof.context(call);
+        if (!context.affected() || !context.ordinary() || !context.consistent()) return List.of();
+        final var plan = proof.inspect(call, expression -> InitializerConversionPass.knownType(graph, expression));
+        final Function target = plan.target().orElse(null);
+        if (plan.status() != EffectiveArguments.Status.COMPLETE || target == null) return List.of();
+        final var result = InitializerConversionPass.knownType(graph, target);
+        if (result == null || result.qualifiers() != com.kniazkov.cpg.tree.CvQualifiers.NONE
+            || result.kind() == ComputedType.Kind.CLASS || result.kind() == ComputedType.Kind.FUNCTION
+            || result.kind() == ComputedType.Kind.REFERENCE
+            || graph.edges(target).stream().anyMatch(edge -> edge.relation() == Relation.HAS_FUNCTION_TYPE)
+                && graph.functionType(target).isEmpty()
+            || !existingMatches(call, plan, result)) return List.of();
+        final var applications = graph.effectiveArguments(call).orElseThrow().slots().stream()
+            .filter(EffectiveArguments.Defaulted.class::isInstance)
+            .map(EffectiveArguments.Defaulted.class::cast).toList();
+        return applications.stream().anyMatch(slot ->
+            !graph.incoming(slot.application(), Relation.CFG_DEFAULT_APPLICATION).isEmpty()) ? List.of() : applications;
+    }
+
     private boolean compatibleResult(final NamedCall call, final ComputedType result) {
         final var recorded = targets(call, Relation.HAS_TYPE);
         return recorded.isEmpty() || result != null && recorded.equals(List.of(result));

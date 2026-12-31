@@ -81,7 +81,8 @@ public final class AnalysisPipeline {
 
     private static final AnalysisProduct CONTROL_FLOW = new AnalysisProduct("control-flow",
         Set.of(Relation.HAS_ENTRY, Relation.HAS_EXIT, Relation.CFG_NEXT, Relation.CFG_EVALUATES,
-            Relation.CFG_TRUE, Relation.CFG_FALSE), Set.of());
+            Relation.CFG_TRUE, Relation.CFG_FALSE, Relation.CFG_DEFAULT_ORIGIN, Relation.CFG_DEFAULT_CALL,
+            Relation.CFG_DEFAULT_APPLICATION, Relation.CFG_DEFAULT_CALL_TARGET), Set.of());
 
     private static final AnalysisProduct DATA_FLOW = new AnalysisProduct("data-flow",
         Set.of(Relation.DFG_INITIALIZES, Relation.DFG_READ, Relation.DFG_WRITE,
@@ -257,7 +258,10 @@ public final class AnalysisPipeline {
         contracts.add(new PassContract("fold-integer-constants", needsOperandTypes ? List.of(expressionTypes) : List.of(),
             List.of(constants), new IntegerConstantPass()));
         final var flow = new ScopedResult(CONTROL_FLOW, graph.root());
-        contracts.add(new PassContract("build-straight-line-cfg", List.of(), List.of(flow), new StraightLineCfgPass()));
+        // CFG alone does not require call selection; only consume it when independently requested.
+        final boolean contextualDefaults = resolveCalls && writtenDefaults;
+        contracts.add(new PassContract("build-straight-line-cfg", contextualDefaults ? List.of(calls) : List.of(),
+            List.of(flow), new StraightLineCfgPass(contextualDefaults)));
         final var data = new ScopedResult(DATA_FLOW, graph.root());
         contracts.add(new PassContract("materialize-data-flow", List.of(flow, calls), List.of(data),
             new ComputedDataFlowPass()));

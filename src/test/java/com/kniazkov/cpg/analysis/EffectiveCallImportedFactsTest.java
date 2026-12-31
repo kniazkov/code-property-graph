@@ -16,6 +16,7 @@ import com.kniazkov.cpg.parser.Language;
 import com.kniazkov.cpg.parser.Parser;
 import com.kniazkov.cpg.parser.ParserConfiguration;
 import com.kniazkov.cpg.tree.DefaultApplication;
+import com.kniazkov.cpg.tree.DefaultEvaluation;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.ImplicitConversion;
 import com.kniazkov.cpg.tree.NamedCall;
@@ -39,6 +40,33 @@ class EffectiveCallImportedFactsTest {
                 assertUnchanged(graph,result);
                 assertSame(application,assertInstanceOf(EffectiveArguments.Defaulted.class,
                     result.effectiveArguments(call).orElseThrow().slots().getFirst()).application());
+            }
+        }
+    }
+
+    @Test
+    void contextualCfgReusesOnlyActualCompleteClaimsAndNeverAppendsToExistingCfg() throws Exception {
+        final var config = ParserConfiguration.builder(Language.CPP03)
+            .analysis(AnalysisResult.CALLS,AnalysisResult.HAS_TYPE).build();
+        try (var parser = new Parser(config); var worker = Executors.newSingleThreadExecutor()) {
+            final var raw = parser.parse("int next(); double f(double=next()); double other(); double run(){return f();}");
+            for (final var graph : variants(raw)) {
+                final var call = calls(graph,"f").getFirst();
+                final var slot = assertInstanceOf(EffectiveArguments.Defaulted.class,
+                    graph.effectiveArguments(call).orElseThrow().slots().getFirst());
+                final var good = GraphPassGroup.run(graph,List.of(new StraightLineCfgPass(true)),worker);
+                assertEquals(1,good.incoming(call,Relation.CFG_DEFAULT_CALL).size());
+                final var again = GraphPassGroup.run(good,List.of(new StraightLineCfgPass(true)),worker);
+                assertUnchanged(good,again);
+                final var foreign = functions(graph,"other").getFirst();
+                final var invalid = List.of(graph.edit().addEdge(call,foreign,Relation.CALLS).create(),
+                    graph.edit().addEdge(slot.source(),foreign,Relation.DEFAULT_CALL_TARGET).create(),
+                    graph.edit().addEdge(slot.application(),foreign,Relation.APPLICATION_EXPRESSION).create(),
+                    graph.edit().addEdge(new DefaultEvaluation(null),slot.application(),Relation.CFG_DEFAULT_APPLICATION).create());
+                for (final var bad : invalid) {
+                    final var result = GraphPassGroup.run(bad,List.of(new StraightLineCfgPass(true)),worker);
+                    assertTrue(result.incoming(call,Relation.CFG_DEFAULT_CALL).isEmpty());
+                }
             }
         }
     }

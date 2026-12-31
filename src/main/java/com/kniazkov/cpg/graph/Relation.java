@@ -157,6 +157,18 @@ public enum Relation {
     /** Unordered evaluation group to a required member's entry; not sequencing. */
     CFG_EVALUATES,
 
+    /** Contextual default evaluation to its original written expression; not a transition. */
+    CFG_DEFAULT_ORIGIN,
+
+    /** Contextual default evaluation to its actual ordinary call. */
+    CFG_DEFAULT_CALL,
+
+    /** Contextual default evaluation to its independently proved argument application. */
+    CFG_DEFAULT_APPLICATION,
+
+    /** Contextual root named-call evaluation to its declaration-context proved target. */
+    CFG_DEFAULT_CALL_TARGET,
+
     /** Control continues here when the evaluated predicate is true. */
     CFG_TRUE,
 
