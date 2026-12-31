@@ -1818,3 +1818,52 @@ The publisher accepts only the independently proved application as a
 detached DFG_ARGUMENT or DFG_RETURN source, never as a consumer or an
 arbitrary syntax endpoint. All provenance edges remain non-dataflow and
 the existing unordered CFG is unchanged.
+
+## Exact omitted-argument acceptance (#688)
+
+The two unchanged corpus programs,
+[8.3.6/1 T1/T2](../specifications/cpp/03/tests/8.3.6-1/t_8_3_6_1_001.cpp)
+and [8.3.6/9 T1](../specifications/cpp/03/tests/8.3.6-9/t_8_3_6_9_001.cpp),
+are exercised by
+[CppDefaultArgumentsStatementTest](../src/test/java/com/kniazkov/cpg/parser/cpp/CppDefaultArgumentsStatementTest.java)
+and
+[CppDefaultArgumentEvaluationStatementTest](../src/test/java/com/kniazkov/cpg/parser/cpp/CppDefaultArgumentEvaluationStatementTest.java).
+The same acceptance checks use the untouched
+[exact Goat source](../src/test/resources/fixtures/cpp/03/functions/effective-default-arguments.cpp):
+only the omitted call obtains an application and a contextual evaluation,
+while the explicit call retains its written argument. The prototype never
+acquires a body or invocation DFG from that application. The independently
+executable [repeated and explicit control](../src/test/resources/fixtures/cpp/03/functions/effective-default-runtime.cpp)
+uses a prototype and matching definition; its two omitted calls own
+different evaluations and value contexts, without imposing operand order.
+CPG checks the graph and separately retains the exact source ranges.
+The actual counter and results are checked by real C++ executables, not
+calculated by CPG.
+
+For 8.3.6/9 T2 the corpus supplies a textual restriction, not a second
+original program. The tested
+[evaluated parameter-use witness](../src/test/resources/fixtures/cpp/03/functions/default-parameter-restrictions.cpp)
+keeps the real lexical target, error marker, exact diagnostic and later
+callable. The historical C++03 paragraph includes the restriction
+“even if they are not evaluated”; the later
+[WG21 CWG 2082 resolution](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2016/p0167r1.html)
+distinguishes unevaluated operands. CPG follows the latter policy for
+supported sizeof, not a proof of the literal historical restriction.
+Both GCC 14.2.0 and Clang 19.1.7, run with
+`-std=c++03 -pedantic-errors`, accepted the separate
+[unevaluated operand control](../src/test/resources/fixtures/cpp/03/functions/default-unevaluated-parameter.cpp)
+(exit 0), and rejected the evaluated witness (exit 1). Both also rejected
+the [omission through a function pointer](../src/test/resources/fixtures/cpp/03/functions/default-pointer-omission.cpp)
+(exit 1); the correct explicit pointer invocation remains typed without a
+fabricated CALLS target or default substitution. Both original corpus
+executables and the repeated/explicit control compiled and exited 0 with
+the real standard header where used.
+
+Only 8.3.6/1 (Default Arguments) and 8.3.6/9 (Default Argument Evaluation
+and Type) become PARTIAL. This is not a claim of complete default-expression
+execution, general overload ranking, member/qualified contexts,
+user-defined conversions, references, namespace or template rules.
+The exact missing conditions remain in the two statement groups;
+follow-up work includes #385, #386, #395, #409, #412, #415, #416, #435,
+#448 and #550. The new tests retain the prior stored-expression,
+unordered CFG, actual invocation DFG and source/JSON boundaries.
