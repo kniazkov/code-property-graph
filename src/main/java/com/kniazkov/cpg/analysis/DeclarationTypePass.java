@@ -588,6 +588,17 @@ public final class DeclarationTypePass implements Pass {
                     Diagnostic.Phase.SEMANTIC, Diagnostic.Severity.ERROR, DiagnosticCodes.INCOMPLETE_ARRAY_DEFINITION,
                     List.of(declarator.name())));
             }
+            if (computed != null && computed.kind() == Kind.ARRAY && computed.arrayBound().isEmpty()
+                && reportErrors && declarator.modifiers().isEmpty()
+                && definitelyIncompleteDefinition(graph, declarator, declaration)
+                && provedIncompleteArrayAlias(declarator, declaration, base)) {
+                // An alias's captured incomplete type is not a written []
+                // suffix of this object. Diagnose its actual name instead.
+                DiagnosticCollector.publish(graph, writer, declarator, new Diagnostic(
+                    DeclarationPass.objectNameFragment(graph, declarator), Diagnostic.Phase.SEMANTIC,
+                    Diagnostic.Severity.ERROR, DiagnosticCodes.INCOMPLETE_ARRAY_DEFINITION,
+                    List.of(declarator.name())));
+            }
             if (computed != null && reportErrors
                 && (graph.parent(declaration).orElse(null) instanceof TranslationUnit
                     || graph.parent(declaration).orElse(null) instanceof Block)
@@ -615,6 +626,81 @@ public final class DeclarationTypePass implements Pass {
                 }
             }
             return computed;
+        }
+
+        /** A real, visible typedef chain, not just an imported array kind label. */
+        private boolean provedIncompleteArrayAlias(final Declarator object, final Declaration group,
+                                                   final ComputedType base) {
+            final TranslationUnit unit = unit(object);
+            final Identifier name = group.typeIdentifier().orElse(null);
+            if (unit == null || !unit.declarationSequenceKnown() || base == null || base.kind() != Kind.ARRAY
+                || base.arrayBound().isPresent() || !actualDeclaration(object, group, DeclarationKind.DEFINITION)
+                || name == null || !modern(name) || shadows.blocks(graph.scope(group).orElseThrow(), object.name(), object)) {
+                return false;
+            }
+            final Node selected = TypeNameLookup.target(graph, name, candidates -> provedEquivalentAliases(candidates, unit), shadows).orElse(null);
+            if (!(selected instanceof Declarator alias) || memo.get(alias) != base) return false;
+            return provedAliasChain(alias, name, unit);
+        }
+
+        private Optional<Declarator> provedEquivalentAliases(final List<Declarator> aliases, final TranslationUnit unit) {
+            // The ordinary type memo can compare equal imported aliases, but
+            // that cannot prove an error if any candidate's owner is damaged.
+            for (final var alias : aliases) {
+                if (!(graph.parent(alias).orElse(null) instanceof Declaration group)
+                    || !group.isTypedef() || unit(alias) != unit
+                    || !actualDeclaration(alias, group, DeclarationKind.TYPE_ALIAS)) return Optional.empty();
+            }
+            return equivalentAliases(aliases);
+        }
+
+        private boolean provedAliasChain(Declarator alias, Identifier use, final TranslationUnit unit) {
+            final Set<Node> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+            while (seen.add(alias)) {
+                if (!(graph.parent(alias).orElse(null) instanceof Declaration group)
+                    || !group.isTypedef() || !actualDeclaration(alias, group, DeclarationKind.TYPE_ALIAS)
+                    || unit(alias) != unit || !modern(use)
+                    || DeclarationVisibility.at(graph, alias, use, false) != DeclarationVisibility.VISIBLE
+                    || memo.get(alias) == null) return false;
+                final Identifier next = group.typeIdentifier().orElse(null);
+                if (next == null) return true; // Actual builtin base.
+                if (!modern(next)) return false;
+                final Node target = TypeNameLookup.target(graph, next, candidates -> provedEquivalentAliases(candidates, unit), shadows).orElse(null);
+                if (target instanceof CppClass clazz) {
+                    return unit(clazz) == unit && modern(clazz) && ClassNameIndex.valid(graph, clazz);
+                }
+                if (!(target instanceof Declarator inner)) return false;
+                alias = inner;
+                use = next;
+            }
+            return false;
+        }
+
+        private boolean actualDeclaration(final Declarator occurrence, final Declaration group,
+                                          final DeclarationKind kind) {
+            final Node owner = graph.parent(group).orElse(null);
+            if (!(owner instanceof TranslationUnit || owner instanceof Block)
+                || graph.parent(occurrence).orElse(null) != group || !group.declarators().contains(occurrence)
+                || !modern(occurrence) || occurrence.property(Properties.DECLARATION_ORDER).isEmpty()
+                || !graph.property(occurrence, Properties.DECLARATION_ORDER).equals(occurrence.property(Properties.DECLARATION_ORDER))
+                || graph.declarationKind(occurrence).orElse(null) != kind) return false;
+            final var scopes = graph.edges(owner).stream().filter(edge -> edge.relation() == Relation.HAS_SCOPE).toList();
+            return scopes.size() == 1 && scopes.getFirst().node() instanceof Scope scope
+                && graph.incoming(scope, Relation.HAS_SCOPE).equals(Set.of(owner))
+                && graph.scope(group).filter(actual -> actual == scope).isPresent()
+                && graph.incoming(occurrence, Relation.DECLARES).equals(Set.of(scope));
+        }
+
+        private boolean modern(final Node node) {
+            return node.property(Properties.TOKEN_ORDINAL).isPresent()
+                && graph.property(node, Properties.TOKEN_ORDINAL).equals(node.property(Properties.TOKEN_ORDINAL));
+        }
+
+        private TranslationUnit unit(final Node node) {
+            for (Node current = node; current != null; current = graph.parent(current).orElse(null)) {
+                if (current instanceof TranslationUnit unit) return unit;
+            }
+            return null;
         }
     }
 
