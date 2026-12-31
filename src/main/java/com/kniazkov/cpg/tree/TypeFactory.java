@@ -23,6 +23,7 @@ import com.kniazkov.cpg.tree.cpp.OpaquePlacementNew;
 import com.kniazkov.cpg.tree.cpp.PlacementGroup;
 import com.kniazkov.cpg.tree.cpp.CppTypeId;
 import com.kniazkov.cpg.tree.cpp.CppClass;
+import com.kniazkov.cpg.tree.cpp.CppAnonymousUnion;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -144,6 +145,7 @@ public final class TypeFactory {
         register(AmbiguousCondition.TYPE);
         register(AccessLabel.TYPE);
         register(CppClass.TYPE);
+        register(CppAnonymousUnion.TYPE);
         register(Constructor.TYPE);
         register(MemberInitializer.TYPE);
         register(Identifier.TYPE);

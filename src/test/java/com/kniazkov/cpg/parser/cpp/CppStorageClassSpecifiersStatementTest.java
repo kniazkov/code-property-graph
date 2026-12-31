@@ -10,7 +10,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "7.1.1/1", title = "Storage Class Specifiers", missing = {
-    "Static anonymous union exception, and no application to names introduced by other specifiers (tasks #385, #391)",
+    "Names introduced by other specifiers and anonymous-union member injection (task #391)",
     "Storage-class specifier excluded in explicit specialization/instantiation syntax (task #550)"
 })
 class CppStorageClassSpecifiersStatementTest {
@@ -23,6 +23,13 @@ class CppStorageClassSpecifiersStatementTest {
     void conflictingStorageAndTypedefAreRejectedWithoutInventingNames() throws Exception {
         new CppDeclarationSpecifierTest().conflictsHaveOnePrimaryDiagnosticAndRecoveredSlotsNeverInheritStorage();
         new CppDeclarationSpecifierTest().ordinaryStorageSpecifierCannotStandWithoutADeclarator();
+    }
+
+    @Test
+    void globalStaticAnonymousUnionIsTheEmptyDeclaratorListException() throws Exception {
+        final var test = new CppAnonymousUnionTest();
+        test.exactGoatPreservesStaticAnonymousUnionAndRejectsExternWithoutLosingTail();
+        test.allOtherStandaloneGlobalStorageFormsAreRejectedAtTheirWrittenKeyword();
     }
 
 }

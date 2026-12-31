@@ -33,6 +33,7 @@ import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.Statement;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.cpp.CppClass;
+import com.kniazkov.cpg.tree.cpp.CppAnonymousUnion;
 import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
 import com.kniazkov.cpg.tree.cpp.AmbiguousSizeof;
 import com.kniazkov.cpg.tree.cpp.Typeid;
@@ -88,6 +89,13 @@ public final class CppAlternativeResolver {
             switch (occurrence) {
                 case Declaration declaration -> declaration(declaration, visible);
                 case Function function -> body(function, visible, true);
+                case CppAnonymousUnion union -> {
+                    // Possible injected names prevent guessing an outer meaning;
+                    // the members themselves belong to a separate syntax scope.
+                    for (final Node member : union.members()) {
+                        if (member instanceof Declaration declaration) declare(declaration, visible, NameKind.UNKNOWN);
+                    }
+                }
                 case CppClass clazz -> {
                     visible.declare(clazz.name(), NameKind.TYPE);
                     classBodies(clazz, visible);
