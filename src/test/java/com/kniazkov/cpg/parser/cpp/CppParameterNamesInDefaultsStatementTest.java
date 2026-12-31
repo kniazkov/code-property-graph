@@ -19,29 +19,38 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "3.4.1/11", title = "Parameter Names in Default Arguments and Initializers", missing = {
-    "The exact T1 corpus uses struct Widget and still reports unsupported struct syntax and direct object-initialization recovery; the independent class Widget mem-initializer witness does not replace it (#385, #386).",
+    "The exact T1 corpus now has the written struct Widget and proven mem-initializer field/parameter references; direct object-initialization still recovers (#386).",
     "T2 proves parameter shadowing in ordinary default expressions, but general class/member and qualified constructor (#415), namespace/qualified lookup (#395), template contexts (#550) and unsupported or unresolved scopes are not generalized.",
     "Complete initialization constraints and effective evaluation of omitted arguments remain unproved (#384)."
 })
 class CppParameterNamesInDefaultsStatementTest {
     @Test
-    void t1ExactStructCorpusReportsUnsupportedSyntaxAndRetainsRecoveryWithoutInventingBinding() throws Exception {
+    void t1ExactStructCorpusBindsInitializerAndRetainsObjectRecovery() throws Exception {
         final var original = original("3.4.1/11");
         for (final var graph : original.graphs()) {
             final var unit = assertInstanceOf(TranslationUnit.class,graph.root());
-            assertTrue(unit.classes().isEmpty());
-            assertTrue(graph.treeNodes().stream().noneMatch(n -> n instanceof Constructor || n instanceof MemberInitializer));
+            final var widget = unit.classes().getFirst();
+            assertEquals(com.kniazkov.cpg.tree.cpp.CppClass.Key.STRUCT, widget.key());
+            final var field = object(graph,"stored");
+            final var ctor = assertInstanceOf(Constructor.class,widget.members().getLast());
+            final var parameter = ctor.parameters().getFirst();
+            final var initializer = ctor.initializers().getFirst();
+            final var argument = assertInstanceOf(Variable.class,initializer.arguments().getFirst());
+            assertEquals("stored(stored)",text(original.source(),initializer));
+            assertEquals(List.of(field),targets(graph,initializer.identifier(),Relation.REFERS_TO));
+            assertEquals(List.of(parameter),targets(graph,argument,Relation.REFERS_TO));
+            assertNotSame(field,parameter);
+            assertSame(type(graph,parameter),type(graph,argument));
+            assertEquals(ComputedType.Kind.INT,type(graph,argument).kind());
+            assertSame(ctor,graph.parent(initializer).orElseThrow());
             final var errors = DiagnosticCollector.collect(graph);
-            assertEquals(List.of("expectedToken","expectedToken"),errors.stream().map(Diagnostic::code).toList());
-            assertEquals(List.of("type name","STRUCT"),errors.getFirst().parameters());
-            assertEquals(List.of("SEMICOLON","LEFT_PAREN"),errors.getLast().parameters());
-            assertEquals(List.of("struct","Widget w(5);"),errors.stream().map(d -> text(original.source(),d)).toList());
-            for (final var error : errors) {
-                assertEquals(Diagnostic.Phase.SYNTAX,error.phase());
-                assertEquals(original.path().toString(),error.fragment().orElseThrow().source().name());
-            }
-            assertEquals(original.source().indexOf("struct"),errors.getFirst().fragment().orElseThrow().begin().offset());
-            assertEquals(original.source().indexOf("Widget w"),errors.getLast().fragment().orElseThrow().begin().offset());
+            assertEquals(List.of("expectedToken"),errors.stream().map(Diagnostic::code).toList());
+            assertEquals(List.of("SEMICOLON","LEFT_PAREN"),errors.getFirst().parameters());
+            assertEquals("Widget w(5);",text(original.source(),errors.getFirst()));
+            final var error = errors.getFirst();
+            assertEquals(Diagnostic.Phase.SYNTAX,error.phase());
+            assertEquals(original.path().toString(),error.fragment().orElseThrow().source().name());
+            assertEquals(original.source().indexOf("Widget w"),error.fragment().orElseThrow().begin().offset());
             final var main = onlyFunction(graph,"main");
             assertTrue(main.body().statements().getFirst() instanceof SyntaxError);
             final var returned = assertInstanceOf(IntegerLiteral.class,CppFunctionTypeTest.returned(main));

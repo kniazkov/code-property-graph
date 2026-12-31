@@ -233,7 +233,7 @@ public final class CppParser {
                     tokens.advance();
                 } else if (tokens.peek().kind() == Kind.ASM) {
                     declarations.add(asmDeclaration());
-                } else if (tokens.peek().kind() == Kind.CLASS) {
+                } else if (namedClassOccurrence()) {
                     declarations.add(classDeclaration());
                 } else if (functionStart(false)) {
                     declarations.add(function(false));
@@ -325,7 +325,7 @@ public final class CppParser {
 
     /** Recognize a possible new supported header without changing the actual cursor. */
     private boolean restartsDeclaration() {
-        if (tokens.peek().kind() == Kind.CLASS) {
+        if (namedClassOccurrence()) {
             // A class keyword used as a broken function name (int class();) is
             // not an independent new header without a following class name.
             return tokens.peek(1).kind() == Kind.IDENTIFIER;
@@ -395,11 +395,33 @@ public final class CppParser {
         }
     }
 
+    private boolean namedClassOccurrence() {
+        final Kind key = tokens.peek().kind();
+        if (key == Kind.CLASS) return true; // preserve the original damaged class recovery
+        // An elaborated type or anonymous definition is not this standalone form.
+        return (key == Kind.STRUCT || key == Kind.UNION) && tokens.peek(1).kind() == Kind.IDENTIFIER
+            && switch (tokens.peek(2).kind()) {
+                case SEMICOLON, LEFT_BRACE, COLON -> true;
+                default -> false;
+            };
+    }
+
     private CppClass classDeclaration() {
-        final CppToken start = require(Kind.CLASS);
+        final CppToken start = tokens.advance();
+        final CppClass.Key key = switch (start.kind()) {
+            case CLASS -> CppClass.Key.CLASS;
+            case STRUCT -> CppClass.Key.STRUCT;
+            case UNION -> CppClass.Key.UNION;
+            default -> throw new IllegalStateException("Expected a class key");
+        };
         final int ordinal = tokens.position();
         final CppToken name = require(Kind.IDENTIFIER);
         final int boundary = tokens.position();
+        if (tokens.peek().kind() == Kind.SEMICOLON) {
+            final CppToken end = tokens.advance();
+            return new CppClass(span(start.fragment(), end.fragment()), name.nameSpelling(), List.of(),
+                new NameOrder(ordinal, boundary), key, false);
+        }
         require(Kind.LEFT_BRACE);
         final var members = new ArrayList<Node>();
         while (tokens.peek().kind() != Kind.RIGHT_BRACE && tokens.peek().kind() != Kind.EOF) {
@@ -426,7 +448,8 @@ public final class CppParser {
         }
         require(Kind.RIGHT_BRACE);
         final CppToken end = require(Kind.SEMICOLON);
-        return new CppClass(span(start.fragment(), end.fragment()), name.nameSpelling(), members, new NameOrder(ordinal, boundary));
+        return new CppClass(span(start.fragment(), end.fragment()), name.nameSpelling(), members,
+            new NameOrder(ordinal, boundary), key, true);
     }
 
     private Node classMember(final String className) {

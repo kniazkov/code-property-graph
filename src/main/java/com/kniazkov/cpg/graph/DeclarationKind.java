@@ -12,6 +12,7 @@ public enum DeclarationKind {
     DECLARATION_ONLY(false, false),
     DEFINITION(true, false),
     TYPE_ALIAS(false, true),
+    TYPE_DECLARATION(false, true),
     TYPE_DEFINITION(true, true);
 
     private final boolean definition;

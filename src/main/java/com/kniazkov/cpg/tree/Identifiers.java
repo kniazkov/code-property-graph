@@ -68,6 +68,8 @@ public final class Identifiers {
     public static final String CPP_AMBIGUOUS_STATEMENT = "cpp.ambiguousStatement";
     public static final String CPP_AMBIGUOUS_CONDITION = "cpp.ambiguousCondition";
     public static final String CPP_CLASS = "cpp.class";
+    public static final String CLASS_KEY = "classKey";
+    public static final String FORWARD_DECLARATION = "forwardDeclaration";
     public static final String IDENTIFIER_RESERVATION = "identifierReservation";
     public static final String DECLARATION_KIND = "declarationKind";
     public static final String DECLARATION_OFFSET = "declarationOffset";

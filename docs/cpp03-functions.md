@@ -405,20 +405,15 @@ files with their real standard headers, separately from CPG.
   conversion or DFG_INITIALIZES proving an implicit decay. The written
   `fp()` has no fabricated CALLS target or result type. The separate
   explicit-address example establishes identity for `&f`.
-- **3.9.2/1:** the exact original file uses `struct Point`, which is
-  not yet supported. CPG reports one syntax diagnostic
-  `expectedToken [type name, STRUCT]` at the range `struct`. Its
-  recovery retains main, `Point p;`, `p.x`, both alternatives of the
-  ambiguous `Point* ptr = &p;`, `ptr->x`, and the final return.
-  It does not invent class/pointer/member types or a call target.
-  Independent witnesses for the abstract vectors are not replacements:
-  T1 tests `int a[3]; int (*callbacks[2])(int);`, T2 tests the currently
-  supported `class Point { public: int x; }; Point p; Point *ptr;`,
-  and T3 tests pointers to void, objects and functions. They also check
-  separate function types returning void, int, reference or a wrapped
-  function type, and reference types with real referent edges.
-  Union, enumeration and pointer-to-member syntax have explicit recovery
-  controls with the following class and int declaration preserved.
+- **3.9.2/1:** since #700 the [exact original struct Point file](../specifications/cpp/03/tests/3.9.2-1/t_3_9_2_1_001.cpp)
+  has the written struct, class type identity, an int field, the typed object
+  and pointer declaration, and their actual receiver/operand name references.
+  The two member accesses and address-of expression still have no proved
+  result type, and no invented call target is selected. Independent witnesses
+  for arrays, class/pointer types and references remain separate; they are
+  not substitutes for the original. Named union syntax is now recognized,
+  while enumeration and pointer-to-member recovery controls preserve the
+  following independent class and int declarations.
 
 The eight original acceptance criteria are traceable to the following
 regressions. All are run on the same final revision, including their
@@ -662,11 +657,11 @@ declaration. HAS_FUNCTION_TYPE refers to the canonical functional type
 of F and HAS_TYPE to its result, without copying the typedef's syntax,
 parameter names, source ranges or creating a synthetic empty parameter
 clause. The legacy result spelling is absent. p is still a pointer
-object. The original `struct C` is recovered with the existing unsupported
-class-key diagnostic; full struct/default-access processing is
-[#385](https://github.com/kniazkov/code-property-graph/issues/385).
-A separate supported witness uses `class C { public: F member; };`
-and proves the same alias-backed declaration of a member.
+object. Since #700 the [original struct C fixture](../src/test/resources/fixtures/cpp/03/functions/function-alias-declaration.cpp)
+has its actual public-default member occurrence and the same proved
+alias-backed declaration, without copied parameters. The independent class
+witness remains tested. Canonical class redeclarations and broader member
+scope rules remain separate.
 
 Classification is a private semantic syntax selection: after ordinary
 alternatives are resolved, the same lexical scope/declaration passes
@@ -819,7 +814,7 @@ These remain missing for non-static member types and further cv aliases
 pointer-to-member target types
 ([#412](https://github.com/kniazkov/code-property-graph/issues/412)),
 reference binding [#448](https://github.com/kniazkov/code-property-graph/issues/448),
-class-key/default-access [#385](https://github.com/kniazkov/code-property-graph/issues/385)
+broader member scope [#388](https://github.com/kniazkov/code-property-graph/issues/388) and [#409](https://github.com/kniazkov/code-property-graph/issues/409)
 and mixed declarations [#551](https://github.com/kniazkov/code-property-graph/issues/551).
 The coverage group describes these limitations in English rather than
 marking the entire statement FULL.
@@ -1194,12 +1189,13 @@ ranges and recovery of later valid calls. The original fixture requires no Goat
 runtime; it is the literal text printed by the issue's Goat example.
 
 The original §3.4.1/3 T1 file `t_3_4_1_3_001.cpp` is parsed unchanged with a
-controlled `cassert` declaration. CPG reports `expectedToken(type name, STRUCT)`
-at `struct`, retains `f(3)` as syntax with HIDDEN lookup, no selected target,
+controlled `cassert` declaration. Since #700 CPG reports
+`syntax.reservedIdentifier(operator)` at the unsupported operator keyword,
+discards the damaged struct and retains `f(3)` as syntax with HIDDEN lookup, no selected target,
 result type or call flow, and recovers the final `return 0`. Both real C++03
 compilers separately compile and execute the original with their genuine
 standard headers. This is a tested recovery boundary, not support for
-callable objects or `operator()` (#385/#440).
+callable objects or `operator()` (#440).
 
 T2 has only a textual vector, not a separate corpus file. Independent
 `int f; int main(){return f(1);}` is rejected by GCC/Clang, and CPG retains the
@@ -1324,7 +1320,7 @@ The five existing corpus groups remain PARTIAL:
 - **3.4.1/3**: the textual nonfunction T2 witness retains its NamedCall,
   lexical object reference and precise `type.nonCallableExpression` with
   no target. Full semantic parse reclassification is not proved; exact
-  T1 still requires `struct`/`operator()` support (#385/#440), and ADL is separate.
+  T1 still requires `operator()` support (#440), and ADL is separate.
 
 The adjusted callback `cb(2)` belongs to existing **8.3.5/3** and proves
 its actual parameter pointer's result while preserving the written function
@@ -1626,16 +1622,12 @@ under C++03 accept the unevaluated `sizeof(local)` / `sizeof(parameter)`
 controls (including later defect-resolution behavior); that observed
 boundary is not a general claim about unevaluated expressions.
 
-The third exact original uses `struct Widget`. CPG retains the two observed
-syntax errors at `struct` and `Widget w(5);`, preserves the recovered main
-body and return, and does not fabricate constructor/member bindings.
-The independent supported declaration
-`class Widget { public: int stored; Widget(int stored) : stored(stored) {} };`
-proves that the mem-initializer identifier refers to the field, while its
-argument's same spelling refers to the parameter. This separate witness
-does not replace the original corpus file; the T2 shadowing witness likewise
-retains the true parameter target even though its evaluated use in a default
-is forbidden.
+Since #700 the [third exact original](../specifications/cpp/03/tests/3.4.1-11/t_3_4_1_11_001.cpp)
+has a parsed struct Widget, field and constructor. Its mem-initializer
+identifier refers to the field and its argument refers to the actual
+parameter. Direct object initialization `Widget w(5);` still recovers, with
+no fabricated object, field-access type or call target. The independent
+class witness and T2 shadowing test remain unchanged.
 
 Only §8.3.6/5, §8.3.6/7 and §3.4.1/11 become PARTIAL (four, three and three
 passing tests). No FULL status or other corpus row is changed. Remaining

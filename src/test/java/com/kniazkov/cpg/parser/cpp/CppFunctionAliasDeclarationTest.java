@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test;
 
 class CppFunctionAliasDeclarationTest {
     @Test
-    void exactIssueKeepsAliasFunctionAndStructRecovery() throws Exception {
+    void exactIssueKeepsAliasFunctionAndStructMember() throws Exception {
         final String source = Files.readString(Path.of("src/test/resources/fixtures/cpp/03/functions/function-alias-declaration.cpp"));
         assertEquals("typedef int F(int); F f; void outer(){ F local; } struct C { F member; }; F *p;\n",source);
         try (var parser = new Parser(Language.CPP03)) {
@@ -41,14 +41,14 @@ class CppFunctionAliasDeclarationTest {
                 assertEquals(ComputedType.Kind.POINTER,type(graph,p).kind());
                 assertSame(type(graph,alias),element(graph,type(graph,p)));
                 assertEquals(DeclarationKind.DEFINITION,graph.declarationKind(p).orElseThrow());
-                final var errors = DiagnosticCollector.collect(graph);
-                // The exact input includes a struct. Its existing recovery is
-                // not a substitute for #385's class-key/default-access work.
-                assertEquals(List.of("expectedToken"),errors.stream().map(Diagnostic::code).toList());
-                assertEquals(List.of("type name","STRUCT"),errors.getFirst().parameters());
-                assertEquals("struct",text(source,errors.getFirst()));
-                assertTrue(graph.treeNodes().stream().filter(Function.class::isInstance).map(Function.class::cast)
-                    .noneMatch(n -> n.name().equals("member")));
+                assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+                final var clazz = assertInstanceOf(TranslationUnit.class, graph.root()).classes().getFirst();
+                assertEquals(CppClass.Key.STRUCT, clazz.key());
+                assertEquals("struct C { F member; };",text(source,clazz));
+                assertEquals(com.kniazkov.cpg.tree.cpp.AccessLabel.Visibility.PUBLIC, clazz.defaultVisibility());
+                final var member = assertInstanceOf(Function.class, clazz.members().getFirst());
+                assertAlias(graph,alias,member,source,"F member;","F","member");
+                assertEquals(List.of(member), targets(graph,graph.scope(clazz).orElseThrow(),Relation.DECLARES));
                 assertEquals(1,graph.treeNodes().stream().filter(Parameter.class::isInstance).count());
             }
         }

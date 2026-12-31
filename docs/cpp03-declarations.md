@@ -40,10 +40,9 @@ and JSON preserves `declarationSequenceKnown: false`, including through
 replacement and subsequent serialization. A single-kind old bucket already
 defines its own order. Mixed canonical and legacy child roles are rejected.
 
-The current grammar still accepts only functions and class definitions at
-unit scope. Variable and other declaration kinds are later tasks. This
-change stores declaration occurrences; it does not merge redeclarations or
-increase the set of recognized top-level syntax.
+The initial ordered-occurrence model was introduced for functions and class
+definitions; subsequent tasks extended its syntax. It stores declaration
+occurrences and does not by itself merge redeclarations.
 
 ## Recovering a damaged top-level declaration (#338)
 
@@ -269,9 +268,9 @@ an uninitialized extern object is only a declaration. A static data member
 declared inside its class is only a declaration, even with an allowed in-class
 initializer. An ordinary nonstatic member is a definition of the member.
 
-`TYPE_ALIAS` introduces a type name but is not a definition; a written class
-definition is `TYPE_DEFINITION` (both `introducesTypeName()` and
-`isDefinition()` are true). Named parameters of supported complete
+`TYPE_ALIAS` and `TYPE_DECLARATION` introduce type names but are not
+definitions; a written class definition is `TYPE_DEFINITION` (both
+`introducesTypeName()` and `isDefinition()` are true). Named parameters of supported complete
 function/constructor definitions are definitions, those of prototypes are
 declaration-only. Unnamed parameter syntax does not invent a named entity.
 Damaged declarators, and named callable/class occurrences containing syntax
@@ -460,3 +459,25 @@ runtime operand evaluation, call or reaching-definition proof is invented
 across the unknown effect. Subsequent AST and name facts remain available.
 This conservative result does not imply that the source is unreachable
 in a concrete implementation.
+
+
+### Named class-key occurrences (#700)
+
+The [exact Goat input](../src/test/resources/fixtures/cpp/03/declarations/named-class-occurrences.cpp)
+is checked together with the [forward/empty-body regression](../src/test/java/com/kniazkov/cpg/parser/cpp/CppNamedClassOccurrenceTest.java).
+Each written named `class`, `struct` or `union` at translation-unit scope
+has the same `cpp.class` node type; its `key()` identifies the spelling and
+`isDefinition()` records whether braces were written, even when empty.
+Only definitions introduce a member scope; forward declarations introduce
+a type name in their enclosing scope. Access starts private for class and
+public for struct/union without manufacturing an access label.
+
+Old JSON and the historical constructors retain the class-definition
+meaning: the optional `classKey` property is omitted for class, and
+`forwardDeclaration` is only emitted for a declaration without braces.
+Canonical type identity between redeclarations, visibility of a later
+definition (#701), elaborated type specifiers (#702), anonymous unions
+(#703), inheritance, nested contexts and union layout are not established
+by this syntax/classification task. The original compound-type and
+parameter-initializer corpus now has actual struct nodes, but field-access
+types and direct object initialization respectively remain unproved.
