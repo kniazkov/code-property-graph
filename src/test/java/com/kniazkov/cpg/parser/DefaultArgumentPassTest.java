@@ -189,7 +189,8 @@ class DefaultArgumentPassTest {
                 assertTrue(graph.parent(slot.application()).isEmpty());
                 final var written = graph.effectiveArguments(given).orElseThrow();
                 assertSame(given.arguments().getFirst(),assertInstanceOf(EffectiveArguments.Written.class,written.slots().getFirst()).source());
-                assertTrue(graph.incoming(omitted,Relation.DFG_RETURN).isEmpty());
+                DefaultArgumentCorpusSupport.assertInvocation(graph,omitted,f,List.of(slot.application()));
+                assertTrue(graph.incoming(defaultCall,Relation.DFG_RETURN).isEmpty());
             }
             for (final var graph : variants(parser.parseProject(List.of(
                 new StringSource("a.cpp","int f(int = 1);"),new StringSource("b.cpp","int f(int);"))))) {

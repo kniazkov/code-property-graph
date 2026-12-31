@@ -226,8 +226,9 @@ class CppEffectiveDefaultApplicationTest {
                 assertFalse(graph.incoming(calls.get(2),Relation.DFG_RETURN).isEmpty()); // old explicit definition path
                 final var local = assertInstanceOf(EffectiveArguments.Defaulted.class,complete(graph,calls.getLast(),fs.getLast()).slots().getFirst());
                 assertApplication(graph,calls.getLast(),local,fs.getLast().parameters().getFirst());
-                for (final var call : List.of(calls.getFirst(),calls.get(1),calls.getLast()))
+                for (final var call : List.of(calls.getFirst(),calls.getLast()))
                     assertTrue(graph.incoming(call,Relation.DFG_RETURN).isEmpty());
+                CppEffectiveDefaultDataFlowTest.assertOpaqueFlow(graph,calls.get(1),second,fs.get(2),true);
                 final var late = calls(graph,"late").getFirst();
                 assertFalse(graph.hasEffectiveArgumentFacts(late));
                 assertTrue(targets(graph,late,Relation.CALLS).isEmpty());
@@ -248,8 +249,10 @@ class CppEffectiveDefaultApplicationTest {
                 for (final var call : calls) {
                     final var slot = assertInstanceOf(EffectiveArguments.Defaulted.class,complete(graph,call,f).slots().getFirst());
                     assertApplication(graph,call,slot,f.parameters().getFirst());
-                    assertTrue(DirectCallFlow.forCall(graph,run,call).isEmpty());
-                    assertTrue(graph.incoming(call,Relation.DFG_RETURN).isEmpty());
+                    final var boundary = DirectCallFlow.forCall(graph,run,call).orElseThrow();
+                    assertEquals(List.of(Set.of(slot.application())),boundary.arguments());
+                    assertEquals(Set.of(slot.application()),boundary.resultSources());
+                    CppEffectiveDefaultDataFlowTest.assertOpaqueFlow(graph,call,slot,f,true);
                 }
                 final var value = graph.treeNodes().stream().filter(Declarator.class::isInstance)
                     .map(Declarator.class::cast).filter(d -> d.name().equals("value")).findFirst().orElseThrow();
@@ -262,8 +265,10 @@ class CppEffectiveDefaultApplicationTest {
                 assertSame(type(graph,outer),type(graph,outerCall));
                 assertFalse(graph.hasEffectiveArgumentFacts(outerCall));
                 final var boundary = DirectCallFlow.forCall(graph,run,outerCall).orElseThrow();
-                assertEquals(List.of(Set.of(calls.getLast())),boundary.arguments());
-                assertEquals(Set.of(calls.getLast()),boundary.resultSources());
+                final var inner = assertInstanceOf(EffectiveArguments.Defaulted.class,
+                    graph.effectiveArguments(calls.getLast()).orElseThrow().slots().getFirst()).application();
+                assertEquals(List.of(Set.of(inner)),boundary.arguments());
+                assertEquals(Set.of(inner),boundary.resultSources());
                 final var formal = target(graph,calls.getLast(),Relation.DFG_ARGUMENT);
                 assertEquals(List.of(outerCall),targets(graph,formal,Relation.FLOW_CALL));
                 assertEquals(List.of(outer.parameters().getFirst()),targets(graph,formal,Relation.FLOW_ORIGIN));
@@ -527,8 +532,26 @@ class CppEffectiveDefaultApplicationTest {
         assertEquals(range.source().name(),copied.source().name());
         assertEquals(range.begin(),copied.begin());
         assertEquals(range.end(),copied.end());
-        assertTrue(graph.edges(slot.application()).stream().noneMatch(e -> e.relation().isDataFlow()
+        assertTrue(graph.edges(slot.application()).stream().noneMatch(e ->
+            e.relation().isDataFlow() && e.relation()!=Relation.DFG_ARGUMENT && e.relation()!=Relation.DFG_RETURN
             || e.relation()==Relation.CALLS || e.relation()==Relation.CFG_NEXT || e.relation()==Relation.CFG_EVALUATES));
+        final var actual = graph.effectiveArguments(call).orElseThrow().target().orElseThrow();
+        final var formals = targets(graph,slot.application(),Relation.DFG_ARGUMENT);
+        assertTrue(formals.size()<=1);
+        if (actual.bodyOptional().isEmpty()) {
+            assertTrue(formals.isEmpty());
+            assertTrue(targets(graph,slot.application(),Relation.DFG_RETURN).isEmpty());
+        }
+        for (final Node formal : formals) {
+            assertInstanceOf(DataFlowOccurrence.class,formal);
+            assertEquals(List.of(call),targets(graph,formal,Relation.FLOW_CALL));
+            assertEquals(List.of(actual.parameters().get(slot.position())),targets(graph,formal,Relation.FLOW_ORIGIN));
+        }
+        for (final Node result : targets(graph,slot.application(),Relation.DFG_RETURN)) {
+            assertInstanceOf(DataFlowOccurrence.class,result);
+            assertInstanceOf(Return.class,target(graph,result,Relation.FLOW_ORIGIN));
+            assertInstanceOf(NamedCall.class,target(graph,result,Relation.FLOW_CALL));
+        }
         assertTrue(graph.nodes().stream().flatMap(n -> graph.edges(n).stream())
             .noneMatch(e -> e.node()==slot.application() && (e.relation().isDataFlow() || e.relation()==Relation.CFG_EVALUATES)));
     }

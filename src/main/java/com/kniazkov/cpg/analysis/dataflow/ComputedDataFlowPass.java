@@ -174,10 +174,13 @@ public final class ComputedDataFlowPass implements Pass {
 
     private static void direct(final List<Fact> facts, final Call call, final DirectCallFlow.Detail detail) {
         final var target = detail.boundary().target();
-        arguments(facts, call, target, null);
+        for (int index = 0; index < detail.argumentOrigins().size(); index++) {
+            add(facts, Endpoint.valueSource(detail.argumentOrigins().get(index)),
+                new Endpoint(target.parameters().get(index), call, null), Relation.DFG_ARGUMENT);
+        }
         detail.boundary().returns().forEach((returned, sources) -> {
             final var result = new Endpoint(returned, call, null);
-            sources.forEach(source -> add(facts, Endpoint.syntax(source), result, Relation.DFG_RETURN));
+            sources.forEach(source -> add(facts, Endpoint.valueSource(source), result, Relation.DFG_RETURN));
             detail.symbolicReturns().getOrDefault(returned, Set.of()).forEach(source ->
                 symbolicParameter(facts, source, target, call, null, result, Relation.DFG_RETURN));
             add(facts, result, Endpoint.syntax(call), Relation.DFG_RETURN);

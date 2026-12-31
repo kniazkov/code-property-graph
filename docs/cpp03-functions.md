@@ -1793,3 +1793,28 @@ unchanged. Stored defaults are not executed, unsupported or unproved slots
 do not acquire evaluations, and omitted-arity DFG remains deferred (#687).
 The solver-only projection ignores opaque default effects and preserves
 existing guaranteed written-operand transfers.
+
+## Opaque effective argument sources in invocation data flow (#687)
+
+A reachable ordinary named call with omitted arguments may now participate
+in the existing direct-call flow summary when its actual selected target
+itself has a body and a unique CFG entry. Each omitted slot must retain its
+complete independently rechecked application proof and exact call-specific
+contextual CFG occurrence. A default application is an opaque value at that
+invocation: DFG_ARGUMENT connects it to the actual target's formal
+occurrence; existing return summaries may use it as DFG_RETURN source.
+The formal and return occurrences still carry their separate FLOW_ORIGIN
+and FLOW_CALL provenance. Written argument occurrences and their normal
+substitution rules are unchanged. A nested proved call can pass its opaque
+application value through an outer return summary without modifying the
+outer call's written argument.
+
+There is no execution or value propagation from the stored expression,
+no lookup in the caller's local state and no assumed effects of a default
+call with unknown body. A declaration prototype does not inherit another
+declaration's body for this rule; indirect, recursive, unproved and
+contradictory imported contexts cannot establish this substitution.
+The publisher accepts only the independently proved application as a
+detached DFG_ARGUMENT or DFG_RETURN source, never as a consumer or an
+arbitrary syntax endpoint. All provenance edges remain non-dataflow and
+the existing unordered CFG is unchanged.

@@ -7,8 +7,10 @@
 package com.kniazkov.cpg.analysis.dataflow;
 
 import com.kniazkov.cpg.analysis.CallableClauseProof;
+import com.kniazkov.cpg.analysis.EffectiveDefaultContexts;
 
 import com.kniazkov.cpg.graph.Edge;
+import com.kniazkov.cpg.graph.EffectiveArguments;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.AddressOf;
@@ -69,11 +71,11 @@ public final class DirectCallFlow {
             result.returns().keySet().forEach(returned -> returned.expression().ifPresent(value ->
                 symbolic.put(returned, query.sources(result.target(), value,
                     Set.of(caller, result.target()), new HashSet<>()))));
-            return new Detail(result, Map.copyOf(symbolic));
+            return new Detail(result, Map.copyOf(symbolic), query.argumentOrigins(caller, call, result.target()));
         });
     }
 
-    record Detail(Boundary boundary, Map<Return, Set<Node>> symbolicReturns) {
+    record Detail(Boundary boundary, Map<Return, Set<Node>> symbolicReturns, List<Node> argumentOrigins) {
     }
 
     /**
@@ -104,9 +106,11 @@ public final class DirectCallFlow {
     private static final class Query {
         private final Graph graph;
         private final Map<Function, Facts> localFacts = new HashMap<>();
+        private final EffectiveDefaultContexts defaults;
 
         Query(final Graph graph) {
             this.graph = graph;
+            this.defaults = new EffectiveDefaultContexts(graph);
         }
 
         Facts facts(final Function function) {
@@ -133,11 +137,13 @@ public final class DirectCallFlow {
             final var calls = targets(call, Relation.CALLS);
             if (calls.size() != 1 || !(calls.getFirst() instanceof Function target) || stack.contains(target)
                 || target.bodyOptional().isEmpty() || target.isVariadic() || CallableClauseProof.possibleVoidAlias(graph, target.parameters())
-                || target.parameters().size() != call.arguments().size()
                 || targets(target, Relation.HAS_ENTRY).size() != 1) {
                 return Optional.empty();
             }
-            final var args = call.arguments().stream().map(arg -> sources(caller, arg, stack, path)).toList();
+            final var origins = argumentOrigins(caller, call, target);
+            if (origins.size() != target.parameters().size()
+                || origins.isEmpty() && !call.arguments().isEmpty()) return Optional.empty();
+            final var args = origins.stream().map(arg -> sources(caller, arg, stack, path)).toList();
             final var calleeStack = new HashSet<>(stack);
             calleeStack.add(target);
             final var returns = new HashMap<Return, Set<Node>>();
@@ -158,6 +164,20 @@ public final class DirectCallFlow {
                 }
             }
             return Optional.of(new Boundary(target, args, returns));
+        }
+
+        List<Node> argumentOrigins(final Function caller, final Call call, final Function target) {
+            if (target.parameters().size() == call.arguments().size()) {
+                return List.copyOf(call.arguments());
+            }
+            if (!(call instanceof NamedCall named)) return List.of();
+            return defaults.inspect(caller, named).filter(plan -> plan.target().orElse(null) == target)
+                .map(plan -> plan.slots().stream().map(slot -> switch (slot) {
+                    case EffectiveArguments.Written value -> (Node) value.source();
+                    // The application is the opaque, invocation-specific value. Never read
+                    // or execute the stored expression in either declaration or caller state.
+                    case EffectiveArguments.Defaulted value -> (Node) value.application();
+                }).toList()).orElseGet(List::of);
         }
 
         Set<Node> sources(final Function owner, final Node point, final Set<Function> stack, final Set<Node> path) {

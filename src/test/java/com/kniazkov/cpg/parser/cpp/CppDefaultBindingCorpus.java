@@ -93,7 +93,6 @@ final class CppDefaultBindingCorpus {
         assertTrue(targets(graph,call,Relation.DEFAULT_CALL_TARGET).isEmpty());
         assertSame(type(graph,target),type(graph,call));
         assertTrue(targets(graph,call,Relation.HAS_CONVERSION).isEmpty());
-        assertTrue(graph.incoming(call,Relation.DFG_RETURN).isEmpty());
         final var plan = graph.effectiveArguments(call).orElseThrow();
         assertEquals(EffectiveArguments.Status.COMPLETE,plan.status());
         assertSame(target,plan.target().orElseThrow());
@@ -104,6 +103,7 @@ final class CppDefaultBindingCorpus {
         assertTrue(graph.parent(slot.application()).isEmpty());
         assertEquals(java.util.Set.of(call),graph.incoming(slot.application(),Relation.HAS_DEFAULT_APPLICATION));
         assertTrue(slot.conversion().isEmpty());
+        CppEffectiveDefaultDataFlowTest.assertOpaqueFlow(graph,call,slot,target,true);
         noStoredExecution(graph,slot.source());
     }
 
