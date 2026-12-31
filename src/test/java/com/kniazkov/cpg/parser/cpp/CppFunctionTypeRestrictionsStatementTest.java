@@ -21,7 +21,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3.5/6", title = "Function Type Restrictions", missing = {
-    "Incomplete class parameters/results: distinguish prototypes from definitions and the nested member-specification exception (tasks #385, #386, #387).",
+    "Incomplete class parameters/results in unsupported nested or qualified class definitions and declaration contexts (tasks #387, #409, #415).",
     "General function typedef and unproved recursive forms (#375, #377), function qualification (#414) and reference binding (#448); enum definition syntax (#422, #424) and more complex type specifiers are not generalized by the class-key witnesses.",
     "T1: the exact static braced initializer requires declaration/initializer support (#475, #477); no runtime value evaluation of the original program is claimed."
 })
@@ -96,5 +96,15 @@ class CppFunctionTypeRestrictionsStatementTest {
         definitions.macroDefinitionLocationAndPointerObjectClauseAreNotLost();
         definitions.returnDefinitionBodyAndFollowingFunctionAreSeparateEvenWithoutDiagnostics();
         definitions.elaboratedTypeAndStandaloneClassAreNotMisdiagnosedAsHeaderDefinitions();
+    }
+    @Test
+    void actualDefinitionsRequireCompleteByValueComponentsExceptOwnMemberSpecification() throws Exception {
+        final var evidence = new CppIncompleteClassFunctionTest();
+        evidence.exactGoatDistinguishesPrototypeAndDefinitionsAndPreservesWrittenTypes();
+        evidence.selfMemberAndWrappedParametersRemainLegalButOtherIncompleteClassesDoNot();
+        evidence.aliasCvUnnamedParametersAndUnknownPrefixesStayDistinct();
+        evidence.invalidDefinitionsNeverBecomeCallOrDataflowTargetsEvenWithDiagnosticsOff();
+        evidence.earlierPrototypeRemainsTheExactTargetWithoutInventingLaterBodyFlow();
+        evidence.independentProductsPreserveInvalidityWithoutNewPrerequisites();
     }
 }

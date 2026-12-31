@@ -7,6 +7,7 @@
 package com.kniazkov.cpg.analysis;
 
 import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.DeclarationKind;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.cpp.CppLexer;
 import com.kniazkov.cpg.parser.cpp.CppBaseTypeSpecifiers;
@@ -508,12 +509,56 @@ public final class DeclarationTypePass implements Pass {
                         yield result;
                     }
                     final var result = functionResult(graph, writer, types, this, function);
+                    if (incompleteFunctionComponents(function, result)) yield null;
                     functionType(writer, types, result, normalizedParameters, function);
                     yield result;
                 }
                 case CppTypeId id -> typeIdType(graph, writer, types, this, id, reportErrors);
                 default -> null;
             };
+        }
+
+        /** Prototypes and nested function-shaped declarators are not definitions. */
+        private boolean incompleteFunctionComponents(final Function function, final ComputedType result) {
+            boolean invalid = false;
+            if (incompleteComponent(function, result)) {
+                reportFunctionRestriction(graph, writer, function, function,
+                    baseLocation(graph, function, function), DiagnosticCodes.INVALID_FUNCTION_RESULT,
+                    "INCOMPLETE_CLASS", reportErrors);
+                invalid = true;
+            }
+            for (final Parameter parameter : function.parameters()) {
+                if (!actualDefinitionParameter(function, parameter)
+                    || !incompleteComponent(function, normalizedParameters.get(parameter))) continue;
+                // Retain the written parameter type, but never give an invalid
+                // callable a signature, entry definition or call target.
+                writer.addProperty(parameter, Properties.INVALID_FUNCTION_TYPE, true);
+                reportFunctionRestriction(graph, writer, function, parameter,
+                    baseLocation(graph, parameter, parameter), DiagnosticCodes.INVALID_FUNCTION_PARAMETER,
+                    "INCOMPLETE_CLASS", reportErrors);
+                invalid = true;
+            }
+            return invalid;
+        }
+
+        private boolean actualDefinitionParameter(final Function function, final Parameter parameter) {
+            final var suffix = function.suffix().orElse(null);
+            if (suffix == null || graph.parent(parameter).orElse(null) != suffix
+                || ParameterScopeRules.callableOwner(graph, parameter) != function
+                || !suffix.parameters().contains(parameter)) return false;
+            // Unnamed parameters have no DECLARES edge or declaration kind:
+            // the exact written parameter slot is their only declaration evidence.
+            if (parameter.name().isEmpty()) return graph.incoming(parameter, Relation.DECLARES).isEmpty()
+                && graph.declarationKind(parameter).isEmpty();
+            return graph.declarationKind(parameter).orElse(null) == DeclarationKind.DEFINITION
+                && graph.incoming(parameter, Relation.DECLARES).size() == 1
+                && graph.scope(function).filter(scope -> graph.incoming(parameter, Relation.DECLARES).contains(scope)).isPresent();
+        }
+
+        private boolean incompleteComponent(final Function function, final ComputedType type) {
+            return type != null && type.kind() == Kind.CLASS
+                && ClassNameIndex.functionCompleteness(graph, types.classAnchor(type), function)
+                    == ClassNameIndex.Completeness.INCOMPLETE;
         }
 
         ComputedType knownBase(final Identifier identifier) {
