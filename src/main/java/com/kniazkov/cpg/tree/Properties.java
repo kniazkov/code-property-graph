@@ -109,6 +109,12 @@ public final class Properties {
 
     public static final Property<Boolean> TYPEDEF = new Property<>(Identifiers.TYPEDEF, Boolean.class);
 
+    /** Written class key, omitted for the legacy class definition encoding. */
+    public static final Property<String> CLASS_KEY = new Property<>(Identifiers.CLASS_KEY, String.class);
+    /** True for a named declaration without braces, distinct from an empty definition. */
+    public static final Property<Boolean> FORWARD_DECLARATION =
+        new Property<>(Identifiers.FORWARD_DECLARATION, Boolean.class);
+
     /** Whether a function header has a trailing method const qualifier. */
     public static final Property<Boolean> METHOD_CONST = new Property<>(Identifiers.METHOD_CONST, Boolean.class);
 

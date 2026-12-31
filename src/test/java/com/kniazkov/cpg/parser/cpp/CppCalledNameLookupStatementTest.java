@@ -22,7 +22,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "3.4.1/3", title = "Lookup for a Called Name", missing = {
-    "T1: callable objects and operator() need struct/class-key and operator declaration/selection support (tasks #385, #440); exact corpus currently recovers with no proved call target.",
+    "T1: callable objects still require operator declaration/selection support (task #440); exact corpus recovers at the unsupported operator keyword with no proved call target.",
     "T2: the written nonfunction NamedCall now has its lexical object reference and precise noncallable diagnostic, but no selected target; full semantic parse reclassification is not proved, and plain object references remain variables.",
     "Argument-dependent and qualified lookup (tasks #435–#437), templates (#550) and general overload conversions (§13) remain outside ordinary exact selection."
 })
@@ -45,11 +45,12 @@ class CppCalledNameLookupStatementTest {
                 final var errors = DiagnosticCollector.collect(graph);
                 assertEquals(1,errors.size());
                 final var error = errors.getFirst();
-                assertEquals("expectedToken",error.code());
-                assertEquals(List.of("type name","STRUCT"),error.parameters());
-                assertEquals("struct",text(source,error));
+                assertEquals("syntax.reservedIdentifier",error.code());
+                assertEquals(List.of("operator"),error.parameters());
+                assertEquals("operator",text(source,error));
                 assertEquals(T1.toString(),error.fragment().orElseThrow().source().name());
-                assertEquals(3,error.fragment().orElseThrow().begin().line());
+                assertEquals(4,error.fragment().orElseThrow().begin().line());
+                assertTrue(assertInstanceOf(TranslationUnit.class,graph.root()).classes().isEmpty());
                 final var call = namedCall(graph,"f");
                 assertEquals("f(3)",text(source,call));
                 assertEquals("3",text(source,call.arguments().getFirst()));

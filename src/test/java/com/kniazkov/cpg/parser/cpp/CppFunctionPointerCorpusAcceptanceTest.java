@@ -149,44 +149,50 @@ class CppFunctionPointerCorpusAcceptanceTest {
     }
 
     @Test
-    void exactCompoundCorpusRecoversStructAndPreservesUnprovedMemberAndPointerSyntax() throws Exception {
+    void exactCompoundCorpusParsesStructAndPreservesUnprovedMemberAndAddressType() throws Exception {
         final String source = Files.readString(COMPOUND);
         final var raw = exactCorpus(COMPOUND, source);
         for (final var graph : List.of(raw, CppFunctionTypeTest.roundTrip(raw))) {
-            final var errors = DiagnosticCollector.collect(graph);
-            assertEquals(1, errors.size());
-            assertEquals("expectedToken", errors.getFirst().code());
-            assertEquals(List.of("type name", "STRUCT"), errors.getFirst().parameters());
-            assertEquals("struct", text(source, errors.getFirst()));
+            assertTrue(DiagnosticCollector.collect(graph).isEmpty());
             final var unit = assertInstanceOf(TranslationUnit.class, graph.root());
-            assertTrue(unit.classes().isEmpty());
-            final var errorNode = unit.declarations().stream().filter(ErrorDeclaration.class::isInstance).findFirst().orElseThrow();
-            assertEquals("struct Point {\n    int x;\n};", text(source, errorNode));
+            final var point = unit.classes().getFirst();
+            assertEquals(CppClass.Key.STRUCT, point.key());
+            assertEquals("struct Point {\n    int x;\n};", text(source, point));
+            assertTrue(point.isDefinition());
+            assertEquals(com.kniazkov.cpg.tree.cpp.AccessLabel.Visibility.PUBLIC, point.defaultVisibility());
+            final var pointType = type(graph, point);
+            assertEquals(ComputedType.Kind.CLASS, pointType.kind());
+            assertSame(point, target(graph, pointType, Relation.TYPE_DECLARATION));
+            assertEquals(ComputedType.Kind.INT, type(graph, object(graph, "x")).kind());
             final var main = function(graph, "main");
             final var p = object(graph, "p");
             final var declaration = assertInstanceOf(Declaration.class, graph.parent(p).orElseThrow());
             assertEquals("Point p;", text(source, declaration));
-            assertTrue(targets(graph, p, Relation.HAS_TYPE).isEmpty());
-            assertTrue(targets(graph, declaration.typeIdentifier().orElseThrow(), Relation.REFERS_TO).isEmpty());
+            assertSame(pointType, type(graph, p));
+            assertEquals(List.of(point), targets(graph, declaration.typeIdentifier().orElseThrow(), Relation.REFERS_TO));
             final var body = main.body().statements();
             final var fieldWrite = assertInstanceOf(Assignment.class, assertInstanceOf(ExpressionStatement.class, body.get(1)).expression().orElseThrow());
             final var member = assertInstanceOf(MemberAccess.class, fieldWrite.left());
             assertEquals("p.x", text(source, member));
             assertEquals(List.of(p), targets(graph, member.receiver(), Relation.REFERS_TO));
             assertTrue(targets(graph, member, Relation.HAS_TYPE).isEmpty());
-            final var ambiguous = assertInstanceOf(AmbiguousStatement.class, body.get(2));
-            assertEquals("Point* ptr = &p;", text(source, ambiguous));
-            final var ptr = ambiguous.declaration().declarators().getFirst();
+            final var pointer = assertInstanceOf(Declaration.class, body.get(2));
+            assertEquals("Point* ptr = &p;", text(source, pointer));
+            final var ptr = pointer.declarators().getFirst();
+            assertEquals(List.of(point), targets(graph, pointer.typeIdentifier().orElseThrow(), Relation.REFERS_TO));
             final var address = assertInstanceOf(AddressOf.class, ptr.initializer().orElseThrow());
             assertEquals("&p", text(source, address));
-            assertTrue(targets(graph, ptr, Relation.HAS_TYPE).isEmpty());
+            assertEquals(ComputedType.Kind.POINTER, type(graph, ptr).kind());
+            assertSame(pointType, element(graph, type(graph, ptr)));
             assertTrue(targets(graph, address, Relation.HAS_TYPE).isEmpty());
-            assertTrue(targets(graph, address.operand(), Relation.REFERS_TO).isEmpty());
+            assertEquals(List.of(p), targets(graph, address.operand(), Relation.REFERS_TO));
+            assertSame(pointType, type(graph, address.operand()));
             final var stub = assertInstanceOf(NamedCall.class, assertInstanceOf(ExpressionStatement.class, body.get(3)).expression().orElseThrow());
             final var access = assertInstanceOf(MemberAccess.class, assertInstanceOf(EqualTo.class, stub.arguments().getFirst()).left());
             assertEquals("ptr->x", text(source, access));
             assertTrue(targets(graph, access, Relation.HAS_TYPE).isEmpty());
-            assertTrue(targets(graph, access.receiver(), Relation.REFERS_TO).isEmpty());
+            assertEquals(List.of(ptr), targets(graph, access.receiver(), Relation.REFERS_TO));
+            assertSame(type(graph, ptr), type(graph, access.receiver()));
             assertTrue(targets(graph, stub, Relation.CALLS).isEmpty());
             assertTrue(targets(graph, stub, Relation.HAS_TYPE).isEmpty());
             assertEquals("return 0;", text(source, body.getLast()));
@@ -262,11 +268,18 @@ class CppFunctionPointerCorpusAcceptanceTest {
             final var raw = parser.parse(source);
             for (final var graph : List.of(raw, CppFunctionTypeTest.roundTrip(raw))) {
                 final var errors = DiagnosticCollector.collect(graph);
-                assertEquals(List.of("expectedToken","expectedToken","expectedToken"), errors.stream().map(Diagnostic::code).toList());
-                assertEquals(List.of(List.of("type name","UNION"),List.of("type name","ENUM"),List.of("COMMA or SEMICOLON","SCOPE")),
+                assertEquals(List.of("expectedToken","expectedToken"), errors.stream().map(Diagnostic::code).toList());
+                assertEquals(List.of(List.of("type name","ENUM"),List.of("COMMA or SEMICOLON","SCOPE")),
                     errors.stream().map(Diagnostic::parameters).toList());
-                assertEquals(List.of("union","enum","::"), errors.stream().map(n -> text(source,n)).toList());
-                assertEquals(List.of("C"), ((TranslationUnit) graph.root()).classes().stream().map(CppClass::name).toList());
+                assertEquals(List.of("enum","::"), errors.stream().map(n -> text(source,n)).toList());
+                final var classes = ((TranslationUnit) graph.root()).classes();
+                assertEquals(List.of("U", "C"), classes.stream().map(CppClass::name).toList());
+                final var union = classes.getFirst();
+                assertEquals(CppClass.Key.UNION, union.key());
+                assertEquals("union U {int x;};", text(source, union));
+                assertEquals(com.kniazkov.cpg.tree.cpp.AccessLabel.Visibility.PUBLIC, union.defaultVisibility());
+                assertEquals(ComputedType.Kind.CLASS, type(graph, union).kind());
+                assertSame(union, target(graph, type(graph, union), Relation.TYPE_DECLARATION));
                 assertTrue(CppFunctionPointerObjectTest.named(graph, "pm").isEmpty());
                 assertEquals(ComputedType.Kind.INT, type(graph, object(graph, "tail")).kind());
             }

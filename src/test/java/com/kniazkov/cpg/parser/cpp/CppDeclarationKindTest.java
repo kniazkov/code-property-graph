@@ -175,19 +175,26 @@ class CppDeclarationKindTest {
     }
 
     @Test
-    void unsupportedForwardClassRemainsRecoveryRatherThanInventingATypeDefinition() throws Exception {
+    void forwardClassDeclaresTypeNameWithoutInventingDefinition() throws Exception {
         try (var parser = new Parser(Language.CPP03)) {
             final var graph = parser.parse("class Forward; int value;");
             for (final var result : List.of(graph, DirectiveLifecycleChecks.roundTrip(graph))) {
                 final var unit = (TranslationUnit) result.root();
-                final var error = assertInstanceOf(ErrorDeclaration.class, unit.declarations().getFirst());
-                assertEquals("expectedToken", error.code());
-                assertTrue(result.declarationKind(error).isEmpty());
-                assertTrue(unit.classes().isEmpty());
+                final var forward = assertInstanceOf(com.kniazkov.cpg.tree.cpp.CppClass.class,
+                    unit.declarations().getFirst());
+                assertEquals("Forward", forward.name());
+                assertFalse(forward.isDefinition());
+                assertEquals(List.of(forward), unit.classes());
+                assertEquals(DeclarationKind.TYPE_DECLARATION, result.declarationKind(forward).orElseThrow());
+                assertTrue(result.declarationKind(forward).orElseThrow().introducesTypeName());
+                assertEquals(result.scope(unit), result.scope(forward));
+                assertTrue(DirectiveLifecycleChecks.targets(result, forward, Relation.HAS_SCOPE).isEmpty());
+                assertEquals(List.of(forward), DirectiveLifecycleChecks.targets(result,
+                    result.scope(unit).orElseThrow(), Relation.DECLARES).stream().filter(node -> node == forward).toList());
                 final var value = CppGlobalDeclarationsTest.global(result, 1).declarators().getFirst();
                 assertEquals("value", value.name());
                 assertEquals(DeclarationKind.DEFINITION, result.declarationKind(value).orElseThrow());
-                assertEquals(1, DiagnosticCollector.collect(result).size());
+                assertTrue(DiagnosticCollector.collect(result).isEmpty());
             }
         }
     }

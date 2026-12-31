@@ -206,7 +206,8 @@ public final class DeclarationPass implements Pass {
             case Function function -> function.bodyOptional().isPresent()
                 ? DeclarationKind.DEFINITION : DeclarationKind.DECLARATION_ONLY;
             case Constructor ignored -> DeclarationKind.DEFINITION;
-            case CppClass ignored -> DeclarationKind.TYPE_DEFINITION;
+            case CppClass clazz -> clazz.isDefinition()
+                ? DeclarationKind.TYPE_DEFINITION : DeclarationKind.TYPE_DECLARATION;
             case Parameter ignored -> parameterKind(ParameterScopeRules.callableOwner(input, node), damaged);
             case Declarator declarator -> objectKind(input, declarator);
             default -> null;

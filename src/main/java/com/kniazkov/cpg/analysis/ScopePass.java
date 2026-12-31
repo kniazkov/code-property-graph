@@ -67,7 +67,7 @@ public final class ScopePass implements Pass {
     }
 
     private static boolean opensScope(final Graph graph, final Node node) {
-        return node instanceof TranslationUnit || node instanceof CppClass || node instanceof Function
+        return node instanceof TranslationUnit || node instanceof CppClass clazz && clazz.isDefinition() || node instanceof Function
             || node instanceof Constructor || node instanceof FunctionSuffix suffix && ParameterScopeRules.recursive(graph, suffix)
             || node instanceof Block || node instanceof For
             || node instanceof If branch && branch.conditionDeclaration().isPresent()

@@ -22,19 +22,37 @@ import com.kniazkov.cpg.tree.NodeType;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Property;
 import com.kniazkov.cpg.tree.Type;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
-/** A C++ definition written with the class key, including its terminating semicolon. */
+/** A named C++ class, struct or union occurrence, including its terminating semicolon. */
 public final class CppClass implements Node {
 
-    /** The C++ syntax type of a class definition. */
+    /** The C++ syntax type of a named class occurrence. */
     public static final Type TYPE = new ClassType();
 
+    /** Written class key, independent of canonical type identity. */
+    public enum Key {
+        CLASS("class"), STRUCT("struct"), UNION("union");
+        private final String spelling;
+
+        Key(final String spelling) {
+            this.spelling = spelling;
+        }
+
+        /** Returns the keyword used in source. */
+        public String spelling() {
+            return spelling;
+        }
+    }
+
     private final Fragment fragment;
+    private final Key key;
+    private final boolean definition;
     private final String name;
     private final List<Node> members;
     private final Map<Property<?>, Object> properties;
@@ -46,13 +64,26 @@ public final class CppClass implements Node {
 
     /** Creates a syntax occurrence with its optional preprocessed name coordinates. */
     public CppClass(final Fragment fragment, final String name, final List<? extends Node> members, final NameOrder order) {
+        this(fragment, name, members, order, Key.CLASS, true);
+    }
+
+    /** Creates an explicitly keyed named declaration or definition. */
+    public CppClass(final Fragment fragment, final String name, final List<? extends Node> members,
+                    final NameOrder order, final Key key, final boolean definition) {
         this.fragment = fragment;
+        this.key = Objects.requireNonNull(key, "key");
+        this.definition = definition;
         this.name = Objects.requireNonNull(name, "name");
         this.members = List.copyOf(members);
-        if (!validMembers(this.members)) {
+        if (!validMembers(this.members) || !definition && !this.members.isEmpty()) {
             throw new IllegalArgumentException("Unsupported class member");
         }
-        this.properties = order.properties(Map.of(Properties.NAME, name), true);
+        final Map<Property<?>, Object> written = new HashMap<>();
+        written.put(Properties.NAME, name);
+        // Old graphs omit both properties and thus still mean a class with a body.
+        if (key != Key.CLASS) written.put(Properties.CLASS_KEY, key.spelling());
+        if (!definition) written.put(Properties.FORWARD_DECLARATION, true);
+        this.properties = order.properties(written, true);
     }
 
     /** Returns the written class name. */
@@ -60,10 +91,20 @@ public final class CppClass implements Node {
         return name;
     }
 
+    /** Returns the explicitly written class key. */
+    public Key key() {
+        return key;
+    }
+
+    /** Whether this occurrence has a body, including an empty body. */
+    public boolean isDefinition() {
+        return definition;
+    }
+
     /** Returns the access before the first label. */
     public AccessLabel.Visibility defaultVisibility() {
-        // Only definitions with the class key have this default; no implicit label is written.
-        return AccessLabel.Visibility.PRIVATE;
+        // No implicit access label is manufactured for the default.
+        return key == Key.CLASS ? AccessLabel.Visibility.PRIVATE : AccessLabel.Visibility.PUBLIC;
     }
 
     /** Returns declarations and labels interleaved as written. */
@@ -101,7 +142,8 @@ public final class CppClass implements Node {
         // A single list lets JSON and cloning preserve the position of each access transition.
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
             .list(NodeType.INSTANCE, Identifiers.MEMBER).create();
-        private static final Set<Property<?>> KEYS = Set.of(Properties.NAME, Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER);
+        private static final Set<Property<?>> KEYS = Set.of(Properties.NAME, Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER,
+            Properties.CLASS_KEY, Properties.FORWARD_DECLARATION);
         private static final Set<AbstractType> PARENTS = Set.of(DeclarationOccurrenceType.INSTANCE);
 
         @Override
@@ -130,6 +172,8 @@ public final class CppClass implements Node {
                 private final NameOrder.Builder order = new NameOrder.Builder(true);
                 private Fragment fragment;
                 private String name;
+                private Key classKey = Key.CLASS;
+                private boolean hasBody = true;
                 private List<Node> members = List.of();
 
                 @Override
@@ -146,6 +190,18 @@ public final class CppClass implements Node {
                         name = candidate;
                         return true;
                     }
+                    if (Properties.CLASS_KEY.equals(key) && value instanceof String keyword) {
+                        for (final Key candidate : Key.values()) {
+                            if (candidate.spelling().equals(keyword)) {
+                                classKey = candidate;
+                                return true;
+                            }
+                        }
+                    }
+                    if (Properties.FORWARD_DECLARATION.equals(key) && value instanceof Boolean forward) {
+                        hasBody = !forward;
+                        return true;
+                    }
                     return false;
                 }
 
@@ -160,7 +216,7 @@ public final class CppClass implements Node {
 
                 @Override
                 public boolean valid() {
-                    return name != null && order.valid();
+                    return name != null && order.valid() && (hasBody || members.isEmpty());
                 }
 
                 @Override
@@ -168,7 +224,7 @@ public final class CppClass implements Node {
                     if (!valid()) {
                         throw new IllegalStateException("A class requires a name");
                     }
-                    return new CppClass(fragment, name, members, order.create());
+                    return new CppClass(fragment, name, members, order.create(), classKey, hasBody);
                 }
             };
         }

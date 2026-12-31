@@ -35,7 +35,7 @@ class CppTypedefSpecifierStatementTest {
     @Test
     void provedFunctionAliasDeclaresCallableWithoutInventedParameterSyntax() throws Exception {
         final var evidence = new CppFunctionAliasDeclarationTest();
-        evidence.exactIssueKeepsAliasFunctionAndStructRecovery();
+        evidence.exactIssueKeepsAliasFunctionAndStructMember();
         evidence.classMembersAndLocalPrototypeKeepSingleActualNameAndNoCopiedParameters();
         evidence.lexicalProofRejectsShadowedUnprovedAndMixedDeclarations();
     }
