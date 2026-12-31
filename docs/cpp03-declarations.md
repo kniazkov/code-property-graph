@@ -809,3 +809,46 @@ and Clang execute T1 and the separate
 [CV representation witness](../src/test/resources/fixtures/cpp/03/declarations/class-array-cv-native.cpp);
 that observation is not CPG execution or layout proof. The corpus
 3.9/7 and existing 3.9.3/1 groups remain PARTIAL.
+
+### The injected class name in its own scope (#388)
+
+```cpp
+struct Node { Node *next; int value; };
+struct N; N* early;
+struct N { N* next; N(){ N*x; {int N=1,x=2; N*x;} } };
+N* late;
+```
+
+The exact [Goat fixture](../src/test/resources/fixtures/cpp/03/declarations/injected-class-name.cpp)
+and [constructor witness](../src/test/resources/fixtures/cpp/03/declarations/injected-class-constructor.cpp)
+can be analyzed with the public CPP03 Parser and CLI JSON/SVG.
+A supported direct named definition opens its actual body scope. The
+injected class name is available at an actual member use after the
+opening brace, independently of the enclosing ordinary name bucket.
+The constructor name does not hide this type category; an actual
+nearer local or member binding still controls lookup. Syntax ambiguity
+resolution and semantic name proof independently validate the current
+class prefix. An explicit class-key lookup is not extended by this rule.
+
+The derived `ClassNameIndex.injectedClassName(graph, scope, use)` proof
+validates the actual scope/parent/source order and class definition.
+REFERS_TO points to the written body declaration; TYPE_DECLARATION
+preserves the earliest compatible class anchor. No duplicate DECLARES
+or syntax child is introduced; recursive pointers reach this single
+type by graph edges, including after JSON readback. A damaged or
+unproved direct class scope does not establish an injected name.
+
+The [negative own-field witness](../src/test/resources/fixtures/cpp/03/declarations/injected-class-own-field.cpp)
+reports `type.incompleteObjectDefinition [name, S]` on the actual
+own non-static by-value field, including a known-bound array of the
+same class or its alias. Pointer, reference, static declaration and
+typedef retain their types. This is not a general completeness check
+for unrelated members, and does not establish class layout.
+
+The exact originals [3.3.1/6](../specifications/cpp/03/tests/3.3.1-6/t_3_3_1_6_001.cpp)
+and [3.4/3](../specifications/cpp/03/tests/3.4-3/t_3_4_3_001.cpp)
+are validated separately: native compiler execution with real cassert
+and CPG with a declaration-only stub. CPG proves the written recursive
+pointer types and actual injected name, but not the external object
+member access, assignment target or execution of assertions. Both
+groups remain PARTIAL.

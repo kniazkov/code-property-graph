@@ -35,6 +35,7 @@ import com.kniazkov.cpg.tree.AmbiguousParameter;
 import com.kniazkov.cpg.tree.PointerSpecifier;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Scope;
+import com.kniazkov.cpg.tree.StorageClass;
 import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import com.kniazkov.cpg.tree.cpp.CppTypeId;
@@ -625,7 +626,30 @@ public final class DeclarationTypePass implements Pass {
                     }
                 }
             }
+            if (computed != null && reportErrors) reportIncompleteSelfField(declarator, declaration, computed);
             return computed;
+        }
+
+        private void reportIncompleteSelfField(final Declarator field, final Declaration declaration,
+                                               final ComputedType computed) {
+            if (!(graph.parent(declaration).orElse(null) instanceof CppClass owner)
+                || !owner.members().contains(declaration) || !declaration.declarators().contains(field)
+                || declaration.isTypedef()
+                || declaration.storageClass().filter(storage -> storage != StorageClass.MUTABLE).isPresent()
+                || graph.declarationKind(field).orElse(null) != DeclarationKind.DEFINITION) return;
+            final ComputedType leaf = ArrayClassElement.leaf(types, computed);
+            if (leaf == null) return;
+            final var scope = graph.scope(declaration).orElse(null);
+            if (scope == null || !graph.incoming(field, Relation.DECLARES).equals(Set.of(scope))
+                || ClassNameIndex.injectedClassName(graph, scope, field).orElse(null) != owner) return;
+            final CppClass self = ClassNameIndex.anchor(graph, owner);
+            if (self == null || types.classAnchor(leaf) != self) return;
+            // A non-static field cannot contain the incomplete class itself
+            // by value, although its pointer/reference/typedef may name it.
+            DiagnosticCollector.publish(graph, writer, field, new Diagnostic(
+                DeclarationPass.objectNameFragment(graph, field), Diagnostic.Phase.SEMANTIC,
+                Diagnostic.Severity.ERROR, DiagnosticCodes.INCOMPLETE_OBJECT_DEFINITION,
+                List.of(field.name(), owner.name())));
         }
 
         /** A real, visible typedef chain, not just an imported array kind label. */

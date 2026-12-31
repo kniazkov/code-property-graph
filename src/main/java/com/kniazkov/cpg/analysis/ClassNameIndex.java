@@ -11,6 +11,7 @@ import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.ComputedType;
+import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Properties;
@@ -41,6 +42,59 @@ public final class ClassNameIndex {
         final var actual = visible(graph, owner, ((CppClass) visible.getFirst()).name(), use, null);
         if (actual == null || actual.size() != visible.size() || !actual.containsAll(visible)) return Optional.empty();
         return prefix(graph, owner, actual).map(Prefix::latest).map(node -> (Node) node);
+    }
+
+    /**
+     * Derives the injected name in the actual class body, without another
+     * DECLARES edge or a duplicate syntax occurrence. The narrow class
+     * grammar has the opening brace immediately after the class name.
+     */
+    public static Optional<CppClass> injectedClassName(final Graph graph, final Scope scope, final Node use) {
+        final var syntax = graph.incoming(scope, Relation.HAS_SCOPE);
+        if (syntax.size() != 1 || !(syntax.iterator().next() instanceof CppClass clazz)
+            || !(graph.parent(clazz).orElse(null) instanceof TranslationUnit unit)
+            || !syntaxInjectedName(unit, clazz) || !valid(graph, clazz)
+            || !graph.treeNodes().contains(use) || use.property(Properties.TOKEN_ORDINAL).isEmpty()
+            || !graph.property(use, Properties.TOKEN_ORDINAL).equals(use.property(Properties.TOKEN_ORDINAL))
+            || use.property(Properties.TOKEN_ORDINAL).orElseThrow() <= clazz.property(Properties.DECLARATION_ORDER).orElseThrow()
+            || !graph.property(clazz, Properties.TOKEN_ORDINAL).equals(clazz.property(Properties.TOKEN_ORDINAL))
+            || !graph.property(clazz, Properties.DECLARATION_ORDER).equals(clazz.property(Properties.DECLARATION_ORDER))) return Optional.empty();
+        final Scope enclosing = owner(graph, clazz);
+        if (enclosing == null || !bodyScope(graph, clazz, enclosing) || single(graph, clazz, Relation.HAS_SCOPE) != scope
+            || !scopeReaches(graph, use, scope)) return Optional.empty();
+        Node member = use;
+        while (graph.parent(member).orElse(null) != clazz) {
+            member = graph.parent(member).orElse(null);
+            if (member == null) return Optional.empty();
+        }
+        if (!clazz.members().contains(member)) return Optional.empty();
+        final var visible = visible(graph, enclosing, clazz.name(), use, null);
+        if (visible == null || ordered(graph, visible).isEmpty()) return Optional.empty();
+        return prefix(graph, enclosing, visible).filter(proof -> proof.latest() == clazz && proof.definition() == clazz)
+            .map(Prefix::definition);
+    }
+
+    /**
+     * Syntax-category evidence before scopes/typing exist. This is deliberately
+     * separate from the committed semantic proof above.
+     */
+    static boolean syntaxInjectedName(final TranslationUnit unit, final CppClass clazz) {
+        if (!unit.declarationSequenceKnown() || !clazz.isDefinition() || !unit.classes().contains(clazz)) return false;
+        final int actual = unit.declarations().indexOf(clazz);
+        if (actual < 0 || unit.declarations().subList(0, actual).stream().anyMatch(node ->
+            node instanceof Declaration group && group.isTypedef()
+                && group.declarators().stream().anyMatch(alias -> alias.name().equals(clazz.name())))) return false;
+        final int position = unit.classes().indexOf(clazz);
+        int previous = -1;
+        for (final CppClass occurrence : unit.classes().subList(0, position + 1)) {
+            if (!occurrence.name().equals(clazz.name())) continue;
+            final int ordinal = occurrence.property(Properties.TOKEN_ORDINAL).orElse(-1);
+            if (ordinal <= previous || occurrence.property(Properties.DECLARATION_ORDER).orElse(-1) != ordinal + 1
+                || !compatible(clazz, occurrence) || !noRecovery(occurrence)
+                || occurrence != clazz && occurrence.isDefinition()) return false;
+            previous = ordinal;
+        }
+        return true;
     }
 
     /** The first compatible declaration visible from this actual occurrence (including itself). */

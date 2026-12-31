@@ -72,7 +72,7 @@ public final class CppAlternativeResolver {
             case TranslationUnit unit -> unit(unit);
             case Function function -> body(function, new Scope(null), true);
             case Constructor ctor -> constructor(ctor, new Scope(null));
-            case CppClass clazz -> classBodies(clazz, new Scope(null));
+            case CppClass clazz -> classBodies(clazz, new Scope(null), false);
             case Statement statement -> visit(statement, new Scope(null));
             case Expression expression -> inspect(expression, new Scope(null));
             default -> node.type().children().forEach(role -> node.children(role.tag()).forEach(this::visitBodies));
@@ -98,15 +98,16 @@ public final class CppAlternativeResolver {
                 }
                 case CppClass clazz -> {
                     visible.declare(clazz.name(), NameKind.TYPE);
-                    classBodies(clazz, visible);
+                    classBodies(clazz, visible, ClassNameIndex.syntaxInjectedName(unit, clazz));
                 }
                 default -> { }
             }
         }
     }
 
-    private void classBodies(final CppClass clazz, final Scope enclosing) {
+    private void classBodies(final CppClass clazz, final Scope enclosing, final boolean injected) {
         final var scope = new Scope(enclosing);
+        if (injected) scope.declare(clazz.name(), NameKind.TYPE);
         final Map<String, Integer> memberCounts = new HashMap<>();
         // Existing value lookup supports complete-class member visibility.
         // For a later type alias, that lookup is not yet established: stop
@@ -127,7 +128,9 @@ public final class CppAlternativeResolver {
                 }
                 case Constructor ctor -> {
                     memberCounts.merge(ctor.name(), 1, Integer::sum);
-                    scope.declare(ctor.name(), NameKind.UNKNOWN);
+                    // The verified class's constructor is not an ordinary
+                    // member hiding its injected type-name in this scope.
+                    if (!injected || !ctor.name().equals(clazz.name())) scope.declare(ctor.name(), NameKind.UNKNOWN);
                 }
                 default -> { }
             }
