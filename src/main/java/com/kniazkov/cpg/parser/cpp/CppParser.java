@@ -72,6 +72,7 @@ import com.kniazkov.cpg.tree.cpp.AccessLabel;
 import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
 import com.kniazkov.cpg.tree.cpp.AsmDeclaration;
 import com.kniazkov.cpg.tree.cpp.CppClass;
+import com.kniazkov.cpg.tree.cpp.CppAnonymousUnion;
 import com.kniazkov.cpg.tree.cpp.CppTypeId;
 import com.kniazkov.cpg.tree.cpp.Sizeof;
 import com.kniazkov.cpg.tree.cpp.AmbiguousSizeof;
@@ -233,6 +234,8 @@ public final class CppParser {
                     tokens.advance();
                 } else if (tokens.peek().kind() == Kind.ASM) {
                     declarations.add(asmDeclaration());
+                } else if (anonymousUnionWithoutDeclarator() != null) {
+                    declarations.add(anonymousUnionDeclaration());
                 } else if (elaboratedObjectStart()) {
                     declarations.add(topLevelDeclaration(true));
                 } else if (namedClassOccurrence()) {
@@ -436,6 +439,51 @@ public final class CppParser {
                 case SEMICOLON, LEFT_BRACE, COLON -> true;
                 default -> false;
             };
+    }
+
+    /** Identify only a complete standalone anonymous union, not a named object or header. */
+    private ClassDefinition anonymousUnionWithoutDeclarator() {
+        final var look = tokens.fork();
+        if (isDeclarationSpecifier(look.peek().kind())) look.advance();
+        if (look.peek().kind() != Kind.UNION || look.peek(1).kind() != Kind.LEFT_BRACE) return null;
+        final var definition = classDefinitionAt(tokens);
+        if (definition == null || tokens.tokenAt(definition.end()).kind() != Kind.SEMICOLON) return null;
+        return definition;
+    }
+
+    private CppAnonymousUnion anonymousUnionDeclaration() {
+        final CppToken first = tokens.peek();
+        final ClassDefinition definition = anonymousUnionWithoutDeclarator();
+        if (first.kind() != Kind.STATIC) {
+            // This gate establishes a TU-level empty init-declarator-list. A
+            // block-level bare anonymous union is legal and remains deferred.
+            tokens.restore(definition.end());
+            throw invalidDeclarationSpecifiers(first.fragment(), first.nameSpelling(),
+                "anonymousUnionRequiresStatic").withPreciseLocation();
+        }
+        tokens.advance();
+        require(Kind.UNION);
+        require(Kind.LEFT_BRACE);
+        final var members = new ArrayList<Node>();
+        while (tokens.peek().kind() != Kind.RIGHT_BRACE) {
+            final CppToken member = tokens.peek();
+            final Node item;
+            if (member.kind() == Kind.PUBLIC) {
+                tokens.advance();
+                final CppToken colon = require(Kind.COLON);
+                item = new AccessLabel(span(member.fragment(), colon.fragment()), AccessLabel.Visibility.PUBLIC);
+            } else {
+                item = declaration();
+            }
+            if (!CppAnonymousUnion.supportedMember(item)) {
+                throw new SyntaxException("Unsupported anonymous union member", member.fragment(),
+                    EXPECTED_TOKEN, List.of("public data member", member.kind().name())).withPreciseLocation();
+            }
+            members.add(item);
+        }
+        require(Kind.RIGHT_BRACE);
+        final CppToken end = require(Kind.SEMICOLON);
+        return new CppAnonymousUnion(span(first.fragment(), end.fragment()), members);
     }
 
     private CppClass classDeclaration() {

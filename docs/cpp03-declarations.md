@@ -543,3 +543,28 @@ are independent tested sources; member-expression typing and assertion
 execution are not inferred. Member/header/parameter/function/type-id,
 qualified, friend, template, typedef and general enum forms remain outside
 this narrow task; existing forbidden-header recovery is unchanged.
+
+### Global static anonymous union (#703)
+
+The [exact Goat fixture](../src/test/resources/fixtures/cpp/03/declarations/static-anonymous-union.cpp)
+preserves `static union { int x; };` as a standalone
+`cpp.anonymousUnion` declaration, without a name or init-declarator.
+The key and explicit storage are `union` and `STATIC`; the ordered
+public data-member list retains the original ranges. The complete union
+range includes its semicolon. An isolated member scope contains the
+written members, not the surrounding scope. There is no synthetic
+named type, layout, or injected member lookup. In particular a possible
+injected name prevents an unproved binding to an earlier conflicting
+name, while independent local names still resolve normally.
+
+The following `extern union { int y; };` has a precise declaration-specifier
+diagnostic on `extern`, and `int tail;` is retained. The same narrow
+global form rejects `typedef`, `auto`, `register`, `mutable` and a bare
+anonymous union. Local static and bare anonymous unions, declarated
+anonymous types, more general member forms and actual member injection
+remain outside this subset (#391); this is not a claim that all are
+ill-formed C++03. The [positive witness](../src/test/resources/fixtures/cpp/03/declarations/static-anonymous-union-positive.cpp)
+also demonstrates the written public label and independent local names.
+Use `java -jar target/cpg-0.0.1.jar --language cpp03 <fixture> --json graph.json`
+to inspect the exact syntax and analysis; the negative fixture returns
+a diagnostic exit code.

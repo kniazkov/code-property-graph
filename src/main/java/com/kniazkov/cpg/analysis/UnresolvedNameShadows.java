@@ -21,6 +21,7 @@ import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.Variable;
 import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
+import com.kniazkov.cpg.tree.cpp.CppAnonymousUnion;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -49,6 +50,20 @@ final class UnresolvedNameShadows {
                         }
                     } else if (choice.declarationAlternative() instanceof Function function) {
                         names.computeIfAbsent(function.name(), unused -> new ArrayList<>()).add(function);
+                    }
+                });
+            } else if (node instanceof CppAnonymousUnion union) {
+                // Member injection is not modeled. Block guesses of an outer
+                // binding after the written member, but never create an alias
+                // or DECLARES edge in the enclosing scope.
+                graph.parent(union).flatMap(graph::scope).ifPresent(scope -> {
+                    final var names = possible.computeIfAbsent(scope, unused -> new HashMap<>());
+                    for (final Node member : union.members()) {
+                        if (member instanceof Declaration declaration) {
+                            for (final Declarator item : declaration.declarators()) {
+                                names.computeIfAbsent(item.name(), unused -> new ArrayList<>()).add(item);
+                            }
+                        }
                     }
                 });
             } else if (node instanceof AmbiguousCondition choice) {
