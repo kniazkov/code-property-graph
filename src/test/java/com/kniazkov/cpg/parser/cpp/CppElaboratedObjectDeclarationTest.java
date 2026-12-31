@@ -148,54 +148,96 @@ class CppElaboratedObjectDeclarationTest {
     @Test
     void exactOriginalNegativeAndPositiveMarkdownWitnessesRemainSeparate() throws Exception {
         for (final String locator : List.of("7.1.5.3-1", "7.1.5.3-3")) {
-            final Path file = Path.of("specifications/cpp/03/tests", locator,
-                "t_" + locator.replace('.', '_').replace('-', '_') + "_001.fail.cpp");
-            final String original = Files.readString(file);
-            final boolean enumCase = locator.endsWith("-1");
-            final Path positive = FIXTURES.resolve(enumCase ? "elaborated-declaration-positive.cpp" : "elaborated-kind-positive.cpp");
-            final String markdown = Files.readString(Path.of("specifications/cpp/03/statements", locator + ".md"));
-            final String witness = Files.readString(positive);
-            assertEquals(markdown.split("```cpp\n", 2)[1].split("```", 2)[0], witness);
-            final var config = ParserConfiguration.builder(Language.CPP03)
-                .sourceProvider(SourceProvider.inMemory(Map.of("headers/cassert", "void assert(bool);\n")))
-                .translationUnit(new TranslationUnitOptions(Path.of(""), List.of(Path.of("headers")), List.of())).build();
-            try (var parser = new Parser(config)) {
-                for (final var graph : variants(parser.parse(new StringSource(file.toString(), original)))) {
-                    final var errors = DiagnosticCollector.collect(graph);
-                    assertEquals(1, errors.size());
-                    final var error = errors.getFirst();
-                    assertEquals(file.toString(), error.fragment().orElseThrow().source().name());
-                    assertEquals(ComputedType.Kind.INT, type(graph, function(graph, "main")).kind());
-                    if (enumCase) {
-                        assertEquals("expectedToken", error.code());
-                        assertEquals(List.of("type name", "ENUM"), error.parameters());
-                        assertEquals("enum", text(original, error));
-                        assertTrue(((TranslationUnit) graph.root()).classes().isEmpty());
-                    } else {
-                        assertMismatch(original, error, "C", "union", "class", original.indexOf("union C") + 6);
-                        final var p = object(graph, "p");
-                        assertEquals("union", declaration(graph, p).elaboratedClassKey().orElseThrow());
-                        assertTrue(targets(graph, p, Relation.HAS_TYPE).isEmpty());
-                        assertTrue(targets(graph, declaration(graph, p).typeIdentifier().orElseThrow(), Relation.REFERS_TO).isEmpty());
-                    }
-                }
-                for (final var graph : variants(parser.parse(new StringSource(positive.toString(), witness)))) {
-                    assertTrue(DiagnosticCollector.collect(graph).isEmpty());
-                    final var classes = ((TranslationUnit) graph.root()).classes();
-                    final var value = object(graph, enumCase ? "s" : "c");
-                    assertSame(type(graph, classes.getFirst()), type(graph, value));
-                    assertReference(graph, value, classes.getLast());
-                    assertEquals(enumCase ? java.util.Optional.empty() : java.util.Optional.of("class"),
-                        declaration(graph, value).elaboratedClassKey());
-                    final var access = graph.treeNodes().stream().filter(MemberAccess.class::isInstance)
-                        .map(MemberAccess.class::cast).toList();
-                    assertEquals(2, access.size());
-                    assertTrue(access.stream().allMatch(node -> targets(graph, node, Relation.HAS_TYPE).isEmpty()));
-                    assertTrue(targets(graph, call(graph, "assert"), Relation.CALLS).isEmpty());
-                    assertEquals(ComputedType.Kind.INT, type(graph, function(graph, "main")).kind());
+            assertOriginalNegative(locator);
+            assertPositiveMarkdown(locator);
+        }
+    }
+
+    /** Preserve the original corpus file and check exactly its one diagnostic. */
+    static void assertOriginalNegative(final String locator) throws Exception {
+        final Path file = Path.of("specifications/cpp/03/tests", locator,
+            "t_" + locator.replace('.', '_').replace('-', '_') + "_001.fail.cpp");
+        final String original = Files.readString(file);
+        final boolean enumCase = locator.endsWith("-1");
+        try (var parser = new Parser(witnessConfiguration())) {
+            for (final var graph : variants(parser.parse(new StringSource(file.toString(), original)))) {
+                final var errors = DiagnosticCollector.collect(graph);
+                assertEquals(1, errors.size());
+                final var error = errors.getFirst();
+                assertEquals(file.toString(), error.fragment().orElseThrow().source().name());
+                assertEquals(ComputedType.Kind.INT, type(graph, function(graph, "main")).kind());
+                if (enumCase) {
+                    assertEquals("expectedToken", error.code());
+                    assertEquals(List.of("type name", "ENUM"), error.parameters());
+                    assertEquals("enum", text(original, error));
+                    assertEquals(original.indexOf("enum E"), error.fragment().orElseThrow().begin().offset());
+                    assertEquals(original.indexOf("enum E") + 4, error.fragment().orElseThrow().end().offset());
+                    assertTrue(((TranslationUnit) graph.root()).classes().isEmpty());
+                } else {
+                    assertMismatch(original, error, "C", "union", "class", original.indexOf("union C") + 6);
+                    final var p = object(graph, "p");
+                    final var written = declaration(graph, p);
+                    assertEquals("union", written.elaboratedClassKey().orElseThrow());
+                    assertEquals("union C* p;", text(original, written));
+                    final var identifier = written.typeIdentifier().orElseThrow();
+                    assertEquals("C", text(original, identifier));
+                    assertEquals(original.indexOf("union C") + 6, identifier.fragment().orElseThrow().begin().offset());
+                    assertTrue(targets(graph, p, Relation.HAS_TYPE).isEmpty());
+                    assertTrue(targets(graph, identifier, Relation.REFERS_TO).isEmpty());
                 }
             }
         }
+    }
+
+    /** The real tested file is byte-for-byte the positive example in the corpus Markdown. */
+    static void assertPositiveMarkdown(final String locator) throws Exception {
+        final boolean enumCase = locator.endsWith("-1");
+        final Path positive = FIXTURES.resolve(enumCase ? "elaborated-declaration-positive.cpp" : "elaborated-kind-positive.cpp");
+        final String markdown = Files.readString(Path.of("specifications/cpp/03/statements", locator + ".md"));
+        final String witness = Files.readString(positive);
+        assertEquals(markdown.split("```cpp\n", 2)[1].split("```", 2)[0], witness);
+        try (var parser = new Parser(witnessConfiguration())) {
+            for (final var graph : variants(parser.parse(new StringSource(positive.toString(), witness)))) {
+                assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+                final var classes = ((TranslationUnit) graph.root()).classes();
+                final var value = object(graph, enumCase ? "s" : "c");
+                assertSame(type(graph, classes.getFirst()), type(graph, value));
+                assertReference(graph, value, classes.getLast());
+                final var written = declaration(graph, value);
+                assertEquals(enumCase ? java.util.Optional.empty() : java.util.Optional.of("class"), written.elaboratedClassKey());
+                if (enumCase) {
+                    assertEquals(2, classes.size());
+                    assertEquals(List.of(CppClass.Key.STRUCT, CppClass.Key.STRUCT), classes.stream().map(CppClass::key).toList());
+                    assertFalse(classes.getFirst().isDefinition());
+                    assertTrue(classes.getLast().isDefinition());
+                    assertEquals("struct S;", text(witness, classes.getFirst()));
+                    assertEquals("struct S { int v; };", text(witness, classes.getLast()));
+                    assertSame(type(graph, classes.getFirst()), type(graph, classes.getLast()));
+                    assertSame(classes.getFirst(), target(graph, type(graph, value), Relation.TYPE_DECLARATION));
+                    assertEquals("S s;", text(witness, written));
+                } else {
+                    assertEquals(1, classes.size());
+                    assertEquals(CppClass.Key.CLASS, classes.getFirst().key());
+                    assertEquals("class C c;", text(witness, written));
+                    final var name = written.typeIdentifier().orElseThrow();
+                    assertEquals("C", text(witness, name));
+                    assertEquals(witness.indexOf("class C c") + 6, name.fragment().orElseThrow().begin().offset());
+                    assertSame(classes.getFirst(), target(graph, type(graph, value), Relation.TYPE_DECLARATION));
+                }
+                final var access = graph.treeNodes().stream().filter(MemberAccess.class::isInstance)
+                    .map(MemberAccess.class::cast).toList();
+                assertEquals(2, access.size());
+                assertTrue(access.stream().allMatch(node -> targets(graph, node, Relation.HAS_TYPE).isEmpty()));
+                assertTrue(targets(graph, call(graph, "assert"), Relation.CALLS).isEmpty());
+                assertEquals(ComputedType.Kind.INT, type(graph, function(graph, "main")).kind());
+            }
+        }
+    }
+
+    private static ParserConfiguration witnessConfiguration() {
+        return ParserConfiguration.builder(Language.CPP03)
+            .sourceProvider(SourceProvider.inMemory(Map.of("headers/cassert", "void assert(bool);\n")))
+            .translationUnit(new TranslationUnitOptions(Path.of(""), List.of(Path.of("headers")), List.of())).build();
     }
 
     @Test

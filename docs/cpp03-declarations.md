@@ -568,3 +568,43 @@ also demonstrates the written public label and independent local names.
 Use `java -jar target/cpg-0.0.1.jar --language cpp03 <fixture> --json graph.json`
 to inspect the exact syntax and analysis; the negative fixture returns
 a diagnostic exit code.
+
+### Named type and elaborated declaration acceptance (#704)
+
+The original [Goat output fixture](../src/test/resources/fixtures/cpp/03/declarations/named-class-occurrences.cpp)
+is tested without additional source. The forward `struct S;` and the
+`class S` definition are separate written occurrences with exact ranges
+and one canonical named-class type anchored at the former. The written
+`union U` has an independent type identity and public member order;
+the common computed CLASS shape does not encode union layout. The
+[combined acceptance test](../src/test/java/com/kniazkov/cpg/parser/cpp/CppNamedTypesAcceptanceTest.java)
+also reruns the forward/empty/damaged cases (§3.1/2, #342), the
+visible-prefix, distinct translation-unit and four cv controls (§3.9.3/1,
+#345), and the static anonymous union with precise wrong-storage recovery
+and no injected names (§7.1.1/1, #341). Those three groups remain partial.
+
+The two final statement groups check the actual source examples:
+
+| Statement | Positive Markdown example | Original negative corpus input |
+| --- | --- | --- |
+| [§7.1.5.3/1](../specifications/cpp/03/statements/7.1.5.3-1.md) | [forward and definition](../src/test/resources/fixtures/cpp/03/declarations/elaborated-declaration-positive.cpp) | [sole enum E](../specifications/cpp/03/tests/7.1.5.3-1/t_7_1_5_3_1_001.fail.cpp) |
+| [§7.1.5.3/3](../specifications/cpp/03/statements/7.1.5.3-3.md) | [matching class key](../src/test/resources/fixtures/cpp/03/declarations/elaborated-kind-positive.cpp) | [mismatching union key](../specifications/cpp/03/tests/7.1.5.3-3/t_7_1_5_3_3_001.fail.cpp) |
+
+The positive fixtures are exactly the code blocks in the respective
+statements. Both native C++03 compiler controls use the real standard
+`cassert`. The graph checks the written forward/definition or key/name
+range, lexical declaration and canonical object type; it does not claim
+the example’s field accesses, assignment or assertions execute in the
+analyzer. The isolated negative enum recovers at the keyword; the
+wrong union key diagnoses the actual identifier and does not publish an
+erroneous reference or type. The following `main` survives in both cases.
+Both coverage groups are PARTIAL: member access (#392), general
+elaborated name lookup and hidden-name introduction (#389, #390),
+qualified members (#409), enumeration forms (#422, #424), friends
+(#432, #434), and template specialization/instantiation (#550) remain
+separate. More general completeness and layout, anonymous member
+injection, and derived-class/member contexts remain deferred.
+
+To inspect a fixture through the public CLI, use
+`java -jar target/cpg-0.0.1.jar --language cpp03 <fixture> --json graph.json`.
+The negative fixtures return a diagnostic exit status.
