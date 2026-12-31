@@ -475,9 +475,42 @@ public for struct/union without manufacturing an access label.
 Old JSON and the historical constructors retain the class-definition
 meaning: the optional `classKey` property is omitted for class, and
 `forwardDeclaration` is only emitted for a declaration without braces.
-Canonical type identity between redeclarations, visibility of a later
-definition (#701), elaborated type specifiers (#702), anonymous unions
-(#703), inheritance, nested contexts and union layout are not established
-by this syntax/classification task. The original compound-type and
+The syntax/classification task did not itself establish canonical identity
+or completeness. Named class identity and visible definitions are covered
+by #701 below; elaborated type specifiers (#702), anonymous unions (#703),
+inheritance, nested contexts and union layout remain separate. The original compound-type and
 parameter-initializer corpus now has actual struct nodes, but field-access
 types and direct object initialization respectively remain unproved.
+
+
+### Canonical named class identity and visible definitions (#701)
+
+Follow the [exact Goat fixture](../src/test/resources/fixtures/cpp/03/declarations/canonical-class-prefix.cpp)
+and the [canonical prefix and actual member-use tests](../src/test/java/com/kniazkov/cpg/parser/cpp/CppCanonicalClassPrefixTest.java).
+Before the definition, the written type identifier refers to the forward
+occurrence; after the definition it refers to the latest compatible
+visible occurrence, not necessarily the definition itself. Both share one
+canonical class type with a single `TYPE_DECLARATION` to the earliest
+compatible declaration. The four cv variants share the unqualified class
+identity without merging the distinct cv sets or asserting layout.
+
+The declaration sequence, token boundaries and declaring scope identify
+the family; equal names across translation units never suffice.
+`class` and `struct` are compatible, while `union` is a distinct family.
+A conflicting key or second definition has a semantic diagnostic at its
+written name and does not retroactively invalidate earlier proofs.
+A contradictory visible prefix does not supply a selected type or body.
+Unknown or inconsistent imported coordinates/ownership do not justify
+merging declarations. A single historical class shell does not prove that
+its body is complete.
+
+Existing member-call and field-flow selection verifies a unique actually
+visible complete definition at the actual use (or the object declaration
+for initialization), independent of the first canonical anchor. No
+target or field-flow fact is invented for an earlier pointer call before
+the definition, or after a conflicting definition. Existing access and
+receiver constraints remain; general incomplete-object legality (#387),
+member-expression typing (#392), elaborated names (#702), nested and
+qualified lookup, inheritance and class/union physical layout remain
+outside this proof. The [malformed graph controls](../src/test/java/com/kniazkov/cpg/analysis/ClassNameIndexTest.java)
+check duplicated type anchors, wrong scopes and unknown declaration order.

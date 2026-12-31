@@ -947,40 +947,31 @@ public final class DeclarationTypePass implements Pass {
 
     private static ComputedType classType(final Graph graph, final Writer writer, final TypePool types,
                                           final CppClass clazz) {
-        final ComputedType type = types.clazz(clazz, TypePool.model(graph, clazz));
-        writer.addEdge(type, clazz, Relation.TYPE_DECLARATION);
+        final CppClass anchor = ClassNameIndex.anchor(graph, clazz);
+        if (anchor == null) return null;
+        final ComputedType type = types.clazz(anchor, TypePool.model(graph, anchor));
+        writer.addEdge(type, anchor, Relation.TYPE_DECLARATION);
         return type;
     }
 
     private static CppClass lookupClass(final Graph graph, final Node anchor, final String name) {
-        // The written type appears before the name being declared, even for a multi-declarator group.
-        final var range = anchor.fragment().orElse(null);
-        if (range == null) {
-            return null;
-        }
+        // Historical nodes without a separate type identifier use the same
+        // conservative prefix rule, never a guessed physical offset.
         final var seen = Collections.newSetFromMap(new IdentityHashMap<Scope, Boolean>());
         for (Scope scope = graph.parent(anchor).flatMap(graph::scope).orElse(null);
              scope != null && seen.add(scope); scope = enclosing(graph, scope)) {
-            Node found = null;
+            final var visible = new ArrayList<Node>();
             for (final var edge : graph.edges(scope)) {
                 final Node declaration = edge.node();
                 if (edge.relation() != Relation.DECLARES
-                    || !declaration.property(Properties.NAME).filter(name::equals).isPresent()) {
-                    continue;
-                }
-                final var point = graph.property(declaration, Properties.DECLARATION_OFFSET);
-                if (point.isEmpty()) {
-                    return null;
-                }
-                if (point.orElseThrow() <= range.begin().offset()) {
-                    if (found != null) {
-                        return null;
-                    }
-                    found = declaration;
-                }
+                    || declaration.property(Properties.NAME).filter(name::equals).isEmpty()) continue;
+                final var position = DeclarationVisibility.at(graph, declaration, anchor, false);
+                if (position == DeclarationVisibility.UNKNOWN) return null;
+                if (position == DeclarationVisibility.VISIBLE) visible.add(declaration);
             }
-            if (found != null) {
-                return found instanceof CppClass clazz ? clazz : null;
+            if (!visible.isEmpty()) {
+                return ClassNameIndex.target(graph, scope, visible, anchor).filter(CppClass.class::isInstance)
+                    .map(CppClass.class::cast).orElse(null);
             }
         }
         return null;

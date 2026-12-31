@@ -24,6 +24,7 @@ import com.kniazkov.cpg.tree.FunctionSuffix;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.Properties;
+import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.tree.StorageClass;
 import com.kniazkov.cpg.tree.SyntaxError;
@@ -58,6 +59,7 @@ public final class DeclarationPass implements Pass {
         final var pending = new ArrayDeque<Node>();
         final List<Node> occurrences = new ArrayList<>();
         final Set<Node> damaged = Collections.newSetFromMap(new IdentityHashMap<>());
+        final Map<Scope, Map<String, List<CppClass>>> classGroups = new IdentityHashMap<>();
         pending.push(input.root());
         while (!pending.isEmpty()) {
             final Node node = pending.pop();
@@ -109,6 +111,10 @@ public final class DeclarationPass implements Pass {
                     : input.parent(node).flatMap(input::scope);
                 declarationScope.ifPresent(owner -> {
                     writer.addEdge(owner, node, Relation.DECLARES);
+                    if (diagnose && node instanceof CppClass clazz) {
+                        classGroups.computeIfAbsent(owner, ignored -> new java.util.HashMap<>())
+                            .computeIfAbsent(clazz.name(), ignored -> new ArrayList<>()).add(clazz);
+                    }
                     point(node, name.orElseThrow(), tokens).ifPresent(offset ->
                         writer.addProperty(node, Properties.DECLARATION_OFFSET, offset));
                 });
@@ -132,6 +138,55 @@ public final class DeclarationPass implements Pass {
                 writer.addProperty(occurrence, Properties.DECLARATION_KIND, kind.name());
             }
         }
+        if (diagnose) {
+            classGroups.values().forEach(names -> names.values().forEach(group ->
+                diagnoseClassGroup(input, writer, group, damaged, tokens)));
+        }
+    }
+
+    private static void diagnoseClassGroup(final Graph graph, final Writer writer, final List<CppClass> group,
+                                            final Set<Node> damaged,
+                                            final Map<StringSource, List<CppToken>> tokens) {
+        if (group.size() < 2) return;
+        final var ordered = ClassNameIndex.ordered(graph, group);
+        if (ordered.isEmpty()) return;
+        final CppClass first = ordered.getFirst();
+        if (damaged.contains(first)) return;
+        boolean definition = first.isDefinition();
+        for (final CppClass occurrence : ordered.subList(1, ordered.size())) {
+            // No assertion about a malformed prefix; keep the genuine recovery instead.
+            if (damaged.contains(occurrence)) return;
+            final String code;
+            if (!ClassNameIndex.compatible(first, occurrence)) {
+                code = DiagnosticCodes.CONFLICTING_CLASS_KEY;
+            } else if (occurrence.isDefinition() && definition) {
+                code = DiagnosticCodes.DUPLICATE_CLASS_DEFINITION;
+            } else {
+                definition |= occurrence.isDefinition();
+                continue;
+            }
+            DiagnosticCollector.publish(graph, writer, occurrence, new Diagnostic(classNameFragment(occurrence, tokens),
+                Diagnostic.Phase.SEMANTIC, Diagnostic.Severity.ERROR, code, List.of(occurrence.name())));
+        }
+    }
+
+    private static Fragment classNameFragment(final CppClass occurrence,
+                                               final Map<StringSource, List<CppToken>> tokens) {
+        final Fragment range = occurrence.fragment().orElse(null);
+        if (range == null || !(range.source() instanceof StringSource source)) return range;
+        final var physical = tokens.computeIfAbsent(source, item -> CppLexer.lex(item).tokens());
+        final int start = firstToken(physical, range.begin().offset());
+        if (start + 1 < physical.size()) {
+            final CppToken key = physical.get(start);
+            final CppToken name = physical.get(start + 1);
+            // The directly written keyword and following identifier prove the
+            // exact site. Expanded/mismatched spelling retains the real range.
+            if (key.fragment().begin().offset() == range.begin().offset()
+                && key.kind().name().equals(occurrence.key().name())
+                && name.kind() == Kind.IDENTIFIER && name.nameSpelling().equals(occurrence.name())
+                && name.fragment().end().offset() <= range.end().offset()) return name.fragment();
+        }
+        return range;
     }
 
     private static void checkParameterScope(final Graph graph, final Writer writer, final Node node) {

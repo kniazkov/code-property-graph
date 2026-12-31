@@ -132,7 +132,7 @@ public final class ReceiverCallFlow {
             if (call.access() != MemberAccessKind.DOT || !(call.receiver() instanceof Variable)
                 || !(caller.singleTarget(call.receiver(), Relation.REFERS_TO) instanceof Declarator receiver)
                 || caller.addressTaken().contains(receiver)
-                || !(caller.objectClass(receiver) instanceof CppClass owner)
+                || !(caller.objectClass(receiver, call) instanceof CppClass owner)
                 || !(caller.singleTarget(call, Relation.CALLS) instanceof Function target)
                 || target == caller.callable() || graph.parent(target).orElse(null) != owner
                 || target.isVariadic() || CallableClauseProof.possibleVoidAlias(graph, target.parameters())

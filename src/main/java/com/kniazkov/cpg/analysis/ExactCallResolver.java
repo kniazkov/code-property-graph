@@ -67,10 +67,11 @@ final class ExactCallResolver {
             }
             final var receiver = member.access() == MemberAccessKind.ARROW && type.kind() == Kind.POINTER
                 ? singleTarget(graph, type, Relation.TYPE_ELEMENT) : member.access() == MemberAccessKind.DOT ? type : null;
-            if (!(receiver instanceof ComputedType owner) || owner.kind() != Kind.CLASS || owner.qualifiers() != CvQualifiers.NONE
-                || !(singleTarget(graph, owner, Relation.TYPE_DECLARATION) instanceof CppClass clazz)) {
+            if (!(receiver instanceof ComputedType owner) || owner.kind() != Kind.CLASS || owner.qualifiers() != CvQualifiers.NONE) {
                 return Optional.empty();
             }
+            final CppClass clazz = ClassNameIndex.visibleDefinition(graph, owner, member).orElse(null);
+            if (clazz == null) return Optional.empty();
             final var candidates = clazz.members().stream().filter(Function.class::isInstance)
                 .map(Function.class::cast).filter(function -> function.name().equals(member.name())).toList();
             return exact(graph, candidates, arguments).filter(function -> accessible(function, call));
