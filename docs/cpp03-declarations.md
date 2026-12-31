@@ -702,3 +702,32 @@ there. Ordinary data members are not covered by this exception query.
 Nested/qualified declarations, damaged or imported unknown prefixes and
 general class-member typing remain conservative; no complete object,
 layout or execution is inferred by this check.
+
+### Class completeness at a sizeof operand (#713)
+
+The [exact Goat fixture](../src/test/resources/fixtures/cpp/03/declarators/incomplete-class-sizeof.cpp)
+uses `sizeof(S)` and `sizeof(s)` before the actual definition of `S`:
+both receive `type.invalidSizeof` with reason `INCOMPLETE_CLASS` on the
+written operand. The external object's declaration remains valid and has
+a canonical class type. After the definition, `sizeof(S)` obtains only
+the target `size_t` type (unsigned long on LP64, unsigned int on ILP32).
+No integer value, alignment or class layout is inferred. `sizeof(S*)`
+still uses the known size of the pointer.
+
+The [positive control](../src/test/resources/fixtures/cpp/03/declarators/incomplete-class-sizeof-positive.cpp)
+shows the same external object after completion, a grouped variable,
+known-bound nested arrays, aliases and cv-qualified class operands.
+The exact named type-id or variable occurrence must resolve to its
+actual lexical target and agree with the committed class/array-element
+identity and visible class prefix at the use. Missing, contradictory
+or historical imported facts and unselected syntax alternatives do not
+prove completeness. A custom data model has no established size_t and
+does not acquire new facts here. Unproved general class expressions
+(including calls, dereferences and member expressions) retain the
+existing conservative boundary.
+
+Existing unknown array-bound and void errors remain distinct. The
+operand is unevaluated: the check does not publish operand CALLS or
+new CFG/DFG execution facts. This is shared by expression typing and
+constant analysis, and does not add analysis prerequisites or numeric
+class-size computations.

@@ -38,6 +38,7 @@ public final class IntegerConstantPass implements Pass {
     @Override
     public void run(final Graph graph, final Writer writer) {
         final Map<Expression, Value> values = new IdentityHashMap<>();
+        final var sizeof = new SizeofProof(graph);
         final var pending = new ArrayDeque<Visit>();
         pending.push(new Visit(graph.root(), false));
         while (!pending.isEmpty()) {
@@ -57,7 +58,7 @@ public final class IntegerConstantPass implements Pass {
                     if (expression instanceof Subscript subscript) {
                         recordStringElement(graph, writer, subscript, values);
                     }
-                    final Value value = fold(graph, expression, values);
+                    final Value value = fold(graph, expression, values, sizeof);
                     if (value != null) {
                         values.put(expression, value);
                         if (value.unsigned()) {
@@ -83,10 +84,11 @@ public final class IntegerConstantPass implements Pass {
         }
     }
 
-    private static Value fold(final Graph graph, final Expression expression, final Map<Expression, Value> values) {
+    private static Value fold(final Graph graph, final Expression expression, final Map<Expression, Value> values,
+                              final SizeofProof sizeof) {
         return switch (expression) {
             case IntegerLiteral literal -> literal(graph, literal);
-            case Sizeof size -> sizeof(graph, size);
+            case Sizeof size -> sizeof(graph, size, sizeof);
             case Grouping group -> values.get(group.expression());
             case Negation negation -> {
                 final Value operand = values.get(negation.operand());
@@ -136,8 +138,8 @@ public final class IntegerConstantPass implements Pass {
         }
     }
 
-    private static Value sizeof(final Graph graph, final Sizeof expression) {
-        final var proof = SizeofProof.inspect(graph, expression, operand -> SizeofProof.nodeType(graph, operand));
+    private static Value sizeof(final Graph graph, final Sizeof expression, final SizeofProof sizeof) {
+        final var proof = sizeof.inspect(expression, operand -> SizeofProof.nodeType(graph, operand));
         if (proof.resultType() == null || proof.size() == null) {
             return null;
         }

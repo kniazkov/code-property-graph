@@ -1,0 +1,1 @@
+struct S; extern S s; extern S a[2][3]; typedef S Alias; typedef S Matrix[2][3]; int pointer = sizeof(S*); struct S { int n; }; int f(){ sizeof(S); sizeof((s)); sizeof(a); sizeof(const Alias); sizeof(Matrix); sizeof(const S[2][3]); return 0; }
