@@ -1896,6 +1896,30 @@ qualifiers and named/unnamed slot. A present key requires a compatible
 written shape and actual token coordinates; legacy constructors and JSON
 without the optional key are unchanged. This property is **syntax metadata
 only**, not authority for name introduction, scope, lookup, type, or calls.
-The public parser still recovers `void f(class P*);` by its previous grammar;
+At #742 the public parser still recovered `void f(class P*);` by its previous grammar;
 actual narrow direct global header parsing and semantic proof are separate
 follow-up steps. Existing ordinary syntax and semantic products are unchanged.
+
+### Strict direct global elaborated headers (#743)
+
+```cpp
+void f(class P*);
+class R* result(struct Q* p, const union U*);
+void g(class Q* p) { Q* inner; }
+```
+
+The public parser now retains actual direct global function prototypes and
+strict definitions in this narrow form. The result and actual normal
+name-adjacent parameter slots retain the written class-key and the same single
+Identifier. A strict independent header/body candidate must reach its actual
+terminator; nested elaborated suffixes, members, block prototypes, qualified,
+enum, ambiguous and recovered forms retain the previous path. The original
+namespace `geom` example remains outside this grammar. The metadata is not an
+ordinary type-name lookup: marked header bases, including a previously declared
+class or alias, deliberately remain unresolved until the separate scope proof.
+No class declaration or complete callable signature is inferred from an
+unresolved marked base. Ordinary actual function/parameter syntax, scopes and
+independent body execution remain available; an unresolved statement alternative
+is not an executed branch. GCC and Clang independently accept the direct
+namespace/global prototype and definition scope examples and reject earlier
+uses; this is not evidence that CPG already implements that scope rule.
