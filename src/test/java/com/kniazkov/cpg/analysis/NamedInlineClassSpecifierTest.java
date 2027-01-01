@@ -69,7 +69,7 @@ class NamedInlineClassSpecifierTest {
                 for(final var decl:List.of(object,u,item,p)) {
                     final var group=group(graph,decl);final var actual=group.namedClassSpecifier().orElseThrow();
                     final Scope owner=graph.scope(decl==item?s:decl==p?block:unit).orElseThrow();
-                    checkShape(graph,group,actual,owner);
+                    checkCommittedShape(graph,group,actual,owner);
                     final var field=assertInstanceOf(Declaration.class,actual.members().getLast()).declarators().getFirst();
                     assertEquals(Set.of(graph.scope(actual).orElseThrow()),graph.incoming(field,Relation.DECLARES));
                     assertEquals(ComputedType.Kind.INT,type(graph,field).kind());
@@ -87,7 +87,7 @@ class NamedInlineClassSpecifierTest {
     }
 
     @Test
-    void earlierNamedTypeRemainsExactButLaterPendingNameAndAnchorAreWithheld() throws Exception {
+    void earlierNamedTypeRemainsExactAndActualBodyCompletesLaterUses() throws Exception {
         final String source="struct A; A* before; struct A{int x;} object; A* after; struct A* marked; struct A; int tail;";
         try(var parser=new Parser(Language.CPP03)) {
             for(final Graph graph:variants(parser.parse(source))) {
@@ -97,13 +97,13 @@ class NamedInlineClassSpecifierTest {
                 assertEquals(Set.of(earlier),targets(graph,group(graph,before).typeIdentifier().orElseThrow(),Relation.REFERS_TO));
                 assertEquals(Set.of(type(graph,earlier)),targets(graph,type(graph,before),Relation.TYPE_ELEMENT));
                 final var actual=group(graph,find(graph,"object")).namedClassSpecifier().orElseThrow();
-                checkShape(graph,group(graph,find(graph,"object")),actual,graph.scope(unit).orElseThrow());
+                checkCommittedShape(graph,group(graph,find(graph,"object")),actual,graph.scope(unit).orElseThrow());
                 for(final var name:List.of("after","marked")) {
                     final var decl=find(graph,name);final var token=group(graph,decl).typeIdentifier().orElseThrow();
-                    assertTrue(targets(graph,token,Relation.REFERS_TO).isEmpty());
-                    assertTrue(targets(graph,decl,Relation.HAS_TYPE).isEmpty());
+                    assertEquals(Set.of(actual),targets(graph,token,Relation.REFERS_TO));
+                    assertSame(type(graph,before),type(graph,decl));
                 }
-                assertTrue(targets(graph,later,Relation.HAS_TYPE).isEmpty());
+                assertSame(type(graph,earlier),type(graph,later));
                 assertTrue(graph.incoming(later,Relation.TYPE_DECLARATION).isEmpty());
                 assertTrue(graph.identifierDeclarationClaims().isEmpty());
                 assertEquals(ComputedType.Kind.INT,type(graph,find(graph,"tail")).kind());
@@ -113,16 +113,16 @@ class NamedInlineClassSpecifierTest {
     }
 
     @Test
-    void pendingOwnClassAndUnprovedAbsentElaboratedNameDoNotInventAnAnchor() throws Exception {
+    void actualOwnClassAndLaterElaboratedNameShareOneAnchor() throws Exception {
         final String source="struct C{ C* self; int x;} object; struct C* late; int tail;";
         try(var parser=new Parser(Language.CPP03)) {
             for(final Graph graph:variants(parser.parse(source))) {
                 final var actual=group(graph,find(graph,"object")).namedClassSpecifier().orElseThrow();
-                checkShape(graph,group(graph,find(graph,"object")),actual,graph.scope(graph.root()).orElseThrow());
+                checkCommittedShape(graph,group(graph,find(graph,"object")),actual,graph.scope(graph.root()).orElseThrow());
                 for(final var name:List.of("self","late")) {
                     final var d=find(graph,name);final var token=group(graph,d).typeIdentifier().orElseThrow();
-                    assertTrue(targets(graph,token,Relation.REFERS_TO).isEmpty());
-                    assertTrue(targets(graph,d,Relation.HAS_TYPE).isEmpty());
+                    assertEquals(Set.of(actual),targets(graph,token,Relation.REFERS_TO));
+                    assertEquals(Set.of(type(graph,actual)),targets(graph,type(graph,d),Relation.TYPE_ELEMENT));
                     assertTrue(graph.incoming(token,Relation.DECLARES).isEmpty());
                 }
                 assertEquals(ComputedType.Kind.INT,type(graph,find(graph,"x")).kind());
@@ -144,12 +144,15 @@ class NamedInlineClassSpecifierTest {
                 assertEquals(Set.of(prior),targets(graph,group(graph,before).typeIdentifier().orElseThrow(),Relation.REFERS_TO));
                 assertEquals(Set.of(type(graph,prior)),targets(graph,type(graph,before),Relation.TYPE_ELEMENT));
                 final var inline=assertInstanceOf(Declaration.class,body.statements().get(1));
-                checkShape(graph,inline,inline.namedClassSpecifier().orElseThrow(),graph.scope(body).orElseThrow());
+                checkCommittedShape(graph,inline,inline.namedClassSpecifier().orElseThrow(),graph.scope(body).orElseThrow());
                 final var after=assertInstanceOf(AmbiguousStatement.class,body.statements().get(2));
                 final var possible=assertInstanceOf(Declaration.class,after.declarationAlternative()).declarators().getFirst();
                 assertTrue(targets(graph,possible,Relation.HAS_TYPE).isEmpty());
                 final var marked=assertInstanceOf(Declaration.class,body.statements().get(3));
-                assertTrue(targets(graph,marked.typeIdentifier().orElseThrow(),Relation.REFERS_TO).isEmpty());
+                final var actual=inline.namedClassSpecifier().orElseThrow();
+                assertEquals(Set.of(actual),targets(graph,marked.typeIdentifier().orElseThrow(),Relation.REFERS_TO));
+                assertEquals(Set.of(type(graph,actual)),targets(graph,type(graph,marked.declarators().getFirst()),Relation.TYPE_ELEMENT));
+                assertNotSame(type(graph,prior),type(graph,actual));
                 assertTrue(graph.identifierDeclarationClaims().isEmpty());
                 final var inner=assertInstanceOf(Block.class,body.statements().getLast());
                 assertInstanceOf(ExpressionStatement.class,inner.statements().getLast());
@@ -165,12 +168,17 @@ class NamedInlineClassSpecifierTest {
                 final var body=((TranslationUnit)graph.root()).functions().getFirst().bodyOptional().orElseThrow();
                 final var group=assertInstanceOf(Declaration.class,body.statements().getFirst());
                 final var alias=group.declarators().getFirst();
-                checkShape(graph,group,group.namedClassSpecifier().orElseThrow(),graph.scope(body).orElseThrow());
+                checkCommittedShape(graph,group,group.namedClassSpecifier().orElseThrow(),graph.scope(body).orElseThrow());
                 assertEquals(DeclarationKind.TYPE_ALIAS,graph.declarationKind(alias).orElseThrow());
                 final var choice=assertInstanceOf(AmbiguousStatement.class,body.statements().get(1));
                 final var possible=assertInstanceOf(Declaration.class,choice.declarationAlternative());
                 assertTrue(targets(graph,possible.typeIdentifier().orElseThrow(),Relation.REFERS_TO).isEmpty());
                 assertTrue(targets(graph,possible.declarators().getFirst(),Relation.HAS_TYPE).isEmpty());
+                final var actual=group.namedClassSpecifier().orElseThrow();
+                assertSame(type(graph,actual),type(graph,alias));
+                final var p=find(graph,"p");
+                assertEquals(Set.of(actual),targets(graph,group(graph,p).typeIdentifier().orElseThrow(),Relation.REFERS_TO));
+                assertEquals(Set.of(type(graph,actual)),targets(graph,type(graph,p),Relation.TYPE_ELEMENT));
                 assertTrue(graph.identifierDeclarationClaims().isEmpty());
                 assertEquals(ComputedType.Kind.INT,type(graph,find(graph,"tail")).kind());
             }
@@ -210,8 +218,12 @@ class NamedInlineClassSpecifierTest {
             final var earlier=calls.getFirst();final var late=calls.getLast();
             final var target=((TranslationUnit)graph.root()).functions().getFirst();
             assertEquals(com.kniazkov.cpg.graph.CallLookupResult.Status.FOUND,graph.callLookup(earlier).orElseThrow().status());
-            assertEquals(com.kniazkov.cpg.graph.CallLookupResult.Status.UNPROVEN,graph.callLookup(late).orElseThrow().status());
+            assertEquals(com.kniazkov.cpg.graph.CallLookupResult.Status.HIDDEN,graph.callLookup(late).orElseThrow().status());
             assertTrue(targets(graph,late,Relation.CALLS).isEmpty());
+            assertTrue(targets(graph,late,Relation.CALL_CANDIDATE).isEmpty());
+            final var clazz=group(graph,find(graph,"object")).namedClassSpecifier().orElseThrow();
+            assertNotNull(InlineClassWitness.committed(graph,clazz));
+            assertEquals(Set.of(InlineClassWitness.committed(graph,clazz).scope()),targets(graph,late,Relation.CALL_LOOKUP_SCOPE));
             final var b=Graph.builder().setRoot(graph.root());
             for(final Node node:graph.nodes()) {
                 for(final Edge edge:graph.edges(node)) if(node!=late || edge.relation()!=Relation.CALL_LOOKUP_SCOPE
@@ -289,9 +301,10 @@ class NamedInlineClassSpecifierTest {
     @Test
     void malformedImportedClaimCannotCreateInlineTypeOrExposeLaterName() throws Exception {
         final String source="struct C{} object; struct C* p; int tail;";
-        try(var parser=new Parser(ParserConfiguration.builder(Language.CPP03).analysis(AnalysisResult.DECLARATIONS).build());
+        try(var parser=new Parser(ParserConfiguration.builder(Language.CPP03).syntaxOnly().build());
             var workers=Executors.newSingleThreadExecutor()) {
-            final var original=parser.parse(source);final var actual=group(original,find(original,"object")).namedClassSpecifier().orElseThrow();
+            final var scoped=GraphPassGroup.run(parser.parse(source),List.of(new ScopePass()),workers);
+            final var original=GraphPassGroup.run(scoped,List.of(new DeclarationPass()),workers);final var actual=group(original,find(original,"object")).namedClassSpecifier().orElseThrow();
             final var owner=original.scope(original.root()).orElseThrow();
             final var forged=copy(original,(node,edge)->true).addEdge(owner,actual,Relation.DECLARES)
                 .addProperty(actual,Properties.DECLARATION_KIND,DeclarationKind.TYPE_DEFINITION.name()).create();
@@ -337,6 +350,27 @@ class NamedInlineClassSpecifierTest {
     }
     private static String text(final String source,final Node node) {
         final var f=node.fragment().orElseThrow();return source.substring(f.begin().offset(),f.end().offset());
+    }
+    private static void checkCommittedShape(final Graph graph,final Declaration group,final CppClass actual,final Scope outer) {
+        assertSame(group,graph.parent(actual).orElseThrow());
+        assertSame(actual,group.inlineClassSpecifier().orElseThrow());
+        assertTrue(group.namedType().isEmpty());assertTrue(group.classSpecifier().isEmpty());
+        assertTrue(group.property(Properties.TYPE_NAME).isEmpty());assertTrue(group.typeIdentifier().isEmpty());
+        assertTrue(graph.property(actual,Properties.TYPE_NAME).isEmpty());
+        final var site=InlineClassWitness.committed(graph,actual);assertNotNull(site);
+        assertEquals(DeclarationKind.TYPE_DEFINITION,graph.declarationKind(actual).orElseThrow());
+        assertEquals(Set.of(outer),graph.incoming(actual,Relation.DECLARES));assertSame(outer,site.scope());
+        assertEquals(Set.of(ClassNameIndex.anchor(graph,actual)),targets(graph,type(graph,actual),Relation.TYPE_DECLARATION));
+        assertTrue(targets(graph,actual,Relation.LINKAGE_TYPEDEF).isEmpty());
+        final var scope=graph.scope(actual).orElseThrow();assertNotSame(outer,scope);
+        assertEquals(Set.of(outer),targets(graph,scope,Relation.PARENT_SCOPE));
+        for(final var decl:group.declarators()) {
+            assertEquals(Set.of(outer),graph.incoming(decl,Relation.DECLARES));
+            final var computed=type(graph,decl);
+            final var leaf=decl.pointers().isEmpty()?computed:assertInstanceOf(ComputedType.class,targets(graph,computed,Relation.TYPE_ELEMENT).iterator().next());
+            if(group.isConst()) assertEquals(Set.of(type(graph,actual)),targets(graph,leaf,Relation.TYPE_UNQUALIFIED));
+            else assertSame(type(graph,actual),leaf);
+        }
     }
     private static void checkShape(final Graph graph,final Declaration group,final CppClass actual,final Scope outer) {
         assertSame(group,graph.parent(actual).orElseThrow());

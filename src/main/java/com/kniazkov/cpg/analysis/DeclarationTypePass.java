@@ -482,7 +482,13 @@ public final class DeclarationTypePass implements Pass {
             return switch (node) {
                 case Declarator declarator -> {
                     if (!(graph.parent(declarator).orElse(null) instanceof Declaration group)) yield null;
-                    if (group.namedClassSpecifier().isPresent() || group.memberElaboratedTypedefKey().isPresent()) yield null;
+                    if (group.memberElaboratedTypedefKey().isPresent()) yield null;
+                    if (group.namedClassSpecifier().isPresent()) {
+                        final var clazz=group.namedClassSpecifier().orElseThrow();
+                        final var site=InlineClassWitness.committed(graph,clazz);
+                        if (!InlineClassWitness.declared(graph,site,declarator)) yield null;
+                        yield fromBase(declarator,group,classType(graph,writer,types,clazz));
+                    }
                     if (group.classSpecifier().isPresent()) {
                         final var specifier=group.classSpecifier().orElseThrow();
                         yield fromBase(declarator,group,anonymousBase(specifier));

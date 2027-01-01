@@ -166,6 +166,18 @@ final class InlineClassWitness {
         } catch(final IllegalStateException | IllegalArgumentException malformed) {return null;}
     }
 
+    /** A class claim alone cannot authorize an omitted or forged containing declarator. */
+    static boolean declared(final Graph graph, final Site site, final Declarator declarator) {
+        if (site==null || !site.group().declarators().contains(declarator)) return false;
+        final Declaration group=site.group();
+        final DeclarationKind kind=group.isTypedef()?DeclarationKind.TYPE_ALIAS
+            : group.storageClass().orElse(null)==StorageClass.STATIC && site.owner() instanceof CppClass
+                || group.storageClass().orElse(null)==StorageClass.EXTERN && declarator.initializer().isEmpty()
+                ? DeclarationKind.DECLARATION_ONLY : DeclarationKind.DEFINITION;
+        return AnonymousClassIdentity.actualDeclarator(graph,group,declarator,site.scope(),site.closeOrdinal()+1,
+            site.clazz().fragment().orElseThrow().end().offset(),kind);
+    }
+
     static boolean completedAt(final Graph graph, final CppClass clazz, final Node use) {
         final Site site=committed(graph,clazz);
         if(site==null || !modern(graph,use,false) || !ClassNameIndex.exactLocalPath(graph,use,site.scope())

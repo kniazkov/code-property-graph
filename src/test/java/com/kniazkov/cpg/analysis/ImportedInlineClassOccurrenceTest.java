@@ -29,16 +29,18 @@ class ImportedInlineClassOccurrenceTest {
     private static final String GOAT="struct F; F* pre; typedef struct F {} Alias; F* post; struct Holder { typedef struct A {} Item; };\n";
 
     @Test
-    void originalPublicParserStillDoesNotProduceInlineClassOrAliasAuthority() throws Exception {
+    void originalPublicParserProducesOnlyActualInlineClassAndAliasAuthority() throws Exception {
         try(var parser=new Parser(Language.CPP03)) {
             for(final Graph graph:variants(parser.parse(GOAT))) {
                 for(final CppClass actual:inline(graph)) {
-                    assertNull(InlineClassWitness.committed(graph,actual));assertNull(ClassNameIndex.anchor(graph,actual));
-                    assertTrue(graph.incoming(actual,Relation.DECLARES).isEmpty());assertTrue(targets(graph,actual,Relation.HAS_TYPE).isEmpty());
+                    final var site=InlineClassWitness.committed(graph,actual);assertNotNull(site);
+                    assertNotNull(ClassNameIndex.anchor(graph,actual));assertEquals(Set.of(site.scope()),graph.incoming(actual,Relation.DECLARES));
+                    assertEquals(DeclarationKind.TYPE_DEFINITION,graph.declarationKind(actual).orElseThrow());
+                    assertEquals(ComputedType.Kind.CLASS,type(graph,actual).kind());
                 }
-                assertTrue(targets(graph,find(graph,"post"),Relation.HAS_TYPE).isEmpty());
-                assertTrue(targets(graph,find(graph,"Alias"),Relation.HAS_TYPE).isEmpty());
-                assertTrue(targets(graph,find(graph,"Item"),Relation.HAS_TYPE).isEmpty());
+                assertSame(type(graph,find(graph,"pre")),type(graph,find(graph,"post")));
+                assertSame(type(graph,inline(graph).getFirst()),type(graph,find(graph,"Alias")));
+                assertSame(type(graph,inline(graph).getLast()),type(graph,find(graph,"Item")));
             }
         }
     }
@@ -64,8 +66,8 @@ class ImportedInlineClassOccurrenceTest {
                 assertEquals(Set.of(forward),targets(typed,type(typed,forward),Relation.TYPE_DECLARATION));
                 assertTrue(ClassNameIndex.visibleDefinition(typed,type(typed,forward),pre).isEmpty());
                 assertSame(actualBody,ClassNameIndex.visibleDefinition(typed,type(typed,forward),post).orElseThrow());
-                assertTrue(targets(typed,find(typed,"Alias"),Relation.HAS_TYPE).isEmpty());
-                assertTrue(targets(typed,find(typed,"Item"),Relation.HAS_TYPE).isEmpty());assertEquals(ComputedType.Kind.CLASS,type(typed,inline(typed).getLast()).kind());
+                assertSame(type(typed,actualBody),type(typed,find(typed,"Alias")));
+                assertSame(type(typed,inline(typed).getLast()),type(typed,find(typed,"Item")));assertEquals(ComputedType.Kind.CLASS,type(typed,inline(typed).getLast()).kind());
                 assertTrue(typed.identifierDeclarationClaims().isEmpty());
             }
         }
@@ -105,7 +107,8 @@ class ImportedInlineClassOccurrenceTest {
                     final var ref=targets(typed,base(typed,d),Relation.REFERS_TO);assertEquals(1,ref.size());
                     assertSame(type(typed,ref.iterator().next()),type(typed,d));
                 }
-                for(final String alias:List.of("Item","Other","Alias")) assertTrue(targets(typed,find(typed,alias),Relation.HAS_TYPE).isEmpty());
+                final var aliases=List.of("Item","Other","Alias");
+                for(int i=0;i<aliases.size();i++) assertSame(type(typed,bodies.get(i)),type(typed,find(typed,aliases.get(i))));
             }
         }
     }
@@ -267,14 +270,20 @@ class ImportedInlineClassOccurrenceTest {
                 assertEquals(2,inline(graph).size());
                 for(final CppClass actual:inline(graph)) assertNotNull(InlineClassWitness.committed(graph,actual));
                 final var typed=analyze(graph,workers);
-                assertTrue(targets(typed,find(typed,"Alias"),Relation.HAS_TYPE).isEmpty());
-                assertTrue(targets(typed,find(typed,"object"),Relation.HAS_TYPE).isEmpty());
+                final var aliases=List.of("Alias","object");
+                for(int i=0;i<aliases.size();i++) {
+                    final var qualified=type(typed,find(typed,aliases.get(i)));
+                    final var actual=inline(typed).get(i);
+                    assertEquals(CvQualifiers.CONST,qualified.qualifiers());
+                    assertEquals(Set.of(type(typed,actual)),targets(typed,qualified,Relation.TYPE_UNQUALIFIED));
+                    assertEquals(Set.of(actual),targets(typed,qualified,Relation.TYPE_DECLARATION));
+                }
             }
         }
     }
 
     @Test
-    void separateSelectedProductsDoNotPublishAliasOrOtherPrerequisites() throws Exception {
+    void separateSelectedProductsPublishAliasTypeWithoutOtherPrerequisites() throws Exception {
         try(var workers=Executors.newSingleThreadExecutor()) {
             for(final Graph imported:variants(claimAll(index(GOAT,workers),GOAT))) {
                 final var refs=GraphPassGroup.run(imported,List.of(new NameLookupPass()),workers);
@@ -283,7 +292,7 @@ class ImportedInlineClassOccurrenceTest {
                 final var types=GraphPassGroup.run(imported,List.of(new DeclarationTypePass()),workers);
                 assertEquals(ComputedType.Kind.POINTER,type(types,find(types,"post")).kind());
                 assertTrue(types.nodes().stream().noneMatch(n->!targets(types,n,Relation.REFERS_TO).isEmpty()));
-                assertTrue(targets(types,find(types,"Alias"),Relation.HAS_TYPE).isEmpty());
+                assertSame(type(types,inline(types).getFirst()),type(types,find(types,"Alias")));
                 assertTrue(types.identifierDeclarationClaims().isEmpty());
             }
         }
