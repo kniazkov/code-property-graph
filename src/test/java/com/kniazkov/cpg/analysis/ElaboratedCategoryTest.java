@@ -96,8 +96,13 @@ class ElaboratedCategoryTest {
             final Graph graph=parser.parse("void f(){int V; int r; struct V* p; V*r;}");
             assertInstanceOf(ExpressionStatement.class,body(graph).statements().getLast());
             assertEquals(List.of(base(graph,"p")),graph.identifierDeclarationClaims());
-            assertTrue(graph.treeNodes().stream().filter(Variable.class::isInstance).map(Variable.class::cast)
-                .filter(v->v.name().equals("V")).allMatch(v->targets(graph,v,Relation.REFERS_TO).isEmpty()));
+            final Variable sameScope=graph.treeNodes().stream().filter(Variable.class::isInstance).map(Variable.class::cast)
+                .filter(v->v.name().equals("V")).findFirst().orElseThrow();
+            final Declarator actual=object(graph,"V");
+            assertEquals(List.of(actual),targets(graph,sameScope,Relation.REFERS_TO));
+            assertSame(type(graph,actual),type(graph,sameScope));
+            assertEquals(graph.incoming(base(graph,"p"),Relation.DECLARES),graph.incoming(actual,Relation.DECLARES));
+            assertNotSame(type(graph,base(graph,"p")),type(graph,actual));
             final Graph nested=parser.parse("void f(){struct V* p; {int V; int r; V*r;}}");
             assertInstanceOf(ExpressionStatement.class,((Block)body(nested).statements().getLast()).statements().getLast());
             final Variable value=nested.treeNodes().stream().filter(Variable.class::isInstance).map(Variable.class::cast)

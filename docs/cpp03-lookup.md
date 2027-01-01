@@ -939,3 +939,42 @@ choices keep the old fast path. New/typeid/sizeof and callable-header
 category rules are not expanded; the private functional-alias index uses
 the same B3 registration only to avoid mistaking a class for a callable
 alias.
+
+### Actual mixed class/non-type lexical bucket (#753)
+
+For the directly written ordinary translation-unit or block declaration
+group, a visible non-type can hide the class name without merging its
+identity. For example:
+
+```cpp
+struct Tag {};
+int Tag;
+struct Tag *p;
+int f() { return Tag; }
+```
+
+The elaborated base of `p` refers to the actual class and has the canonical
+class pointer type. The actual `Tag` in the return expression instead
+refers to the object of type `int`. Both declarations remain in the same
+scope and are not duplicate definitions. A verified actual elaborated
+introduction is also a possible class occurrence; it is not a value.
+
+The ordinary value pass filters a mixed class/non-type bucket only after
+independent verification of the actual modern lexical path, preceding
+syntax and declaration index, logical boundaries, and compatible class
+prefix. It requires a unique actual non-type for a value reference and
+does not treat a typedef, damaged or legacy mixed prefix, omitted
+declaration, conflicting key, malformed owner or unresolved alternative as
+proof. A missing closer scope entry cannot expose an outer value. The
+existing array-suffix point-of-declaration guard and ordinary no-mixed
+path stay in place. This narrow proof does not introduce a class or modify
+the raw syntax. Active same-name declaration contexts which lack independent
+prefix proof remain unresolved.
+
+The supported actual named-object call can carry its lexical object
+reference; this is not a definite function call. Called-name function
+candidates and the choice of a previously ambiguous statement are
+separate tasks #754 and #755. Enumeration declarations and enumerators
+(#422/#424), broader class-member, namespace, qualified and dependent
+lookup remain outside this proof. Inspect the actual source with
+`java -jar target/cpg-0.0.1.jar --language cpp03 input.cpp --json graph.json`.

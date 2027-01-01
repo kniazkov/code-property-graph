@@ -107,7 +107,7 @@ final class ElaboratedLookup {
             // stage has no producer. Never infer a later canonical occurrence
             // until that earlier possibility is independently settled.
             if (priorHeaderBarrier && frame.owner() instanceof TranslationUnit unit
-                && priorHeaderRisk(graph,use,shadows,occurrences,unit,frame.child(),header)) return UNKNOWN;
+                && priorHeaderRisk(graph,use,use.name(),shadows,occurrences,unit,frame.child(),header)) return UNKNOWN;
             final var candidates = candidates(graph, frame, use, ordinals, occurrences);
             if (candidates == null || shadows.blocks(frame.scope(), use.name(), use)) return UNKNOWN;
             final var classes = candidates.stream().filter(node -> node instanceof CppClass || occurrences.accepted(node)).toList();
@@ -143,10 +143,10 @@ final class ElaboratedLookup {
 
     /** Nonrecursive prior-prefix barrier. The nested proof deliberately excludes this scan;
      * every preceding relevant header is checked independently against its own visible prefix. */
-    private static boolean priorHeaderRisk(final Graph graph, final Identifier use, final UnresolvedNameShadows shadows,
+    static boolean priorHeaderRisk(final Graph graph, final Node use, final String name, final UnresolvedNameShadows shadows,
                                            final ClassOccurrenceReplay occurrences, final TranslationUnit unit,
                                            final Node active, final ElaboratedHeaderWitness.Site header) {
-        final var marked=shadows.markedHeaders(unit,use.name());
+        final var marked=shadows.markedHeaders(unit,name);
         if (marked.isEmpty()) return false;
         final int position=unit.declarations().indexOf(active);
         if (position<0) return true;
@@ -241,17 +241,23 @@ final class ElaboratedLookup {
     /** Verify visible declaration edges against the active syntax list, not just an imported index. */
     private static List<Node> candidates(final Graph graph, final Frame frame, final Identifier use,
                                          final Set<Integer> ordinals, final ClassOccurrenceReplay occurrences) {
-        return candidates(graph, frame, use, ordinals, occurrences, null);
+        return candidates(graph, frame, use, use.name(), ordinals, occurrences, null);
     }
 
     /** Same actual index checks; the shared written token is only a positional witness. */
     static List<Node> categoryCandidates(final Graph graph, final Frame frame, final Identifier witness,
                                          final Set<Integer> ordinals, final ClassOccurrenceReplay occurrences,
                                          final AmbiguousStatement choice) {
-        return candidates(graph, frame, witness, ordinals, occurrences, choice);
+        return candidates(graph, frame, witness, witness.name(), ordinals, occurrences, choice);
     }
 
-    private static List<Node> candidates(final Graph graph, final Frame frame, final Identifier use,
+    /** The same ordered inventory, with an actual committed name use rather than a type token. */
+    static List<Node> ordinaryCandidates(final Graph graph, final Frame frame, final Node use, final String name,
+                                         final Set<Integer> ordinals, final ClassOccurrenceReplay occurrences) {
+        return candidates(graph, frame, use, name, ordinals, occurrences, null);
+    }
+
+    private static List<Node> candidates(final Graph graph, final Frame frame, final Node use, final String name,
                                          final Set<Integer> ordinals, final ClassOccurrenceReplay occurrences,
                                          final AmbiguousStatement choice) {
         final List<? extends Node> syntax = switch (frame.owner()) {
@@ -284,7 +290,7 @@ final class ElaboratedLookup {
             final List<? extends Node> declarations = item instanceof Declaration group ? group.declarators() : List.of(item);
             if (!after && item instanceof Declaration group && group.declarators().size() != group.initDeclarators().size()) return null;
             for (final Node candidate : declarations) {
-                final boolean matching = candidate.property(Properties.NAME).filter(use.name()::equals).isPresent();
+                final boolean matching = candidate.property(Properties.NAME).filter(name::equals).isPresent();
                 if (!matching) {
                     if (!after && (candidate instanceof CppClass || candidate instanceof Declarator
                         || candidate instanceof Function || candidate instanceof Parameter && candidate.property(Properties.NAME).isPresent())
@@ -318,15 +324,15 @@ final class ElaboratedLookup {
                 }
             }
         }
-        final var introduced = choice == null ? occurrences.visible(frame.scope(), use.name(), use, null)
-            : occurrences.visibleForCategory(frame.scope(), use.name(), use, choice);
+        final var introduced = choice == null ? occurrences.visible(frame.scope(), name, use, null)
+            : occurrences.visibleForCategory(frame.scope(), name, (Identifier) use, choice);
         if (introduced == null) return null;
         for (final Node occurrence : introduced) {
             if (!ordinals.add(occurrence.property(Properties.TOKEN_ORDINAL).orElseThrow())) return null;
             actual.add(occurrence);
         }
         final var indexed = graph.edges(frame.scope()).stream().filter(edge -> edge.relation() == Relation.DECLARES)
-            .map(edge -> edge.node()).filter(node -> !(node instanceof Identifier)).filter(node -> node.property(Properties.NAME).filter(use.name()::equals).isPresent()).toList();
+            .map(edge -> edge.node()).filter(node -> !(node instanceof Identifier)).filter(node -> node.property(Properties.NAME).filter(name::equals).isPresent()).toList();
         return indexed.size() == allNamed.size() && indexed.containsAll(allNamed) ? actual : null;
     }
 

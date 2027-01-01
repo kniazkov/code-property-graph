@@ -105,12 +105,14 @@ public final class NameLookupPass implements Pass {
 
         private final Graph graph;
         private final UnresolvedNameShadows shadows;
+        private final MixedClassHiding.Potential mixed;
         private final Map<Scope, Map<String, List<Node>>> names = new IdentityHashMap<>();
         private final Map<Node, DeclarationTypePass.DeclaratorTypes> aliasMemos = new IdentityHashMap<>();
 
         Lookup(final Graph graph) {
             this.graph = graph;
             shadows = new UnresolvedNameShadows(graph);
+            mixed = new MixedClassHiding.Potential(graph,shadows);
             for (final Node node : graph.nodes()) {
                 if (node instanceof Scope scope) {
                     final Map<String, List<Node>> table = new HashMap<>();
@@ -162,6 +164,7 @@ public final class NameLookupPass implements Pass {
                     return Optional.empty();
                 }
                 Node target = null;
+                List<Node> competing = null;
                 // Inspect every declared name for a named call, including
                 // unsupported kinds that must not expose an outer object.
                 final var visibleNames = namedCall ? graph.edges(scope).stream()
@@ -182,7 +185,7 @@ public final class NameLookupPass implements Pass {
                         if (visibility == DeclarationVisibility.UNKNOWN) return Optional.empty();
                         if (visibility == DeclarationVisibility.LATER) continue;
                     }
-                    if (target != null || candidate instanceof Function function
+                    if (candidate instanceof Function function
                         && ParameterScopeRules.redeclaresParameter(graph, function)
                         || candidate instanceof Declarator declarator
                         && (ParameterScopeRules.redeclaresParameter(graph, declarator)
@@ -191,7 +194,25 @@ public final class NameLookupPass implements Pass {
                         // A diagnosed paired-scope redeclaration is not a valid shadow.
                         return Optional.empty();
                     }
-                    target = candidate;
+                    if (target == null) target = candidate;
+                    else {
+                        if (competing == null) competing = new ArrayList<>(List.of(target));
+                        competing.add(candidate);
+                    }
+                }
+                if (competing == null && mixed.at(scope,name,use)) {
+                    // The actual mixed syntax may not be omitted from an
+                    // imported index to manufacture a single visible binding.
+                    return Optional.empty();
+                }
+                if (competing != null) {
+                    // Only an independently proved compatible class can be
+                    // hidden by a unique actual non-type in this same scope.
+                    // Other multiple candidates keep the old conservative stop.
+                    if (!MixedClassHiding.possible(competing,shadows.occurrences())) return Optional.empty();
+                    final var proof=MixedClassHiding.prove(graph,scope,use,name,competing,shadows);
+                    if (proof.isEmpty() || proof.orElseThrow().nonTypes().size()!=1) return Optional.empty();
+                    target=proof.orElseThrow().nonTypes().getFirst();
                 }
                 if (target != null) {
                     if (!namedCall) return isValue(target) ? Optional.of(target) : Optional.empty();
