@@ -730,11 +730,41 @@ public final class CppParser {
             new NameOrder(ordinal, boundary), key, true);
     }
 
+    /** Strictly recognize a single written elaborated member typedef, not an ordinary object/header. */
+    private Declaration memberElaboratedTypedef() {
+        final var look=tokens.fork();
+        boolean typedef=false;
+        while(isQualifier(look.peek().kind()) || isDeclarationSpecifier(look.peek().kind())) {
+            typedef |= look.advance().kind()==Kind.TYPEDEF;
+        }
+        if (!typedef || !isClassKey(look.peek().kind()) || look.peek(1).kind()!=Kind.IDENTIFIER) return null;
+        final var trial=new CppParser(tokens.fork(),false,syntaxInput,false,physicalCommentReports,dataModel);
+        try {
+            final CppToken first=trial.tokens.peek();
+            final BaseType base=trial.baseType(true);
+            if (!base.typedef() || base.elaboratedKey()==null || "enum".equals(base.elaboratedKey())
+                || base.typeIdentifier()==null || base.storage()!=null) return null;
+            final Declarator alias=trial.declarator();
+            if (alias.group().isPresent() || !alias.modifiers().isEmpty() || !alias.suffixes().isEmpty()
+                || alias.initializer().isPresent()) return null;
+            final CppToken end=trial.require(Kind.SEMICOLON);
+            final Declaration result=Declaration.withMemberElaboratedTypedef(span(first.fragment(),end.fragment()),
+                base.name(),base.spelling(),base.constQualified(),base.volatileQualified(),alias,
+                base.metadataSpelling(),base.typeIdentifier(),base.elaboratedKey());
+            tokens.restore(trial.tokens.position());
+            return result;
+        } catch (final SyntaxException rejected) {
+            return null;
+        }
+    }
+
     /** The direct local class body intentionally supports actual data members only. */
     private Node localClassMember(final String className) {
         rejectReturnDefinition(true);
         final Node anonymous=inlineClassDeclaration(false);
         if (anonymous!=null) return anonymous;
+        final Declaration memberAlias=memberElaboratedTypedef();
+        if (memberAlias!=null) return memberAlias;
         if (elaboratedObjectStart(className)) return declaration(false, true);
         final CppToken first = tokens.peek();
         if (first.kind() == Kind.IDENTIFIER && className.equals(first.nameSpelling())
@@ -759,6 +789,8 @@ public final class CppParser {
         rejectReturnDefinition(true);
         final Node anonymous=inlineClassDeclaration(false);
         if (anonymous!=null) return anonymous;
+        final Declaration memberAlias=memberElaboratedTypedef();
+        if (memberAlias!=null) return memberAlias;
         if (elaboratedObjectStart(className)) return declaration(false, true);
         final CppToken first = tokens.peek();
         // Only a return-type-less name matching the current class starts this constructor form.

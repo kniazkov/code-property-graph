@@ -199,6 +199,12 @@ public final class CppAlternativeResolver {
         }
         for (final Node member : clazz.members()) {
             switch (member) {
+                case Declaration declaration when declaration.memberElaboratedTypedefKey().isPresent() -> {
+                    // The base can be introduced in the actual enclosing scope,
+                    // not as a second class member. The alias category remains pending.
+                    declaration.typeIdentifier().ifPresent(base->enclosing.deferInline(base.name()));
+                    declaration.declarators().forEach(alias->scope.deferInline(alias.name()));
+                }
                 case Declaration declaration when declaration.isTypedef() -> declaration(declaration, scope);
                 case Declaration declaration -> {
                     declaration.namedClassSpecifier().ifPresent(actual->scope.deferInline(actual.name()));
