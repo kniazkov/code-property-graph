@@ -14,6 +14,7 @@ import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.Identifier;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Scope;
@@ -32,17 +33,45 @@ public final class ClassNameIndex {
 
     private ClassNameIndex() { }
 
+    private static ClassOccurrenceReplay replay(final Graph graph) {
+        return ClassOccurrenceReplay.hasClaims(graph) ? new UnresolvedNameShadows(graph).occurrences()
+            : new ClassOccurrenceReplay(graph, null);
+    }
+
+    /** A malformed imported class claim must not expose an earlier outer callable. */
+    public static boolean blocksImportedClaim(final Graph graph, final Scope scope, final String name, final Node use) {
+        return ClassOccurrenceReplay.hasClaims(graph)
+            && replay(graph).visible(scope, name, use, null) == null;
+    }
+
+
+    /** True only for an independently replayed actual written class declaration token. */
+    public static boolean verifiedIntroducedOccurrence(final Graph graph, final Identifier node) {
+        return ClassOccurrenceReplay.hasClaims(graph) && replay(graph).accepted(node);
+    }
+
     /** A compatible visible prefix: first declaration, latest name occurrence and optional complete body. */
-    record Prefix(CppClass anchor, CppClass latest, CppClass definition) { }
+    record Prefix(Node anchor, Node latest, CppClass definition) { }
 
     /** Returns the lexical occurrence, not the canonical type anchor. */
     static Optional<Node> target(final Graph graph, final Scope owner, final List<Node> visible, final Node use) {
-        if (visible.isEmpty() || visible.stream().anyMatch(node -> !(node instanceof CppClass))) {
+        return target(graph, owner, visible, use, replay(graph));
+    }
+
+    static Optional<Node> target(final Graph graph, final Scope owner, final List<Node> visible, final Node use,
+                                 final ClassOccurrenceReplay replay) {
+        if (visible.isEmpty() || visible.stream().anyMatch(node -> !(node instanceof CppClass) && !replay.accepted(node))) {
             return Optional.empty();
         }
-        final var actual = visible(graph, owner, ((CppClass) visible.getFirst()).name(), use, null);
-        if (actual == null || actual.size() != visible.size() || !actual.containsAll(visible)) return Optional.empty();
-        return prefix(graph, owner, actual).map(Prefix::latest).map(node -> (Node) node);
+        final String name = visible.getFirst().property(Properties.NAME).orElseThrow();
+        final var explicit = visible(graph, owner, name, use, null);
+        if (explicit == null) return Optional.empty();
+        final var introduced = replay.visible(owner, name, use, null);
+        if (introduced == null) return Optional.empty();
+        final var actual = new ArrayList<Node>(explicit);
+        actual.addAll(introduced);
+        if (actual.size() != visible.size() || !actual.containsAll(visible)) return Optional.empty();
+        return mixedPrefix(graph, owner, explicit, introduced, replay, use, null).map(Prefix::latest);
     }
 
     /**
@@ -51,6 +80,11 @@ public final class ClassNameIndex {
      * grammar has the opening brace immediately after the class name.
      */
     public static Optional<CppClass> injectedClassName(final Graph graph, final Scope scope, final Node use) {
+        return injectedClassName(graph, scope, use, replay(graph));
+    }
+
+    static Optional<CppClass> injectedClassName(final Graph graph, final Scope scope, final Node use,
+                                                final ClassOccurrenceReplay replay) {
         final var syntax = graph.incoming(scope, Relation.HAS_SCOPE);
         if (syntax.size() != 1 || !(syntax.iterator().next() instanceof CppClass clazz)
             || !syntaxInjectedName(graph.parent(clazz).orElse(null), clazz) || !valid(graph, clazz)
@@ -71,7 +105,9 @@ public final class ClassNameIndex {
         if (!clazz.members().contains(member)) return Optional.empty();
         final var visible = visible(graph, enclosing, clazz.name(), use, null);
         if (visible == null || ordered(graph, visible).isEmpty()) return Optional.empty();
-        return prefix(graph, enclosing, visible).filter(proof -> proof.latest() == clazz && proof.definition() == clazz)
+        final var introduced = replay.visible(enclosing, clazz.name(), use, null);
+        if (introduced == null) return Optional.empty();
+        return mixedPrefix(graph, enclosing, visible, introduced, replay, use, null).filter(proof -> proof.latest() == clazz && proof.definition() == clazz)
             .map(Prefix::definition);
     }
 
@@ -99,8 +135,11 @@ public final class ClassNameIndex {
     }
 
     /** The first compatible declaration visible from this actual occurrence (including itself). */
-    static CppClass anchor(final Graph graph, final CppClass occurrence) {
-        final Scope owner = owner(graph, occurrence);
+    static Node anchor(final Graph graph, final Node occurrence) {
+        final var replay = replay(graph);
+        if (occurrence instanceof Identifier name) return replay.accepted(name) ? name : null;
+        if (!(occurrence instanceof CppClass clazz)) return null;
+        final Scope owner = owner(graph, clazz);
         if (owner == null) {
             // Historical standalone type passes can retain an isolated syntax identity,
             // but cannot use an unproved owner to merge multiple names.
@@ -108,10 +147,12 @@ public final class ClassNameIndex {
                 && graph.incoming(occurrence, Relation.DECLARES).isEmpty()
                 && graph.property(occurrence, Properties.TOKEN_ORDINAL).isEmpty()
                 && graph.treeNodes().stream().filter(CppClass.class::isInstance).map(CppClass.class::cast)
-                    .filter(node -> node.name().equals(occurrence.name())).count() == 1 ? occurrence : null;
+                    .filter(node -> node.name().equals(clazz.name())).count() == 1 ? occurrence : null;
         }
-        final var visible = visible(graph, owner, occurrence.name(), occurrence, occurrence);
-        return visible == null ? null : prefix(graph, owner, visible).map(Prefix::anchor).orElse(null);
+        final var visible = visible(graph, owner, clazz.name(), clazz, clazz);
+        final var introduced = replay.visible(owner, clazz.name(), clazz, null);
+        return visible == null || introduced == null ? null
+            : mixedPrefix(graph, owner, visible, introduced, replay, clazz, clazz).map(Prefix::anchor).orElse(null);
     }
 
     /**
@@ -122,11 +163,14 @@ public final class ClassNameIndex {
                                                         final Node use) {
         if (type.kind() != ComputedType.Kind.CLASS || !graph.treeNodes().contains(use)) return Optional.empty();
         final var anchors = graph.edges(type).stream().filter(edge -> edge.relation() == Relation.TYPE_DECLARATION).toList();
-        if (anchors.size() != 1 || !(anchors.getFirst().node() instanceof CppClass anchor)) return Optional.empty();
-        final Scope owner = owner(graph, anchor);
-        if (owner == null) return Optional.empty();
+        if (anchors.size() != 1) return Optional.empty();
+        final Node anchor = anchors.getFirst().node();
+        if (anchor instanceof Identifier) return introducedDefinition(graph, type, anchor, use);
+        if (!(anchor instanceof CppClass clazz)) return Optional.empty();
+        final Scope owner = owner(graph, clazz);
+        if (owner == null || !canonicalExplicit(graph, clazz, owner)) return Optional.empty();
         final var visible = scopeSyntax(graph, owner) instanceof Block
-            ? completionPrefix(graph, anchor, use) : visible(graph, owner, anchor.name(), use, null);
+            ? completionPrefix(graph, clazz, use) : visible(graph, owner, clazz.name(), use, null);
         if (visible == null || visible.isEmpty()) return Optional.empty();
         final ComputedType base = AddressCompatibility.unqualified(graph, type);
         if (base == null || single(graph, base, Relation.TYPE_DECLARATION) != anchor
@@ -144,8 +188,13 @@ public final class ClassNameIndex {
      * in an unproved or damaged prefix must not become a negative proof.
      * This path is usable before the current typing pass commits its edges.
      */
-    static Completeness completeness(final Graph graph, final CppClass anchor, final Node use) {
-        final var visible = completionPrefix(graph, anchor, use);
+    static Completeness completeness(final Graph graph, final Node anchor, final Node use) {
+        if (anchor instanceof Identifier) {
+            final var proof = introducedCompletion(graph, anchor, use);
+            return proof == null ? Completeness.UNKNOWN : proof.definition() == null ? Completeness.INCOMPLETE : Completeness.COMPLETE;
+        }
+        if (!(anchor instanceof CppClass clazz) || !canonicalExplicit(graph, clazz, owner(graph, clazz))) return Completeness.UNKNOWN;
+        final var visible = completionPrefix(graph, clazz, use);
         if (visible.isEmpty()) return Completeness.UNKNOWN;
         return visible.stream().anyMatch(CppClass::isDefinition) ? Completeness.COMPLETE : Completeness.INCOMPLETE;
     }
@@ -155,9 +204,11 @@ public final class ClassNameIndex {
      * immediate containing class's member-specification exception. This is not
      * a general class-scope completeness query.
      */
-    static Completeness functionCompleteness(final Graph graph, final CppClass anchor,
+    static Completeness functionCompleteness(final Graph graph, final Node occurrence,
                                               final Function function) {
-        if (anchor == null || !graph.treeNodes().contains(function)
+        if (occurrence instanceof Identifier) return introducedFunctionCompleteness(graph, occurrence, function);
+        if (!(occurrence instanceof CppClass anchor) || !canonicalExplicit(graph, anchor, owner(graph, anchor))
+            || !graph.treeNodes().contains(function)
             || function.bodyOptional().isEmpty() || function.declarator().isEmpty()
             || function.suffix().isEmpty()
             || graph.declarationKind(function).orElse(null) != DeclarationKind.DEFINITION
@@ -206,8 +257,17 @@ public final class ClassNameIndex {
 
     /** The equivalent proof for a committed (possibly imported) type graph. */
     static Completeness completeness(final Graph graph, final ComputedType type, final Node use) {
-        if (type.kind() != ComputedType.Kind.CLASS
-            || !(single(graph, type, Relation.TYPE_DECLARATION) instanceof CppClass anchor)) return Completeness.UNKNOWN;
+        if (type.kind() != ComputedType.Kind.CLASS) return Completeness.UNKNOWN;
+        final Node occurrence = single(graph, type, Relation.TYPE_DECLARATION);
+        if (occurrence instanceof Identifier) {
+            final var proof = introducedCompletion(graph, occurrence, use);
+            final ComputedType base = AddressCompatibility.unqualified(graph, type);
+            if (proof == null || base == null || single(graph, base, Relation.TYPE_DECLARATION) != occurrence
+                || single(graph, occurrence, Relation.HAS_TYPE) != base
+                || !committedIntroducedPrefix(graph, occurrence, base, use)) return Completeness.UNKNOWN;
+            return proof.definition() == null ? Completeness.INCOMPLETE : Completeness.COMPLETE;
+        }
+        if (!(occurrence instanceof CppClass anchor) || !canonicalExplicit(graph, anchor, owner(graph, anchor))) return Completeness.UNKNOWN;
         final ComputedType base = AddressCompatibility.unqualified(graph, type);
         if (base == null || single(graph, base, Relation.TYPE_DECLARATION) != anchor
             || single(graph, anchor, Relation.HAS_TYPE) != base) return Completeness.UNKNOWN;
@@ -216,6 +276,79 @@ public final class ClassNameIndex {
             return Completeness.UNKNOWN;
         }
         return visible.stream().anyMatch(CppClass::isDefinition) ? Completeness.COMPLETE : Completeness.INCOMPLETE;
+    }
+
+    static boolean canonicalExplicit(final Graph graph, final CppClass clazz, final Scope owner) {
+        return owner == null || !ClassOccurrenceReplay.hasClaims(graph)
+            || !replay(graph).affects(owner, clazz.name()) || anchor(graph, clazz) == clazz;
+    }
+
+    private static Completeness introducedFunctionCompleteness(final Graph graph, final Node anchor, final Function function) {
+        final var replay = replay(graph);
+        final var occurrence = replay.occurrence(anchor);
+        if (occurrence == null || !graph.treeNodes().contains(function)
+            || function.bodyOptional().isEmpty() || function.declarator().isEmpty()
+            || function.suffix().isEmpty() || graph.declarationKind(function).orElse(null) != DeclarationKind.DEFINITION
+            || function.property(Properties.TOKEN_ORDINAL).isEmpty()
+            || !graph.property(function, Properties.TOKEN_ORDINAL).equals(function.property(Properties.TOKEN_ORDINAL))
+            || !exactLocalPath(graph, function, occurrence.owner())) return Completeness.UNKNOWN;
+        final Node syntax = graph.parent(function).orElse(null);
+        final TranslationUnit unit = unit(graph, occurrence.owner());
+        if (syntax == unit && unit != null && unit.declarations().contains(function)
+            && graph.incoming(function, Relation.DECLARES).equals(Set.of(occurrence.owner())))
+            return completeness(graph, anchor, function);
+        if (!(syntax instanceof CppClass member) || unit == null || !member.members().contains(function)
+            || graph.parent(member).orElse(null) != unit || owner(graph, member) != occurrence.owner()
+            || !member.isDefinition() || !valid(graph, member) || !bodyScope(graph, member, occurrence.owner())
+            || ordered(graph, List.of(member)).isEmpty()
+            || !graph.incoming(function, Relation.DECLARES).equals(Set.of(single(graph, member, Relation.HAS_SCOPE))))
+            return Completeness.UNKNOWN;
+        final var explicit = visible(graph, occurrence.owner(), occurrence.name(), function, null);
+        final var introduced = replay.visible(occurrence.owner(), occurrence.name(), function, null);
+        final int position = unit.declarations().indexOf(member);
+        if (position < 0 || explicit == null || introduced == null || explicit.stream().anyMatch(clazz ->
+            unit.declarations().indexOf(clazz) > position || !valid(graph, clazz))) return Completeness.UNKNOWN;
+        final var proof = mixedPrefix(graph, occurrence.owner(), explicit, introduced, replay, function, null).filter(p -> p.anchor() == anchor).orElse(null);
+        return proof == null ? Completeness.UNKNOWN : proof.definition() == null ? Completeness.INCOMPLETE : Completeness.COMPLETE;
+    }
+
+    private static Prefix introducedCompletion(final Graph graph, final Node anchor, final Node use) {
+        final var replay = replay(graph);
+        final var entry = replay.occurrence(anchor);
+        if (entry == null || !exactLocalPath(graph, use, entry.owner())
+            || use.property(Properties.TOKEN_ORDINAL).isEmpty()
+            || !graph.property(use, Properties.TOKEN_ORDINAL).equals(use.property(Properties.TOKEN_ORDINAL))) return null;
+        final var owner = scopeSyntax(graph, entry.owner());
+        final Node active = directChild(graph, use, owner);
+        if (active == null || active instanceof CppClass) return null;
+        for (Node node = use; node != active; node = graph.parent(node).orElse(null)) {
+            if (node == null || node instanceof CppClass) return null;
+        }
+        final var explicit = visible(graph, entry.owner(), entry.name(), use, null);
+        final var introduced = replay.visible(entry.owner(), entry.name(), use, null);
+        if (explicit == null || introduced == null) return null;
+        final var sequence = sequence(owner);
+        final int position = sequence.indexOf(active);
+        if (position < 0 || explicit.stream().anyMatch(clazz -> sequence.indexOf(clazz) >= position)) return null;
+        return mixedPrefix(graph, entry.owner(), explicit, introduced, replay, use, null).filter(p -> p.anchor() == anchor).orElse(null);
+    }
+
+    private static Optional<CppClass> introducedDefinition(final Graph graph, final ComputedType type,
+                                                           final Node anchor, final Node use) {
+        final var proof = introducedCompletion(graph, anchor, use);
+        final ComputedType base = AddressCompatibility.unqualified(graph, type);
+        if (proof == null || proof.definition() == null || base == null
+            || single(graph, base, Relation.TYPE_DECLARATION) != anchor
+            || single(graph, anchor, Relation.HAS_TYPE) != base
+            || !committedIntroducedPrefix(graph, anchor, base, use)) return Optional.empty();
+        return Optional.of(proof.definition());
+    }
+
+    private static boolean committedIntroducedPrefix(final Graph graph, final Node anchor, final ComputedType base, final Node use) {
+        final ClassOccurrence entry = replay(graph).occurrence(anchor);
+        if (entry == null) return false;
+        final var explicit = visible(graph, entry.owner(), entry.name(), use, null);
+        return explicit != null && explicit.stream().allMatch(clazz -> single(graph, clazz, Relation.HAS_TYPE) == base);
     }
 
     private static List<CppClass> completionPrefix(final Graph graph, final CppClass anchor, final Node use) {
@@ -289,20 +422,20 @@ public final class ClassNameIndex {
         return false;
     }
 
-    private static Node single(final Graph graph, final Node node, final Relation relation) {
+    static Node single(final Graph graph, final Node node, final Relation relation) {
         final var edges = graph.edges(node).stream().filter(edge -> edge.relation() == relation).toList();
         return edges.size() == 1 ? edges.getFirst().node() : null;
     }
 
     /** The actual direct owner syntax, not a scope selected by matching a spelling. */
-    private static Node scopeSyntax(final Graph graph, final Scope scope) {
+    static Node scopeSyntax(final Graph graph, final Scope scope) {
         final var syntax = graph.incoming(scope, Relation.HAS_SCOPE);
         if (syntax.size() != 1) return null;
         final Node node = syntax.iterator().next();
         return single(graph, node, Relation.HAS_SCOPE) == scope ? node : null;
     }
 
-    private static List<? extends Node> sequence(final Node owner) {
+    static List<? extends Node> sequence(final Node owner) {
         return switch (owner) {
             case TranslationUnit unit when unit.declarationSequenceKnown() -> unit.declarations();
             case Block block -> block.statements();
@@ -316,7 +449,7 @@ public final class ClassNameIndex {
             .map(CppClass.class::cast).toList();
     }
 
-    private static Node directChild(final Graph graph, final Node use, final Node parent) {
+    static Node directChild(final Graph graph, final Node use, final Node parent) {
         Node child = use;
         for (Node enclosing = graph.parent(child).orElse(null); enclosing != null;
              enclosing = graph.parent(child).orElse(null)) {
@@ -327,7 +460,7 @@ public final class ClassNameIndex {
     }
 
     /** Local identities require the entire real lexical path, not an imported shortcut. */
-    private static boolean exactLocalPath(final Graph graph, final Node use, final Scope required) {
+    static boolean exactLocalPath(final Graph graph, final Node use, final Scope required) {
         if (!graph.treeNodes().contains(use)) return false;
         Scope inner = null;
         boolean reached = false;
@@ -356,7 +489,7 @@ public final class ClassNameIndex {
             && single(graph, unit, Relation.HAS_SCOPE) == owner ? unit : null;
     }
 
-    private static Scope owner(final Graph graph, final CppClass clazz) {
+    static Scope owner(final Graph graph, final CppClass clazz) {
         final var syntax = graph.parent(clazz).orElse(null);
         final Set<Node> scopes = graph.incoming(clazz, Relation.DECLARES);
         if (scopes.size() != 1 || !(scopes.iterator().next() instanceof Scope scope)) return null;
@@ -451,6 +584,54 @@ public final class ClassNameIndex {
             }
         }
         return Optional.of(new Prefix(first, ordered.getLast(), definition));
+    }
+
+    private static Optional<Prefix> mixedPrefix(final Graph graph, final Scope owner, final List<CppClass> explicit,
+                                                final List<Node> introduced, final ClassOccurrenceReplay replay,
+                                                final Node use, final CppClass include) {
+        if (introduced.isEmpty()) return prefix(graph, owner, explicit);
+        if (introduced.size() != 1 || !explicit.isEmpty() && ordered(graph, explicit).isEmpty()) return Optional.empty();
+        final Node first = introduced.getFirst();
+        final ClassOccurrence entry = replay.occurrence(first);
+        if (entry == null || entry.owner() != owner
+            || !strictMixedOrder(graph, owner, entry.name(), use, include)) return Optional.empty();
+        final int ordinal = first.property(Properties.TOKEN_ORDINAL).orElseThrow();
+        final var syntax = sequence(scopeSyntax(graph, owner));
+        final int position = syntax.indexOf(graph.parent(first).orElse(null));
+        CppClass definition = null;
+        for (final CppClass clazz : explicit) {
+            if (owner(graph, clazz) != owner || !valid(graph, clazz) || syntax.indexOf(clazz) <= position
+                || clazz.property(Properties.TOKEN_ORDINAL).orElse(-1) <= ordinal
+                || (clazz.key() == CppClass.Key.UNION) != "union".equals(entry.key())) return Optional.empty();
+            if (clazz.isDefinition()) {
+                if (definition != null || !bodyScope(graph, clazz, owner)) return Optional.empty();
+                definition = clazz;
+            }
+        }
+        final Node latest = explicit.isEmpty() ? first : explicit.getLast();
+        return Optional.of(new Prefix(first, latest, definition));
+    }
+
+    private static boolean strictMixedOrder(final Graph graph, final Scope owner, final String name, final Node use,
+                                            final CppClass include) {
+        final Node syntax = scopeSyntax(graph, owner);
+        final var sequence = sequence(syntax);
+        final Node active = directChild(graph, use, syntax);
+        if (sequence == null || active == null) return false;
+        final int position = sequence.indexOf(active);
+        if (position < 0 || sequence.subList(0, position).stream().anyMatch(SyntaxError.class::isInstance)) return false;
+        final var all = classes(syntax).stream().filter(clazz -> clazz.name().equals(name)).toList();
+        if (!all.isEmpty() && ordered(graph, all).isEmpty()) return false;
+        for (final CppClass clazz : all) {
+            final int actual = sequence.indexOf(clazz);
+            final var at = clazz == include ? DeclarationVisibility.VISIBLE : DeclarationVisibility.at(graph, clazz, use, false);
+            if (owner(graph, clazz) != owner || at == DeclarationVisibility.VISIBLE && !valid(graph, clazz)
+                || !graph.property(clazz, Properties.TOKEN_ORDINAL).equals(clazz.property(Properties.TOKEN_ORDINAL))
+                || !graph.property(clazz, Properties.DECLARATION_ORDER).equals(clazz.property(Properties.DECLARATION_ORDER))
+                || at == DeclarationVisibility.UNKNOWN || actual < position && at != DeclarationVisibility.VISIBLE
+                || actual > position && at != DeclarationVisibility.LATER) return false;
+        }
+        return true;
     }
 
     /** Sort only exact modern positions; historical mixed/unknown order is not a merge proof. */

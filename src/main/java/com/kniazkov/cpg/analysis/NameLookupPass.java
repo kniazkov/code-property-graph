@@ -115,7 +115,8 @@ public final class NameLookupPass implements Pass {
                 if (node instanceof Scope scope) {
                     final Map<String, List<Node>> table = new HashMap<>();
                     graph.edges(scope).stream().filter(edge -> edge.relation() == Relation.DECLARES)
-                        .map(edge -> edge.node()).forEach(declaration ->
+                        .map(edge -> edge.node()).filter(declaration -> !(declaration instanceof Identifier)
+                            || shadows.occurrences().accepted(declaration)).forEach(declaration ->
                             declaredName(declaration).ifPresent(name ->
                                 table.computeIfAbsent(name, unused -> new ArrayList<>()).add(declaration)));
                     names.put(scope, table);
@@ -154,7 +155,7 @@ public final class NameLookupPass implements Pass {
             final var seen = Collections.newSetFromMap(new IdentityHashMap<Scope, Boolean>());
             for (Scope scope = graph.scope(use).orElse(null); scope != null && seen.add(scope);
                  scope = enclosing(scope).orElse(null)) {
-                if (shadows.blocks(scope, name, use)) return Optional.empty();
+                if (shadows.blocks(scope, name, use) || shadows.occurrences().visible(scope, name, use, null) == null) return Optional.empty();
                 if (namedCall && classScope(scope)) {
                     // Class members, accessibility and inherited names require
                     // separate lookup proof. Never leak an outer object here.
@@ -165,7 +166,8 @@ public final class NameLookupPass implements Pass {
                 // unsupported kinds that must not expose an outer object.
                 final var visibleNames = namedCall ? graph.edges(scope).stream()
                     .filter(edge -> edge.relation() == Relation.DECLARES
-                        && edge.node().property(Properties.NAME).filter(name::equals).isPresent())
+                        && edge.node().property(Properties.NAME).filter(name::equals).isPresent()
+                        && (!(edge.node() instanceof Identifier) || shadows.occurrences().accepted(edge.node())))
                     .map(com.kniazkov.cpg.graph.Edge::node).toList() : candidates(scope, name);
                 for (final Node candidate : visibleNames) {
                     // A name is not declared until its own array suffix is complete.
@@ -207,6 +209,7 @@ public final class NameLookupPass implements Pass {
         }
 
         Optional<Node> identifier(final Identifier use) {
+            if (ClassOccurrenceReplay.claimed(graph, use)) return Optional.empty();
             final Node parent = graph.parent(use).orElse(null);
             if (parent instanceof Declaration declaration && declaration.typeIdentifier().orElse(null) == use
                 || parent instanceof Function function && function.typeIdentifier().orElse(null) == use
@@ -303,6 +306,7 @@ public final class NameLookupPass implements Pass {
         return switch (node) {
             case Declarator declarator -> Optional.of(declarator.name());
             case CppClass clazz -> Optional.of(clazz.name());
+            case Identifier name -> Optional.of(name.name());
             case Function function -> Optional.of(function.name());
             case Constructor ctor -> Optional.of(ctor.name());
             case Parameter parameter -> parameter.name();

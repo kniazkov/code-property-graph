@@ -31,6 +31,7 @@ import java.util.Map;
 /** A possible declaration can hide a name without being a committed binding. */
 final class UnresolvedNameShadows {
     private final Graph graph;
+    private ClassOccurrenceReplay occurrences;
     private final Map<Scope, Map<String, List<Node>>> possible = new IdentityHashMap<>();
 
     private final Map<Scope, List<ConditionShadow>> conditions = new IdentityHashMap<>();
@@ -107,6 +108,11 @@ final class UnresolvedNameShadows {
     }
 
     private record ConditionShadow(Node owner, Declarator candidate) { }
+
+    ClassOccurrenceReplay occurrences() {
+        if (occurrences == null) occurrences = new ClassOccurrenceReplay(graph, this);
+        return occurrences;
+    }
 
     boolean blocks(final Scope scope, final String name, final Node use) {
         // Keep possible declarations outside the actual DECLARES index.

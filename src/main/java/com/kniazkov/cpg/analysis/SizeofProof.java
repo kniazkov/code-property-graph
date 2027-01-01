@@ -176,11 +176,14 @@ final class SizeofProof {
         // two consistently forged HAS_TYPE edges still are not proof.
         while (name != null && seen.add(name)) {
             final Node target = only(graph, name, Relation.REFERS_TO);
+            if (target == null && ClassNameIndex.anchor(graph, name) == name) {
+                return classBase(nodeType(graph, name)) == expected && only(graph, expected, Relation.TYPE_DECLARATION) == name;
+            }
             if (target == null || lookup.identifier(name).orElse(null) != target) return false;
             final ComputedType referred = ArrayClassElement.leaf(graph, nodeType(graph, target));
             if (referred == null || classBase(referred) != expected) return false;
-            if (target instanceof CppClass clazz) {
-                return ClassNameIndex.anchor(graph, clazz) == only(graph, expected, Relation.TYPE_DECLARATION);
+            if (target instanceof CppClass || target instanceof Identifier) {
+                return ClassNameIndex.anchor(graph, target) == only(graph, expected, Relation.TYPE_DECLARATION);
             }
             if (!(target instanceof Declarator alias) || !TypeNameLookup.isAlias(graph, alias)) return false;
             name = graph.parent(alias).filter(Declaration.class::isInstance).map(Declaration.class::cast)
@@ -190,11 +193,17 @@ final class SizeofProof {
     }
 
     private ComputedType classBase(final ComputedType type) {
-        final ComputedType base = AddressCompatibility.unqualified(graph, type);
+        final ComputedType base = type == null ? null : AddressCompatibility.unqualified(graph, type);
         return base != null && base.kind() == ComputedType.Kind.CLASS
             && graph.edges(base).stream().noneMatch(edge -> edge.relation() == Relation.TYPE_UNQUALIFIED)
-            && only(graph, base, Relation.TYPE_DECLARATION) instanceof CppClass
+            && validAnchor(base)
             && only(graph, type, Relation.TYPE_DECLARATION) == only(graph, base, Relation.TYPE_DECLARATION) ? base : null;
+    }
+
+    private boolean validAnchor(final ComputedType type) {
+        final Node anchor = only(graph, type, Relation.TYPE_DECLARATION);
+        return anchor instanceof CppClass || anchor instanceof Identifier
+            && ClassNameIndex.anchor(graph, anchor) == anchor && nodeType(graph, anchor) == type;
     }
 
     private static ComputedType operandType(final Graph graph, final Expression operand,

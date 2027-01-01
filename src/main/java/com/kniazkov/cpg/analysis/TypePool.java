@@ -17,7 +17,7 @@ import com.kniazkov.cpg.tree.ComputedType.Kind;
 import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.FunctionTypeParameter;
 import com.kniazkov.cpg.tree.Node;
-import com.kniazkov.cpg.tree.cpp.CppClass;
+
 import java.math.BigInteger;
 import java.util.Collections;
 import java.util.HashMap;
@@ -185,15 +185,15 @@ final class TypePool {
         return intern(new Key(Kind.REFERENCE, new Identity(target), 0, 0, null, null, null));
     }
 
-    ComputedType clazz(final CppClass declaration, final CppTargetDataModel model) {
+    ComputedType clazz(final Node declaration, final CppTargetDataModel model) {
         // Class layout may depend on the entire model; equal spelling is never declaration identity.
         return intern(new Key(Kind.CLASS, new Identity(declaration), 0, 0, model, null, null));
     }
 
     /** The exact class anchor already interned in this run, including qualified variants. */
-    CppClass classAnchor(final ComputedType type) {
+    Node classAnchor(final ComputedType type) {
         final Key key = keys.get(type);
-        return key != null && key.kind() == Kind.CLASS && key.identity().node() instanceof CppClass clazz ? clazz : null;
+        return key != null && key.kind() == Kind.CLASS && key.identity().node() != null ? key.identity().node() : null;
     }
 
     /** Returns the canonical merged cv version and its exact unqualified representation. */

@@ -29,6 +29,7 @@ final class TypeNameLookup {
     static Optional<Node> target(final Graph graph, final Identifier use,
                                  final Function<List<Declarator>, Optional<Declarator>> equivalentAliases,
                                  final UnresolvedNameShadows shadows) {
+        if (ClassOccurrenceReplay.claimed(graph, use)) return Optional.empty();
         final var key = elaboratedKey(graph, use);
         if (key.isEmpty()) return ordinaryTarget(graph, use, equivalentAliases, shadows);
         return ElaboratedLookup.prove(graph, use, shadows).classTarget();
@@ -45,11 +46,12 @@ final class TypeNameLookup {
         final var seen = Collections.newSetFromMap(new IdentityHashMap<Scope, Boolean>());
         for (Scope scope = graph.scope(use).orElse(null); scope != null && seen.add(scope);
             scope = enclosing(graph, scope)) {
-            if (shadows.blocks(scope, use.name(), use)) return Optional.empty();
+            if (shadows.blocks(scope, use.name(), use) || shadows.occurrences().visible(scope, use.name(), use, null) == null) return Optional.empty();
             final var found = new ArrayList<Node>();
             for (final var edge : graph.edges(scope)) {
                 final Node candidate = edge.node();
                 if (edge.relation() != Relation.DECLARES
+                    || candidate instanceof Identifier && !shadows.occurrences().accepted(candidate)
                     || candidate.property(Properties.NAME).filter(use.name()::equals).isEmpty()) {
                     continue;
                 }
@@ -60,8 +62,8 @@ final class TypeNameLookup {
             }
             if (!found.isEmpty()) {
                 // The first matching scope wins even if the name denotes a value.
-                if (found.stream().allMatch(CppClass.class::isInstance)) {
-                    return ClassNameIndex.target(graph, scope, found, use);
+                if (found.stream().allMatch(node -> node instanceof CppClass || shadows.occurrences().accepted(node))) {
+                    return ClassNameIndex.target(graph, scope, found, use, shadows.occurrences());
                 }
                 if (found.size() == 1) {
                     final Node only = found.getFirst();

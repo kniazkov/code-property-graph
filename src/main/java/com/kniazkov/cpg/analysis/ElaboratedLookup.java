@@ -35,7 +35,8 @@ import java.util.Set;
 final class ElaboratedLookup {
     enum State { FOUND_CLASS, INVALID, ABSENT, UNKNOWN }
 
-    record Proof(State state, Node target) {
+    record Proof(State state, Node target, String actualKey) {
+        Proof(final State state, final Node target) { this(state, target, null); }
         Optional<Node> classTarget() {
             return state == State.FOUND_CLASS ? Optional.of(target) : Optional.empty();
         }
@@ -43,9 +44,9 @@ final class ElaboratedLookup {
         Optional<Diagnostic> diagnostic(final Identifier use, final String key) {
             final String code;
             final List<String> arguments;
-            if (state == State.INVALID && target instanceof CppClass clazz) {
+            if (state == State.INVALID && (target instanceof CppClass || target instanceof Identifier)) {
                 code = DiagnosticCodes.CONFLICTING_ELABORATED_CLASS_KEY;
-                arguments = List.of(use.name(), key, clazz.key().spelling());
+                arguments = List.of(use.name(), key, actualKey);
             } else if (state == State.INVALID) {
                 code = DiagnosticCodes.INVALID_ELABORATED_ALIAS;
                 arguments = List.of(use.name(), key);
@@ -64,6 +65,13 @@ final class ElaboratedLookup {
     private ElaboratedLookup() { }
 
     static Proof prove(final Graph graph, final Identifier use, final UnresolvedNameShadows shadows) {
+        final var occurrences = shadows.occurrences();
+        if (ClassOccurrenceReplay.claimed(graph, use)) return UNKNOWN;
+        return prove(graph, use, shadows, occurrences);
+    }
+
+    static Proof prove(final Graph graph, final Identifier use, final UnresolvedNameShadows shadows,
+                       final ClassOccurrenceReplay occurrences) {
         final String key = TypeNameLookup.elaboratedKey(graph, use).orElse(null);
         if (key == null || !modern(graph, use, false)
             || !(graph.parent(use).orElse(null) instanceof Declaration group)
@@ -77,19 +85,21 @@ final class ElaboratedLookup {
         final var ordinals = new HashSet<Integer>();
         ordinals.add(use.property(Properties.TOKEN_ORDINAL).orElseThrow());
         for (final Frame frame : path) {
-            final var candidates = candidates(graph, frame, use, ordinals);
+            final var candidates = candidates(graph, frame, use, ordinals, occurrences);
             if (candidates == null || shadows.blocks(frame.scope(), use.name(), use)) return UNKNOWN;
-            final var classes = candidates.stream().filter(CppClass.class::isInstance).toList();
+            final var classes = candidates.stream().filter(node -> node instanceof CppClass || occurrences.accepted(node)).toList();
             final var aliases = candidates.stream().filter(node -> TypeNameLookup.isAlias(graph, node)).toList();
             if (!aliases.isEmpty()) {
                 return aliases.size() == 1 && classes.isEmpty() && candidates.size() == 1
                     ? new Proof(State.INVALID, aliases.getFirst()) : UNKNOWN;
             }
             if (!classes.isEmpty()) {
-                if (ClassNameIndex.ordered(graph, classes.stream().map(CppClass.class::cast).toList()).isEmpty()) return UNKNOWN;
-                final Node selected = ClassNameIndex.target(graph, frame.scope(), classes, use).orElse(null);
-                if (!(selected instanceof CppClass clazz) || !ClassNameIndex.valid(graph, clazz)) return UNKNOWN;
-                return classProof(key, clazz);
+                if (classes.stream().allMatch(CppClass.class::isInstance)
+                    && ClassNameIndex.ordered(graph, classes.stream().map(CppClass.class::cast).toList()).isEmpty()) return UNKNOWN;
+                final Node selected = ClassNameIndex.target(graph, frame.scope(), classes, use, occurrences).orElse(null);
+                if (selected instanceof CppClass clazz && ClassNameIndex.valid(graph, clazz)) return classProof(key, clazz);
+                final var introduced = occurrences.occurrence(selected);
+                return introduced == null ? UNKNOWN : classProof(key, selected, introduced.key());
             }
             if (frame.owner() instanceof CppClass clazz) {
                 // Only the actual containing class's injected name is supported.
@@ -97,7 +107,7 @@ final class ElaboratedLookup {
                 if (clazz.name().equals(use.name())) {
                     final boolean ownMember = owner == clazz || frame.child() instanceof Function;
                     if (!ownMember) return UNKNOWN;
-                    final var injected = ClassNameIndex.injectedClassName(graph, frame.scope(), use);
+                    final var injected = ClassNameIndex.injectedClassName(graph, frame.scope(), use, occurrences);
                     return injected.map(actual -> classProof(key, actual)).orElse(UNKNOWN);
                 }
                 // Direct class-member grammar remains own-name only. A method's
@@ -109,7 +119,7 @@ final class ElaboratedLookup {
     }
 
     /** The written base belongs to real, modern object declarators in this scope. */
-    private static boolean actualObjectUse(final Graph graph, final Declaration group, final Identifier use,
+    static boolean actualObjectUse(final Graph graph, final Declaration group, final Identifier use,
                                            final Scope scope) {
         int previous = use.property(Properties.TOKEN_ORDINAL).orElseThrow();
         for (final Declarator decl : group.declarators()) {
@@ -124,8 +134,12 @@ final class ElaboratedLookup {
     }
 
     private static Proof classProof(final String key, final CppClass clazz) {
-        final boolean compatible = !"enum".equals(key) && ("union".equals(key) == (clazz.key() == CppClass.Key.UNION));
-        return new Proof(compatible ? State.FOUND_CLASS : State.INVALID, clazz);
+        return classProof(key, clazz, clazz.key().spelling());
+    }
+
+    private static Proof classProof(final String key, final Node occurrence, final String actualKey) {
+        final boolean compatible = !"enum".equals(key) && ("union".equals(key) == "union".equals(actualKey));
+        return new Proof(compatible ? State.FOUND_CLASS : State.INVALID, occurrence, actualKey);
     }
 
     private record Frame(Node owner, Node child, Scope scope) { }
@@ -164,7 +178,7 @@ final class ElaboratedLookup {
 
     /** Verify visible declaration edges against the active syntax list, not just an imported index. */
     private static List<Node> candidates(final Graph graph, final Frame frame, final Identifier use,
-                                         final Set<Integer> ordinals) {
+                                         final Set<Integer> ordinals, final ClassOccurrenceReplay occurrences) {
         final List<? extends Node> syntax = switch (frame.owner()) {
             case TranslationUnit unit -> unit.declarations();
             case Block block -> block.statements();
@@ -229,8 +243,14 @@ final class ElaboratedLookup {
                 }
             }
         }
+        final var introduced = occurrences.visible(frame.scope(), use.name(), use, null);
+        if (introduced == null) return null;
+        for (final Node occurrence : introduced) {
+            if (!ordinals.add(occurrence.property(Properties.TOKEN_ORDINAL).orElseThrow())) return null;
+            actual.add(occurrence);
+        }
         final var indexed = graph.edges(frame.scope()).stream().filter(edge -> edge.relation() == Relation.DECLARES)
-            .map(edge -> edge.node()).filter(node -> node.property(Properties.NAME).filter(use.name()::equals).isPresent()).toList();
+            .map(edge -> edge.node()).filter(node -> !(node instanceof Identifier)).filter(node -> node.property(Properties.NAME).filter(use.name()::equals).isPresent()).toList();
         return indexed.size() == allNamed.size() && indexed.containsAll(allNamed) ? actual : null;
     }
 

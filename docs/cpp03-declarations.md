@@ -890,3 +890,22 @@ unchanged; local imported identities require a complete modern ordered scope
 and actual written occurrence. Native compiler checks are independent of
 CPG execution. Inspect a source with
 `java -jar target/cpg-0.0.1.jar --language cpp03 input.cpp --json graph.json`.
+
+### Verified written class occurrence anchors (#731)
+
+A prepared graph can attach the class declaration role to the existing
+`Declaration.typeIdentifier()` token of a direct ordinary elaborated object
+declaration in a translation unit or block. The token remains the only
+written syntax child. Its owner has one `DECLARES` edge to it, and the existing
+graph properties `declarationKind=TYPE_DECLARATION` and
+`declarationOrder=tokenOrdinal+1` record the declaration point. These are raw
+claims, not proof by themselves. The independent prefix replay described in
+[lookup](cpp03-lookup.md) verifies them before class typing.
+
+A verified token may be the canonical `TYPE_DECLARATION` anchor of a class
+type; the later actual compatible `CppClass` body retains its own syntax and
+shares that identity. An introducing token has no self `REFERS_TO`. It has
+no invented forward statement, class body, layout or execution. The visible
+body is still needed for completeness at a use. The ordinary parser does
+not yet create this registration (#732); unregistered syntax retains the
+previous behavior and syntax-category ambiguity remains separate (#733).

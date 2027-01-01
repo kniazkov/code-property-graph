@@ -37,7 +37,7 @@ final class CalledNameLookup {
         while (seen.add(scope)) {
             // An unresolved declaration alternative can hide an outer callable,
             // but cannot itself prove an ordinary lookup result.
-            if (shadows.blocks(scope, call.name(), call)) return stopped(Status.UNPROVEN, scope);
+            if (shadows.blocks(scope, call.name(), call) || shadows.occurrences().visible(scope, call.name(), call, null) == null) return stopped(Status.UNPROVEN, scope);
             final var candidates = new ArrayList<Function>();
             final boolean classScope = graph.incoming(scope, Relation.HAS_SCOPE).stream()
                 .anyMatch(CppClass.class::isInstance);
@@ -45,6 +45,7 @@ final class CalledNameLookup {
             boolean unknown = false;
             for (final var edge : graph.edges(scope)) {
                 if (edge.relation() != Relation.DECLARES
+                    || edge.node() instanceof com.kniazkov.cpg.tree.Identifier && !shadows.occurrences().accepted(edge.node())
                     || edge.node().property(Properties.NAME).filter(call.name()::equals).isEmpty()) continue;
                 if (!classScope) {
                     final var visibility = DeclarationVisibility.at(graph, edge.node(), call, false);
