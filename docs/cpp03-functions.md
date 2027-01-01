@@ -1986,3 +1986,27 @@ statement in a function body does not become a declaration just because the
 public header now introduces that type. Its syntax selection is deferred.
 Nested, member, qualified, friend, template and namespace elaborated headers
 outside the supported direct translation-unit profile remain unsupported.
+
+### Actual header-introduced name categories in direct bodies (#741)
+
+For a supported actual translation-unit function header, a written
+elaborated class-key token now withholds an ordinary ambiguous statement
+choice with that name in its own body and subsequent direct global callable
+bodies, including their actual lexical blocks. The marker itself is not a
+binding. The existing private B4 proof uses the independently verified
+header-enabled ordered introduction overlay only for these affected choices;
+other B4 choices keep their object-only proof. For a choice in the same
+function as the introducing header, its shared written token supplies the
+logical time, while the actual containing choice/block supplies the structural
+body path. Neither rejected branch supplies semantic authority.
+
+The exact original declaration or expression alternative is selected only
+when its category is proved. Nearest actual parameter, local value or type
+alias shadows retain their ordinary category; a same-scope value category
+does not invent a unique reference. An unresolved marker or conflicting
+prefix remains ambiguous instead of retrying an outer guess. The public
+analysis is rebuilt from syntax after selection: no private declarations,
+types or flow are carried over. Syntax-only output retains raw alternatives,
+and CFG-only output gains only the real selected statement's control flow.
+Member/nested callable, qualified and other unsupported grammar contexts,
+and the private function-alias classifier, are unchanged.

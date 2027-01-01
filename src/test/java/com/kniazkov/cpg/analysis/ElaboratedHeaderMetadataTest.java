@@ -132,9 +132,12 @@ class ElaboratedHeaderMetadataTest {
     }
 
     @Test
-    void definitionAndLaterUsesReceiveActualHeaderAnchorsWithoutChoosingBodyAlternative() throws Exception {
-        try(var parser=new Parser(Language.CPP03)) {
-            final Graph graph=parser.parse("void f(class P*); P* after; void g(class Q*p){Q* inner;} Q* later; class R* result(); R* r;");
+    void definitionAndLaterUsesReceiveActualHeaderAnchorsAndExactBodyDeclaration() throws Exception {
+        final String source="void f(class P*); P* after; void g(class Q*p){Q* inner;} Q* later; class R* result(); R* r;";
+        try(var parser=new Parser(Language.CPP03);var raw=new Parser(ParserConfiguration.builder(Language.CPP03).syntaxOnly().build())) {
+            final var original=(TranslationUnit)raw.parse(source).root();
+            final var choice=assertInstanceOf(AmbiguousStatement.class,original.functions().get(1).bodyOptional().orElseThrow().statements().getFirst());
+            final Graph graph=parser.parse(source);
             assertEquals(3,metadata(graph).size());assertEquals(3,graph.identifierDeclarationClaims().size());
             final var unit=(TranslationUnit)graph.root();
             for(final var holder:metadata(graph)) {
@@ -146,7 +149,13 @@ class ElaboratedHeaderMetadataTest {
                 assertEquals(targets(graph,holder,Relation.HAS_TYPE),targets(graph,declaration.declarators().getFirst(),Relation.HAS_TYPE));
                 assertEquals(1,targets(graph,token,Relation.HAS_TYPE).size());
             }
-            assertInstanceOf(AmbiguousStatement.class,unit.functions().get(1).bodyOptional().orElseThrow().statements().getFirst());
+            final var g=unit.functions().get(1);final var q=g.parameters().getFirst();
+            final var actual=assertInstanceOf(Declaration.class,g.bodyOptional().orElseThrow().statements().getFirst());
+            assertEquals(GraphSerializer.serialize(Graph.builder().setRoot(choice.declarationAlternative()).create()),
+                GraphSerializer.serialize(Graph.builder().setRoot(actual).create()));
+            assertEquals(List.of(q.typeIdentifier().orElseThrow()),targets(graph,actual.typeIdentifier().orElseThrow(),Relation.REFERS_TO));
+            assertEquals(targets(graph,q,Relation.HAS_TYPE),targets(graph,actual.declarators().getFirst(),Relation.HAS_TYPE));
+            assertEquals(java.util.Set.of(graph.scope(g.bodyOptional().orElseThrow()).orElseThrow()),graph.incoming(actual.declarators().getFirst(),Relation.DECLARES));
         }
     }
 
@@ -201,6 +210,11 @@ class ElaboratedHeaderMetadataTest {
     @Test
     void actualDefinitionKeepsParameterScopeAndIntroducesTypeWithoutRejectedBranchFlow() throws Exception {
         final String source="void f(class Q* p){Q* inner; return;} Q* later;";
+        final AmbiguousStatement rawChoice;
+        try(var raw=new Parser(ParserConfiguration.builder(Language.CPP03).syntaxOnly().build())) {
+            rawChoice=assertInstanceOf(AmbiguousStatement.class,((TranslationUnit)raw.parse(source).root()).functions().getFirst()
+                .bodyOptional().orElseThrow().statements().getFirst());
+        }
         for(final var mode:List.of(AnalysisResult.CFG,AnalysisResult.SCOPES,AnalysisResult.DECLARATIONS,AnalysisResult.HAS_TYPE)) {
             try(var parser=new Parser(ParserConfiguration.builder(Language.CPP03).analysis(mode).build())) {
                 final Graph graph=parser.parse(source);final Function f=((TranslationUnit)graph.root()).functions().getFirst();
@@ -208,19 +222,33 @@ class ElaboratedHeaderMetadataTest {
                 assertEquals("class",p.elaboratedClassKey().orElseThrow());
                 final boolean introduced=mode==AnalysisResult.DECLARATIONS||mode==AnalysisResult.HAS_TYPE;
                 assertEquals(introduced?List.of(token):List.of(),graph.identifierDeclarationClaims());
-                final var choice=assertInstanceOf(AmbiguousStatement.class,f.bodyOptional().orElseThrow().statements().getFirst());
+                final var actual=assertInstanceOf(Declaration.class,f.bodyOptional().orElseThrow().statements().getFirst());
+                final var inner=actual.declarators().getFirst();
+                assertEquals(GraphSerializer.serialize(Graph.builder().setRoot(rawChoice.declarationAlternative()).create()),
+                    GraphSerializer.serialize(Graph.builder().setRoot(actual).create()));
+                assertEquals(((Declaration)rawChoice.declarationAlternative()).typeIdentifier().orElseThrow().property(Properties.TOKEN_ORDINAL),
+                    actual.typeIdentifier().orElseThrow().property(Properties.TOKEN_ORDINAL));
+                assertTrue(graph.treeNodes().stream().noneMatch(AmbiguousStatement.class::isInstance));
                 if(introduced) assertAnchor(graph,token);else assertTrue(graph.incoming(token,Relation.DECLARES).isEmpty());
-                for(final Node branch:choice.alternatives()) {
-                    assertTrue(graph.edges(branch).stream().noneMatch(edge->edge.relation().name().startsWith("CFG_") || edge.relation().name().startsWith("DFG_")));
+                if(mode==AnalysisResult.HAS_TYPE) {
+                    assertEquals(List.of(token),targets(graph,actual.typeIdentifier().orElseThrow(),Relation.REFERS_TO));
+                    assertEquals(targets(graph,p,Relation.HAS_TYPE),targets(graph,inner,Relation.HAS_TYPE));
+                } else {
+                    assertTrue(targets(graph,actual.typeIdentifier().orElseThrow(),Relation.REFERS_TO).isEmpty());
+                    assertTrue(targets(graph,inner,Relation.HAS_TYPE).isEmpty());
                 }
                 if(mode==AnalysisResult.CFG) {
                     assertTrue(graph.nodes().stream().noneMatch(node->graph.edges(node).stream().anyMatch(edge->
                         edge.relation()==Relation.DECLARES || edge.relation()==Relation.HAS_SCOPE || edge.relation()==Relation.REFERS_TO || edge.relation()==Relation.HAS_TYPE)));
                     assertTrue(graph.edges(f).stream().anyMatch(edge->edge.relation()==Relation.HAS_ENTRY));
+                    final var returned=f.bodyOptional().orElseThrow().statements().getLast();
+                    assertEquals(List.of(returned),targets(graph,inner,Relation.CFG_NEXT));
+                    assertEquals(targets(graph,f,Relation.HAS_EXIT),targets(graph,returned,Relation.CFG_NEXT));
                 }
                 if(mode==AnalysisResult.DECLARATIONS || mode==AnalysisResult.HAS_TYPE) {
                     assertEquals(1,graph.incoming(p,Relation.DECLARES).size());
                     assertEquals(graph.scope(p).orElseThrow(),graph.incoming(p,Relation.DECLARES).iterator().next());
+                    assertEquals(java.util.Set.of(graph.scope(f.bodyOptional().orElseThrow()).orElseThrow()),graph.incoming(inner,Relation.DECLARES));
                 }
                 assertEquals(mode==AnalysisResult.HAS_TYPE,!targets(graph,p,Relation.HAS_TYPE).isEmpty());
             }
