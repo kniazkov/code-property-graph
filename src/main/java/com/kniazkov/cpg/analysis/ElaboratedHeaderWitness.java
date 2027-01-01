@@ -67,7 +67,14 @@ final class ElaboratedHeaderWitness {
 
     static Site actual(final Graph graph, final Identifier token) {
         final String key = key(graph, token).orElse(null);
-        if (!ElaboratedHeader.validKey(key) || !modern(graph, token, false)) return null;
+        if (!ElaboratedHeader.validKey(key)) return null;
+        return position(graph, token);
+    }
+
+    /** Exact position for a written marked or ordinary base in the same direct header. */
+    static Site position(final Graph graph, final Identifier token) {
+        final String key = key(graph, token).orElse(null);
+        if (!modern(graph, token, false)) return null;
         final Node holder = graph.parent(token).orElse(null);
         final Function function;
         final int slot;
@@ -182,9 +189,12 @@ final class ElaboratedHeaderWitness {
         if (!lex.diagnostics().isEmpty()) return false;
         final var tokens = lex.tokens();int i = 0;
         while (qualifier(tokens.get(i).kind())) i++;
-        if (i+1>=tokens.size() || !tokens.get(i).kind().name().equalsIgnoreCase(key) || tokens.get(i+1).kind() != CppToken.Kind.IDENTIFIER
-            || !tokens.get(i+1).nameSpelling().equals(token.name())) return false;
-        i += 2;
+        if (key != null) {
+            if (i+1>=tokens.size() || !tokens.get(i).kind().name().equalsIgnoreCase(key)) return false;
+            i++;
+        }
+        if (tokens.get(i).kind() != CppToken.Kind.IDENTIFIER || !tokens.get(i).nameSpelling().equals(token.name())) return false;
+        i++;
         while (qualifier(tokens.get(i).kind()) || !result && (tokens.get(i).kind() == CppToken.Kind.STAR
             || tokens.get(i).kind() == CppToken.Kind.AMPERSAND)) i++;
         if (tokens.get(i).kind() != CppToken.Kind.EOF) return false;
@@ -196,11 +206,11 @@ final class ElaboratedHeaderWitness {
             actual = CppLexer.lex(new StringSource(range.source().text(prefix)));
         } catch (IllegalArgumentException | IndexOutOfBoundsException malformed) { return false; }
         final var physical = actual.tokens();
-        if (!actual.diagnostics().isEmpty() || physical.size()<3) return false;
-        final int k = physical.size()-3;
+        if (!actual.diagnostics().isEmpty() || physical.size()<(key == null ? 2 : 3)) return false;
+        final int k = physical.size()-(key == null ? 2 : 3);
         final int start=holder.fragment().orElseThrow().begin().offset();
-        final var actualToken=physical.get(k+1);
-        if (!physical.get(k).kind().name().equalsIgnoreCase(key) || actualToken.kind()!=CppToken.Kind.IDENTIFIER
+        final var actualToken=physical.get(physical.size()-2);
+        if (key != null && !physical.get(k).kind().name().equalsIgnoreCase(key) || actualToken.kind()!=CppToken.Kind.IDENTIFIER
             || !actualToken.nameSpelling().equals(token.name())
             || actualToken.fragment().begin().offset()!=range.begin().offset()-start
             || actualToken.fragment().end().offset()!=range.end().offset()-start) return false;

@@ -14,6 +14,8 @@ import com.kniazkov.cpg.tree.ErrorExpression;
 import com.kniazkov.cpg.tree.SyntaxError;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Identifier;
+import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Project;
@@ -163,9 +165,11 @@ final class ClassOccurrenceReplay {
         final var sequence = ClassNameIndex.sequence(syntax);
         final Node active = ClassNameIndex.directChild(graph, claim, syntax);
         if (active == null) return false;
-        final int index = sequence.indexOf(graph.parent(name).orElseThrow());
+        if (sequence == null) return false;
+        final int index = sequence.indexOf(item(graph, name));
         final int position = sequence.indexOf(active);
-        return index >= 0 && position > index;
+        return index >= 0 && (position > index || position == index
+            && sameHeaderOrder(name, claim) < 0);
     }
 
     static boolean hasClaims(final Graph graph) {
@@ -179,11 +183,20 @@ final class ClassOccurrenceReplay {
     }
 
     private static boolean eligible(final Graph graph, final Identifier name) {
-        return potential(graph, name) && actualOwner(graph, name) != null;
+        return (potential(graph, name) || ElaboratedHeaderWitness.actual(graph, name) != null)
+            && actualOwner(graph, name) != null;
+    }
+
+    /** Actual scope item; a header's class belongs to the TU, never its parameter scope. */
+    static Node item(final Graph graph, final Identifier name) {
+        final Node holder = graph.parent(name).orElse(null);
+        if (holder instanceof Function function) return function;
+        if (holder instanceof Parameter parameter && ParameterScopeRules.callableOwner(graph, parameter) instanceof Function function) return function;
+        return holder;
     }
 
     private static Scope actualOwner(final Graph graph, final Identifier name) {
-        final Node group = graph.parent(name).orElse(null);
+        final Node group = item(graph, name);
         final Node syntax = group == null ? null : graph.parent(group).orElse(null);
         if (!(syntax instanceof Block block && block.statements().contains(group)
             || syntax instanceof TranslationUnit unit && unit.declarationSequenceKnown() && unit.declarations().contains(group))) return null;
@@ -204,8 +217,10 @@ final class ClassOccurrenceReplay {
         return owner != null && ordinal >= 0 && ordinal < Integer.MAX_VALUE
             && graph.property(name, Properties.TOKEN_ORDINAL).equals(name.property(Properties.TOKEN_ORDINAL))
             && graph.edges(name).stream().noneMatch(edge -> edge.relation() == Relation.REFERS_TO)
-            && graph.parent(name).filter(Declaration.class::isInstance).map(Declaration.class::cast)
-                .filter(group -> ElaboratedLookup.actualObjectUse(graph, group, name, owner) && noRecovery(group)).isPresent();
+            && (ElaboratedHeaderWitness.key(graph, name).isPresent()
+                ? ElaboratedHeaderWitness.actual(graph, name) != null
+                : graph.parent(name).filter(Declaration.class::isInstance).map(Declaration.class::cast)
+                    .filter(group -> ElaboratedLookup.actualObjectUse(graph, group, name, owner) && noRecovery(group)).isPresent());
     }
 
     private static boolean noRecovery(final Declaration group) {
@@ -262,14 +277,47 @@ final class ClassOccurrenceReplay {
         final var sequence = ClassNameIndex.sequence(owner);
         if (sequence == null || actualOwner(graph, candidate) != scope) return false;
         final Node active = ClassNameIndex.directChild(graph, use, owner);
-        final Node group = graph.parent(candidate).orElse(null);
+        final Node group = item(graph, candidate);
         if (active == null || group == null) return false;
         final int position = sequence.indexOf(active);
         final int index = sequence.indexOf(group);
-        return position >= 0 && index > position
+        return position >= 0 && (index > position || index == position && sameHeaderOrder(candidate, use) > 0)
             && candidate.property(Properties.TOKEN_ORDINAL).orElse(-1) > use.property(Properties.TOKEN_ORDINAL).orElse(Integer.MAX_VALUE)
             && graph.property(candidate, Properties.DECLARATION_ORDER).map(boundary ->
                 boundary == candidate.property(Properties.TOKEN_ORDINAL).orElse(-1) + 1).orElse(true);
+    }
+
+    /** Exact slot order, or an actual body use after all header slots. Zero is unproved. */
+    private int sameHeaderOrder(final Identifier candidate, final Node use) {
+        final var start = ElaboratedHeaderWitness.actual(graph, candidate);
+        if (start == null) return 0;
+        if (use instanceof Identifier token) {
+            final var end = ElaboratedHeaderWitness.position(graph, token);
+            if (end != null && end.function() == start.function()) return Integer.compare(start.slot(), end.slot());
+        }
+        if (start.function().bodyOptional().isPresent()
+            && ClassNameIndex.directChild(graph, use, start.function()) == start.function().bodyOptional().orElseThrow()
+            && ClassNameIndex.exactLocalPath(graph, use, start.owner())
+            && use.property(Properties.TOKEN_ORDINAL).filter(value -> value >= start.function().property(Properties.DECLARATION_ORDER).orElseThrow()).isPresent()
+            && graph.property(use, Properties.TOKEN_ORDINAL).equals(use.property(Properties.TOKEN_ORDINAL))) return -1;
+        return 0;
+    }
+
+    /** Same-header completeness is assessed at its actual end, not the callable name token. */
+    boolean knownHeaderEnd(final Identifier anchor, final Function function) {
+        final var start = ElaboratedHeaderWitness.actual(graph, anchor);
+        if (start == null || start.function() != function || !accepted(anchor)) return false;
+        final var sequence = start.unit().declarations();
+        final int index = sequence.indexOf(function);
+        final int end = function.property(Properties.DECLARATION_ORDER).orElseThrow();
+        for (final Identifier conflict : rejected.getOrDefault(start.owner(), Map.of()).getOrDefault(anchor.name(), List.of())) {
+            final int position = sequence.indexOf(item(graph, conflict));
+            final var ordinal = conflict.property(Properties.TOKEN_ORDINAL);
+            if (position <= index || ordinal.isEmpty() || ordinal.get() <= end
+                || !graph.property(conflict, Properties.TOKEN_ORDINAL).equals(ordinal)
+                || graph.property(conflict, Properties.DECLARATION_ORDER).filter(bound -> bound != ordinal.get() + 1).isPresent()) return false;
+        }
+        return true;
     }
 
     /** Accepted records are visible only when their actual sibling prefix and token boundary agree. */
@@ -296,7 +344,7 @@ final class ClassOccurrenceReplay {
             final Node candidate = occurrence.syntax();
             final Node active = ClassNameIndex.directChild(graph, structural, syntax);
             if (active == null) return null;
-            final int index = sequence.indexOf(graph.parent(candidate).orElseThrow());
+            final int index = sequence.indexOf(item(graph, (Identifier) candidate));
             final int position = sequence.indexOf(active);
             if (index < 0 || position < 0 || !ClassNameIndex.exactLocalPath(graph, actualPath, scope)) return null;
             // In a construction-local overlay the verified boundary is not
@@ -306,8 +354,13 @@ final class ClassOccurrenceReplay {
             final var at = candidate == include ? DeclarationVisibility.VISIBLE
                 : positionOrdinal.isEmpty() ? DeclarationVisibility.UNKNOWN
                 : occurrence.boundary() <= positionOrdinal.orElseThrow() ? DeclarationVisibility.VISIBLE : DeclarationVisibility.LATER;
+            final int within = index == position && item(graph, (Identifier) candidate) instanceof Function
+                ? sameHeaderOrder((Identifier) candidate, use) : 0;
             if (at == DeclarationVisibility.UNKNOWN || index < position && at != DeclarationVisibility.VISIBLE
-                || index > position && at != DeclarationVisibility.LATER) return null;
+                || index > position && at != DeclarationVisibility.LATER
+                || index == position && item(graph, (Identifier) candidate) instanceof Function
+                    && candidate != include && (within == 0 || within < 0 && at != DeclarationVisibility.VISIBLE
+                        || within > 0 && at != DeclarationVisibility.LATER)) return null;
             if (at == DeclarationVisibility.VISIBLE) records.add(candidate);
         }
         return records;

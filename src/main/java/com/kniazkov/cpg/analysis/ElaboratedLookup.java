@@ -82,7 +82,7 @@ final class ElaboratedLookup {
         if (key == null || !modern(graph, use, false)) return UNKNOWN;
         if (ElaboratedHeaderWitness.key(graph,use).isPresent()) {
             final var header=shadows.headerSite(use);
-            if (header==null || ClassOccurrenceReplay.claimed(graph,use)) return UNKNOWN;
+            if (header==null) return UNKNOWN;
             return provePath(graph,use,shadows,occurrences,key,header.unit(),List.of(new Frame(header.unit(),header.function(),header.owner())),header,priorHeaderBarrier);
         }
         if (!(graph.parent(use).orElse(null) instanceof Declaration group)
@@ -172,6 +172,7 @@ final class ElaboratedLookup {
             // earlier introduction, even when its own spelling is unproved.
             if (!earlier) continue;
             if (shadows.headerSite(mark.token())==null) return true;
+            if (occurrences.accepted(mark.token())) continue;
             if (ClassOccurrenceReplay.claimed(graph,mark.token())) return true;
             final var prior=prove(graph,mark.token(),shadows,occurrences,false);
             if (prior.state()==State.ABSENT || prior.state()==State.UNKNOWN) return true;
