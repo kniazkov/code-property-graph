@@ -31,7 +31,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
-/** A named C++ class, struct or union occurrence, including its terminating semicolon. */
+/** A named C++ class, struct or union occurrence; a standalone declaration includes its semicolon. */
 public final class CppClass implements Statement {
 
     /** The C++ syntax type of a named class occurrence. */
@@ -146,7 +146,7 @@ public final class CppClass implements Statement {
             .list(NodeType.INSTANCE, Identifiers.MEMBER).create();
         private static final Set<Property<?>> KEYS = Set.of(Properties.NAME, Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER,
             Properties.CLASS_KEY, Properties.FORWARD_DECLARATION);
-        private static final Set<AbstractType> PARENTS = Set.of(DeclarationOccurrenceType.INSTANCE, StatementType.INSTANCE);
+        private static final Set<AbstractType> PARENTS = Set.of(DeclarationOccurrenceType.INSTANCE, StatementType.INSTANCE, CppClassSpecifierType.INSTANCE);
 
         @Override
         public String name() {

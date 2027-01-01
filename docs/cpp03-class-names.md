@@ -131,3 +131,30 @@ reference controls pass native GCC and Clang C++03 syntax checks, and
 the native Box/Holder field example executes successfully. These are
 independent native observations, not claims of CPG member execution,
 layout, qualified lookup, or named inline class semantics.
+
+## Written named inline class-specifiers
+
+`struct S { typedef struct A {} A; };` retains the actual named `A`
+class definition as the `classSpecifier` child of the declaration,
+separate from its written typedef declarator `A`. The definition spans
+only `struct A {}`; the containing declaration owns the semicolon.
+The direct translation-unit and block cases, such as
+`struct C { int x; } object;`, use that same syntax role. Anonymous
+class-specifiers retain their existing wire representation and the
+standalone class and anonymous-union paths are unchanged.
+
+The supported inline body is deliberately restricted to direct ordinary
+data members and access labels. The actual member scope and supported
+field declarations are represented, as are the containing declarators.
+Named inline definitions themselves publish no class declaration identity,
+canonical type, linkage association or type for the containing object or
+alias at this stage. Pending actual names conservatively block conflicting
+ordinary, elaborated or call lookup after their written position, including
+in the actual class body; no private syntax choice is treated as a binding.
+An independently proved earlier or closer name retains its ordinary path.
+Incomplete, contradictory or macro-obscured order cannot establish absence.
+This is not support for qualified, inherited, nested or template lookup,
+constructors, methods, or general class definitions in callable headers.
+The separately recognized anonymous cases above keep their existing
+semantic support. Named inline identity and the distinct member elaborated
+typedef introduction are subsequent work.

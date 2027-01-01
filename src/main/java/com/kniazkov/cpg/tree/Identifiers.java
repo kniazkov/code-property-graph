@@ -70,6 +70,7 @@ public final class Identifiers {
     public static final String CPP_CLASS = "cpp.class";
     public static final String CPP_ANONYMOUS_CLASS_SPECIFIER = "cpp.anonymousClassSpecifier";
     public static final String CLASS_SPECIFIER = "classSpecifier";
+    public static final String CPP_CLASS_SPECIFIER = "cpp.classSpecifier";
     public static final String CPP_ANONYMOUS_UNION = "cpp.anonymousUnion";
     public static final String CLASS_KEY = "classKey";
     public static final String ELABORATED_CLASS_KEY = "elaboratedClassKey";

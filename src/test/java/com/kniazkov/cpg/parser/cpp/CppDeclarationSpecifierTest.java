@@ -163,7 +163,9 @@ class CppDeclarationSpecifierTest {
         assertTrue(group.children(namedBase.tag()).isEmpty());
         final var classSpecifier = roles.get(1);
         assertEquals(com.kniazkov.cpg.tree.Identifiers.CLASS_SPECIFIER, classSpecifier.tag());
-        assertSame(com.kniazkov.cpg.tree.cpp.CppAnonymousClassSpecifier.TYPE, classSpecifier.type());
+        assertSame(com.kniazkov.cpg.tree.cpp.CppClassSpecifierType.INSTANCE, classSpecifier.type());
+        assertTrue(com.kniazkov.cpg.tree.cpp.CppAnonymousClassSpecifier.TYPE.isSubtypeOf(classSpecifier.type()));
+        assertTrue(com.kniazkov.cpg.tree.cpp.CppClass.TYPE.isSubtypeOf(classSpecifier.type()));
         assertEquals(com.kniazkov.cpg.tree.Cardinality.OPTIONAL, classSpecifier.cardinality());
         assertTrue(group.children(classSpecifier.tag()).isEmpty());
         final var descriptor = roles.getLast();

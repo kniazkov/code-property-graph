@@ -40,8 +40,8 @@ public final class ClassNameIndex {
 
     /** A malformed imported class claim must not expose an earlier outer callable. */
     public static boolean blocksImportedClaim(final Graph graph, final Scope scope, final String name, final Node use) {
-        return ClassOccurrenceReplay.hasClaims(graph)
-            && replay(graph).visible(scope, name, use, null) == null;
+        return graph.blocksDeferredInlineName(scope,name,use)
+            || ClassOccurrenceReplay.hasClaims(graph) && replay(graph).visible(scope, name, use, null) == null;
     }
 
 
@@ -120,8 +120,8 @@ public final class ClassNameIndex {
         if (sequence == null || !clazz.isDefinition()) return false;
         final int actual = sequence.indexOf(clazz);
         if (actual < 0 || sequence.subList(0, actual).stream().anyMatch(node ->
-            node instanceof Declaration group && group.isTypedef()
-                && group.declarators().stream().anyMatch(alias -> alias.name().equals(clazz.name())))) return false;
+            node instanceof Declaration group && (group.namedClassSpecifier().filter(inline -> inline.name().equals(clazz.name())).isPresent()
+                || group.isTypedef() && group.declarators().stream().anyMatch(alias -> alias.name().equals(clazz.name()))))) return false;
         int previous = -1;
         for (final Node node : sequence.subList(0, actual + 1)) {
             if (!(node instanceof CppClass occurrence) || !occurrence.name().equals(clazz.name())) continue;
@@ -136,6 +136,7 @@ public final class ClassNameIndex {
 
     /** The first compatible declaration visible from this actual occurrence (including itself). */
     static Node anchor(final Graph graph, final Node occurrence) {
+        if (occurrence instanceof CppClass inline && PendingInlineClassNames.isInline(graph,inline)) return null;
         final var replay = replay(graph);
         if (occurrence instanceof Identifier name) return replay.accepted(name) ? name : null;
         if (!(occurrence instanceof CppClass clazz)) return null;
@@ -279,8 +280,10 @@ public final class ClassNameIndex {
     }
 
     static boolean canonicalExplicit(final Graph graph, final CppClass clazz, final Scope owner) {
-        return owner == null || !ClassOccurrenceReplay.hasClaims(graph)
-            || !replay(graph).affects(owner, clazz.name()) || anchor(graph, clazz) == clazz;
+        return !PendingInlineClassNames.isInline(graph,clazz)
+            && !graph.blocksDeferredInlineName(owner,clazz.name(),clazz)
+            && (owner == null || !ClassOccurrenceReplay.hasClaims(graph)
+            || !replay(graph).affects(owner, clazz.name()) || anchor(graph, clazz) == clazz);
     }
 
     private static Completeness introducedFunctionCompleteness(final Graph graph, final Node anchor, final Function function) {
@@ -515,6 +518,7 @@ public final class ClassNameIndex {
 
     private static List<CppClass> visible(final Graph graph, final Scope owner, final String name,
                                           final Node use, final CppClass include) {
+        if (graph.blocksDeferredInlineName(owner,name,use)) return null;
         if (scopeSyntax(graph, owner) instanceof Block block) return localVisible(graph, owner, block, name, use, include);
         final TranslationUnit unit = unit(graph, owner);
         if (unit == null) return null;
@@ -541,7 +545,7 @@ public final class ClassNameIndex {
     /** A local prefix uses the real block list plus modern logical boundaries. */
     private static List<CppClass> localVisible(final Graph graph, final Scope scope, final Block block,
                                                final String name, final Node use, final CppClass include) {
-        if (!exactLocalPath(graph, use, scope) || use.property(Properties.TOKEN_ORDINAL).isEmpty()
+        if (graph.blocksDeferredInlineName(scope,name,use) || !exactLocalPath(graph, use, scope) || use.property(Properties.TOKEN_ORDINAL).isEmpty()
             || !graph.property(use, Properties.TOKEN_ORDINAL).equals(use.property(Properties.TOKEN_ORDINAL))) return null;
         final Node active = directChild(graph, use, block);
         final int position = block.statements().indexOf(active);
@@ -723,12 +727,12 @@ public final class ClassNameIndex {
     }
 
     static boolean valid(final Graph graph, final CppClass clazz) {
-        return graph.declarationKind(clazz).orElse(null) == (clazz.isDefinition()
+        return !PendingInlineClassNames.isInline(graph,clazz) && graph.declarationKind(clazz).orElse(null) == (clazz.isDefinition()
             ? DeclarationKind.TYPE_DEFINITION : DeclarationKind.TYPE_DECLARATION) && noRecovery(clazz);
     }
 
     private static boolean complete(final Graph graph, final CppClass clazz) {
-        if (!clazz.isDefinition()) return false;
+        if (!clazz.isDefinition() || PendingInlineClassNames.isInline(graph,clazz)) return false;
         if (valid(graph, clazz)) return true;
         // Legacy imported single-definition graphs may have no declaration kind.
         // Modern absence means unproved; even older trees must have no recovery.

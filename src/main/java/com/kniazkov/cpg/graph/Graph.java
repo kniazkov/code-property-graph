@@ -9,6 +9,7 @@ package com.kniazkov.cpg.graph;
 import com.kniazkov.cpg.analysis.ClassNameIndex;
 import com.kniazkov.cpg.analysis.AnonymousClassIdentity;
 import com.kniazkov.cpg.analysis.MixedClassCallValidation;
+import com.kniazkov.cpg.analysis.PendingInlineClassNames;
 import com.kniazkov.cpg.tree.Identifier;
 
 import com.kniazkov.cpg.tree.ChildDescriptor;
@@ -68,6 +69,7 @@ public final class Graph {
     private final Map<Node, Map<Property<?>, Object>> properties;
     private final Set<Node> nodes;
     private final List<Identifier> identifierDeclarationClaims;
+    private final PendingInlineClassNames pendingInlineNames;
     // Immutable syntax inventory, lazily built only for readback of FOUND.
     private volatile MixedClassCallValidation mixedClassCallValidation;
 
@@ -114,6 +116,7 @@ public final class Graph {
 
         final Set<Node> vertices = identitySet();
         final List<Node> ordered = new ArrayList<>();
+        final List<Declaration> inlineGroups = new ArrayList<>();
         final Deque<Node> pending = new ArrayDeque<>();
         pending.add(root);
         pending.addAll(this.edges.keySet());
@@ -123,6 +126,7 @@ public final class Graph {
             final Node node = pending.removeFirst();
             if (vertices.add(node)) {
                 ordered.add(node);
+                if (node instanceof Declaration group && group.namedClassSpecifier().isPresent()) inlineGroups.add(group);
                 for (final ChildDescriptor descriptor : node.type().children()) {
                     pending.addAll(node.children(descriptor.tag()));
                 }
@@ -142,6 +146,7 @@ public final class Graph {
         });
         this.identifierDeclarationClaims = claims.isEmpty() ? List.of() : iterationOrder.stream()
             .filter(claims::contains).map(Identifier.class::cast).toList();
+        this.pendingInlineNames = new PendingInlineClassNames(this,inlineGroups);
         this.nodes = Collections.unmodifiableSet(new AbstractSet<>() {
             @Override
             public Iterator<Node> iterator() {
@@ -469,6 +474,7 @@ public final class Graph {
     }
 
     private boolean completeCallCandidates(final NamedCall call, final Scope chosen, final List<Function> candidates) {
+        if (pendingInlineNames.blocksThrough(call,chosen,call.name())) return false;
         final var mixed=mixedClassCallValidation().validate(call,chosen,candidates);
         if (mixed.isPresent()) return mixed.orElseThrow();
         // Count detects missing edges; a structural cross-check also prevents
@@ -774,6 +780,11 @@ public final class Graph {
         });
     }
 
+    /** A still-deferred actual inline name may stop a later lookup, but cannot introduce a binding. */
+    public boolean blocksDeferredInlineName(final Scope scope, final String name, final Node use) {
+        return pendingInlineNames.blocks(scope,name,use);
+    }
+
     /** The independently verified canonical type of an actual unnamed class, if present. */
     public Optional<ComputedType> anonymousClassType(final CppAnonymousClassSpecifier specifier) {
         return AnonymousClassIdentity.verifiedType(this,Objects.requireNonNull(specifier));
@@ -942,7 +953,9 @@ public final class Graph {
             Objects.requireNonNull(value, "value");
             if (node instanceof CppAnonymousClassSpecifier && (key.equals(Properties.NAME)
                 || key.equals(Properties.TYPE_NAME) || key.equals(Properties.ELABORATED_CLASS_KEY))
-                || node instanceof Declaration declaration && declaration.classSpecifier().isPresent() && key.equals(Properties.NAME)) {
+                || node instanceof Declaration declaration && declaration.inlineClassSpecifier().isPresent()
+                    && (key.equals(Properties.NAME) || declaration.namedClassSpecifier().isPresent()
+                        && (key.equals(Properties.TYPE_NAME) || key.equals(Properties.ELABORATED_CLASS_KEY)))) {
                 throw new IllegalArgumentException("An unnamed class-specifier cannot acquire a name property");
             }
             if (node.type().properties().stream().anyMatch(own -> own.name().equals(key.name()))) {
