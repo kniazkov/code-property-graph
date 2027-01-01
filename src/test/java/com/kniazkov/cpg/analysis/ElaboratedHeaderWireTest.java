@@ -84,7 +84,7 @@ class ElaboratedHeaderWireTest {
     }
 
     @Test
-    void provedExistingHeaderMetadataMatchesOrdinarySemanticProductsWithoutIntroduction() throws Exception {
+    void preparedMetadataProducesOnlyActualAbsentSlotInDeclarationProducts() throws Exception {
         final var pipeline=AnalysisPipeline.forLanguage(Language.CPP03);
         final var modes=new java.util.ArrayList<String>(List.of("FULL","SYNTAX"));
         final var configurations=new java.util.ArrayList<ParserConfiguration>(List.of(ParserConfiguration.builder(Language.CPP03).build(),
@@ -95,30 +95,44 @@ class ElaboratedHeaderWireTest {
                 final String mode=modes.get(i);final var configuration=configurations.get(i);
                 final Graph marked=pipeline.run(prepared(true),configuration,workers);
                 final Graph old=pipeline.run(prepared(false),configuration,workers);
-                assertTrue(marked.identifierDeclarationClaims().isEmpty());
-                assertEquals(GraphSerializer.serialize(old),withoutExactlyFourKeys(GraphSerializer.serialize(marked)),mode);
-                for(final Node holder:marked.treeNodes().stream().filter(n->n.property(Properties.ELABORATED_CLASS_KEY).isPresent()).toList()) {
-                    final Node token=holder.children(Identifiers.TYPE_IDENTIFIER).getFirst();assertTrue(marked.incoming(token,Relation.DECLARES).isEmpty());
-                    if(token.property(Properties.NAME).filter("P"::equals).isPresent()) {
-                        assertTrue(marked.edges(token).stream().noneMatch(e->e.relation()==Relation.REFERS_TO||e.relation()==Relation.HAS_TYPE));
-                        assertTrue(marked.edges(holder).stream().noneMatch(e->e.relation()==Relation.HAS_TYPE||e.relation()==Relation.HAS_WRITTEN_TYPE));
-                    }
-                }
+                final boolean declares=!List.of("SYNTAX","SCOPES","DIAGNOSTICS","CFG","CONSTANTS").contains(mode);
+                final boolean typed=List.of("FULL","HAS_TYPE","DECLARATION_ENTITIES","CALLS","DFG","DEFAULT_ARGUMENTS").contains(mode);
                 final var mf=((TranslationUnit)marked.root()).functions().getFirst();final var uf=((TranslationUnit)old.root()).functions().getFirst();
+                final var p=mf.parameters().getFirst();final var token=p.typeIdentifier().orElseThrow();
+                assertEquals(declares?List.of(token):List.of(),marked.identifierDeclarationClaims(),mode);
+                assertTrue(old.identifierDeclarationClaims().isEmpty());
+                if(!declares) assertEquals(GraphSerializer.serialize(old),withoutExactlyFourKeys(GraphSerializer.serialize(marked)),mode);
+                else {
+                    assertEquals(java.util.Set.of(marked.scope(marked.root()).orElseThrow()),marked.incoming(token,Relation.DECLARES));
+                    assertEquals(com.kniazkov.cpg.graph.DeclarationKind.TYPE_DECLARATION,marked.declarationKind(token).orElseThrow());
+                    assertEquals(token.property(Properties.TOKEN_ORDINAL).orElseThrow()+1,marked.property(token,Properties.DECLARATION_ORDER).orElseThrow());
+                    assertTrue(ClassNameIndex.verifiedIntroducedOccurrence(marked,token));
+                }
+                assertTrue(marked.edges(token).stream().noneMatch(e->e.relation()==Relation.REFERS_TO));
+                assertEquals(typed,marked.edges(token).stream().anyMatch(e->e.relation()==Relation.HAS_TYPE),mode);
+                assertEquals(typed,marked.edges(p).stream().anyMatch(e->e.relation()==Relation.HAS_TYPE),mode);
                 assertEquals(old.edges(uf).stream().filter(e->e.relation()==Relation.HAS_TYPE).map(e->e.node().properties()).toList(),
                     marked.edges(mf).stream().filter(e->e.relation()==Relation.HAS_TYPE).map(e->e.node().properties()).toList(),mode);
+                final var markedResult=((TranslationUnit)marked.root()).functions().getLast();
+                final var unmarkedResult=((TranslationUnit)old.root()).functions().getLast();
+                final var markedHolders=List.of((Node)markedResult,markedResult.parameters().getFirst(),markedResult.parameters().getLast());
+                final var oldHolders=List.of((Node)unmarkedResult,unmarkedResult.parameters().getFirst(),unmarkedResult.parameters().getLast());
+                for(int j=0;j<markedHolders.size();j++) {
+                    final Node actual=markedHolders.get(j), prior=oldHolders.get(j);
+                    final Node actualToken=actual.children(Identifiers.TYPE_IDENTIFIER).getFirst(), priorToken=prior.children(Identifiers.TYPE_IDENTIFIER).getFirst();
+                    assertTrue(marked.incoming(actualToken,Relation.DECLARES).isEmpty());
+                    assertEquals(old.edges(priorToken).stream().filter(e->e.relation()==Relation.REFERS_TO).map(e->e.node().properties()).toList(),
+                        marked.edges(actualToken).stream().filter(e->e.relation()==Relation.REFERS_TO).map(e->e.node().properties()).toList(),mode);
+                    assertEquals(old.edges(prior).stream().filter(e->e.relation()==Relation.HAS_TYPE).map(e->e.node().properties()).toList(),
+                        marked.edges(actual).stream().filter(e->e.relation()==Relation.HAS_TYPE).map(e->e.node().properties()).toList(),mode);
+                }
                 if(mode.equals("FULL")||mode.equals("REFERS_TO")) {
-                    final var unmarkedResult=((TranslationUnit)old.root()).functions().getLast();
-                    for(final Node holder:List.of(unmarkedResult,unmarkedResult.parameters().getFirst(),unmarkedResult.parameters().getLast())) {
-                        assertTrue(old.edges(holder.children(Identifiers.TYPE_IDENTIFIER).getFirst()).stream().anyMatch(e->e.relation()==Relation.REFERS_TO));
-                    }
+                    for(final Node holder:oldHolders) assertTrue(old.edges(holder.children(Identifiers.TYPE_IDENTIFIER).getFirst()).stream().anyMatch(e->e.relation()==Relation.REFERS_TO));
                 }
                 if(mode.equals("FULL")) {
-                    assertTrue(marked.functionType(mf).isEmpty());
-                    final var markedResult=((TranslationUnit)marked.root()).functions().getLast();
+                    assertTrue(marked.functionType(mf).isPresent());assertTrue(old.functionType(uf).isEmpty());
                     assertTrue(marked.functionType(markedResult).isPresent());
                     assertTrue(marked.edges(markedResult).stream().anyMatch(e->e.relation()==Relation.HAS_ENTITY));
-                    final var unmarkedResult=((TranslationUnit)old.root()).functions().getLast();
                     assertTrue(old.edges(unmarkedResult).stream().anyMatch(e->e.relation()==Relation.HAS_FUNCTION_TYPE));
                     assertTrue(old.edges(unmarkedResult).stream().anyMatch(e->e.relation()==Relation.HAS_ENTITY));
                 }

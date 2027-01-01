@@ -10,6 +10,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.kniazkov.cpg.algorithms.GraphDeserializer;
 import com.kniazkov.cpg.algorithms.GraphSerializer;
 import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.DeclarationKind;
+import com.kniazkov.cpg.tree.ComputedType;
+import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.Language;
 import com.kniazkov.cpg.parser.Parser;
@@ -64,22 +67,26 @@ class ElaboratedHeaderMetadataTest {
     }
 
     @Test
-    void syntaxMetadataNeverCreatesAuthorityInAnySelectedProduct() throws Exception {
+    void publicIntroductionRespectsSelectedDeclarationPrerequisites() throws Exception {
         for(final var mode:List.of(AnalysisResult.CFG,AnalysisResult.SCOPES,AnalysisResult.DECLARATIONS,
             AnalysisResult.REFERS_TO,AnalysisResult.HAS_TYPE,AnalysisResult.DIAGNOSTICS,AnalysisResult.CALLS,
             AnalysisResult.CALL_LOOKUP,AnalysisResult.DFG,AnalysisResult.DECLARATION_ENTITIES)) {
             try(var parser=new Parser(ParserConfiguration.builder(Language.CPP03).analysis(mode).build())) {
                 final Graph graph=parser.parse(GOAT);
                 assertEquals(4,metadata(graph).size());
-                assertTrue(graph.identifierDeclarationClaims().isEmpty());
-                for(final Node holder:metadata(graph)) {
-                    final Node token=holder.children(Identifiers.TYPE_IDENTIFIER).getFirst();
-                    assertTrue(graph.incoming(token,Relation.DECLARES).isEmpty());
-                    assertTrue(graph.edges(token).stream().noneMatch(edge->edge.relation()==Relation.REFERS_TO
-                        || edge.relation()==Relation.HAS_TYPE || edge.relation()==Relation.CFG_NEXT || edge.relation()==Relation.CALLS));
+                final boolean declarations=mode!=AnalysisResult.CFG && mode!=AnalysisResult.SCOPES && mode!=AnalysisResult.DIAGNOSTICS;
+                final boolean typed=List.of(AnalysisResult.HAS_TYPE,AnalysisResult.CALLS,AnalysisResult.DFG,AnalysisResult.DECLARATION_ENTITIES).contains(mode);
+                for(final Graph actual:List.of(graph,GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(graph)))) {
+                    assertEquals(4,metadata(actual).size());assertEquals(declarations?4:0,actual.identifierDeclarationClaims().size(),mode.name());
+                    for(final Node holder:metadata(actual)) {
+                        final Identifier token=(Identifier)holder.children(Identifiers.TYPE_IDENTIFIER).getFirst();
+                        if(declarations) assertAnchor(actual,token);
+                        else assertTrue(actual.incoming(token,Relation.DECLARES).isEmpty());
+                        assertEquals(typed,!targets(actual,token,Relation.HAS_TYPE).isEmpty(),mode.name());
+                        assertTrue(actual.edges(token).stream().noneMatch(edge->edge.relation()==Relation.REFERS_TO
+                            || edge.relation()==Relation.CFG_NEXT || edge.relation()==Relation.CALLS));
+                    }
                 }
-                final Graph read=GraphDeserializer.deserializeOrThrow(GraphSerializer.serialize(graph));
-                assertEquals(4,metadata(read).size());assertTrue(read.identifierDeclarationClaims().isEmpty());
             }
         }
     }
@@ -125,24 +132,31 @@ class ElaboratedHeaderMetadataTest {
     }
 
     @Test
-    void definitionAndLaterUsesRemainOldSemanticsUntilProof() throws Exception {
+    void definitionAndLaterUsesReceiveActualHeaderAnchorsWithoutChoosingBodyAlternative() throws Exception {
         try(var parser=new Parser(Language.CPP03)) {
             final Graph graph=parser.parse("void f(class P*); P* after; void g(class Q*p){Q* inner;} Q* later; class R* result(); R* r;");
-            assertEquals(3,metadata(graph).size());assertTrue(graph.identifierDeclarationClaims().isEmpty());
+            assertEquals(3,metadata(graph).size());assertEquals(3,graph.identifierDeclarationClaims().size());
+            final var unit=(TranslationUnit)graph.root();
             for(final var holder:metadata(graph)) {
-                final Node token=holder.children(Identifiers.TYPE_IDENTIFIER).getFirst();
-                assertTrue(graph.edges(token).stream().noneMatch(edge->edge.relation()==Relation.HAS_TYPE||edge.relation()==Relation.REFERS_TO));
+                final Identifier token=(Identifier)holder.children(Identifiers.TYPE_IDENTIFIER).getFirst();
+                assertAnchor(graph,token);
+                final var declaration=unit.declarations().stream().filter(Declaration.class::isInstance).map(Declaration.class::cast)
+                    .filter(group->group.typeName().equals(token.name())).findFirst().orElseThrow();
+                assertEquals(List.of(token),targets(graph,declaration.typeIdentifier().orElseThrow(),Relation.REFERS_TO));
+                assertEquals(targets(graph,holder,Relation.HAS_TYPE),targets(graph,declaration.declarators().getFirst(),Relation.HAS_TYPE));
+                assertEquals(1,targets(graph,token,Relation.HAS_TYPE).size());
             }
+            assertInstanceOf(AmbiguousStatement.class,unit.functions().get(1).bodyOptional().orElseThrow().statements().getFirst());
         }
     }
 
     @Test
-    void onlyProvedExistingClassBindsWhileAliasWrongKindAndMissingStayUnresolved() throws Exception {
+    void existingAndFirstAbsentClassBindWhileAliasAndWrongKindStayUnresolved() throws Exception {
         final String source="class C {}; typedef int I; union U; class C* known(struct C*p); void alias(class I*p); "
             + "void wrong(class U*p); void missing(class M*); int run(){known(0);alias(0);wrong(0);missing(0);return 0;}";
         try(var parser=new Parser(Language.CPP03)) {
             final Graph graph=parser.parse(source);
-            assertEquals(5,metadata(graph).size());assertTrue(graph.identifierDeclarationClaims().isEmpty());
+            assertEquals(5,metadata(graph).size());assertEquals(1,graph.identifierDeclarationClaims().size());
             final var unit=(TranslationUnit)graph.root();final var clazz=unit.classes().getFirst();
             final Function known=unit.functions().getFirst();final var p=known.parameters().getFirst();
             final var pointer=graph.edges(known).stream().filter(e->e.relation()==Relation.HAS_TYPE).findFirst().orElseThrow().node();
@@ -152,13 +166,21 @@ class ElaboratedHeaderMetadataTest {
             assertTrue(graph.functionType(known).isPresent());assertTrue(graph.edges(known).stream().anyMatch(e->e.relation()==Relation.HAS_ENTITY));
             for(final Node holder:metadata(graph)) {
                 final Node token=holder.children(Identifiers.TYPE_IDENTIFIER).getFirst();
+                if(token.property(Properties.NAME).filter("M"::equals).isPresent()) {
+                    assertAnchor(graph,(Identifier)token);assertEquals(1,targets(graph,token,Relation.HAS_TYPE).size());
+                    assertEquals(ComputedType.Kind.POINTER,((ComputedType)targets(graph,holder,Relation.HAS_TYPE).getFirst()).kind());
+                    continue;
+                }
                 assertTrue(graph.incoming(token,Relation.DECLARES).isEmpty());
                 if(holder==known||holder==p) continue;
                 assertTrue(graph.edges(token).stream().noneMatch(edge->edge.relation()==Relation.REFERS_TO || edge.relation()==Relation.HAS_TYPE));
                 assertTrue(graph.edges(holder).stream().noneMatch(edge->edge.relation()==Relation.HAS_TYPE || edge.relation()==Relation.HAS_WRITTEN_TYPE));
             }
             for(final Function function:unit.functions()) {
-                if(!function.name().equals("run") && function!=known) {
+                if(function.name().equals("missing")) {
+                    assertTrue(graph.functionType(function).isPresent());
+                    assertEquals(1,targets(graph,function,Relation.HAS_ENTITY).size());
+                } else if(!function.name().equals("run") && function!=known) {
                     assertTrue(graph.edges(function).stream().noneMatch(edge->edge.relation()==Relation.HAS_FUNCTION_TYPE || edge.relation()==Relation.HAS_ENTITY));
                     assertEquals(com.kniazkov.cpg.tree.ComputedType.Kind.VOID,((com.kniazkov.cpg.tree.ComputedType)graph.edges(function).stream().filter(e->e.relation()==Relation.HAS_TYPE).findFirst().orElseThrow().node()).kind());
                 }
@@ -177,15 +199,17 @@ class ElaboratedHeaderMetadataTest {
     }
 
     @Test
-    void actualDefinitionKeepsOrdinaryParameterScopeButNotAnIntroducedTypeOrRejectedBranchFlow() throws Exception {
+    void actualDefinitionKeepsParameterScopeAndIntroducesTypeWithoutRejectedBranchFlow() throws Exception {
         final String source="void f(class Q* p){Q* inner; return;} Q* later;";
         for(final var mode:List.of(AnalysisResult.CFG,AnalysisResult.SCOPES,AnalysisResult.DECLARATIONS,AnalysisResult.HAS_TYPE)) {
             try(var parser=new Parser(ParserConfiguration.builder(Language.CPP03).analysis(mode).build())) {
                 final Graph graph=parser.parse(source);final Function f=((TranslationUnit)graph.root()).functions().getFirst();
                 final Parameter p=f.parameters().getFirst();final Identifier token=p.typeIdentifier().orElseThrow();
-                assertEquals("class",p.elaboratedClassKey().orElseThrow());assertTrue(graph.identifierDeclarationClaims().isEmpty());
+                assertEquals("class",p.elaboratedClassKey().orElseThrow());
+                final boolean introduced=mode==AnalysisResult.DECLARATIONS||mode==AnalysisResult.HAS_TYPE;
+                assertEquals(introduced?List.of(token):List.of(),graph.identifierDeclarationClaims());
                 final var choice=assertInstanceOf(AmbiguousStatement.class,f.bodyOptional().orElseThrow().statements().getFirst());
-                assertTrue(graph.incoming(token,Relation.DECLARES).isEmpty());
+                if(introduced) assertAnchor(graph,token);else assertTrue(graph.incoming(token,Relation.DECLARES).isEmpty());
                 for(final Node branch:choice.alternatives()) {
                     assertTrue(graph.edges(branch).stream().noneMatch(edge->edge.relation().name().startsWith("CFG_") || edge.relation().name().startsWith("DFG_")));
                 }
@@ -198,7 +222,7 @@ class ElaboratedHeaderMetadataTest {
                     assertEquals(1,graph.incoming(p,Relation.DECLARES).size());
                     assertEquals(graph.scope(p).orElseThrow(),graph.incoming(p,Relation.DECLARES).iterator().next());
                 }
-                assertTrue(graph.edges(p).stream().noneMatch(edge->edge.relation()==Relation.HAS_TYPE));
+                assertEquals(mode==AnalysisResult.HAS_TYPE,!targets(graph,p,Relation.HAS_TYPE).isEmpty());
             }
         }
     }
@@ -207,4 +231,15 @@ class ElaboratedHeaderMetadataTest {
         return graph.treeNodes().stream().filter(n->(n instanceof Function||n instanceof Parameter)
             && n.property(Properties.ELABORATED_CLASS_KEY).isPresent()).toList();
     }
+    private static void assertAnchor(final Graph graph,final Identifier token) {
+        assertEquals(java.util.Set.of(graph.scope(graph.root()).orElseThrow()),graph.incoming(token,Relation.DECLARES));
+        assertEquals(DeclarationKind.TYPE_DECLARATION,graph.declarationKind(token).orElseThrow());
+        assertEquals(token.property(Properties.TOKEN_ORDINAL).orElseThrow()+1,graph.property(token,Properties.DECLARATION_ORDER).orElseThrow());
+        assertTrue(ClassNameIndex.verifiedIntroducedOccurrence(graph,token));
+        assertTrue(targets(graph,token,Relation.REFERS_TO).isEmpty());
+    }
+    private static List<Node> targets(final Graph graph,final Node node,final Relation relation) {
+        return graph.edges(node).stream().filter(edge->edge.relation()==relation).map(edge->edge.node()).toList();
+    }
+
 }

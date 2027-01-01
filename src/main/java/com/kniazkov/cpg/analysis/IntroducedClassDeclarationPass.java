@@ -27,16 +27,22 @@ import java.util.Set;
 /** Final declaration publication after ordinary declarations have been committed. */
 final class IntroducedClassDeclarationPass implements Pass {
     private final boolean diagnose;
+    private final boolean headers;
 
     IntroducedClassDeclarationPass(final boolean diagnose) {
+        this(diagnose, false);
+    }
+
+    IntroducedClassDeclarationPass(final boolean diagnose, final boolean headers) {
         this.diagnose = diagnose;
+        this.headers = headers;
     }
 
     @Override
     public void run(final Graph graph, final Writer writer) {
         // A prepared imported graph is read by B2, never repaired by B3.
         if (ClassOccurrenceReplay.hasClaims(graph)) return;
-        final var replay = ClassOccurrenceReplay.produce(graph, writer);
+        final var replay = ClassOccurrenceReplay.produce(graph, writer, headers);
         if (!diagnose) return;
         // Class-group diagnostics alone were deferred. An explicit-only
         // group uses the old rule and exact written-name span unchanged.
