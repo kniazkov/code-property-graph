@@ -211,6 +211,7 @@ public final class StraightLineCfgPass implements Pass {
                 }
                 // A block-scope prototype does not execute its parameter clauses.
                 case Function ignored -> incoming;
+                case com.kniazkov.cpg.tree.cpp.CppClass ignored -> incoming; // A type declaration never executes.
                 case Declaration declaration -> {
                     List<Flow> tails = incoming;
                     if (!declaration.isTypedef()) {

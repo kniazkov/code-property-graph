@@ -236,7 +236,20 @@ public final class CppAlternativeResolver {
     private void visitBody(final Block body, final Scope scope) {
         // The outermost function body cannot legally redeclare a parameter.
         // They share the category inventory; an inner block still shadows it.
-        body.statements().forEach(statement -> visit(statement, scope));
+        visitBlockStatements(body, scope);
+    }
+
+    private void visitBlockStatements(final Block block, final Scope scope) {
+        for (final Statement statement : block.statements()) {
+            if (statement instanceof CppClass clazz) {
+                // The class occurrence is written in this exact block, not
+                // inferred from an unresolved elaborated type specifier.
+                scope.declare(clazz.name(), NameKind.TYPE);
+                classBodies(clazz, scope, ClassNameIndex.syntaxInjectedName(block, clazz));
+            } else {
+                visit(statement, scope);
+            }
+        }
     }
 
     private void declaration(final Declaration declaration, final Scope scope) {
@@ -334,7 +347,7 @@ public final class CppAlternativeResolver {
             case Block block -> {
                 final var local = new Scope(scope);
                 // Update visibility only after visiting a statement, in written order.
-                block.statements().forEach(child -> visit(child, local));
+                visitBlockStatements(block, local);
             }
             case Declaration declaration -> declaration(declaration, scope);
             case Function function -> body(function, scope, true);

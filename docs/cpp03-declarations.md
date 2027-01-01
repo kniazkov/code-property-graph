@@ -857,3 +857,36 @@ and CPG with a declaration-only stub. CPG proves the written recursive
 pointer types and actual injected name, but not the external object
 member access, assignment target or execution of assertions. Both
 groups remain PARTIAL.
+
+### Explicit local named class declarations (#730)
+
+```cpp
+void f() {
+    struct Local;
+    Local *p;
+    struct Local { int value; };
+    Local x;
+}
+```
+
+The direct block grammar retains the two actual written class occurrences in
+`Block.statements()`, including their terminating semicolons and distinct
+ranges. The first occurrence is the canonical `TYPE_DECLARATION` for the
+class type; the later definition uses that same type. The lexical reference
+of `p` reaches the forward declaration, and that of `x` reaches the actual
+definition. Completeness is checked at the use, not inferred from a future
+body. The block scope owns the names; the definition's member scope is its
+child. Same-name sibling blocks/functions and translation units do not share
+type identity. A real local class declaration is nonexecuting; it does not
+produce a fictitious CFG or DFG occurrence.
+
+This narrow grammar accepts a directly written standalone class/struct/union
+forward declaration or simple data-member body followed by its semicolon.
+It does not add local callable/member layout, nested or qualified class
+declarations, headers, or class-specifiers followed by object declarations.
+An absent elaborated type still has no introduced name or canonical class
+type until #732. The existing translation-unit and legacy wire paths are
+unchanged; local imported identities require a complete modern ordered scope
+and actual written occurrence. Native compiler checks are independent of
+CPG execution. Inspect a source with
+`java -jar target/cpg-0.0.1.jar --language cpp03 input.cpp --json graph.json`.
