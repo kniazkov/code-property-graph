@@ -23,7 +23,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "3.3/4", title = "Declarations of the Same Unqualified Name", missing = {
-    "Full class/enum name hiding, including elaborated lookup and enumerators (tasks #389, #390, #422, #424); T3 proves coexistence without a false conflict or merge, not complete hiding",
+    "Enumeration-name and enumerator hiding (tasks #422, #424), and class-name hiding beyond independently verified direct ordinary lexical buckets remain unproved; T3 and the direct class/object/function witnesses establish coexistence and hiding without a false conflict or merge, not all hiding contexts",
     "Function template redeclarations and overload identity are not established (task #550 for narrow template syntax; template semantic analysis is outside this stage)",
     "Other storage/linkage, same-region type compatibility including incomplete arrays and unsupported object/callable shapes, and cross-unit identity (tasks #455, #456, #461, #486); general overload conversions and ADL remain separate (tasks #435–#437)"
 })
@@ -116,6 +116,11 @@ class CppSameUnqualifiedNameStatementTest {
         objects.canonicalPointerQualifiedPointeeArrayAndTypedefIdentityAndMismatch();
         objects.unsupportedDamagedMixedAndOtherScopesAreNotMerged();
         objects.sameNameInDifferentUnitsHasSeparateEntityAndStableSerialization();
+    }
+
+    @Test
+    void actualDirectMixedRegionPreservesDistinctClassAndNonTypeIdentities() throws Exception {
+        CppMixedHidingStatementTest.additionalSameRegionIdentity();
     }
 
     static void checkCompatibleObjectCorpus(final Path path) throws Exception {

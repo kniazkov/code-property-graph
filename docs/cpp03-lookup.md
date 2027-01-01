@@ -1058,3 +1058,40 @@ The proof selects the existing raw subtree, not a new statement. The
 private scope/declaration overlay is discarded and public analyses run
 again on the chosen syntax; SYNTAX retains both raw alternatives and a
 CFG-only product does not inherit private scopes, references or types.
+
+#### Original class-hiding coverage and enum boundary (#756)
+
+The unchanged corpus programs for [§3.3.7/2](../specifications/cpp/03/statements/3.3.7-2.md)
+and [§3.4.4/1](../specifications/cpp/03/statements/3.4.4-1.md) use
+`struct Tag { int v; };` and `int Tag = 3;`. The first `assert(Tag == 3)`
+references the actual object, not the class. In the second program the
+written `struct Tag t;` has the actual canonical class type, whereas
+the plain `Tag` still refers to the integer object. Both classes and
+objects retain distinct identities and the same declaring scope.
+Independent examples cover reverse order, direct local blocks and
+ordinary function hiding, including the before/after statement choice.
+
+The native GCC and Clang C++03 runs use the real standard `<cassert>`
+and execute both unchanged originals. The CPG tests instead supply
+only the declaration `void assert(bool);` to the preprocessor. A
+resolved lexical call to that prototype does not execute an assertion.
+The member accesses in the second original still lack proved member
+references/types, and the second assertion is not a definite call.
+Neither assignment execution nor member semantics is claimed here.
+
+Native enum examples are legal in both declaration orders, e.g.
+`enum Tag { A }; int Tag=3; enum Tag v=A;` and
+`struct Tag{}; enum E { Tag=3 }; struct Tag q;`. In the current CPG
+the written enum definition produces syntax recovery at its `enum`
+keyword (`expectedToken`, `type name, ENUM`). The elaborated enum
+operand/initializer in the former and the later hidden-name references
+in the latter remain unproved; no synthetic enum or enumerator
+declaration/type is created. The separately written explicit class
+and ordinary object/function retain their independently supported
+identities, not evidence for enum semantics. Positive enum definitions
+and enumerator hiding remain tasks #422 and #424.
+
+The two corpus groups are therefore PARTIAL, not FULL. The existing
+§3.3/4 and §3.4.4/2 groups gain only separate direct mixed-identity
+witnesses; the other coverage rows and all prior FULL groups remain
+unchanged.

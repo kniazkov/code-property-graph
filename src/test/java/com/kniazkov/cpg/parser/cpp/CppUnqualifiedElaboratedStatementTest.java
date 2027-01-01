@@ -23,7 +23,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "3.4.4/2", title = "Unqualified Elaborated Lookup", missing = {
-    "General enumeration-name lookup and hidden-name/value identity, broader member and qualified/friend/template lookup contexts remain unproved (tasks #390, #395, #409, #422, #432, #434, #547, #550).",
+    "General enumeration-name lookup and enumerator hiding, broader member and qualified/friend/template lookup contexts remain unproved (tasks #395, #409, #422, #424, #432, #434, #547, #550); direct ordinary hidden class/object/function identity is proved.",
     "The exact Node original proves the written injected class reference and canonical pointer type, not member-access typing, assignment or assertion execution (task #392)."
 })
 class CppUnqualifiedElaboratedStatementTest {
@@ -98,5 +98,9 @@ class CppUnqualifiedElaboratedStatementTest {
                 assertTrue(graph.identifierDeclarationClaims().isEmpty());
             }
         }
+    }
+    @Test
+    void actualHiddenClassRemainsCanonicalBesideOrdinaryObjectAndFunction() throws Exception {
+        CppHiddenElaboratedStatementTest.additionalUnqualifiedIdentity();
     }
 }
