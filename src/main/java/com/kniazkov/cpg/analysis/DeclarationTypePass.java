@@ -564,7 +564,6 @@ public final class DeclarationTypePass implements Pass {
         }
 
         ComputedType knownBase(final Identifier identifier) {
-            if (TypeNameLookup.deferredHeaderKey(graph, identifier)) return null;
             if (shadows.occurrences().accepted(identifier)) return classType(graph, writer, types, identifier);
             final Node target = TypeNameLookup.target(graph, identifier, this::equivalentAliases, shadows).orElse(null);
             return target instanceof Declarator alias ? memo.get(alias)

@@ -186,10 +186,13 @@ class CppHeaderTypeDefinitionTest {
                 assertEquals(source.lastIndexOf("Known"),token.fragment().orElseThrow().begin().offset());
                 assertEquals("Known",text(source,token));
                 assertEquals(16,token.property(Properties.TOKEN_ORDINAL).orElseThrow());
-                assertTrue(targets(graph,token,Relation.REFERS_TO).isEmpty());
+                final var known=assertInstanceOf(CppClass.class,unit.declarations().getFirst());
+                assertEquals(List.of(known),targets(graph,token,Relation.REFERS_TO));
                 assertTrue(targets(graph,token,Relation.HAS_TYPE).isEmpty());
-                assertTrue(targets(graph,parameter,Relation.HAS_TYPE).isEmpty());
-                assertTrue(graph.functionType(old).isEmpty());
+                final var pointer=type(graph,parameter);
+                assertEquals(ComputedType.Kind.POINTER,pointer.kind());
+                assertEquals(List.of(type(graph,known)),targets(graph,pointer,Relation.TYPE_ELEMENT));
+                assertTrue(graph.functionType(old).isPresent());
                 assertEquals(ComputedType.Kind.VOID,type(graph,old).kind());
                 assertTrue(graph.identifierDeclarationClaims().isEmpty());
             }

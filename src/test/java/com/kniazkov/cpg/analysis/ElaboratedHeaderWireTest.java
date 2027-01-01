@@ -84,25 +84,25 @@ class ElaboratedHeaderWireTest {
     }
 
     @Test
-    void markedHeaderMetadataWithholdsOnlyUnsupportedOrdinarySemanticProducts() throws Exception {
+    void provedExistingHeaderMetadataMatchesOrdinarySemanticProductsWithoutIntroduction() throws Exception {
         final var pipeline=AnalysisPipeline.forLanguage(Language.CPP03);
         final var modes=new java.util.ArrayList<String>(List.of("FULL","SYNTAX"));
         final var configurations=new java.util.ArrayList<ParserConfiguration>(List.of(ParserConfiguration.builder(Language.CPP03).build(),
             ParserConfiguration.builder(Language.CPP03).syntaxOnly().build()));
         for(final var result:AnalysisResult.values()) {modes.add(result.name());configurations.add(ParserConfiguration.builder(Language.CPP03).analysis(result).build());}
-        final var unaffected=List.of("SYNTAX","SCOPES","DECLARATIONS","CFG","DIAGNOSTICS","CONSTANTS","CALL_LOOKUP");
         try(var workers=Executors.newSingleThreadExecutor()) {
             for(int i=0;i<configurations.size();i++) {
                 final String mode=modes.get(i);final var configuration=configurations.get(i);
                 final Graph marked=pipeline.run(prepared(true),configuration,workers);
                 final Graph old=pipeline.run(prepared(false),configuration,workers);
                 assertTrue(marked.identifierDeclarationClaims().isEmpty());
-                if(unaffected.contains(mode)) assertEquals(GraphSerializer.serialize(old),withoutExactlyFourKeys(GraphSerializer.serialize(marked)),mode);
+                assertEquals(GraphSerializer.serialize(old),withoutExactlyFourKeys(GraphSerializer.serialize(marked)),mode);
                 for(final Node holder:marked.treeNodes().stream().filter(n->n.property(Properties.ELABORATED_CLASS_KEY).isPresent()).toList()) {
                     final Node token=holder.children(Identifiers.TYPE_IDENTIFIER).getFirst();assertTrue(marked.incoming(token,Relation.DECLARES).isEmpty());
-                    assertTrue(marked.edges(token).stream().noneMatch(e->e.relation()==Relation.REFERS_TO||e.relation()==Relation.HAS_TYPE));
-                    assertTrue(marked.edges(holder).stream().noneMatch(e->e.relation()==Relation.HAS_TYPE||e.relation()==Relation.HAS_WRITTEN_TYPE
-                        ||e.relation()==Relation.HAS_FUNCTION_TYPE||e.relation()==Relation.HAS_ENTITY));
+                    if(token.property(Properties.NAME).filter("P"::equals).isPresent()) {
+                        assertTrue(marked.edges(token).stream().noneMatch(e->e.relation()==Relation.REFERS_TO||e.relation()==Relation.HAS_TYPE));
+                        assertTrue(marked.edges(holder).stream().noneMatch(e->e.relation()==Relation.HAS_TYPE||e.relation()==Relation.HAS_WRITTEN_TYPE));
+                    }
                 }
                 final var mf=((TranslationUnit)marked.root()).functions().getFirst();final var uf=((TranslationUnit)old.root()).functions().getFirst();
                 assertEquals(old.edges(uf).stream().filter(e->e.relation()==Relation.HAS_TYPE).map(e->e.node().properties()).toList(),
@@ -114,6 +114,10 @@ class ElaboratedHeaderWireTest {
                     }
                 }
                 if(mode.equals("FULL")) {
+                    assertTrue(marked.functionType(mf).isEmpty());
+                    final var markedResult=((TranslationUnit)marked.root()).functions().getLast();
+                    assertTrue(marked.functionType(markedResult).isPresent());
+                    assertTrue(marked.edges(markedResult).stream().anyMatch(e->e.relation()==Relation.HAS_ENTITY));
                     final var unmarkedResult=((TranslationUnit)old.root()).functions().getLast();
                     assertTrue(old.edges(unmarkedResult).stream().anyMatch(e->e.relation()==Relation.HAS_FUNCTION_TYPE));
                     assertTrue(old.edges(unmarkedResult).stream().anyMatch(e->e.relation()==Relation.HAS_ENTITY));

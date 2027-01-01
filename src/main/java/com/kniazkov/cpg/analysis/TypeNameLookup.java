@@ -10,7 +10,6 @@ import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Identifier;
-import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Scope;
@@ -30,24 +29,16 @@ final class TypeNameLookup {
     static Optional<Node> target(final Graph graph, final Identifier use,
                                  final Function<List<Declarator>, Optional<Declarator>> equivalentAliases,
                                  final UnresolvedNameShadows shadows) {
-        if (deferredHeaderKey(graph, use) || ClassOccurrenceReplay.claimed(graph, use)) return Optional.empty();
+        if (ClassOccurrenceReplay.claimed(graph, use)) return Optional.empty();
         final var key = elaboratedKey(graph, use);
         if (key.isEmpty()) return ordinaryTarget(graph, use, equivalentAliases, shadows);
         return ElaboratedLookup.prove(graph, use, shadows).classTarget();
     }
 
-    /** Written header metadata is not yet proof of its special lookup or declaration scope. */
-    static boolean deferredHeaderKey(final Graph graph, final Identifier use) {
-        final Node parent = graph.parent(use).orElse(null);
-        return parent instanceof com.kniazkov.cpg.tree.Function function
-            && function.typeIdentifier().orElse(null) == use && function.elaboratedClassKey().isPresent()
-            || parent instanceof Parameter parameter && parameter.typeIdentifier().orElse(null) == use
-            && parameter.elaboratedClassKey().isPresent();
-    }
-
     static Optional<String> elaboratedKey(final Graph graph, final Identifier use) {
         return graph.parent(use).filter(Declaration.class::isInstance).map(Declaration.class::cast)
-            .filter(group -> group.typeIdentifier().orElse(null) == use).flatMap(Declaration::elaboratedClassKey);
+            .filter(group -> group.typeIdentifier().orElse(null) == use).flatMap(Declaration::elaboratedClassKey)
+            .or(() -> ElaboratedHeaderWitness.key(graph,use));
     }
 
     private static Optional<Node> ordinaryTarget(final Graph graph, final Identifier use,
