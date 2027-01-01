@@ -478,9 +478,12 @@ public final class DeclarationTypePass implements Pass {
             return switch (node) {
                 case Declarator declarator -> {
                     if (!(graph.parent(declarator).orElse(null) instanceof Declaration group)) yield null;
+                    // An actual anonymous body is syntax-only until the class
+                    // occurrence/type contract is established. Never guess a name.
+                    if (group.classSpecifier().isPresent()) yield null;
                     final var identifier = group.typeIdentifier().orElse(null);
                     final var base = identifier == null
-                        ? base(graph, writer, types, group, group.typeName(), TypePool.model(graph, group))
+                        ? base(graph, writer, types, group, group.namedType().orElseThrow(), TypePool.model(graph, group))
                         : knownBase(identifier);
                     yield fromBase(declarator, group, base);
                 }

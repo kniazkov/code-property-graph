@@ -6,6 +6,8 @@
 
 package com.kniazkov.cpg.tree;
 
+import com.kniazkov.cpg.tree.cpp.CppAnonymousClassSpecifier;
+
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -33,6 +35,7 @@ public final class Declaration implements Statement {
     private final List<Declarator> declarators;
     private final List<Node> childNodes;
     private final List<Node> typeIdentifierNodes;
+    private final List<Node> classSpecifierNodes;
     private final Map<Property<?>, Object> properties;
 
     /**
@@ -92,6 +95,27 @@ public final class Declaration implements Statement {
                        final boolean constQualified, final boolean volatileQualified, final boolean typedef,
                        final List<? extends Node> declarators, final StorageClass storage,
                        final String declSpecifierSpelling, final Identifier typeIdentifier, final String elaboratedClassKey) {
+        this(fragment,Objects.requireNonNull(typeName,"typeName"),typeSpelling,constQualified,volatileQualified,typedef,declarators,storage,
+            declSpecifierSpelling,typeIdentifier,elaboratedClassKey,null);
+    }
+
+    /** Creates a declaration whose single base is an actual written unnamed class-specifier. */
+    public static Declaration withClassSpecifier(final Fragment fragment, final CppAnonymousClassSpecifier specifier,
+                       final String typeSpelling, final boolean constQualified, final boolean volatileQualified,
+                       final boolean typedef, final List<? extends Node> declarators, final StorageClass storage,
+                       final String declSpecifierSpelling) {
+        return new Declaration(fragment,null,typeSpelling,constQualified,volatileQualified,typedef,declarators,storage,
+            declSpecifierSpelling,null,null,Objects.requireNonNull(specifier,"specifier"));
+    }
+
+    private Declaration(final Fragment fragment, final String typeName, final String typeSpelling,
+                        final boolean constQualified, final boolean volatileQualified, final boolean typedef,
+                        final List<? extends Node> declarators, final StorageClass storage,
+                        final String declSpecifierSpelling, final Identifier typeIdentifier, final String elaboratedClassKey,
+                        final CppAnonymousClassSpecifier specifier) {
+        if ((typeName==null)==(specifier==null) || specifier!=null && (typeIdentifier!=null || elaboratedClassKey!=null)) {
+            throw new IllegalArgumentException("Declaration requires exactly one written base");
+        }
         if (elaboratedClassKey != null && (!validElaboratedKey(elaboratedClassKey) || typeIdentifier == null || typedef)) {
             throw new IllegalArgumentException("An elaborated object declaration requires a key and named base");
         }
@@ -99,25 +123,28 @@ public final class Declaration implements Statement {
             throw new IllegalArgumentException("Typedef has no storage class");
         }
         this.fragment = fragment;
-        this.typeName = Objects.requireNonNull(typeName, "typeName");
+        this.typeName = typeName;
         this.typeSpelling = Objects.requireNonNull(typeSpelling, "typeSpelling");
+        if (specifier!=null && typeSpelling.isBlank()) throw new IllegalArgumentException("Unnamed class-specifier requires its written spelling");
         if (typeIdentifier != null && !typeName.equals(typeIdentifier.name())) {
             throw new IllegalArgumentException("Type identifier does not match the canonical type name");
         }
         this.typeIdentifierNodes = typeIdentifier == null ? List.of() : List.of(typeIdentifier);
+        this.classSpecifierNodes = specifier == null ? List.of() : List.of(specifier);
         this.constQualified = constQualified;
         this.volatileQualified = volatileQualified;
         this.typedef = typedef;
         this.childNodes = List.copyOf(declarators);
         if (!validOccurrences(childNodes)
-            || elaboratedClassKey != null && !ordinaryElaboratedDeclarators(childNodes)) {
+            || elaboratedClassKey != null && !ordinaryElaboratedDeclarators(childNodes)
+            || specifier!=null && !ordinaryClassSpecifierDeclarators(childNodes,typedef)) {
             throw new IllegalArgumentException("Invalid init-declarator occurrence");
         }
         this.declarators = childNodes.stream().filter(Declarator.class::isInstance).map(Declarator.class::cast).toList();
         // Older JSON needs neither a duplicate spelling nor an explicit false qualifier.
         final Map<Property<?>, Object> values = new HashMap<>();
-        values.put(Properties.TYPE_NAME, typeName);
-        if (!typeName.equals(typeSpelling)) {
+        if (typeName!=null) values.put(Properties.TYPE_NAME, typeName);
+        if (!Objects.equals(typeName,typeSpelling)) {
             values.put(Properties.TYPE_SPELLING, typeSpelling);
         }
         if (elaboratedClassKey != null) {
@@ -142,12 +169,23 @@ public final class Declaration implements Statement {
     }
 
     /**
-     * Returns the declared type name.
+     * Returns the historical named-base spelling, or null for an unnamed class-specifier.
+     * Prefer namedType() when consuming declarations of both forms.
      *
-     * @return the declared type name
+     * @return the declared type name, if one was written
      */
     public String typeName() {
         return typeName;
+    }
+
+    /** The old named base, absent for a written unnamed class-specifier. */
+    public Optional<String> namedType() {
+        return Optional.ofNullable(typeName);
+    }
+
+    /** The single actual inline base; never a fabricated type-name occurrence. */
+    public Optional<CppAnonymousClassSpecifier> classSpecifier() {
+        return classSpecifierNodes.isEmpty()?Optional.empty():Optional.of((CppAnonymousClassSpecifier)classSpecifierNodes.getFirst());
     }
 
     /** Exact named-base syntax; fundamental names and historical nodes have no such child. */
@@ -158,6 +196,12 @@ public final class Declaration implements Statement {
     /** The written key, present only in the supported elaborated object declaration form. */
     public Optional<String> elaboratedClassKey() {
         return property(Properties.ELABORATED_CLASS_KEY);
+    }
+
+    private static boolean ordinaryClassSpecifierDeclarators(final List<? extends Node> nodes,final boolean typedef) {
+        return !nodes.isEmpty() && nodes.stream().allMatch(node->node instanceof Declarator decl
+            && (!typedef || decl.initializer().isEmpty())
+            && decl.modifiers().stream().noneMatch(FunctionSuffix.class::isInstance));
     }
 
     private static boolean ordinaryElaboratedDeclarators(final List<? extends Node> nodes) {
@@ -230,6 +274,7 @@ public final class Declaration implements Statement {
         if (Identifiers.TYPE_IDENTIFIER.equals(tag)) {
             return typeIdentifierNodes;
         }
+        if (Identifiers.CLASS_SPECIFIER.equals(tag)) return classSpecifierNodes;
         return Collections.emptyList();
     }
 
@@ -247,6 +292,7 @@ public final class Declaration implements Statement {
 
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
             .optional(Identifier.TYPE, Identifiers.TYPE_IDENTIFIER)
+            .optional(CppAnonymousClassSpecifier.TYPE,Identifiers.CLASS_SPECIFIER)
             .list(InitDeclaratorOccurrenceType.INSTANCE, Identifiers.DECLARATOR)
             .create();
 
@@ -297,6 +343,7 @@ public final class Declaration implements Statement {
         private List<Node> declarators;
         private Identifier typeIdentifier;
         private String elaboratedClassKey;
+        private CppAnonymousClassSpecifier classSpecifier;
 
         /**
          * Sets the declared type name.
@@ -305,7 +352,7 @@ public final class Declaration implements Statement {
          * @return this builder
          */
         public DeclarationBuilder setTypeName(final String typeName) {
-            this.typeName = Objects.requireNonNull(typeName, "typeName");
+            this.typeName = typeName;
             return this;
         }
 
@@ -371,6 +418,13 @@ public final class Declaration implements Statement {
                 }
                 return false;
             }
+            if (Identifiers.CLASS_SPECIFIER.equals(tag)) {
+                if(nodes.isEmpty()) {classSpecifier=null;return true;}
+                if(nodes.size()==1 && nodes.getFirst() instanceof CppAnonymousClassSpecifier actual) {
+                    classSpecifier=actual;return true;
+                }
+                return false;
+            }
             if (!Identifiers.DECLARATOR.equals(tag)) {
                 return false;
             }
@@ -383,9 +437,11 @@ public final class Declaration implements Statement {
 
         @Override
         public boolean valid() {
-            return typeName != null && declarators != null && !(typedef && storage != null)
-                && (typeIdentifier == null || typeName.equals(typeIdentifier.name()))
-                && (elaboratedClassKey == null || typeIdentifier != null && !typedef && ordinaryElaboratedDeclarators(declarators));
+            return declarators != null && !(typedef && storage != null)
+                && (classSpecifier==null ? typeName!=null && (typeIdentifier==null || typeName.equals(typeIdentifier.name()))
+                    && (elaboratedClassKey==null || typeIdentifier!=null && !typedef && ordinaryElaboratedDeclarators(declarators))
+                    : typeName==null && typeSpelling!=null && !typeSpelling.isBlank() && typeIdentifier==null && elaboratedClassKey==null
+                        && ordinaryClassSpecifierDeclarators(declarators,typedef));
         }
 
         @Override
@@ -397,7 +453,7 @@ public final class Declaration implements Statement {
             }
             return new Declaration(fragment, typeName,
                 typeSpelling == null ? typeName : typeSpelling, constQualified, volatileQualified, typedef, declarators,
-                storage, declSpecifierSpelling, typeIdentifier, elaboratedClassKey);
+                storage, declSpecifierSpelling, typeIdentifier, elaboratedClassKey,classSpecifier);
         }
     }
 }
