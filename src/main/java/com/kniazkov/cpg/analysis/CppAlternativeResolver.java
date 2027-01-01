@@ -57,6 +57,7 @@ public final class CppAlternativeResolver {
     private final boolean protectElaborated;
     private final Map<AmbiguousStatement, ElaboratedAlternativeClassifier.Category> proved;
     private final Set<AmbiguousStatement> withheld = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Set<AmbiguousStatement> headerWithheld = Collections.newSetFromMap(new IdentityHashMap<>());
 
     private CppAlternativeResolver() {
         this(false,Map.of());
@@ -75,11 +76,11 @@ public final class CppAlternativeResolver {
 
     /** Affected statement choices receive private exact category proof before commitment. */
     public static Graph resolve(final Graph syntax, final ExecutorService workers) throws InterruptedException {
-        if (!ClassOccurrenceReplay.hasPotential(syntax)) return resolve(syntax);
+        if (!ClassOccurrenceReplay.hasPublicPotential(syntax)) return resolve(syntax);
         final var first=new CppAlternativeResolver(true,Map.of());
         final Graph preliminary=first.run(syntax);
         if(first.withheld.isEmpty()) return preliminary;
-        final var categories=ElaboratedAlternativeClassifier.classify(preliminary,first.withheld,workers);
+        final var categories=ElaboratedAlternativeClassifier.classify(preliminary,first.withheld,first.headerWithheld,workers);
         if(categories.values().stream().allMatch(category->category==ElaboratedAlternativeClassifier.Category.UNKNOWN)) return preliminary;
         // Deliberately run on the syntax snapshot, not the private proof graph.
         // Even an unchanged root would otherwise carry private derived facts.
@@ -115,7 +116,14 @@ public final class CppAlternativeResolver {
                     deferElaborated(declaration,visible);
                     declaration(declaration,visible);
                 }
-                case Function function -> body(function, visible, true);
+                case Function function -> {
+                    if (protectElaborated && unit.declarationSequenceKnown()) {
+                        // A marker only withholds a choice; the private
+                        // replay, never this syntax inventory, proves its category.
+                        ElaboratedHeaderWitness.marked(function).forEach(mark -> visible.headerElaborated.add(mark.token().name()));
+                    }
+                    body(function, visible, true, unit.declarationSequenceKnown());
+                }
                 case CppAnonymousUnion union -> {
                     // Possible injected names prevent guessing an outer meaning;
                     // the members themselves belong to a separate syntax scope.
@@ -133,7 +141,7 @@ public final class CppAlternativeResolver {
     }
 
     private void classBodies(final CppClass clazz, final Scope enclosing, final boolean injected) {
-        final var scope = new Scope(enclosing);
+        final var scope = new Scope(enclosing, enclosing.complete, false);
         if (injected) scope.declare(clazz.name(), NameKind.TYPE);
         final Map<String, Integer> memberCounts = new HashMap<>();
         // Existing value lookup supports complete-class member visibility.
@@ -189,7 +197,11 @@ public final class CppAlternativeResolver {
     }
 
     private void body(final Function function, final Scope enclosing, final boolean declareFunction) {
-        final var scope = new Scope(enclosing);
+        body(function, enclosing, declareFunction, false);
+    }
+
+    private void body(final Function function, final Scope enclosing, final boolean declareFunction, final boolean directTu) {
+        final var scope = new Scope(enclosing, enclosing.complete, directTu);
         if (function.declarator().isPresent()) {
             final var shape = function.declarator().orElseThrow();
             // The grouping is written before this level's suffixes. Only the
@@ -500,8 +512,10 @@ public final class CppAlternativeResolver {
         final String base = declaration instanceof Declaration group ? group.typeName()
             : ((Function) declaration).baseName().orElse("");
         final NameKind category;
-        if(protectElaborated && scope.affected(base)) {
+        final boolean headerAffected=protectElaborated && scope.headerAffected(base);
+        if(protectElaborated && (scope.affected(base) || headerAffected)) {
             withheld.add(choice);
+            if(headerAffected) headerWithheld.add(choice);
             category=switch(proved.getOrDefault(choice,ElaboratedAlternativeClassifier.Category.UNKNOWN)) {
                 case TYPE -> NameKind.TYPE;
                 case VALUE -> NameKind.VALUE;
@@ -538,17 +552,24 @@ public final class CppAlternativeResolver {
 
         private final Scope parent;
         private final boolean complete;
+        private final boolean headerCategory;
         private final Map<String, NameKind> names = new HashMap<>();
         private final Set<String> pendingTypes = new HashSet<>();
         private final Set<String> elaborated = new HashSet<>();
+        private final Set<String> headerElaborated = new HashSet<>();
 
         Scope(final Scope parent) {
-            this(parent, parent != null && parent.complete);
+            this(parent, parent != null && parent.complete, parent != null && parent.headerCategory);
         }
 
         Scope(final Scope parent, final boolean complete) {
+            this(parent, complete, false);
+        }
+
+        Scope(final Scope parent, final boolean complete, final boolean headerCategory) {
             this.parent = parent;
             this.complete = complete;
+            this.headerCategory = headerCategory;
         }
 
         void declare(final String name, final NameKind kind) {
@@ -560,6 +581,14 @@ public final class CppAlternativeResolver {
         boolean affected(final String name) {
             for(Scope current=this;current!=null;current=current.parent) {
                 if(current.elaborated.contains(name)) return true;
+            }
+            return false;
+        }
+
+        boolean headerAffected(final String name) {
+            if (!headerCategory) return false;
+            for(Scope current=this;current!=null;current=current.parent) {
+                if(current.headerElaborated.contains(name)) return true;
             }
             return false;
         }

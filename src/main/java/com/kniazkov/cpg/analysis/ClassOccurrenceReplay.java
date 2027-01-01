@@ -307,6 +307,12 @@ final class ClassOccurrenceReplay {
 
     /** Exact slot order, or an actual body use after all header slots. Zero is unproved. */
     private int sameHeaderOrder(final Identifier candidate, final Node use) {
+        return sameHeaderOrder(candidate, use, use, use);
+    }
+
+    /** For category proof, the witness supplies time but only the actual
+     * committed choice/block path can locate a use in the function body. */
+    private int sameHeaderOrder(final Identifier candidate, final Node use, final Node structural, final Node actualPath) {
         final var start = ElaboratedHeaderWitness.actual(graph, candidate);
         if (start == null) return 0;
         if (use instanceof Identifier token) {
@@ -314,8 +320,8 @@ final class ClassOccurrenceReplay {
             if (end != null && end.function() == start.function()) return Integer.compare(start.slot(), end.slot());
         }
         if (start.function().bodyOptional().isPresent()
-            && ClassNameIndex.directChild(graph, use, start.function()) == start.function().bodyOptional().orElseThrow()
-            && ClassNameIndex.exactLocalPath(graph, use, start.owner())
+            && ClassNameIndex.directChild(graph, structural, start.function()) == start.function().bodyOptional().orElseThrow()
+            && ClassNameIndex.exactLocalPath(graph, actualPath, start.owner())
             && use.property(Properties.TOKEN_ORDINAL).filter(value -> value >= start.function().property(Properties.DECLARATION_ORDER).orElseThrow()).isPresent()
             && graph.property(use, Properties.TOKEN_ORDINAL).equals(use.property(Properties.TOKEN_ORDINAL))) return -1;
         return 0;
@@ -373,7 +379,7 @@ final class ClassOccurrenceReplay {
                 : positionOrdinal.isEmpty() ? DeclarationVisibility.UNKNOWN
                 : occurrence.boundary() <= positionOrdinal.orElseThrow() ? DeclarationVisibility.VISIBLE : DeclarationVisibility.LATER;
             final int within = index == position && item(graph, (Identifier) candidate) instanceof Function
-                ? sameHeaderOrder((Identifier) candidate, use) : 0;
+                ? sameHeaderOrder((Identifier) candidate, use, structural, actualPath) : 0;
             if (at == DeclarationVisibility.UNKNOWN || index < position && at != DeclarationVisibility.VISIBLE
                 || index > position && at != DeclarationVisibility.LATER
                 || index == position && item(graph, (Identifier) candidate) instanceof Function

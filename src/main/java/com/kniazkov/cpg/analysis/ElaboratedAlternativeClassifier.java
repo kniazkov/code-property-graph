@@ -41,7 +41,7 @@ final class ElaboratedAlternativeClassifier {
     private ElaboratedAlternativeClassifier() { }
 
     static Map<AmbiguousStatement, Category> classify(final Graph syntax, final Set<AmbiguousStatement> withheld,
-                                                       final ExecutorService workers) throws InterruptedException {
+                                                       final Set<AmbiguousStatement> headerWithheld, final ExecutorService workers) throws InterruptedException {
         if (withheld.isEmpty()) return Map.of();
         final Graph ordinary;
         try {
@@ -53,11 +53,17 @@ final class ElaboratedAlternativeClassifier {
         // The overlay retains earlier UNKNOWN records as well as proved ones.
         // Its writer is discarded; no declaration fact belongs to either
         // speculative branch or to the final syntax snapshot.
-        final var replay=ClassOccurrenceReplay.produce(ordinary,DISCARD);
+        // Keep the established object-only proof for choices outside the
+        // new direct-header barrier, even in a translation unit containing both.
+        final var replay=withheld.stream().anyMatch(choice -> !headerWithheld.contains(choice))
+            ? ClassOccurrenceReplay.produce(ordinary,DISCARD) : null;
+        final var headers=headerWithheld.isEmpty() ? null : ClassOccurrenceReplay.produce(ordinary,DISCARD,true);
         final var shadows=new UnresolvedNameShadows(ordinary);
         final Map<AmbiguousStatement,Category> result=new IdentityHashMap<>();
         for(final AmbiguousStatement choice:withheld) {
-            if (ordinary.treeNodes().contains(choice)) result.put(choice,category(ordinary,choice,replay,shadows));
+            if (ordinary.treeNodes().contains(choice)) {
+                result.put(choice,category(ordinary,choice,headerWithheld.contains(choice)?headers:replay,shadows));
+            }
         }
         return result;
     }
