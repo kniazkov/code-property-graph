@@ -851,3 +851,17 @@ still require the modern owner/order proof. A later body cannot complete an
 earlier use. An unrelated or malformed imported scope, missing/duplicate
 logical order or conflicting class prefix cannot supply a local identity.
 The established TU and historical behavior remain independent.
+
+### Independent replay of imported class occurrence claims (#731)
+
+Before accepting a written type-name token as a class declaration, replay
+the four-state elaborated lookup over its actual lexical prefix. Only
+`ABSENT` permits an independently verified registration. The replay
+excludes the current and later claimed occurrences and can see only
+previously verified records. Missing eligible earlier introductions,
+wrong role, scope, key, boundary, damaged syntax, uncertainty or a duplicate
+claim cannot establish a new identity. A relevant malformed claim prevents
+falling back to an outer value, type or callable. The raw graph is never
+modified by this proof. Normal graphs without registrations preserve their
+existing explicit-class lookup; producing registrations is #732, not this
+step.

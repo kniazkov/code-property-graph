@@ -92,6 +92,7 @@ public final class DeclarationTypePass implements Pass {
                 case CppTypeId typeId -> declarations.resolve(typeId);
                 case Function function -> declarations.resolve(function);
                 case CppClass clazz -> classType(graph, writer, types, clazz);
+                case Identifier name when declarations.shadows.occurrences().accepted(name) -> classType(graph, writer, types, name);
                 default -> null;
             };
             if (type != null) writer.addEdge(node, type, Relation.HAS_TYPE);
@@ -563,9 +564,10 @@ public final class DeclarationTypePass implements Pass {
         }
 
         ComputedType knownBase(final Identifier identifier) {
+            if (shadows.occurrences().accepted(identifier)) return classType(graph, writer, types, identifier);
             final Node target = TypeNameLookup.target(graph, identifier, this::equivalentAliases, shadows).orElse(null);
             return target instanceof Declarator alias ? memo.get(alias)
-                : target instanceof CppClass clazz ? classType(graph, writer, types, clazz) : null;
+                : target instanceof CppClass || shadows.occurrences().accepted(target) ? classType(graph, writer, types, target) : null;
         }
 
         private ComputedType fromBase(final Declarator declarator, final Declaration declaration,
@@ -615,14 +617,14 @@ public final class DeclarationTypePass implements Pass {
                         List.of(declarator.name(), computed.kind().name())));
                 } else if (kind == com.kniazkov.cpg.graph.DeclarationKind.DEFINITION) {
                     final ComputedType leaf = ArrayClassElement.leaf(types, computed);
-                    final CppClass anchor = leaf == null ? null : types.classAnchor(leaf);
+                    final Node anchor = leaf == null ? null : types.classAnchor(leaf);
                     if (ClassNameIndex.completeness(graph, anchor, declarator) == ClassNameIndex.Completeness.INCOMPLETE) {
                         // The declared type remains known even though this
                         // particular definition is ill-formed.
                         DiagnosticCollector.publish(graph, writer, declarator, new Diagnostic(
                             DeclarationPass.objectNameFragment(graph, declarator),
                             Diagnostic.Phase.SEMANTIC, Diagnostic.Severity.ERROR, DiagnosticCodes.INCOMPLETE_OBJECT_DEFINITION,
-                            List.of(declarator.name(), anchor.name())));
+                            List.of(declarator.name(), anchor.property(Properties.NAME).orElseThrow())));
                     }
                 }
             }
@@ -642,7 +644,7 @@ public final class DeclarationTypePass implements Pass {
             final var scope = graph.scope(declaration).orElse(null);
             if (scope == null || !graph.incoming(field, Relation.DECLARES).equals(Set.of(scope))
                 || ClassNameIndex.injectedClassName(graph, scope, field).orElse(null) != owner) return;
-            final CppClass self = ClassNameIndex.anchor(graph, owner);
+            final Node self = ClassNameIndex.anchor(graph, owner);
             if (self == null || types.classAnchor(leaf) != self) return;
             // A non-static field cannot contain the incomplete class itself
             // by value, although its pointer/reference/typedef may name it.
@@ -693,6 +695,7 @@ public final class DeclarationTypePass implements Pass {
                 if (target instanceof CppClass clazz) {
                     return unit(clazz) == unit && modern(clazz) && ClassNameIndex.valid(graph, clazz);
                 }
+                if (shadows.occurrences().accepted(target)) return unit(target) == unit && modern(target);
                 if (!(target instanceof Declarator inner)) return false;
                 alias = inner;
                 use = next;
@@ -1127,8 +1130,8 @@ public final class DeclarationTypePass implements Pass {
     }
 
     private static ComputedType classType(final Graph graph, final Writer writer, final TypePool types,
-                                          final CppClass clazz) {
-        final CppClass anchor = ClassNameIndex.anchor(graph, clazz);
+                                          final Node clazz) {
+        final Node anchor = ClassNameIndex.anchor(graph, clazz);
         if (anchor == null) return null;
         final ComputedType type = types.clazz(anchor, TypePool.model(graph, anchor));
         writer.addEdge(type, anchor, Relation.TYPE_DECLARATION);

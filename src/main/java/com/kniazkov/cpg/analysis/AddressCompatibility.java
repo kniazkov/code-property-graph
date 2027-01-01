@@ -15,6 +15,9 @@ import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.Grouping;
 import com.kniazkov.cpg.tree.cpp.CppClass;
+import com.kniazkov.cpg.tree.Identifier;
+import com.kniazkov.cpg.tree.Node;
+import com.kniazkov.cpg.tree.Properties;
 import java.util.function.Function;
 import java.util.ArrayDeque;
 import java.util.HashSet;
@@ -115,7 +118,7 @@ final class AddressCompatibility {
                 final var second = classDeclaration(graph, b);
                 // Differently named proved classes cannot be one parameter
                 // type even when a value-level inheritance conversion exists.
-                if (first != null && second != null && !first.name().equals(second.name())) return true;
+                if (first != null && second != null && !first.property(Properties.NAME).equals(second.property(Properties.NAME))) return true;
             }
             // Distinct same-kind leaves (especially imported or unresolved
             // same-name class declarations) are not mismatch evidence.
@@ -132,9 +135,16 @@ final class AddressCompatibility {
         };
     }
 
-    private static CppClass classDeclaration(final Graph graph, final ComputedType type) {
+    private static Node classDeclaration(final Graph graph, final ComputedType type) {
         final var edges = graph.edges(type).stream().filter(edge -> edge.relation() == Relation.TYPE_DECLARATION).toList();
-        return edges.size() == 1 && edges.getFirst().node() instanceof CppClass clazz ? clazz : null;
+        if (edges.size() != 1) return null;
+        final Node anchor = edges.getFirst().node();
+        if (anchor instanceof CppClass clazz) return ClassNameIndex.canonicalExplicit(graph, clazz,
+            ClassNameIndex.owner(graph, clazz)) ? anchor : null;
+        if (!(anchor instanceof Identifier) || ClassNameIndex.anchor(graph, anchor) != anchor) return null;
+        final ComputedType base = unqualified(graph, type);
+        return base != null && ClassNameIndex.single(graph, base, Relation.TYPE_DECLARATION) == anchor
+            && ClassNameIndex.single(graph, anchor, Relation.HAS_TYPE) == base ? anchor : null;
     }
 
     static ComputedType related(final Graph graph, final ComputedType type, final Relation relation) {

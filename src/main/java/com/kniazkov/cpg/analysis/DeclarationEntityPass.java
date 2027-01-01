@@ -45,14 +45,18 @@ public final class DeclarationEntityPass implements Pass {
         // separate even when the canonical scalar type pool is shared.
         final List<? extends Node> units = input.root() instanceof Project project
             ? project.translationUnits() : List.of(input.root());
+        // An ordinary graph has no claimed identifier declarations. Avoid
+        // constructing a whole-graph shadow/replay index for each unit.
+        final var replay = ClassOccurrenceReplay.hasClaims(input) ? new UnresolvedNameShadows(input).occurrences() : null;
         for (final Node node : units) {
             if (node instanceof TranslationUnit unit && unit.declarationSequenceKnown()) {
-                input.scope(unit).ifPresent(scope -> indexUnit(input, writer, unit, scope));
+                input.scope(unit).ifPresent(scope -> indexUnit(input, writer, unit, scope, replay));
             }
         }
     }
 
-    private void indexUnit(final Graph graph, final Writer writer, final TranslationUnit unit, final Scope scope) {
+    private void indexUnit(final Graph graph, final Writer writer, final TranslationUnit unit, final Scope scope,
+                           final ClassOccurrenceReplay replay) {
         // The written declaration sequence is in preprocessed order. It is
         // independent of physical offsets and of the order of hash indexes.
         final Map<String, List<Node>> byName = new LinkedHashMap<>();
@@ -68,6 +72,7 @@ public final class DeclarationEntityPass implements Pass {
             }
         }
         for (final var entry : byName.entrySet()) {
+            if (replay != null && replay.affects(scope, entry.getKey())) continue;
             if (entry.getValue().stream().allMatch(Declarator.class::isInstance)) {
                 indexObjects(graph, writer, scope, entry.getKey(), entry.getValue());
             } else {

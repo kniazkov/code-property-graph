@@ -5,6 +5,8 @@
  */
 package com.kniazkov.cpg.graph;
 
+import com.kniazkov.cpg.analysis.ClassNameIndex;
+
 import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Constructor;
@@ -14,6 +16,7 @@ import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.If;
+import com.kniazkov.cpg.tree.Identifier;
 import com.kniazkov.cpg.tree.Switch;
 import com.kniazkov.cpg.tree.While;
 import com.kniazkov.cpg.tree.Node;
@@ -197,6 +200,7 @@ public final class DefaultArgumentHistory {
             final var position = positions.get(function);
             if (scope == null || position == null || position >= firstUnknown
                 || graph.parent(function).orElse(null) != region) return UNKNOWN;
+            if (ClassNameIndex.blocksImportedClaim(graph, scope, function.name(), function)) return UNKNOWN;
             final var current = proveOccurrence(function);
             if (current == null) return UNKNOWN;
             final var slots = new Parameter[current.signature().parameters().size()];
@@ -240,6 +244,7 @@ public final class DefaultArgumentHistory {
 
         private boolean completeIndex(final String name, final int ordinal, final int position, final Set<Node> seen) {
             for (final var node : declarations.getOrDefault(name, List.of())) {
+                if (node instanceof Identifier identifier && !ClassNameIndex.verifiedIntroducedOccurrence(graph, identifier)) continue;
                 final var point = node.property(Properties.TOKEN_ORDINAL).orElse(null);
                 // The structural prefix is authoritative. Do not accept an
                 // imported earlier/unknown name that was absent from that prefix.

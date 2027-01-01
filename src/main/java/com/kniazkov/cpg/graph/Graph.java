@@ -6,6 +6,9 @@
 
 package com.kniazkov.cpg.graph;
 
+import com.kniazkov.cpg.analysis.ClassNameIndex;
+import com.kniazkov.cpg.tree.Identifier;
+
 import com.kniazkov.cpg.tree.ChildDescriptor;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.DeclarationEntity;
@@ -61,6 +64,7 @@ public final class Graph {
     private final Map<Node, Map<Relation, Set<Node>>> incoming;
     private final Map<Node, Map<Property<?>, Object>> properties;
     private final Set<Node> nodes;
+    private final List<Identifier> identifierDeclarationClaims;
 
     private Graph(
         final Node root,
@@ -120,6 +124,19 @@ public final class Graph {
             }
         }
         final List<Node> iterationOrder = orderVertices(ordered, vertices, preferredOrder);
+        // A raw claim is not a proved declaration. Index only the existing
+        // edge/property candidates so ordinary graphs have a constant-time
+        // empty fast path for replay and readback.
+        final Set<Node> claims = identitySet();
+        this.properties.forEach((node, values) -> {
+            if (node instanceof Identifier && (values.containsKey(Properties.DECLARATION_KIND)
+                || values.containsKey(Properties.DECLARATION_ORDER))) claims.add(node);
+        });
+        this.incoming.forEach((node, relations) -> {
+            if (node instanceof Identifier && relations.containsKey(Relation.DECLARES)) claims.add(node);
+        });
+        this.identifierDeclarationClaims = claims.isEmpty() ? List.of() : iterationOrder.stream()
+            .filter(claims::contains).map(Identifier.class::cast).toList();
         this.nodes = Collections.unmodifiableSet(new AbstractSet<>() {
             @Override
             public Iterator<Node> iterator() {
@@ -439,9 +456,13 @@ public final class Graph {
         final Set<Node> seen = identitySet();
         for (Scope current = scope(call).orElse(null); current != null && seen.add(current);
              current = uniqueEntityTarget(current, Relation.PARENT_SCOPE, Scope.class).orElse(null)) {
+            if (ClassNameIndex.blocksImportedClaim(this, current, call.name(), call)) return false;
             for (final var edge : edges(current)) {
                 if (edge.relation() != Relation.DECLARES
                     || edge.node().property(Properties.NAME).filter(call.name()::equals).isEmpty()) continue;
+                // A malformed prior claim was rejected by the scope guard above.
+                // Clearly later malformed claims do not become candidates.
+                if (edge.node() instanceof Identifier name && !ClassNameIndex.verifiedIntroducedOccurrence(this, name)) continue;
                 final var visibility = callVisibility(edge.node(), call, current);
                 if (visibility == CallVisibility.LATER) continue;
                 if (visibility != CallVisibility.VISIBLE || current != chosen
@@ -746,6 +767,11 @@ public final class Graph {
      */
     public Optional<DeclarationKind> declarationKind(final Node node) {
         return property(node, com.kniazkov.cpg.tree.Properties.DECLARATION_KIND).map(DeclarationKind::valueOf);
+    }
+
+    /** Raw identifier declaration claims, including malformed imports; not semantic proof. */
+    public List<Identifier> identifierDeclarationClaims() {
+        return identifierDeclarationClaims;
     }
 
     /**
