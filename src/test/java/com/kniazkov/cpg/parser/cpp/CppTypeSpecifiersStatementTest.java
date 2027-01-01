@@ -19,7 +19,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "7.1.5/1", title = "Type Specifiers", missing = {
-    "Class/enum/elaborated/typename specifier contexts and their combination restrictions (tasks #389, #391, #422, #547)",
+    "Class/enum/typename specifier contexts and their combination restrictions, and elaborated forms beyond the proved unqualified ordinary objects and direct translation-unit headers (tasks #391, #395, #409, #422, #432, #434, #547)",
     "Redundant cv in dependent template uses (task #547)"
 })
 class CppTypeSpecifiersStatementTest {
@@ -66,5 +66,9 @@ class CppTypeSpecifiersStatementTest {
         evidence.exactFixturePlainAliasAndHistoricalCvFormsUseActualReferentTypes();
         evidence.pointerAndArrayReferentsQualifyAtTheHistoricalReferentLevel();
         evidence.onlyAliasMediatedReferenceCompositionIsAllowedAndUnknownTypeStaysUnknown();
+    }
+    @Test
+    void cvElaboratedClassBaseAndIncompatibleFundamentalRemainDistinct() throws Exception {
+        new CppElaboratedResidualCoverageChecks().cvElaboratedClassBaseAndIncompatibleFundamentalRemainDistinct();
     }
 }

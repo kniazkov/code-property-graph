@@ -10,7 +10,7 @@ import com.kniazkov.cpg.coverage.Statement;
 import org.junit.jupiter.api.Test;
 
 @Statement(corpus = "cpp/03", id = "8.3/5", title = "Unadorned Identifier Type", missing = {
-    "Remaining named-type contexts, elaborated and enumeration base types (tasks #372, #375, #389, #422)"
+    "Remaining named-type contexts beyond proved ordinary bare class declarators and unqualified elaborated class bases, particularly enumeration and qualified/member/dependent base types (tasks #372, #375, #395, #409, #422, #547)"
 })
 class CppUnadornedIdentifierTypeStatementTest {
     @Test
@@ -35,5 +35,9 @@ class CppUnadornedIdentifierTypeStatementTest {
     @Test
     void actualNamedParameterBasePreservesTypeAndNameBoundary() throws Exception {
         new CppNamedParameterTest().parameterNameBoundaryAndNearestActualAliasAreIndependent();
+    }
+    @Test
+    void bareElaboratedAndOrdinaryClassObjectTypesAreNotModified() throws Exception {
+        new CppElaboratedResidualCoverageChecks().bareElaboratedAndOrdinaryClassObjectTypesAreNotModified();
     }
 }
