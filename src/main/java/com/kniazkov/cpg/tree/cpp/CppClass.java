@@ -19,6 +19,8 @@ import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.NameOrder;
 import com.kniazkov.cpg.tree.DeclarationOccurrenceType;
 import com.kniazkov.cpg.tree.NodeType;
+import com.kniazkov.cpg.tree.Statement;
+import com.kniazkov.cpg.tree.StatementType;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Property;
 import com.kniazkov.cpg.tree.Type;
@@ -30,7 +32,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /** A named C++ class, struct or union occurrence, including its terminating semicolon. */
-public final class CppClass implements Node {
+public final class CppClass implements Statement {
 
     /** The C++ syntax type of a named class occurrence. */
     public static final Type TYPE = new ClassType();
@@ -144,7 +146,7 @@ public final class CppClass implements Node {
             .list(NodeType.INSTANCE, Identifiers.MEMBER).create();
         private static final Set<Property<?>> KEYS = Set.of(Properties.NAME, Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER,
             Properties.CLASS_KEY, Properties.FORWARD_DECLARATION);
-        private static final Set<AbstractType> PARENTS = Set.of(DeclarationOccurrenceType.INSTANCE);
+        private static final Set<AbstractType> PARENTS = Set.of(DeclarationOccurrenceType.INSTANCE, StatementType.INSTANCE);
 
         @Override
         public String name() {

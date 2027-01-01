@@ -493,6 +493,10 @@ public final class CppParser {
     }
 
     private CppClass classDeclaration() {
+        return classDeclaration(false);
+    }
+
+    private CppClass classDeclaration(final boolean local) {
         final CppToken start = tokens.advance();
         final CppClass.Key key = switch (start.kind()) {
             case CLASS -> CppClass.Key.CLASS;
@@ -524,7 +528,7 @@ public final class CppParser {
             } else {
                 final int memberStart = tokens.position();
                 try {
-                    members.add(classMember(name.nameSpelling()));
+                    members.add(local ? localClassMember(name.nameSpelling()) : classMember(name.nameSpelling()));
                 } catch (final SyntaxException failure) {
                     if (!recovering || !failure.code.equals(TYPE_DEFINITION_IN_HEADER)) throw failure;
                     members.add(new ErrorDeclaration(recoverForbiddenHeader(memberStart), failure.code, failure.parameters,
@@ -536,6 +540,29 @@ public final class CppParser {
         final CppToken end = require(Kind.SEMICOLON);
         return new CppClass(span(start.fragment(), end.fragment()), name.nameSpelling(), members,
             new NameOrder(ordinal, boundary), key, true);
+    }
+
+    /** The direct local class body intentionally supports actual data members only. */
+    private Node localClassMember(final String className) {
+        rejectReturnDefinition(true);
+        if (elaboratedObjectStart(className)) return declaration(false, true);
+        final CppToken first = tokens.peek();
+        if (first.kind() == Kind.IDENTIFIER && className.equals(first.nameSpelling())
+            && tokens.peek(1).kind() == Kind.LEFT_PAREN || functionStart(true)) {
+            throw unexpected("local class data member").withPreciseLocation();
+        }
+        return declaration();
+    }
+
+    /** Unlike top-level recovery, only the standalone direct block grammar is admitted. */
+    private boolean localNamedClassStart() {
+        if (!isClassKey(tokens.peek().kind()) || tokens.peek(1).kind() != Kind.IDENTIFIER) return false;
+        if (tokens.peek(2).kind() == Kind.SEMICOLON) return true;
+        if (tokens.peek(2).kind() != Kind.LEFT_BRACE) return false;
+        final var definition = classDefinitionAt(tokens);
+        // A class-specifier followed by an object or callable declarator
+        // is not this standalone statement. Leave its existing path intact.
+        return definition != null && tokens.tokenAt(definition.end()).kind() == Kind.SEMICOLON;
     }
 
     private Node classMember(final String className) {
@@ -1592,6 +1619,7 @@ public final class CppParser {
 
     private Statement declarationOrExpression(final boolean elaborated) {
         rejectReturnDefinition(false);
+        if (elaborated && localNamedClassStart()) return classDeclaration(true);
         if (elaborated && elaboratedObjectStart()) return declaration(false, true);
         final var rejected = rejectedAliasHeader();
         if (rejected != null) {

@@ -10,6 +10,7 @@ import com.kniazkov.cpg.graph.DeclarationKind;
 import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.AlternativeNode;
+import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Function;
@@ -52,8 +53,7 @@ public final class ClassNameIndex {
     public static Optional<CppClass> injectedClassName(final Graph graph, final Scope scope, final Node use) {
         final var syntax = graph.incoming(scope, Relation.HAS_SCOPE);
         if (syntax.size() != 1 || !(syntax.iterator().next() instanceof CppClass clazz)
-            || !(graph.parent(clazz).orElse(null) instanceof TranslationUnit unit)
-            || !syntaxInjectedName(unit, clazz) || !valid(graph, clazz)
+            || !syntaxInjectedName(graph.parent(clazz).orElse(null), clazz) || !valid(graph, clazz)
             || !graph.treeNodes().contains(use) || use.property(Properties.TOKEN_ORDINAL).isEmpty()
             || !graph.property(use, Properties.TOKEN_ORDINAL).equals(use.property(Properties.TOKEN_ORDINAL))
             || use.property(Properties.TOKEN_ORDINAL).orElseThrow() <= clazz.property(Properties.DECLARATION_ORDER).orElseThrow()
@@ -61,7 +61,8 @@ public final class ClassNameIndex {
             || !graph.property(clazz, Properties.DECLARATION_ORDER).equals(clazz.property(Properties.DECLARATION_ORDER))) return Optional.empty();
         final Scope enclosing = owner(graph, clazz);
         if (enclosing == null || !bodyScope(graph, clazz, enclosing) || single(graph, clazz, Relation.HAS_SCOPE) != scope
-            || !scopeReaches(graph, use, scope)) return Optional.empty();
+            || !scopeReaches(graph, use, scope)
+            || graph.parent(clazz).orElse(null) instanceof Block && !exactLocalPath(graph, use, scope)) return Optional.empty();
         Node member = use;
         while (graph.parent(member).orElse(null) != clazz) {
             member = graph.parent(member).orElse(null);
@@ -78,16 +79,16 @@ public final class ClassNameIndex {
      * Syntax-category evidence before scopes/typing exist. This is deliberately
      * separate from the committed semantic proof above.
      */
-    static boolean syntaxInjectedName(final TranslationUnit unit, final CppClass clazz) {
-        if (!unit.declarationSequenceKnown() || !clazz.isDefinition() || !unit.classes().contains(clazz)) return false;
-        final int actual = unit.declarations().indexOf(clazz);
-        if (actual < 0 || unit.declarations().subList(0, actual).stream().anyMatch(node ->
+    static boolean syntaxInjectedName(final Node owner, final CppClass clazz) {
+        final var sequence = sequence(owner);
+        if (sequence == null || !clazz.isDefinition()) return false;
+        final int actual = sequence.indexOf(clazz);
+        if (actual < 0 || sequence.subList(0, actual).stream().anyMatch(node ->
             node instanceof Declaration group && group.isTypedef()
                 && group.declarators().stream().anyMatch(alias -> alias.name().equals(clazz.name())))) return false;
-        final int position = unit.classes().indexOf(clazz);
         int previous = -1;
-        for (final CppClass occurrence : unit.classes().subList(0, position + 1)) {
-            if (!occurrence.name().equals(clazz.name())) continue;
+        for (final Node node : sequence.subList(0, actual + 1)) {
+            if (!(node instanceof CppClass occurrence) || !occurrence.name().equals(clazz.name())) continue;
             final int ordinal = occurrence.property(Properties.TOKEN_ORDINAL).orElse(-1);
             if (ordinal <= previous || occurrence.property(Properties.DECLARATION_ORDER).orElse(-1) != ordinal + 1
                 || !compatible(clazz, occurrence) || !noRecovery(occurrence)
@@ -103,7 +104,8 @@ public final class ClassNameIndex {
         if (owner == null) {
             // Historical standalone type passes can retain an isolated syntax identity,
             // but cannot use an unproved owner to merge multiple names.
-            return graph.incoming(occurrence, Relation.DECLARES).isEmpty()
+            return !(graph.parent(occurrence).orElse(null) instanceof Block)
+                && graph.incoming(occurrence, Relation.DECLARES).isEmpty()
                 && graph.property(occurrence, Properties.TOKEN_ORDINAL).isEmpty()
                 && graph.treeNodes().stream().filter(CppClass.class::isInstance).map(CppClass.class::cast)
                     .filter(node -> node.name().equals(occurrence.name())).count() == 1 ? occurrence : null;
@@ -123,8 +125,9 @@ public final class ClassNameIndex {
         if (anchors.size() != 1 || !(anchors.getFirst().node() instanceof CppClass anchor)) return Optional.empty();
         final Scope owner = owner(graph, anchor);
         if (owner == null) return Optional.empty();
-        final var visible = visible(graph, owner, anchor.name(), use, null);
-        if (visible == null) return Optional.empty();
+        final var visible = scopeSyntax(graph, owner) instanceof Block
+            ? completionPrefix(graph, anchor, use) : visible(graph, owner, anchor.name(), use, null);
+        if (visible == null || visible.isEmpty()) return Optional.empty();
         final ComputedType base = AddressCompatibility.unqualified(graph, type);
         if (base == null || single(graph, base, Relation.TYPE_DECLARATION) != anchor
             || single(graph, anchor, Relation.HAS_TYPE) != base) return Optional.empty();
@@ -219,6 +222,19 @@ public final class ClassNameIndex {
         if (anchor == null || !graph.treeNodes().contains(use) || use.property(Properties.TOKEN_ORDINAL).isEmpty()
             || !graph.property(use, Properties.TOKEN_ORDINAL).equals(use.property(Properties.TOKEN_ORDINAL))) return List.of();
         final Scope owner = owner(graph, anchor);
+        if (owner != null && scopeSyntax(graph, owner) instanceof Block block) {
+            final Node enclosing = directChild(graph, use, block);
+            if (enclosing == null || enclosing instanceof CppClass || !exactLocalPath(graph, use, owner)) return List.of();
+            // The current class member specification is a separate proof;
+            // completion outside it requires an actual earlier local body.
+            for (Node node = use; node != enclosing; node = graph.parent(node).orElse(null)) {
+                if (node == null || node instanceof CppClass) return List.of();
+            }
+            final var actual = localVisible(graph, owner, block, anchor.name(), use, null);
+            if (actual == null || actual.isEmpty() || actual.stream().anyMatch(clazz -> !valid(graph, clazz)
+                || clazz.isDefinition() && !bodyScope(graph, clazz, owner))) return List.of();
+            return prefix(graph, owner, actual).filter(p -> p.anchor() == anchor).isPresent() ? actual : List.of();
+        }
         final TranslationUnit unit = owner == null ? null : unit(graph, owner);
         if (unit == null || !unit.declarationSequenceKnown() || !scopeReaches(graph, use, owner)) return List.of();
         Node enclosing = use;
@@ -278,6 +294,62 @@ public final class ClassNameIndex {
         return edges.size() == 1 ? edges.getFirst().node() : null;
     }
 
+    /** The actual direct owner syntax, not a scope selected by matching a spelling. */
+    private static Node scopeSyntax(final Graph graph, final Scope scope) {
+        final var syntax = graph.incoming(scope, Relation.HAS_SCOPE);
+        if (syntax.size() != 1) return null;
+        final Node node = syntax.iterator().next();
+        return single(graph, node, Relation.HAS_SCOPE) == scope ? node : null;
+    }
+
+    private static List<? extends Node> sequence(final Node owner) {
+        return switch (owner) {
+            case TranslationUnit unit when unit.declarationSequenceKnown() -> unit.declarations();
+            case Block block -> block.statements();
+            case null, default -> null;
+        };
+    }
+
+    private static List<CppClass> classes(final Node owner) {
+        final var sequence = sequence(owner);
+        return sequence == null ? List.of() : sequence.stream().filter(CppClass.class::isInstance)
+            .map(CppClass.class::cast).toList();
+    }
+
+    private static Node directChild(final Graph graph, final Node use, final Node parent) {
+        Node child = use;
+        for (Node enclosing = graph.parent(child).orElse(null); enclosing != null;
+             enclosing = graph.parent(child).orElse(null)) {
+            if (enclosing == parent) return child;
+            child = enclosing;
+        }
+        return null;
+    }
+
+    /** Local identities require the entire real lexical path, not an imported shortcut. */
+    private static boolean exactLocalPath(final Graph graph, final Node use, final Scope required) {
+        if (!graph.treeNodes().contains(use)) return false;
+        Scope inner = null;
+        boolean reached = false;
+        for (Node node = use; node != null; node = graph.parent(node).orElse(null)) {
+            if (node instanceof SyntaxError || node instanceof AlternativeNode) return false;
+            final var scopes = graph.edges(node).stream().filter(edge -> edge.relation() == Relation.HAS_SCOPE).toList();
+            final boolean expected = ScopePass.opensScope(graph, node);
+            if (scopes.size() != (expected ? 1 : 0)) return false;
+            if (expected) {
+                if (!(scopes.getFirst().node() instanceof Scope actual) || scopeSyntax(graph, actual) != node
+                    || inner != null && single(graph, inner, Relation.PARENT_SCOPE) != actual) return false;
+                reached |= actual == required;
+                inner = actual;
+            }
+            if (node instanceof TranslationUnit unit) {
+                return reached && unit.declarationSequenceKnown() && inner != null
+                    && graph.edges(inner).stream().noneMatch(edge -> edge.relation() == Relation.PARENT_SCOPE);
+            }
+        }
+        return false;
+    }
+
     private static TranslationUnit unit(final Graph graph, final Scope owner) {
         final var syntax = graph.incoming(owner, Relation.HAS_SCOPE);
         return syntax.size() == 1 && syntax.iterator().next() instanceof TranslationUnit unit
@@ -287,9 +359,12 @@ public final class ClassNameIndex {
     private static Scope owner(final Graph graph, final CppClass clazz) {
         final var syntax = graph.parent(clazz).orElse(null);
         final Set<Node> scopes = graph.incoming(clazz, Relation.DECLARES);
-        if (!(syntax instanceof TranslationUnit) || scopes.size() != 1
-            || !(scopes.iterator().next() instanceof Scope scope)) return null;
-        return unit(graph, scope) == syntax ? scope : null;
+        if (scopes.size() != 1 || !(scopes.iterator().next() instanceof Scope scope)) return null;
+        if (syntax instanceof Block block) {
+            return block.statements().contains(clazz) && scopeSyntax(graph, scope) == block
+                && exactLocalPath(graph, block, scope) ? scope : null;
+        }
+        return syntax instanceof TranslationUnit && unit(graph, scope) == syntax ? scope : null;
     }
 
     private static boolean bodyScope(final Graph graph, final CppClass clazz, final Scope owner) {
@@ -300,6 +375,7 @@ public final class ClassNameIndex {
 
     private static List<CppClass> visible(final Graph graph, final Scope owner, final String name,
                                           final Node use, final CppClass include) {
+        if (scopeSyntax(graph, owner) instanceof Block block) return localVisible(graph, owner, block, name, use, include);
         final TranslationUnit unit = unit(graph, owner);
         if (unit == null) return null;
         final var result = new ArrayList<CppClass>();
@@ -322,9 +398,42 @@ public final class ClassNameIndex {
         return result;
     }
 
+    /** A local prefix uses the real block list plus modern logical boundaries. */
+    private static List<CppClass> localVisible(final Graph graph, final Scope scope, final Block block,
+                                               final String name, final Node use, final CppClass include) {
+        if (!exactLocalPath(graph, use, scope) || use.property(Properties.TOKEN_ORDINAL).isEmpty()
+            || !graph.property(use, Properties.TOKEN_ORDINAL).equals(use.property(Properties.TOKEN_ORDINAL))) return null;
+        final Node active = directChild(graph, use, block);
+        final int position = block.statements().indexOf(active);
+        if (position < 0 || block.statements().subList(0, position).stream().anyMatch(SyntaxError.class::isInstance)) return null;
+        final var all = classes(block);
+        if (!all.isEmpty() && ordered(graph, all).isEmpty()) return null;
+        final var result = new ArrayList<CppClass>();
+        for (final var edge : graph.edges(scope)) {
+            if (edge.relation() == Relation.DECLARES && edge.node() instanceof CppClass clazz
+                && clazz.name().equals(name) && !all.contains(clazz)) return null;
+        }
+        for (final CppClass clazz : all) {
+            if (!clazz.name().equals(name)) continue;
+            if (owner(graph, clazz) != scope) return null;
+            final int actual = block.statements().indexOf(clazz);
+            final var visible = clazz == include ? DeclarationVisibility.VISIBLE
+                : DeclarationVisibility.at(graph, clazz, use, false);
+            if (visible == DeclarationVisibility.UNKNOWN || actual < position && visible != DeclarationVisibility.VISIBLE
+                || actual > position && visible != DeclarationVisibility.LATER) return null;
+            if (visible == DeclarationVisibility.VISIBLE) {
+                if (!valid(graph, clazz) || clazz.isDefinition() && !bodyScope(graph, clazz, scope)) return null;
+                result.add(clazz);
+            }
+        }
+        return result;
+    }
+
     private static Optional<Prefix> prefix(final Graph graph, final Scope owner, final List<CppClass> visible) {
         if (visible.isEmpty() || visible.stream().anyMatch(clazz -> owner(graph, clazz) != owner)) return Optional.empty();
         if (visible.size() == 1) {
+            if (scopeSyntax(graph, owner) instanceof Block && (ordered(graph, visible).isEmpty()
+                || !valid(graph, visible.getFirst()))) return Optional.empty();
             // Keep the historic single syntax identity even when a damaged body
             // prevents proving completion; never use that body for member effects.
             final CppClass only = visible.getFirst();
@@ -346,10 +455,9 @@ public final class ClassNameIndex {
 
     /** Sort only exact modern positions; historical mixed/unknown order is not a merge proof. */
     static List<CppClass> ordered(final Graph graph, final List<CppClass> declarations) {
-        if (declarations.isEmpty()
-            || !(graph.parent(declarations.getFirst()).orElse(null) instanceof TranslationUnit unit)
-            || !unit.declarationSequenceKnown()
-            || declarations.stream().anyMatch(clazz -> graph.parent(clazz).orElse(null) != unit)) return List.of();
+        if (declarations.isEmpty()) return List.of();
+        final Node owner = graph.parent(declarations.getFirst()).orElse(null);
+        if (sequence(owner) == null || declarations.stream().anyMatch(clazz -> graph.parent(clazz).orElse(null) != owner)) return List.of();
         if (declarations.stream().anyMatch(node -> node.property(Properties.TOKEN_ORDINAL).isEmpty()
             || node.property(Properties.DECLARATION_ORDER).isEmpty()
             || node.property(Properties.DECLARATION_ORDER).orElseThrow()
@@ -361,7 +469,7 @@ public final class ClassNameIndex {
                 result.get(i).property(Properties.TOKEN_ORDINAL))) return List.of();
         }
         // The persisted token order and structural declaration order must agree.
-        return unit.classes().stream().filter(declarations::contains).toList().equals(result) ? result : List.of();
+        return classes(owner).stream().filter(declarations::contains).toList().equals(result) ? result : List.of();
     }
 
     static boolean compatible(final CppClass first, final CppClass next) {

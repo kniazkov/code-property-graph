@@ -839,3 +839,15 @@ checks use the real standard header. Only an actual direct own-class member or i
 can use #388 injected-class proof; external/member access,
 qualified names, header and general enumeration support remain deferred.
 Inspect with `java -jar target/cpg-0.0.1.jar --language cpp03 input.cpp --json graph.json`.
+
+## Local class occurrence prefix (#730)
+
+A directly written `struct Local;` in a block is a real class declaration,
+not an elaborated-object guess. Only its actual block scope can declare it;
+later compatible forward/body occurrences in the same ordered block share
+the first canonical anchor. The ordinary syntactic category inventory can
+select a later `Local *p;` statement, but the semantic reference and type
+still require the modern owner/order proof. A later body cannot complete an
+earlier use. An unrelated or malformed imported scope, missing/duplicate
+logical order or conflicting class prefix cannot supply a local identity.
+The established TU and historical behavior remain independent.
