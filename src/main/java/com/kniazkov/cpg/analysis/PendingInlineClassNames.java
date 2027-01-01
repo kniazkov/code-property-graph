@@ -86,7 +86,12 @@ public final class PendingInlineClassNames {
     private boolean blocksOwner(final Node owner, final String name, final Node use) {
         return pending.getOrDefault(owner,Map.of()).getOrDefault(name,List.of()).stream()
             .anyMatch(site->{
-                try { return !later(site,use); }
+                // Only an independently verified actual imported class claim
+                // can discharge the class-name barrier. The alias remains pending.
+                try {
+                    if (site.token()==site.clazz() && InlineClassWitness.committed(graph,site.clazz())!=null) return false;
+                    return !later(site,use);
+                }
                 catch(final IllegalStateException malformed) { return true; }
             });
     }
