@@ -295,8 +295,15 @@ public final class ClassNameIndex {
         final Node syntax = graph.parent(function).orElse(null);
         final TranslationUnit unit = unit(graph, occurrence.owner());
         if (syntax == unit && unit != null && unit.declarations().contains(function)
-            && graph.incoming(function, Relation.DECLARES).equals(Set.of(occurrence.owner())))
+            && graph.incoming(function, Relation.DECLARES).equals(Set.of(occurrence.owner()))) {
+            final var header = anchor instanceof Identifier token ? ElaboratedHeaderWitness.actual(graph, token) : null;
+            if (header != null && header.function() == function) {
+                // Replay proved absence at the first actual token. No class
+                // definition can intervene in this supported direct header.
+                return replay.knownHeaderEnd((Identifier) anchor, function) ? Completeness.INCOMPLETE : Completeness.UNKNOWN;
+            }
             return completeness(graph, anchor, function);
+        }
         if (!(syntax instanceof CppClass member) || unit == null || !member.members().contains(function)
             || graph.parent(member).orElse(null) != unit || owner(graph, member) != occurrence.owner()
             || !member.isDefinition() || !valid(graph, member) || !bodyScope(graph, member, occurrence.owner())
@@ -597,7 +604,7 @@ public final class ClassNameIndex {
             || !strictMixedOrder(graph, owner, entry.name(), use, include)) return Optional.empty();
         final int ordinal = first.property(Properties.TOKEN_ORDINAL).orElseThrow();
         final var syntax = sequence(scopeSyntax(graph, owner));
-        final int position = syntax.indexOf(graph.parent(first).orElse(null));
+        final int position = syntax.indexOf(ClassOccurrenceReplay.item(graph, (Identifier) first));
         CppClass definition = null;
         for (final CppClass clazz : explicit) {
             if (owner(graph, clazz) != owner || !valid(graph, clazz) || syntax.indexOf(clazz) <= position

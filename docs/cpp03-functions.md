@@ -1942,3 +1942,26 @@ Metadata-only source readback checks persisted spelling and coordinates, not
 unavailable original bytes. Ordinary callable typing uses only the established
 proof. Actual header registration, same-header introduced identities and
 statement-category selection remain later steps.
+
+### Verified imported elaborated header occurrences (#747)
+
+An imported `TYPE_DECLARATION` claim on the actual written class-key
+identifier of a supported direct translation-unit return or parameter slot
+is independently replayed with the existing introduced-object claims.
+It belongs to the translation-unit scope, not the parameter scope. Its
+boundary is the actual identifier ordinal plus one; the function remains
+the structural item. Replay uses only previously verified occurrences:
+a missing or malformed possible earlier introduction cannot justify a
+later claim, and a current claim cannot prove itself. The return precedes
+the parameters; actual later slots and body uses may see the verified
+name, never an earlier slot. The original syntax identifier is the
+canonical type anchor and never refers to itself.
+
+By-value function definitions involving a verified same-header introduced
+class are checked at the actual header end, rather than the function name
+ordinal. A proved incomplete class uses the existing precise result or
+parameter diagnostic and has no complete callable signature. An unknown
+proof cannot authorize a new signature. Incomplete prototypes and pointer
+components retain their existing rules. No header introduction is
+produced by the ordinary parser in this step; unsupported syntax and the
+remaining ambiguous body choices remain deferred.

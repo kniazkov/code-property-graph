@@ -540,7 +540,25 @@ public final class DeclarationTypePass implements Pass {
                     "INCOMPLETE_CLASS", reportErrors);
                 invalid = true;
             }
+            // Only newly verified imported header class identities need
+            // this conservative stop; existing ordinary completeness behavior
+            // is unchanged. UNKNOWN is not a diagnostic.
+            if (function.bodyOptional().isPresent()) {
+                invalid |= unknownHeaderComponent(function, result);
+                for (final Parameter parameter : function.parameters()) {
+                    if (actualDefinitionParameter(function, parameter)) {
+                        invalid |= unknownHeaderComponent(function, normalizedParameters.get(parameter));
+                    }
+                }
+            }
             return invalid;
+        }
+
+        private boolean unknownHeaderComponent(final Function function, final ComputedType type) {
+            if (type == null || type.kind() != Kind.CLASS) return false;
+            final Node anchor = types.classAnchor(type);
+            return anchor instanceof Identifier token && ElaboratedHeaderWitness.actual(graph, token) != null
+                && ClassNameIndex.functionCompleteness(graph, anchor, function) == ClassNameIndex.Completeness.UNKNOWN;
         }
 
         private boolean actualDefinitionParameter(final Function function, final Parameter parameter) {
