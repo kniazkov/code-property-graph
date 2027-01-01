@@ -86,6 +86,21 @@ public sealed class Parameter implements Node permits AmbiguousParameter {
                       final StorageClass storage, final String declSpecifierSpelling,
                       final ParameterDeclarator declarator, final CvQualifiers baseQualifiers,
                       final Identifier typeIdentifier, final Expression defaultArgument, final boolean groupedNameProved) {
+        this(fragment, typeName, typeSpelling, name, order, normalizedType, storage, declSpecifierSpelling,
+            declarator, baseQualifiers, typeIdentifier, defaultArgument, groupedNameProved, null);
+    }
+
+    private Parameter(final Fragment fragment, final String typeName, final String typeSpelling,
+                      final String name, final NameOrder order, final String normalizedType,
+                      final StorageClass storage, final String declSpecifierSpelling,
+                      final ParameterDeclarator declarator, final CvQualifiers baseQualifiers,
+                      final Identifier typeIdentifier, final Expression defaultArgument, final boolean groupedNameProved,
+                      final String elaboratedClassKey) {
+        if (elaboratedClassKey != null && (!ElaboratedHeader.validKey(elaboratedClassKey)
+            || !ElaboratedHeader.actualToken(typeIdentifier, order, name != null)
+            || !ElaboratedHeader.directParameter(declarator) || groupedNameProved)) {
+            throw new IllegalArgumentException("Inconsistent elaborated parameter syntax");
+        }
         if (groupedNameProved && (order.ordinal() == null || !groupedName(name, declarator))) {
             throw new IllegalArgumentException("A proved parenthesized name requires written grouping");
         }
@@ -108,6 +123,7 @@ public sealed class Parameter implements Node permits AmbiguousParameter {
         this.defaultArgumentNodes = defaultArgument == null ? List.of() : List.of(defaultArgument);
         final Map<Property<?>, Object> values = new HashMap<>();
         values.put(Properties.TYPE_NAME, typeName);
+        if (elaboratedClassKey != null) values.put(Properties.ELABORATED_CLASS_KEY, elaboratedClassKey);
         if (baseQualifiers.isConst()) {
             values.put(Properties.CONST, true);
         }
@@ -146,6 +162,20 @@ public sealed class Parameter implements Node permits AmbiguousParameter {
         return new Parameter(fragment, typeName, typeSpelling, name, NameOrder.from(this), normalizedType(),
             storageClass().orElse(null), declSpecifierSpelling().orElse(null), declarator().orElse(null),
             structuralBaseQualifiers(), typeIdentifier().orElse(null), defaultArgument().orElse(null), true);
+    }
+
+    /** Attach syntax metadata to the same written base token and unchanged children. */
+    public Parameter withElaboratedClassKey(final String key) {
+        if (this instanceof AmbiguousParameter) throw new IllegalArgumentException("An alternative is not an actual slot");
+        return new Parameter(fragment, typeName, typeSpelling, name, NameOrder.from(this), normalizedType(),
+            storageClass().orElse(null), declSpecifierSpelling().orElse(null), declarator().orElse(null),
+            structuralBaseQualifiers(), typeIdentifier().orElse(null), defaultArgument().orElse(null), isParenthesizedNameProved(),
+            Objects.requireNonNull(key));
+    }
+
+    /** The actual written key; no lookup or introduction is implied. */
+    public Optional<String> elaboratedClassKey() {
+        return property(Properties.ELABORATED_CLASS_KEY);
     }
 
     /** Older JSON may store grouped syntax without proving the identifier category. */
@@ -234,7 +264,7 @@ public sealed class Parameter implements Node permits AmbiguousParameter {
         private static final Set<Property<?>> KEYS = Set.of(Properties.TYPE_NAME, Properties.TYPE_SPELLING, Properties.NORMALIZED_TYPE_SPELLING, Properties.NAME,
             Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER,
             Properties.STORAGE_CLASS, Properties.DECL_SPECIFIER_SPELLING, Properties.CONST, Properties.VOLATILE,
-            Properties.PARENTHESIZED_NAME_PROVED);
+            Properties.PARENTHESIZED_NAME_PROVED, Properties.ELABORATED_CLASS_KEY);
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
             .optional(ParameterDeclarator.TYPE, Identifiers.PARAMETER_DECLARATOR)
             .optional(Identifier.TYPE, Identifiers.TYPE_IDENTIFIER)
@@ -277,6 +307,7 @@ public sealed class Parameter implements Node permits AmbiguousParameter {
                 private boolean constQualified;
                 private boolean volatileQualified;
                 private boolean groupedNameProved;
+                private String elaboratedClassKey;
 
                 @Override
                 public void setFragment(final Fragment value) {
@@ -316,6 +347,9 @@ public sealed class Parameter implements Node permits AmbiguousParameter {
                         declSpecifierSpelling = text;
                     } else if (Properties.NAME.equals(key)) {
                         name = text;
+                    } else if (Properties.ELABORATED_CLASS_KEY.equals(key)) {
+                        if (!ElaboratedHeader.validKey(text)) return false;
+                        elaboratedClassKey = text;
                     } else {
                         return false;
                     }
@@ -365,7 +399,9 @@ public sealed class Parameter implements Node permits AmbiguousParameter {
                     return typeName != null && order.valid() && (name != null || order.create().ordinal() == null)
                         && (declarator != null || !constQualified && !volatileQualified)
                         && (typeIdentifier == null || typeName.equals(typeIdentifier.name()))
-                        && (!groupedNameProved || order.create().ordinal() != null && groupedName(name, declarator));
+                        && (!groupedNameProved || order.create().ordinal() != null && groupedName(name, declarator))
+                        && (elaboratedClassKey == null || ElaboratedHeader.actualToken(typeIdentifier, order.create(), name != null)
+                            && ElaboratedHeader.directParameter(declarator) && !groupedNameProved);
                 }
 
                 @Override
@@ -374,7 +410,7 @@ public sealed class Parameter implements Node permits AmbiguousParameter {
                         throw new IllegalStateException("Parameter requires a written type");
                     }
                     return new Parameter(fragment, typeName, spelling == null ? typeName : spelling, name, order.create(), normalizedType, storage, declSpecifierSpelling,
-                        declarator, CvQualifiers.of(constQualified, volatileQualified), typeIdentifier, defaultArgument, groupedNameProved);
+                        declarator, CvQualifiers.of(constQualified, volatileQualified), typeIdentifier, defaultArgument, groupedNameProved, elaboratedClassKey);
                 }
             };
         }

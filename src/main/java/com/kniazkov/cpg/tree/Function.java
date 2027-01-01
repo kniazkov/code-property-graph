@@ -100,9 +100,19 @@ public final class Function implements Statement {
                     final ParameterDeclarator declarator, final String baseName, final String baseSpelling, final boolean methodConst,
                     final Block body, final NameOrder order, final String normalizedType, final StorageClass storage,
                     final String declSpecifierSpelling, final Identifier typeIdentifier, final CvQualifiers baseQualifiers) {
+        this(fragment, name, returnTypeName, declarator, baseName, baseSpelling, methodConst, body, order,
+            normalizedType, storage, declSpecifierSpelling, typeIdentifier, baseQualifiers, null);
+    }
+
+    /** The optional written class-key is syntax metadata, not a declaration claim. */
+    public Function(final Fragment fragment, final String name, final String returnTypeName,
+                    final ParameterDeclarator declarator, final String baseName, final String baseSpelling, final boolean methodConst,
+                    final Block body, final NameOrder order, final String normalizedType, final StorageClass storage,
+                    final String declSpecifierSpelling, final Identifier typeIdentifier, final CvQualifiers baseQualifiers,
+                    final String elaboratedClassKey) {
         this(fragment, name, returnTypeName, List.of(), methodConst, body, order, normalizedType, storage,
             declSpecifierSpelling, null, Objects.requireNonNull(declarator), Objects.requireNonNull(baseName),
-            Objects.requireNonNull(baseSpelling), typeIdentifier, baseQualifiers, null);
+            Objects.requireNonNull(baseSpelling), typeIdentifier, baseQualifiers, null, elaboratedClassKey);
     }
 
     /**
@@ -125,6 +135,21 @@ public final class Function implements Statement {
                      final String declSpecifierSpelling, final FunctionSuffix suffix,
                      final ParameterDeclarator declarator, final String baseName, final String baseSpelling, final Identifier typeIdentifier,
                      final CvQualifiers baseQualifiers, final Identifier aliasDeclarator) {
+        this(fragment, name, returnTypeName, parameters, methodConst, body, order, normalizedType, storage,
+            declSpecifierSpelling, suffix, declarator, baseName, baseSpelling, typeIdentifier, baseQualifiers, aliasDeclarator, null);
+    }
+
+    private Function(final Fragment fragment, final String name, final String returnTypeName,
+                     final List<Parameter> parameters, final boolean methodConst, final Block body,
+                     final NameOrder order, final String normalizedType, final StorageClass storage,
+                     final String declSpecifierSpelling, final FunctionSuffix suffix,
+                     final ParameterDeclarator declarator, final String baseName, final String baseSpelling, final Identifier typeIdentifier,
+                     final CvQualifiers baseQualifiers, final Identifier aliasDeclarator, final String elaboratedClassKey) {
+        if (elaboratedClassKey != null && (!ElaboratedHeader.validKey(elaboratedClassKey)
+            || !ElaboratedHeader.directFunction(declarator, methodConst)
+            || !ElaboratedHeader.actualToken(typeIdentifier, order, true) || aliasDeclarator != null)) {
+            throw new IllegalArgumentException("Inconsistent elaborated function result syntax");
+        }
         this.fragment = fragment;
         this.name = Objects.requireNonNull(name, "name");
         if (aliasDeclarator != null) {
@@ -157,6 +182,7 @@ public final class Function implements Statement {
         // A trailing method qualifier is not part of the result type.
         final Map<Property<?>, Object> values = new HashMap<>();
         values.put(Properties.NAME, name);
+        if (elaboratedClassKey != null) values.put(Properties.ELABORATED_CLASS_KEY, elaboratedClassKey);
         if (returnTypeName != null) {
             values.put(Properties.RETURN_TYPE_NAME, returnTypeName);
         }
@@ -261,6 +287,11 @@ public final class Function implements Statement {
         return typeIdentifierNodes.isEmpty() ? Optional.empty() : Optional.of((Identifier) typeIdentifierNodes.getFirst());
     }
 
+    /** Written class-key in the actual result specifier; no semantic authority. */
+    public Optional<String> elaboratedClassKey() {
+        return property(Properties.ELABORATED_CLASS_KEY);
+    }
+
     /** The written declaration type-specifiers, without the recursively written modifiers. */
     public Optional<String> baseSpelling() {
         return property(Properties.TYPE_SPELLING);
@@ -346,7 +377,7 @@ public final class Function implements Statement {
             Properties.NAME, Properties.RETURN_TYPE_NAME, Properties.METHOD_CONST, Properties.NORMALIZED_TYPE_SPELLING,
             Properties.TOKEN_ORDINAL, Properties.DECLARATION_ORDER,
             Properties.STORAGE_CLASS, Properties.DECL_SPECIFIER_SPELLING, Properties.TYPE_NAME, Properties.TYPE_SPELLING,
-            Properties.BASE_CONST, Properties.BASE_VOLATILE);
+            Properties.BASE_CONST, Properties.BASE_VOLATILE, Properties.ELABORATED_CLASS_KEY);
 
         @Override
         public Set<Property<?>> properties() {
@@ -392,6 +423,7 @@ public final class Function implements Statement {
         private String baseSpelling;
         private Identifier typeIdentifier;
         private Identifier aliasDeclarator;
+        private String elaboratedClassKey;
         private Boolean baseConst;
         private Boolean baseVolatile;
         private boolean methodConst;
@@ -466,6 +498,9 @@ public final class Function implements Statement {
                 baseSpelling = text;
             } else if (Properties.DECL_SPECIFIER_SPELLING.equals(key)) {
                 declSpecifierSpelling = text;
+            } else if (Properties.ELABORATED_CLASS_KEY.equals(key)) {
+                if (!ElaboratedHeader.validKey(text)) return false;
+                elaboratedClassKey = text;
             } else {
                 return false;
             }
@@ -546,6 +581,8 @@ public final class Function implements Statement {
         @Override
         public boolean valid() {
             if (name == null || !order.valid() || (baseConst == null) != (baseVolatile == null)) return false;
+            if (elaboratedClassKey != null && (!ElaboratedHeader.directFunction(declarator, methodConst)
+                || !ElaboratedHeader.actualToken(typeIdentifier, order.create(), true) || aliasDeclarator != null)) return false;
             if (aliasDeclarator != null) {
                 return declarator == null && suffix == null && parameters.isEmpty() && body == null && !methodConst
                     && returnTypeName == null && normalizedType == null && baseConst == null
@@ -565,7 +602,7 @@ public final class Function implements Statement {
                 throw new IllegalStateException("Function requires a name and a consistent written header");
             }
             return new Function(fragment, name, returnTypeName, parameters, methodConst, body, order.create(), normalizedType, storage, declSpecifierSpelling, suffix, declarator, baseName, baseSpelling, typeIdentifier,
-                baseConst == null ? null : CvQualifiers.of(baseConst, baseVolatile), aliasDeclarator);
+                baseConst == null ? null : CvQualifiers.of(baseConst, baseVolatile), aliasDeclarator, elaboratedClassKey);
         }
     }
 }
