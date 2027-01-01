@@ -82,6 +82,8 @@ public final class DiagnosticCodes {
 
     public static final String LABEL_OUTSIDE_SWITCH = "syntax.labelOutsideSwitch";
 
+    public static final String CLASS_TYPEDEF_REDECLARATION = "scope.classTypedefRedeclaration";
+
     public static final String CONFLICTING_TYPEDEF = "type.conflictingTypedef";
     public static final String CONFLICTING_FUNCTION_RESULT = "type.conflictingFunctionResult";
 

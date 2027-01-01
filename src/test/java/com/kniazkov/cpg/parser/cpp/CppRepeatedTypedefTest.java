@@ -238,7 +238,17 @@ class CppRepeatedTypedefTest {
             final var referent = assertInstanceOf(ComputedType.class,
                 DirectiveLifecycleChecks.targets(graph, type(graph, b), Relation.TYPE_ELEMENT).getFirst());
             assertEquals(CvQualifiers.CONST, referent.qualifiers());
-            assertTrue(DiagnosticCollector.collect(graph).isEmpty());
+            final var diagnostics = DiagnosticCollector.collect(graph);
+            assertEquals(1, diagnostics.size());
+            final var diagnostic = diagnostics.getFirst();
+            assertEquals("scope.classTypedefRedeclaration", diagnostic.code());
+            assertEquals(List.of("I"), diagnostic.parameters());
+            assertEquals(37, diagnostic.fragment().orElseThrow().begin().offset());
+            assertEquals(38, diagnostic.fragment().orElseThrow().end().offset());
+            final var later = repeated(graph, "I").getLast();
+            assertEquals(9, later.property(Properties.TOKEN_ORDINAL).orElseThrow());
+            assertEquals(10, later.property(Properties.DECLARATION_ORDER).orElseThrow());
+            assertEquals(List.of(diagnostic), DirectiveLifecycleChecks.targets(graph, later, Relation.HAS_DIAGNOSTIC));
         }
     }
 

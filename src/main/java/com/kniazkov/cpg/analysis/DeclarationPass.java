@@ -144,6 +144,11 @@ public final class DeclarationPass implements Pass {
                 writer.addProperty(occurrence, Properties.DECLARATION_KIND, kind.name());
             }
         }
+        if (diagnose) {
+            for (final Node occurrence : occurrences) {
+                if (occurrence instanceof CppClass clazz) ClassTypedefRedeclarations.diagnose(input,writer,clazz,damaged,tokens);
+            }
+        }
         if (diagnose && !deferClassDiagnostics) {
             classGroups.values().forEach(names -> names.values().forEach(group ->
                 diagnoseClassGroup(input, writer, group, damaged, tokens)));
