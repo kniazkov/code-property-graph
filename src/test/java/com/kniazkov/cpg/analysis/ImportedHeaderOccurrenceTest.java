@@ -162,12 +162,10 @@ class ImportedHeaderOccurrenceTest {
             assertSame(type(result,object(graph,"q")),type(result,object(graph,"after")));
             assertEquals(1,result.identifierDeclarationClaims().size());
         }
-        try(var parser=new Parser(Language.CPP03)) {
-            final Graph graph=parser.parse("void f(class Q*){struct Q* q; Q* unresolved;} struct Q* after;");
-            assertTrue(graph.identifierDeclarationClaims().isEmpty());
-            assertTrue(targets(graph,base(graph,"q"),Relation.REFERS_TO).isEmpty());
-            assertTrue(targets(graph,base(graph,"after"),Relation.REFERS_TO).isEmpty());
-        }
+        final Graph graph=analyze(indexed("void f(class Q*){struct Q* q; Q* unresolved;} struct Q* after;"));
+        assertTrue(graph.identifierDeclarationClaims().isEmpty());
+        assertTrue(targets(graph,base(graph,"q"),Relation.REFERS_TO).isEmpty());
+        assertTrue(targets(graph,base(graph,"after"),Relation.REFERS_TO).isEmpty());
     }
 
     @Test

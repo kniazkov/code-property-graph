@@ -1965,3 +1965,24 @@ proof cannot authorize a new signature. Incomplete prototypes and pointer
 components retain their existing rules. No header introduction is
 produced by the ordinary parser in this step; unsupported syntax and the
 remaining ambiguous body choices remain deferred.
+
+### Ordered public header introduction (#740)
+
+The public declaration product now includes actual direct global return and
+parameter elaborated class-key occurrences in its existing ordered class
+introduction pass. An independently proved absent name is registered once,
+on the original written identifier, in the translation-unit scope with
+`TYPE_DECLARATION` and its ordinal plus one. The construction-local overlay
+contains only earlier verified occurrences; existing types, alias errors,
+incompatible keys and unknown contexts retain their lookup behavior. Repeated
+slots refer to the first occurrence and a later explicit class body completes
+that same canonical identity. Public downstream products consume the same
+declaration facts; no types or execution relations are manufactured by the
+producer itself.
+
+The existing private syntax-category and function-alias classifiers still
+use their object-only introduction pass. In particular, a bare ambiguous
+statement in a function body does not become a declaration just because the
+public header now introduces that type. Its syntax selection is deferred.
+Nested, member, qualified, friend, template and namespace elaborated headers
+outside the supported direct translation-unit profile remain unsupported.

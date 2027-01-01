@@ -172,7 +172,7 @@ public final class AnalysisPipeline {
         final var scopes = new ScopedResult(SCOPES, graph.root());
         final var scopePass = new PassContract("build-lexical-scopes", List.of(), List.of(scopes), new ScopePass());
         final var declarations = new ScopedResult(DECLARATIONS, graph.root());
-        final boolean introduce = ClassOccurrenceReplay.hasPotential(graph);
+        final boolean introduce = ClassOccurrenceReplay.hasPublicPotential(graph);
         final var ordinary = introduce ? new ScopedResult(ORDINARY_DECLARATIONS, graph.root()) : declarations;
         final var declarationPass = new PassContract("index-declarations", List.of(scopes), List.of(ordinary),
             new DeclarationPass(configuration.diagnosticLevel().accepts(Severity.ERROR), introduce));
@@ -186,7 +186,7 @@ public final class AnalysisPipeline {
             // roles. Its one ordered overlay is published as the same public
             // product that every downstream pass already consumes.
             contracts.add(new PassContract("introduce-elaborated-class-names", List.of(ordinary), List.of(declarations),
-                new IntroducedClassDeclarationPass(configuration.diagnosticLevel().accepts(Severity.ERROR))));
+                new IntroducedClassDeclarationPass(configuration.diagnosticLevel().accepts(Severity.ERROR), true)));
         }
         final List<? extends Node> units = graph.root() instanceof Project project
             ? project.translationUnits() : List.of(graph.root());

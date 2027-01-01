@@ -101,16 +101,38 @@ class ElaboratedHeaderLookupTest {
 
     @Test
     void possibleEarlierHeaderIntroductionBlocksOnlyRelevantLaterMarkedOrObjectOccurrence() throws Exception {
-        try(var parser=new Parser(Language.CPP03)) {
+        try(var parser=new Parser(Language.CPP03);
+            var raw=new Parser(ParserConfiguration.builder(Language.CPP03).syntaxOnly().build());
+            var workers=Executors.newSingleThreadExecutor()) {
             for(final String source:List.of("void f(class P*); class P; void g(class P*);", "void f(class P*); struct P*object; void g(class P*);",
                 "void f(class P*); class P{}; struct P*object; void g(class P*);", "void f(class P*){struct P* local;} struct P*object;")) {
-                final Graph g=parser.parse(source);
+                final Graph g=GraphPassGroup.run(GraphPassGroup.run(ordinary(raw.parse(source),workers),
+                    List.of(new IntroducedClassDeclarationPass(false)),workers),List.of(new NameLookupPass()),workers);
                 assertTrue(g.identifierDeclarationClaims().isEmpty(),source);
                 for(final Function f:((TranslationUnit)g.root()).functions()) {
                     for(final Parameter p:f.parameters()) assertTrue(targets(g,p.typeIdentifier().orElseThrow(),Relation.REFERS_TO).isEmpty(),source);
                 }
                 for(final Node node:g.treeNodes()) if(node instanceof Declaration group && group.elaboratedClassKey().isPresent()) {
                     assertTrue(targets(g,group.typeIdentifier().orElseThrow(),Relation.REFERS_TO).isEmpty(),source);
+                }
+                final Graph published=parser.parse(source);
+                final Identifier first=((TranslationUnit)published.root()).functions().getFirst().parameters().getFirst().typeIdentifier().orElseThrow();
+                assertEquals(List.of(first),published.identifierDeclarationClaims(),source);
+                assertTrue(ClassNameIndex.verifiedIntroducedOccurrence(published,first));
+                assertTrue(targets(published,first,Relation.REFERS_TO).isEmpty());
+                for(final Function f:((TranslationUnit)published.root()).functions()) {
+                    for(final Parameter p:f.parameters()) {
+                        final Identifier token=p.typeIdentifier().orElseThrow();
+                        if(token!=first) {
+                            final var refs=targets(published,token,Relation.REFERS_TO);
+                            assertEquals(1,refs.size(),source);assertSame(first,ClassNameIndex.anchor(published,refs.getFirst()),source);
+                        }
+                    }
+                }
+                for(final Node node:published.treeNodes()) if(node instanceof Declaration group && group.elaboratedClassKey().isPresent()) {
+                    final var refs=targets(published,group.typeIdentifier().orElseThrow(),Relation.REFERS_TO);
+                    assertEquals(1,refs.size(),source);
+                    assertSame(first,ClassNameIndex.anchor(published,refs.getFirst()),source);
                 }
             }
             final Graph good=parser.parse("struct P* first; void f(class P*); struct P* later; struct Q* other;");

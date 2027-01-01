@@ -84,6 +84,20 @@ final class ClassOccurrenceReplay {
         return graph.treeNodes().stream().anyMatch(node -> node instanceof Identifier name && potential(graph, name));
     }
 
+    /** Public declaration publication includes direct TU headers; private syntax
+     * classifiers continue to use the object-only gate until their own proof step. */
+    static boolean hasPublicPotential(final Graph graph) {
+        return graph.treeNodes().stream().anyMatch(node -> node instanceof Identifier name
+            && (potential(graph, name) || headerPotential(graph, name)));
+    }
+
+    private static boolean headerPotential(final Graph graph, final Identifier name) {
+        if (ElaboratedHeaderWitness.key(graph, name).isEmpty()) return false;
+        final Node item = item(graph, name);
+        return item instanceof Function && graph.parent(item).orElse(null) instanceof TranslationUnit unit
+            && unit.declarationSequenceKnown() && unit.declarations().contains(item);
+    }
+
     private static boolean potential(final Graph graph, final Identifier name) {
         if (TypeNameLookup.elaboratedKey(graph, name).filter(key -> !"enum".equals(key)).isEmpty()
             || !(graph.parent(name).orElse(null) instanceof Declaration group) || group.isTypedef()) return false;
@@ -94,6 +108,10 @@ final class ClassOccurrenceReplay {
 
     /** Produce only from ordinary committed declarations; no graph writes are read back here. */
     static ClassOccurrenceReplay produce(final Graph graph, final Writer writer) {
+        return produce(graph, writer, false);
+    }
+
+    static ClassOccurrenceReplay produce(final Graph graph, final Writer writer, final boolean headers) {
         final var replay = new ClassOccurrenceReplay(graph);
         final var shadows = new UnresolvedNameShadows(graph);
         // An imported graph must use the independent replay contract, never
@@ -107,7 +125,7 @@ final class ClassOccurrenceReplay {
             pending.push(unit);
             while (!pending.isEmpty()) {
                 final Node node = pending.pop();
-                if (node instanceof Identifier name && potential(graph, name)) candidates.add(name);
+                if (node instanceof Identifier name && (potential(graph, name) || headers && headerPotential(graph, name))) candidates.add(name);
                 final List<? extends Node> rejected = node instanceof AlternativeNode choice ? choice.alternatives() : List.of();
                 for (final var role : new ArrayList<>(node.type().children()).reversed()) {
                     for (final Node child : node.children(role.tag()).reversed()) {
