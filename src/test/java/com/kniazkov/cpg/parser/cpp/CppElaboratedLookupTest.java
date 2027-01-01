@@ -94,11 +94,12 @@ class CppElaboratedLookupTest {
                 assertReference(graph, object(graph, "same"), clazz);
                 assertReference(graph, object(graph, "hidden"), clazz);
                 assertSame(type(graph, clazz), element(graph, type(graph, object(graph, "hidden"))));
-                for (final String name : List.of("blocked", "absent", "wrong")) {
+                for (final String name : List.of("blocked", "wrong")) {
                     final var decl = object(graph, name);
                     assertTrue(targets(graph, base(graph, decl), Relation.REFERS_TO).isEmpty());
                     assertTrue(targets(graph, decl, Relation.HAS_TYPE).isEmpty());
                 }
+                CppElaboratedObjectDeclarationTest.assertIntroduced(graph,object(graph,"absent"));
                 assertFalse(graph.treeNodes().stream().filter(Declarator.class::isInstance).map(Declarator.class::cast)
                     .anyMatch(decl -> decl.name().equals("ordinary") && !targets(graph, decl, Relation.HAS_TYPE).isEmpty()));
                 final var errors = DiagnosticCollector.collect(graph);

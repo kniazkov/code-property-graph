@@ -532,9 +532,9 @@ on the actual identifier, with name, written key and visible key parameters.
 It has no proved type or name-reference target, while the following
 independent declarations are retained.
 
-No class name is introduced implicitly by this subset. A legal elaborated
-use that would require a new forward declaration remains unproved (#726);
-absence of a class type is not evidence of ill-formedness. The separate
+This original subset did not introduce new class names implicitly. The
+separate #732 producer below handles the proved absent case; absence of
+a class type alone is not evidence of ill-formedness. The separate
 unqualified lookup proof in #725 now skips actual non-type declarations,
 but never a proved typedef or an unresolved possible type. The original [§7.1.5.3/1 negative](../specifications/cpp/03/tests/7.1.5.3-1/t_7_1_5_3_1_001.fail.cpp)
 still rejects the standalone enum and [§7.1.5.3/3 negative](../specifications/cpp/03/tests/7.1.5.3-3/t_7_1_5_3_3_001.fail.cpp)
@@ -884,8 +884,8 @@ This narrow grammar accepts a directly written standalone class/struct/union
 forward declaration or simple data-member body followed by its semicolon.
 It does not add local callable/member layout, nested or qualified class
 declarations, headers, or class-specifiers followed by object declarations.
-An absent elaborated type still has no introduced name or canonical class
-type until #732. The existing translation-unit and legacy wire paths are
+The B1 grammar itself does not introduce an absent elaborated type; that
+registration is defined separately in #732 below. The existing translation-unit and legacy wire paths are
 unchanged; local imported identities require a complete modern ordered scope
 and actual written occurrence. Native compiler checks are independent of
 CPG execution. Inspect a source with
@@ -906,6 +906,39 @@ A verified token may be the canonical `TYPE_DECLARATION` anchor of a class
 type; the later actual compatible `CppClass` body retains its own syntax and
 shares that identity. An introducing token has no self `REFERS_TO`. It has
 no invented forward statement, class body, layout or execution. The visible
-body is still needed for completeness at a use. The ordinary parser does
-not yet create this registration (#732); unregistered syntax retains the
-previous behavior and syntax-category ambiguity remains separate (#733).
+body is still needed for completeness at a use. The #731 anchor contract was implemented independently of the producer
+introduced in #732. Syntax-category ambiguity remains separate (#733).
+
+### Introducing an actual elaborated class name (#732)
+
+```cpp
+struct T;
+void f() {
+    struct T *p;
+    struct Local *q, *r;
+    struct Local *later;
+    struct Local { int v; };
+    Local object;
+}
+```
+
+The actual `Local` token in the shared declaration of `q` and `r` is
+registered once in the block scope after the exact elaborated lookup
+returns `ABSENT`. Its exclusive declaration boundary is the written
+token ordinal plus one. The same token is the canonical class anchor;
+its own base is typed directly, not via a self-reference. The next
+elaborated object refers to the actual introduced token, while the object
+after the actual compatible body refers to that body and uses the same
+canonical type. The external `T` continues to refer to the existing
+forward declaration. An earlier occurrence or another scope cannot
+see the new name. A later conflicting explicit key is diagnosed at its
+actual written name; no synthetic forward statement or duplicated syntax
+is created. A by-value object before completion remains incomplete.
+
+The producer accepts only direct ordinary elaborated object groups of
+class/struct/union in a translation unit or block with exact modern scope,
+order and no recovery. An existing type, typedef, incompatible key or
+unknown proof cannot introduce a new class. It does not classify an
+ambiguous `Local *p;` after such an introduction; that belongs to #733.
+The public declarations product now includes this real registration,
+without adding prerequisites to previously independent analysis products.
