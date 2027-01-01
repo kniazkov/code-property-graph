@@ -22,6 +22,7 @@ import com.kniazkov.cpg.tree.SyntaxError;
 import com.kniazkov.cpg.tree.AlternativeNode;
 import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.Fragment;
 import com.kniazkov.cpg.tree.FunctionSuffix;
 import com.kniazkov.cpg.tree.If;
 import com.kniazkov.cpg.tree.While;
@@ -56,20 +57,23 @@ public final class CppAlternativeResolver {
     private final Map<Node, Node> replacements = new IdentityHashMap<>();
     private final boolean protectElaborated;
     private final boolean protectMixed;
+    private final boolean protectInline;
     private final Map<AmbiguousStatement, ElaboratedAlternativeClassifier.Category> proved;
     private final Set<AmbiguousStatement> withheld = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Set<AmbiguousStatement> headerWithheld = Collections.newSetFromMap(new IdentityHashMap<>());
 
     private final Set<AmbiguousStatement> mixedWithheld = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Set<AmbiguousStatement> inlineWithheld = Collections.newSetFromMap(new IdentityHashMap<>());
 
     private CppAlternativeResolver() {
-        this(false,false,Map.of());
+        this(false,false,false,Map.of());
     }
 
-    private CppAlternativeResolver(final boolean protectElaborated, final boolean protectMixed,
+    private CppAlternativeResolver(final boolean protectElaborated, final boolean protectMixed, final boolean protectInline,
                                    final Map<AmbiguousStatement, ElaboratedAlternativeClassifier.Category> proved) {
         this.protectElaborated=protectElaborated;
         this.protectMixed=protectMixed;
+        this.protectInline=protectInline;
         this.proved=proved;
     }
 
@@ -80,16 +84,24 @@ public final class CppAlternativeResolver {
 
     /** Affected statement choices receive private exact category proof before commitment. */
     public static Graph resolve(final Graph syntax, final ExecutorService workers) throws InterruptedException {
+        return resolve(syntax,workers,List.of());
+    }
+
+    /** Actual ordinary macro invocations per translation unit are a veto only for E3. */
+    public static Graph resolve(final Graph syntax, final ExecutorService workers,
+                                final List<List<Fragment>> macroInvocations) throws InterruptedException {
         final boolean mixed = mixedPotential(syntax);
-        if (!ClassOccurrenceReplay.hasPublicPotential(syntax) && !mixed) return resolve(syntax);
-        final var first=new CppAlternativeResolver(true,mixed,Map.of());
+        final boolean elaborated=ClassOccurrenceReplay.hasPublicPotential(syntax) || mixed;
+        final boolean inline=NamedInlineDeclarationPass.hasLocalPotential(syntax);
+        if (!elaborated && !inline) return resolve(syntax);
+        final var first=new CppAlternativeResolver(elaborated,mixed,inline,Map.of());
         final Graph preliminary=first.run(syntax);
         if(first.withheld.isEmpty()) return preliminary;
-        final var categories=ElaboratedAlternativeClassifier.classify(preliminary,first.withheld,first.headerWithheld,first.mixedWithheld,workers);
+        final var categories=ElaboratedAlternativeClassifier.classify(preliminary,first.withheld,first.headerWithheld,first.mixedWithheld,first.inlineWithheld,macroInvocations,workers);
         if(categories.values().stream().allMatch(category->category==ElaboratedAlternativeClassifier.Category.UNKNOWN)) return preliminary;
         // Deliberately run on the syntax snapshot, not the private proof graph.
         // Even an unchanged root would otherwise carry private derived facts.
-        return new CppAlternativeResolver(true,mixed,categories).run(preliminary);
+        return new CppAlternativeResolver(elaborated,mixed,inline,categories).run(preliminary);
     }
 
     /** Raw alternatives may trigger the private phase, but cannot supply a declaration. */
@@ -327,7 +339,10 @@ public final class CppAlternativeResolver {
                 if (statement instanceof AmbiguousStatement choice) choose(choice,scope,true);
                 else {
                     visit(statement, scope);
-                    if (statement instanceof Declaration declaration) scope.markNonType(declaration);
+                    if (statement instanceof Declaration declaration) {
+                        scope.markNonType(declaration);
+                        if (protectInline) scope.markLocalInline(declaration);
+                    }
                     if (scope.mixedCategory && statement instanceof Function function) scope.directNonTypes.add(function.name());
                 }
             }
@@ -562,9 +577,14 @@ public final class CppAlternativeResolver {
         final boolean elaboratedAffected=base!=null && protectElaborated && (scope.affected(base) || headerAffected);
         final boolean mixedAffected=base!=null && direct && !elaboratedAffected && scope.mixedAffected(base);
         if(inlineAffected) {
-            // The actual inline name is pending, not evidence for either
-            // syntax alternative. No preliminary replay may settle it yet.
-            category=NameKind.UNKNOWN;
+            // Only the separate local-inline marker can request E3 proof.
+            // TU/member/D2 and unsupported pending aliases stay unknown.
+            if (direct && protectInline && scope.localInlineAffected(base)) {
+                withheld.add(choice);
+                inlineWithheld.add(choice);
+                category=proved.getOrDefault(choice,ElaboratedAlternativeClassifier.Category.UNKNOWN)
+                    ==ElaboratedAlternativeClassifier.Category.TYPE ? NameKind.TYPE : NameKind.UNKNOWN;
+            } else category=NameKind.UNKNOWN;
         } else if(elaboratedAffected || mixedAffected) {
             withheld.add(choice);
             if(headerAffected) headerWithheld.add(choice);
@@ -613,6 +633,7 @@ public final class CppAlternativeResolver {
         private final Map<String, NameKind> names = new HashMap<>();
         private final Set<String> pendingTypes = new HashSet<>();
         private final Set<String> deferredInlineNames = new HashSet<>();
+        private final Set<String> localInlineNames = new HashSet<>();
         private final Set<String> elaborated = new HashSet<>();
         private final Set<String> headerElaborated = new HashSet<>();
 
@@ -644,7 +665,24 @@ public final class CppAlternativeResolver {
 
         void deferInline(final String name) {
             deferredInlineNames.add(name);
+            localInlineNames.remove(name);
             declare(name,NameKind.UNKNOWN);
+        }
+
+        void markLocalInline(final Declaration group) {
+            group.namedClassSpecifier().filter(clazz -> group.declarators().stream()
+                .noneMatch(d->d.name().equals(clazz.name()))).ifPresent(clazz -> {
+                    localInlineNames.add(clazz.name());
+                    if (group.isTypedef()) group.declarators().forEach(d->localInlineNames.add(d.name()));
+                });
+        }
+
+        boolean localInlineAffected(final String name) {
+            for (Scope current=this;current!=null;current=current.parent) {
+                if(current.deferredInlineNames.contains(name)) return current.localInlineNames.contains(name);
+                if(current.names.containsKey(name)) return false;
+            }
+            return false;
         }
 
         boolean deferredInlineAffected(final String name) {

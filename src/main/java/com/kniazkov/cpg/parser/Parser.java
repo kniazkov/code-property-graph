@@ -320,7 +320,8 @@ public final class Parser implements AutoCloseable {
                 ? syntax : switch (configuration.language()) {
                     case CPP03 -> {
                         observer.accept("resolve-alternatives");
-                        yield CppAlternativeResolver.resolve(syntax, context.workers());
+                        yield CppAlternativeResolver.resolve(syntax, context.workers(), units.stream()
+                            .map(unit -> unit.preprocessing().expansions().stream().map(CppPreprocessor.Expansion::invocation).toList()).toList());
                     }
                 };
             // Attach after syntax replacement, before the semantic passes run. Each final
