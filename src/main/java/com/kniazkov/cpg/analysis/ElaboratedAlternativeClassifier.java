@@ -19,6 +19,7 @@ import com.kniazkov.cpg.tree.Parameter;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Property;
 import com.kniazkov.cpg.tree.Variable;
+import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.util.HashSet;
@@ -41,7 +42,8 @@ final class ElaboratedAlternativeClassifier {
     private ElaboratedAlternativeClassifier() { }
 
     static Map<AmbiguousStatement, Category> classify(final Graph syntax, final Set<AmbiguousStatement> withheld,
-                                                       final Set<AmbiguousStatement> headerWithheld, final ExecutorService workers) throws InterruptedException {
+                                                       final Set<AmbiguousStatement> headerWithheld, final Set<AmbiguousStatement> mixedWithheld,
+                                                       final ExecutorService workers) throws InterruptedException {
         if (withheld.isEmpty()) return Map.of();
         final Graph ordinary;
         try {
@@ -62,23 +64,26 @@ final class ElaboratedAlternativeClassifier {
         final Map<AmbiguousStatement,Category> result=new IdentityHashMap<>();
         for(final AmbiguousStatement choice:withheld) {
             if (ordinary.treeNodes().contains(choice)) {
-                result.put(choice,category(ordinary,choice,headerWithheld.contains(choice)?headers:replay,shadows));
+                result.put(choice,category(ordinary,choice,headerWithheld.contains(choice)?headers:replay,shadows,mixedWithheld.contains(choice)));
             }
         }
         return result;
     }
 
     private static Category category(final Graph graph, final AmbiguousStatement choice,
-                                     final ClassOccurrenceReplay replay, final UnresolvedNameShadows shadows) {
+                                     final ClassOccurrenceReplay replay, final UnresolvedNameShadows shadows, final boolean mixed) {
         final Identifier token=witness(graph,choice);
         final Node parent=graph.parent(choice).orElse(null);
         if (token==null || !(parent instanceof Block block) || !block.statements().contains(choice)) return Category.UNKNOWN;
         final var path=ElaboratedLookup.actualPath(graph,block,choice);
         if (path.isEmpty()) return Category.UNKNOWN;
+        if (mixed && path.stream().anyMatch(frame -> !(frame.owner() instanceof TranslationUnit || frame.owner() instanceof Block
+            || frame.owner() instanceof Function function && function.bodyOptional().orElse(null)==frame.child()))) return Category.UNKNOWN;
         final Set<Integer> ordinals=new HashSet<>();
         ordinals.add(token.property(Properties.TOKEN_ORDINAL).orElseThrow());
         for (final var frame:path) {
             if(shadows.blocks(frame.scope(),token.name(),token)) return Category.UNKNOWN;
+            if (mixed && MixedClassHiding.omittedIntroduction(graph,frame,token,token.name(),shadows,replay)) return Category.UNKNOWN;
             if(frame.owner() instanceof CppClass clazz) {
                 // Only the existing actual containing-class injected category.
                 return ClassNameIndex.injectedCategory(graph,clazz,frame.scope(),block,token,replay)
@@ -87,6 +92,13 @@ final class ElaboratedAlternativeClassifier {
             final var candidates=ElaboratedLookup.categoryCandidates(graph,frame,token,ordinals,replay,choice);
             if(candidates==null) return Category.UNKNOWN;
             if(candidates.isEmpty()) continue;
+            if (mixed) {
+                // The leading token is a private witness, not a committed use.
+                if (!(frame.owner() instanceof TranslationUnit || frame.owner() instanceof Block)
+                    || candidates.stream().noneMatch(CppClass.class::isInstance)) return Category.UNKNOWN;
+                return MixedClassHiding.partition(graph,frame.scope(),candidates,replay).isPresent()
+                    ? Category.VALUE : Category.UNKNOWN;
+            }
             final var classes=candidates.stream().filter(node->node instanceof CppClass || replay.accepted(node)).toList();
             final var aliases=candidates.stream().filter(node->TypeNameLookup.isAlias(graph,node)).toList();
             final var values=candidates.stream().filter(node->!(node instanceof CppClass) && !replay.accepted(node)

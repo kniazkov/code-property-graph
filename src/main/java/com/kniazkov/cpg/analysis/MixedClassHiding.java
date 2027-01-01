@@ -244,7 +244,7 @@ final class MixedClassHiding {
     }
 
     /** An omitted actual introduction is not permission to accept a later indexed class. */
-    private static boolean omittedIntroduction(final Graph graph, final ElaboratedLookup.Frame frame,
+    static boolean omittedIntroduction(final Graph graph, final ElaboratedLookup.Frame frame,
                                                final Node use, final String name, final UnresolvedNameShadows shadows,
                                                final ClassOccurrenceReplay replay) {
         if (frame.owner() instanceof TranslationUnit unit

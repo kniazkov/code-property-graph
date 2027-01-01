@@ -1013,3 +1013,48 @@ or status. The immutable syntax index is private, not a graph fact.
 Historical no-mixed validation and recorded `HIDDEN` results are unchanged.
 `CALL_LOOKUP`-only analysis does not produce types, selected calls, control
 or data flow.
+
+#### Proving the statement category in an actual mixed bucket (#755)
+
+The category of an ordinary name is positional, independently of its
+class identity. For example:
+
+```cpp
+struct Tag {};
+void before() { Tag * x; }
+int Tag;
+int x;
+void after() { Tag * x; }
+```
+
+The first statement is a declaration of a local class pointer. After the
+actual value declaration hides the class name, the second statement is
+the written multiplication expression, with the ordinary references to
+the two actual objects supplied by the existing value lookup (#753).
+The same rule covers the reversed class/object declaration order and
+direct local block declarations. A visible ordinary function can also
+hide the class category, but choosing the expression does not imply
+that the multiplication or any other expression is well typed.
+
+Only a direct translation-unit or block syntax inventory with an actual
+explicit class and a committed non-typedef object or function can trigger
+this new mixed-only category proof. An unresolved earlier alternative
+can trigger inspection, but does not itself declare a name; a previously
+committed declaration may contribute only its actual written occurrence.
+The old elaborated-object and direct-header category barriers (#733 and
+#741) take precedence. The new route applies only when the old nearest
+syntactic category is unknown, and independently verifies the actual
+written leading token and source order, the complete lexical path, and
+the nearest mixed class/non-type bucket using the shared proof (#753).
+A closer known category keeps its existing interpretation.
+
+Conflicting keys, aliases in a mixed bucket, uncertain order or owner,
+recovery or an unresolved possible hiding declaration leave the choice
+ambiguous rather than exposing an outer name. Parameters do not create a
+mixed marker; the new route does not expand member or constructor
+contexts, unsupported scoped conditions, other name-dependent syntax,
+or enum/qualified lookup. There is no iterative speculative commitment.
+The proof selects the existing raw subtree, not a new statement. The
+private scope/declaration overlay is discarded and public analyses run
+again on the chosen syntax; SYNTAX retains both raw alternatives and a
+CFG-only product does not inherit private scopes, references or types.

@@ -55,17 +55,21 @@ public final class CppAlternativeResolver {
 
     private final Map<Node, Node> replacements = new IdentityHashMap<>();
     private final boolean protectElaborated;
+    private final boolean protectMixed;
     private final Map<AmbiguousStatement, ElaboratedAlternativeClassifier.Category> proved;
     private final Set<AmbiguousStatement> withheld = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Set<AmbiguousStatement> headerWithheld = Collections.newSetFromMap(new IdentityHashMap<>());
 
+    private final Set<AmbiguousStatement> mixedWithheld = Collections.newSetFromMap(new IdentityHashMap<>());
+
     private CppAlternativeResolver() {
-        this(false,Map.of());
+        this(false,false,Map.of());
     }
 
-    private CppAlternativeResolver(final boolean protectElaborated,
+    private CppAlternativeResolver(final boolean protectElaborated, final boolean protectMixed,
                                    final Map<AmbiguousStatement, ElaboratedAlternativeClassifier.Category> proved) {
         this.protectElaborated=protectElaborated;
+        this.protectMixed=protectMixed;
         this.proved=proved;
     }
 
@@ -76,15 +80,36 @@ public final class CppAlternativeResolver {
 
     /** Affected statement choices receive private exact category proof before commitment. */
     public static Graph resolve(final Graph syntax, final ExecutorService workers) throws InterruptedException {
-        if (!ClassOccurrenceReplay.hasPublicPotential(syntax)) return resolve(syntax);
-        final var first=new CppAlternativeResolver(true,Map.of());
+        final boolean mixed = mixedPotential(syntax);
+        if (!ClassOccurrenceReplay.hasPublicPotential(syntax) && !mixed) return resolve(syntax);
+        final var first=new CppAlternativeResolver(true,mixed,Map.of());
         final Graph preliminary=first.run(syntax);
         if(first.withheld.isEmpty()) return preliminary;
-        final var categories=ElaboratedAlternativeClassifier.classify(preliminary,first.withheld,first.headerWithheld,workers);
+        final var categories=ElaboratedAlternativeClassifier.classify(preliminary,first.withheld,first.headerWithheld,first.mixedWithheld,workers);
         if(categories.values().stream().allMatch(category->category==ElaboratedAlternativeClassifier.Category.UNKNOWN)) return preliminary;
         // Deliberately run on the syntax snapshot, not the private proof graph.
         // Even an unchanged root would otherwise carry private derived facts.
-        return new CppAlternativeResolver(true,categories).run(preliminary);
+        return new CppAlternativeResolver(true,mixed,categories).run(preliminary);
+    }
+
+    /** Raw alternatives may trigger the private phase, but cannot supply a declaration. */
+    private static boolean mixedPotential(final Graph syntax) {
+        for (final Node node : syntax.treeNodes()) {
+            final List<? extends Node> items = node instanceof TranslationUnit unit
+                ? unit.declarations() : node instanceof Block block ? block.statements() : List.of();
+            final Set<String> classes = new HashSet<>();
+            for (final Node item : items) {
+                if (item instanceof CppClass clazz) classes.add(clazz.name());
+            }
+            if (classes.isEmpty()) continue;
+            for (final Node item : items) {
+                final Node candidate = item instanceof AmbiguousStatement choice ? choice.declarationAlternative() : item;
+                if (candidate instanceof Declaration group && !group.isTypedef()
+                    && group.declarators().stream().anyMatch(decl -> classes.contains(decl.name()))
+                    || item instanceof Function function && classes.contains(function.name())) return true;
+            }
+        }
+        return false;
     }
 
     private Graph run(final Graph graph) {
@@ -105,7 +130,7 @@ public final class CppAlternativeResolver {
     }
 
     private void unit(final TranslationUnit unit) {
-        final var global = new Scope(null, unit.declarationSequenceKnown());
+        final var global = new Scope(null, unit.declarationSequenceKnown(), false, protectMixed && unit.declarationSequenceKnown());
         // The parser retains the actual preprocessed interleaving, including
         // declarations emitted by an include. Never compare physical offsets
         // or seed from a different translation unit.
@@ -115,6 +140,7 @@ public final class CppAlternativeResolver {
                 case Declaration declaration -> {
                     deferElaborated(declaration,visible);
                     declaration(declaration,visible);
+                    visible.markNonType(declaration);
                 }
                 case Function function -> {
                     if (protectElaborated && unit.declarationSequenceKnown()) {
@@ -133,6 +159,7 @@ public final class CppAlternativeResolver {
                 }
                 case CppClass clazz -> {
                     visible.declare(clazz.name(), NameKind.TYPE);
+                    visible.markClass(clazz);
                     classBodies(clazz, visible, ClassNameIndex.syntaxInjectedName(unit, clazz));
                 }
                 default -> { }
@@ -201,7 +228,7 @@ public final class CppAlternativeResolver {
     }
 
     private void body(final Function function, final Scope enclosing, final boolean declareFunction, final boolean directTu) {
-        final var scope = new Scope(enclosing, enclosing.complete, directTu);
+        final var scope = new Scope(enclosing, enclosing.complete, directTu, directTu && enclosing.mixedCategory);
         if (function.declarator().isPresent()) {
             final var shape = function.declarator().orElseThrow();
             // The grouping is written before this level's suffixes. Only the
@@ -214,6 +241,7 @@ public final class CppAlternativeResolver {
         // A namespace-scope function's own name starts after the complete
         // header, not inside a parameter's preceding abstract declarator.
         if (declareFunction) enclosing.declare(function.name(), NameKind.VALUE);
+        if (directTu && enclosing.mixedCategory) enclosing.directNonTypes.add(function.name());
         function.bodyOptional().ifPresent(body -> visitBody(body, scope));
     }
 
@@ -284,10 +312,16 @@ public final class CppAlternativeResolver {
                 // The class occurrence is written in this exact block, not
                 // inferred from an unresolved elaborated type specifier.
                 scope.declare(clazz.name(), NameKind.TYPE);
+                scope.markClass(clazz);
                 classBodies(clazz, scope, ClassNameIndex.syntaxInjectedName(block, clazz));
             } else {
                 if(statement instanceof Declaration declaration) deferElaborated(declaration,scope);
-                visit(statement, scope);
+                if (statement instanceof AmbiguousStatement choice) choose(choice,scope,true);
+                else {
+                    visit(statement, scope);
+                    if (statement instanceof Declaration declaration) scope.markNonType(declaration);
+                    if (scope.mixedCategory && statement instanceof Function function) scope.directNonTypes.add(function.name());
+                }
             }
         }
     }
@@ -400,7 +434,7 @@ public final class CppAlternativeResolver {
             case Function function -> body(function, scope, true);
             case ExpressionStatement expression -> expression.expression().ifPresent(value -> inspect(value, scope));
             case Return returned -> returned.expression().ifPresent(value -> inspect(value, scope));
-            case AmbiguousStatement choice -> choose(choice, scope);
+            case AmbiguousStatement choice -> choose(choice, scope, false);
             case For loop -> {
                 final var local = new Scope(scope);
                 loop.initializer().ifPresent(initializer -> visit(initializer, local));
@@ -505,7 +539,7 @@ public final class CppAlternativeResolver {
         return node == null ? null : NodeReplacer.replace(node, replacements).orElseThrow();
     }
 
-    private void choose(final AmbiguousStatement choice, final Scope scope) {
+    private void choose(final AmbiguousStatement choice, final Scope scope, final boolean direct) {
         final Statement declaration = choice.declarationAlternative();
         // Both candidates begin with the same identifier. The actual base name,
         // not a computed callable result, selects the declaration interpretation.
@@ -513,9 +547,12 @@ public final class CppAlternativeResolver {
             : ((Function) declaration).baseName().orElse("");
         final NameKind category;
         final boolean headerAffected=protectElaborated && scope.headerAffected(base);
-        if(protectElaborated && (scope.affected(base) || headerAffected)) {
+        final boolean elaboratedAffected=protectElaborated && (scope.affected(base) || headerAffected);
+        final boolean mixedAffected=direct && !elaboratedAffected && scope.mixedAffected(base);
+        if(elaboratedAffected || mixedAffected) {
             withheld.add(choice);
             if(headerAffected) headerWithheld.add(choice);
+            if(mixedAffected) mixedWithheld.add(choice);
             category=switch(proved.getOrDefault(choice,ElaboratedAlternativeClassifier.Category.UNKNOWN)) {
                 case TYPE -> NameKind.TYPE;
                 case VALUE -> NameKind.VALUE;
@@ -526,6 +563,7 @@ public final class CppAlternativeResolver {
             case TYPE -> {
                 // Classification is final. Type validation is not a reason to retry the expression.
                 visit(declaration, scope);
+                if (direct && declaration instanceof Declaration group) scope.markNonType(group);
                 replacements.put(choice, rebuilt(declaration));
             }
             case VALUE -> {
@@ -553,13 +591,17 @@ public final class CppAlternativeResolver {
         private final Scope parent;
         private final boolean complete;
         private final boolean headerCategory;
+        private final boolean mixedCategory;
+        private final Set<String> explicitClasses = new HashSet<>();
+        private final Set<String> directNonTypes = new HashSet<>();
         private final Map<String, NameKind> names = new HashMap<>();
         private final Set<String> pendingTypes = new HashSet<>();
         private final Set<String> elaborated = new HashSet<>();
         private final Set<String> headerElaborated = new HashSet<>();
 
         Scope(final Scope parent) {
-            this(parent, parent != null && parent.complete, parent != null && parent.headerCategory);
+            this(parent, parent != null && parent.complete, parent != null && parent.headerCategory,
+                parent != null && parent.mixedCategory);
         }
 
         Scope(final Scope parent, final boolean complete) {
@@ -567,15 +609,39 @@ public final class CppAlternativeResolver {
         }
 
         Scope(final Scope parent, final boolean complete, final boolean headerCategory) {
+            this(parent,complete,headerCategory,false);
+        }
+
+        Scope(final Scope parent, final boolean complete, final boolean headerCategory, final boolean mixedCategory) {
             this.parent = parent;
             this.complete = complete;
             this.headerCategory = headerCategory;
+            this.mixedCategory = mixedCategory;
         }
 
         void declare(final String name, final NameKind kind) {
             // Repeated names of one known syntactic category prove only the
             // category, never a unique binding or equivalent computed type.
             names.merge(name, kind, (old, next) -> old == next ? old : NameKind.UNKNOWN);
+        }
+
+        void markClass(final CppClass clazz) {
+            if (mixedCategory) explicitClasses.add(clazz.name());
+        }
+
+        void markNonType(final Declaration group) {
+            if (mixedCategory && !group.isTypedef()) group.declarators().forEach(decl -> directNonTypes.add(decl.name()));
+        }
+
+        boolean mixedAffected(final String name) {
+            if (!mixedCategory) return false;
+            for (Scope current=this;current!=null;current=current.parent) {
+                if (current.pendingTypes.contains(name)) return false;
+                final NameKind kind=current.names.get(name);
+                if (kind!=null) return kind==NameKind.UNKNOWN && current.explicitClasses.contains(name)
+                    && current.directNonTypes.contains(name);
+            }
+            return false;
         }
 
         boolean affected(final String name) {
