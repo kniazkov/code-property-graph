@@ -25,6 +25,7 @@ import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.SyntaxError;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.cpp.CppClass;
+import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -142,10 +143,10 @@ final class ElaboratedLookup {
         return new Proof(compatible ? State.FOUND_CLASS : State.INVALID, occurrence, actualKey);
     }
 
-    private record Frame(Node owner, Node child, Scope scope) { }
+    record Frame(Node owner, Node child, Scope scope) { }
 
     /** Require the exact structural chain; no skipped, invented or duplicate scopes. */
-    private static List<Frame> actualPath(final Graph graph, final Node owner, Node child) {
+    static List<Frame> actualPath(final Graph graph, final Node owner, Node child) {
         final var result = new ArrayList<Frame>();
         for (Node node = owner; node != null; node = graph.parent(node).orElse(null)) {
             if (node instanceof SyntaxError) return List.of();
@@ -179,6 +180,19 @@ final class ElaboratedLookup {
     /** Verify visible declaration edges against the active syntax list, not just an imported index. */
     private static List<Node> candidates(final Graph graph, final Frame frame, final Identifier use,
                                          final Set<Integer> ordinals, final ClassOccurrenceReplay occurrences) {
+        return candidates(graph, frame, use, ordinals, occurrences, null);
+    }
+
+    /** Same actual index checks; the shared written token is only a positional witness. */
+    static List<Node> categoryCandidates(final Graph graph, final Frame frame, final Identifier witness,
+                                         final Set<Integer> ordinals, final ClassOccurrenceReplay occurrences,
+                                         final AmbiguousStatement choice) {
+        return candidates(graph, frame, witness, ordinals, occurrences, choice);
+    }
+
+    private static List<Node> candidates(final Graph graph, final Frame frame, final Identifier use,
+                                         final Set<Integer> ordinals, final ClassOccurrenceReplay occurrences,
+                                         final AmbiguousStatement choice) {
         final List<? extends Node> syntax = switch (frame.owner()) {
             case TranslationUnit unit -> unit.declarations();
             case Block block -> block.statements();
@@ -243,7 +257,8 @@ final class ElaboratedLookup {
                 }
             }
         }
-        final var introduced = occurrences.visible(frame.scope(), use.name(), use, null);
+        final var introduced = choice == null ? occurrences.visible(frame.scope(), use.name(), use, null)
+            : occurrences.visibleForCategory(frame.scope(), use.name(), use, choice);
         if (introduced == null) return null;
         for (final Node occurrence : introduced) {
             if (!ordinals.add(occurrence.property(Properties.TOKEN_ORDINAL).orElseThrow())) return null;

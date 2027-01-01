@@ -938,7 +938,19 @@ is created. A by-value object before completion remains incomplete.
 The producer accepts only direct ordinary elaborated object groups of
 class/struct/union in a translation unit or block with exact modern scope,
 order and no recovery. An existing type, typedef, incompatible key or
-unknown proof cannot introduce a new class. It does not classify an
-ambiguous `Local *p;` after such an introduction; that belongs to #733.
+unknown proof cannot introduce a new class. The producer does not itself
+classify an ambiguous `Local *p;`; see the separate #733 category proof.
 The public declarations product now includes this real registration,
 without adding prerequisites to previously independent analysis products.
+
+### Actual declaration alternative after introduction (#733)
+
+The actual `int Local; void f(){ struct Local *q; Local *r; }` example
+has a nearer verified class introduction in the block. Before semantic
+analysis the [category proof](cpp03-lookup.md) chooses the existing
+declaration branch for `Local *r;`, not the multiplication of the
+outer value. The written `q` and `r` are distinct actual objects of
+one canonical pointer type; the type-name reference of `r` reaches
+the actual introducing token in `q`'s declaration. CFG sequences the
+actual objects without executing the discarded expression branch.
+The earlier/outside uses and foreign units cannot see this introduction.

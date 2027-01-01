@@ -634,6 +634,64 @@ public final class ClassNameIndex {
         return true;
     }
 
+    /**
+     * Category-only validation of an already verified visible declaration
+     * bucket. No speculative token can become a semantic reference target.
+     */
+    static boolean categoryClassPrefix(final Graph graph, final Scope owner, final List<Node> occurrences,
+                                       final ClassOccurrenceReplay replay) {
+        final var explicit = occurrences.stream().filter(CppClass.class::isInstance).map(CppClass.class::cast).toList();
+        final var introduced = occurrences.stream().filter(replay::accepted).toList();
+        if (occurrences.isEmpty() || introduced.size() > 1 || explicit.size()+introduced.size()!=occurrences.size()) return false;
+        if (!explicit.isEmpty() && ordered(graph,explicit).isEmpty()) return false;
+        final boolean union;
+        final int firstOrdinal;
+        if (!introduced.isEmpty()) {
+            final ClassOccurrence first = replay.occurrence(introduced.getFirst());
+            if (first == null || first.owner()!=owner) return false;
+            union = "union".equals(first.key());
+            firstOrdinal = first.boundary()-1;
+        } else {
+            union = explicit.getFirst().key()==CppClass.Key.UNION;
+            firstOrdinal = -1;
+        }
+        boolean definition=false;
+        for (final CppClass clazz : explicit) {
+            if (owner(graph,clazz)!=owner || !valid(graph,clazz)
+                || clazz.property(Properties.TOKEN_ORDINAL).orElse(-1)<=firstOrdinal
+                || (clazz.key()==CppClass.Key.UNION)!=union) return false;
+            if (clazz.isDefinition()) {
+                if (definition || !bodyScope(graph,clazz,owner)) return false;
+                definition=true;
+            }
+        }
+        return true;
+    }
+
+    /** Only the established actual injected-name rule, evaluated at the actual enclosing block. */
+    static boolean injectedCategory(final Graph graph, final CppClass clazz, final Scope scope, final Node actualBlock,
+                                    final Identifier witness, final ClassOccurrenceReplay replay) {
+        if (!clazz.name().equals(witness.name()) || !syntaxInjectedName(graph.parent(clazz).orElse(null),clazz)
+            || !valid(graph,clazz) || !exactLocalPath(graph,actualBlock,scope)
+            || witness.property(Properties.TOKEN_ORDINAL).orElse(-1)<=clazz.property(Properties.DECLARATION_ORDER).orElse(Integer.MAX_VALUE))
+            return false;
+        final Scope enclosing=owner(graph,clazz);
+        if (enclosing==null || !bodyScope(graph,clazz,enclosing) || single(graph,clazz,Relation.HAS_SCOPE)!=scope) return false;
+        final Node member=directChild(graph,actualBlock,clazz);
+        if (!(member instanceof Function) || !clazz.members().contains(member)) return false;
+        // Do not infer any broader member category, including a later
+        // same-name member that can alter ordinary class-scope visibility.
+        for (final Node item : clazz.members()) {
+            if (item instanceof Declaration group && group.declarators().stream().anyMatch(decl->decl.name().equals(clazz.name()))
+                || item instanceof Function function && function.name().equals(clazz.name())) return false;
+        }
+        final var explicit=visible(graph,enclosing,clazz.name(),clazz,clazz);
+        final var introduced=replay.visible(enclosing,clazz.name(),clazz,null);
+        return explicit!=null && introduced!=null
+            && mixedPrefix(graph,enclosing,explicit,introduced,replay,clazz,clazz).filter(
+                prefix->prefix.latest()==clazz && prefix.definition()==clazz).isPresent();
+    }
+
     /** Sort only exact modern positions; historical mixed/unknown order is not a merge proof. */
     static List<CppClass> ordered(final Graph graph, final List<CppClass> declarations) {
         if (declarations.isEmpty()) return List.of();

@@ -19,6 +19,7 @@ import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Project;
 import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.TranslationUnit;
+import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
 import java.util.ArrayList;
 import java.util.ArrayDeque;
 import java.util.Comparator;
@@ -273,6 +274,19 @@ final class ClassOccurrenceReplay {
 
     /** Accepted records are visible only when their actual sibling prefix and token boundary agree. */
     List<Node> visible(final Scope scope, final String name, final Node use, final Node include) {
+        return visibleAt(scope, name, use, include, use, use);
+    }
+
+    /** A rejected-branch token supplies only the time of an actual choice, not a semantic use. */
+    List<Node> visibleForCategory(final Scope scope, final String name, final Identifier witness,
+                                  final AmbiguousStatement choice) {
+        final Node owner = graph.parent(choice).orElse(null);
+        if (!(owner instanceof Block block) || !block.statements().contains(choice)) return null;
+        return visibleAt(scope, name, witness, null, choice, owner);
+    }
+
+    private List<Node> visibleAt(final Scope scope, final String name, final Node use, final Node include,
+                                 final Node structural, final Node actualPath) {
         if (blocks(scope, name, use)) return null;
         final var records = new ArrayList<Node>();
         final ClassOccurrence occurrence = introduced(scope, name);
@@ -280,11 +294,11 @@ final class ClassOccurrenceReplay {
             final Node syntax = ClassNameIndex.scopeSyntax(graph, scope);
             final var sequence = ClassNameIndex.sequence(syntax);
             final Node candidate = occurrence.syntax();
-            final Node active = ClassNameIndex.directChild(graph, use, syntax);
+            final Node active = ClassNameIndex.directChild(graph, structural, syntax);
             if (active == null) return null;
             final int index = sequence.indexOf(graph.parent(candidate).orElseThrow());
             final int position = sequence.indexOf(active);
-            if (index < 0 || position < 0 || !ClassNameIndex.exactLocalPath(graph, use, scope)) return null;
+            if (index < 0 || position < 0 || !ClassNameIndex.exactLocalPath(graph, actualPath, scope)) return null;
             // In a construction-local overlay the verified boundary is not
             // yet a graph property. Imported records independently proved
             // that its persisted value equals this same boundary.

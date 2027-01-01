@@ -885,13 +885,57 @@ It does not run for a diagnostic-only selection; when semantic declaration
 products are selected, turning diagnostics OFF suppresses reports, not the
 proved registration. Explicit-only class-group diagnostics keep their old
 rule and range; a mixed group checks the actual first introduced key before
-reporting a later incompatible explicit name. Syntax-category resolution
-of ambiguous statements is unchanged (#733).
+reporting a later incompatible explicit name. The producer itself does not resolve ambiguous statement syntax; #733
+provides the separate category proof below.
 
 Known boundary before #733: in `int V; void f(){ struct V* p; V* ambiguous; }`,
 the existing syntax inventory can select the outer-value multiplication
 branch before semantic declaration production. #732 registers the actual
 local class token but does not reclassify that earlier syntax decision;
-it creates no new value binding or CFG fact for that branch. This example
-is not a completed syntax-classification case. #733 must retain the
-uncertainty and select the actual declaration category independently.
+it creates no new value binding or CFG fact for that branch. This was the remaining syntax-classification gap after #732, addressed
+by the separate category proof below.
+
+### Proving the syntax category of an elaborated name (#733)
+
+```cpp
+int Local;
+void f() {
+    struct Local *q;
+    Local *r;
+}
+```
+
+The raw tree has an actual `AmbiguousStatement` for `Local *r;` with
+declaration and multiplication alternatives. An earlier direct potential
+class introduction puts a conservative barrier on that spelling for
+subsequent statement choices, so the outer value category cannot select
+the multiplication before proof. The two alternatives must share the
+exact written leading identifier (same spelling, source range and logical
+token ordinal), and the choice must be in its actual block.
+
+Only if a choice is withheld, the parser privately prepares scopes and
+ordinary declarations, then runs the same exact #732 introduction proof
+against the immutable ordinary index. The overlay includes earlier proved
+records and relevant unknown prefixes. The category proof examines the
+actual nearest complete prefix; the leading token is only a positional
+witness, never a semantic declaration or a reference from a rejected
+branch. A verified introduced or existing class prefix can prove TYPE,
+an actual alias can prove TYPE, and an actual non-type can prove VALUE.
+A same-scope ordinary value hides the class category. Its expression is
+selected, but the existing conservative semantic lookup does not invent
+a unique value binding for a mixed class/value bucket. Unproved scope,
+order, conflicting types or an unresolved shadow leave the choice
+ambiguous; there is no outer fallback. The existing own injected-class
+category is supported only by its actual containing-class proof.
+
+The verified category chooses the existing syntax alternative. A second
+resolution on the syntax-only snapshot discards all preliminary facts;
+the final public declarations and types are independently recomputed.
+Syntax-only retains the raw alternatives. Selecting CFG alone may commit
+the real declaration and surrounding sequencing, but does not publish
+the private scope, declaration, reference or type facts. No rejected
+branch is executed. Graphs without potential introductions or withheld
+choices keep the old fast path. New/typeid/sizeof and callable-header
+category rules are not expanded; the private functional-alias index uses
+the same B3 registration only to avoid mistaking a class for a callable
+alias.
