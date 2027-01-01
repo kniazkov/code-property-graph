@@ -64,11 +64,10 @@ previous shape.
 
 The supported direct translation-unit, block and class-member forms
 retain independent real body scopes. The written field gets its own
-declaration and an independently supported field type, but the unnamed
-class and the enclosing object/typedef do not yet get a computed type
-or class identity. The actual outer declarator remains an ordinary
-declaration occurrence. In particular no synthetic class
-`TYPE_DECLARATION` or spelling-based class identity is created.
+declaration and an independently supported field type. The actual outer
+declarator remains an ordinary declaration occurrence. The class type
+identity is attached to the actual unnamed specifier as described below;
+no synthetic class declaration or spelling-based identity is created.
 The fields of `static union { int q; } u;` are not injected into
 the enclosing scope by this representation.
 
@@ -88,6 +87,47 @@ base lists, and wider contexts are not enabled by this grammar.
 
 Inspect the actual syntax using
 `java -jar target/cpg-0.0.1.jar --language cpp03 input.cpp --json graph.json`.
-Canonical anonymous type identity and the distinct typedef name used for
-linkage are the next part (#763); no linkage or alias type proof is
-established in this step.
+## Canonical unnamed class identity and the linkage-only typedef (#763)
+
+```cpp
+typedef struct { int value; } Box;
+struct Holder { typedef Box Item; Item field; };
+```
+
+The actual `CppAnonymousClassSpecifier` is the unique class anchor
+(`CLASS` → `TYPE_DECLARATION` → actual specifier). Its unqualified
+computed type is shared by `Box`, `Item`, and `field`; the written
+`Item` base still refers to the actual `Box` alias, and the written
+field base to the actual `Item`. Both member declarations are in
+`Holder`'s real scope. No `NAME`, `TYPE_NAME`, synthetic identifier
+or name declaration is attached to the anonymous class.
+
+For `typedef struct{} *P, Box, Other;`, the pointer alias `P` refers
+to the pointer type with the actual unnamed class as its element.
+`Box` and `Other` share the unqualified class type. The independently
+checked `LINKAGE_TYPEDEF` edge from the actual specifier to the real
+`Box` declarator denotes the first eligible typedef name for linkage
+purposes only. It neither renames the syntax nor creates an ordinary
+class lookup entry. Array and reference aliases are not direct class
+aliases either; pointer-only and cv-only groups have no linkage claim.
+Actual written grouping retains its point after the name without a
+suffix; a suffix retains its own actual declaration boundary.
+
+The type pass requires matching actual owner, body scope, physical or
+retained source range, written specifier sequence, declarator shape,
+role and modern order. Missing, contradictory, macro-hidden or
+ambiguous evidence does not create a new claim. The graph accessors
+`anonymousClassType` and `linkageTypedef` validate the committed
+canonical type and exact linkage association independently on readback;
+metadata-only readback cannot authenticate missing original source
+bytes. Non-typing selections have neither product. Distinct anonymous
+bodies in different scopes or translation units remain distinct even
+when subsequent typedef names have equal spelling. No ABI or cross-unit
+linkage identity is inferred. `struct Box* bad;` is still an invalid
+elaborated typedef name, not a named class introduction.
+
+The example and separate pointer-first, cv/storage, grouped, array and
+reference controls pass native GCC and Clang C++03 syntax checks, and
+the native Box/Holder field example executes successfully. These are
+independent native observations, not claims of CPG member execution,
+layout, qualified lookup, or named inline class semantics.

@@ -38,6 +38,7 @@ import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.StorageClass;
 import com.kniazkov.cpg.tree.StringSource;
 import com.kniazkov.cpg.tree.cpp.CppClass;
+import com.kniazkov.cpg.tree.cpp.CppAnonymousClassSpecifier;
 import com.kniazkov.cpg.tree.cpp.CppTypeId;
 import java.math.BigInteger;
 import java.util.ArrayDeque;
@@ -92,6 +93,7 @@ public final class DeclarationTypePass implements Pass {
                 case CppTypeId typeId -> declarations.resolve(typeId);
                 case Function function -> declarations.resolve(function);
                 case CppClass clazz -> classType(graph, writer, types, clazz);
+                case CppAnonymousClassSpecifier specifier -> declarations.anonymousType(specifier);
                 case Identifier name when declarations.shadows.occurrences().accepted(name) -> classType(graph, writer, types, name);
                 default -> null;
             };
@@ -330,6 +332,8 @@ public final class DeclarationTypePass implements Pass {
         private final boolean reportErrors;
         private final UnresolvedNameShadows shadows;
         private final Map<Node, ComputedType> memo = new IdentityHashMap<>();
+        // One immutable proof per actual body, even for a long declarator list.
+        private final Map<CppAnonymousClassSpecifier, Optional<Declaration>> anonymousOwners = new IdentityHashMap<>();
         private final Map<Parameter, ComputedType> normalizedParameters = new IdentityHashMap<>();
 
         DeclaratorTypes(final Graph graph, final Writer writer, final TypePool types, final boolean reportErrors) {
@@ -478,9 +482,10 @@ public final class DeclarationTypePass implements Pass {
             return switch (node) {
                 case Declarator declarator -> {
                     if (!(graph.parent(declarator).orElse(null) instanceof Declaration group)) yield null;
-                    // An actual anonymous body is syntax-only until the class
-                    // occurrence/type contract is established. Never guess a name.
-                    if (group.classSpecifier().isPresent()) yield null;
+                    if (group.classSpecifier().isPresent()) {
+                        final var specifier=group.classSpecifier().orElseThrow();
+                        yield fromBase(declarator,group,anonymousBase(specifier));
+                    }
                     final var identifier = group.typeIdentifier().orElse(null);
                     final var base = identifier == null
                         ? base(graph, writer, types, group, group.namedType().orElseThrow(), TypePool.model(graph, group))
@@ -589,6 +594,26 @@ public final class DeclarationTypePass implements Pass {
             final Node target = TypeNameLookup.target(graph, identifier, this::equivalentAliases, shadows).orElse(null);
             return target instanceof Declarator alias ? memo.get(alias)
                 : target instanceof CppClass || shadows.occurrences().accepted(target) ? classType(graph, writer, types, target) : null;
+        }
+
+        private Declaration anonymousOwner(final CppAnonymousClassSpecifier specifier) {
+            return anonymousOwners.computeIfAbsent(specifier,key->Optional.ofNullable(AnonymousClassIdentity.owner(graph,key))).orElse(null);
+        }
+
+        private ComputedType anonymousBase(final CppAnonymousClassSpecifier specifier) {
+            if (anonymousOwner(specifier)==null) return null;
+            final ComputedType type=types.clazz(specifier,TypePool.model(graph,specifier));
+            writer.addEdge(type,specifier,Relation.TYPE_DECLARATION);
+            return type;
+        }
+
+        private ComputedType anonymousType(final CppAnonymousClassSpecifier specifier) {
+            final ComputedType type=anonymousBase(specifier);
+            if (type!=null) {
+                final var candidate=AnonymousClassIdentity.linkageCandidate(graph,anonymousOwner(specifier));
+                if (candidate!=null && resolve(candidate)==type) writer.addEdge(specifier,candidate,Relation.LINKAGE_TYPEDEF);
+            }
+            return type;
         }
 
         private ComputedType fromBase(final Declarator declarator, final Declaration declaration,

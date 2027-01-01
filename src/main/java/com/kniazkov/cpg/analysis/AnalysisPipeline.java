@@ -53,7 +53,7 @@ public final class AnalysisPipeline {
 
     private static final AnalysisProduct DECLARATION_TYPES = new AnalysisProduct("declaration-types",
         Set.of(Relation.HAS_TYPE, Relation.HAS_WRITTEN_TYPE, Relation.HAS_FUNCTION_TYPE, Relation.TYPE_RESULT, Relation.TYPE_PARAMETER,
-            Relation.TYPE_ELEMENT, Relation.TYPE_UNQUALIFIED, Relation.TYPE_DECLARATION), Set.of(Properties.INVALID_FUNCTION_TYPE));
+            Relation.TYPE_ELEMENT, Relation.TYPE_UNQUALIFIED, Relation.TYPE_DECLARATION, Relation.LINKAGE_TYPEDEF), Set.of(Properties.INVALID_FUNCTION_TYPE));
 
     private static final AnalysisProduct EXPRESSION_TYPES = new AnalysisProduct("expression-types",
         Set.of(Relation.HAS_TYPE, Relation.HAS_DIAGNOSTIC, Relation.HAS_CONVERSION, Relation.CONVERSION_SOURCE, Relation.TYPE_ELEMENT, Relation.DEFAULT_CALL_TARGET), Set.of());
