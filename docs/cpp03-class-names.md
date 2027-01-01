@@ -199,8 +199,8 @@ negative controls, not valid programs or newly diagnosed CPG behavior.
 
 For the actual input
 `struct F; F* pre; typedef struct F {} Alias; F* post; struct Holder { typedef struct A {} Item; };`
-the ordinary parser still publishes the deferred, written inline syntax, not
-new inline declaration claims. In a controlled prepared graph, adding the
+the independent imported-occurrence step initially published only deferred
+inline syntax in the ordinary parser. In a controlled prepared graph, adding the
 real class child's declaration edge in its actual enclosing scope, its
 `TYPE_DEFINITION` kind and actual written name-end offset permits independent
 verification of that occurrence. No `HAS_TYPE` is required for the proof.
@@ -225,12 +225,44 @@ classes in separate blocks or translation units, retain distinct type identities
 The explicit member-class inventory is separate from the existing unqualified
 elaborated introduction producer. No broader member/qualified lookup is added.
 
-This step intentionally does not publish normal parser inline claims, types
+That independent import step intentionally did not publish normal parser inline claims, types
 for the containing alias/object declarators, or a private syntax-category
-choice. Same-name typedef/value conflicts stay pending. The next step will
-publish actual eligible claims and their declared types; the separate alias
+choice. Same-name typedef/value conflicts stay pending. The public producer below now
+publishes actual eligible claims and their declared types; the separate alias
 exception, local ambiguity and member elaborated typedef introduction are
 still deferred. Native GCC/Clang C++03 accept the original example and
 separate compatible, local and member cases; their conflicting key, duplicate,
 and incomplete object controls are independent negative observations, not a
 claim that the ordinary parser already supports those semantics.
+
+## Public named inline definitions and ordinary typedef names
+
+For the exact input
+`struct F; F* pre; typedef struct F {} Alias; F* post; Alias value; struct Holder { typedef struct A {} Item; Item field; };`
+the public declaration pipeline publishes the verified actual inline child
+after ordinary declarations and before the existing elaborated producer.
+The first written `F` forward is the canonical class anchor, the `pre` and
+`post` pointer types are identical, while their written type references point
+to the forward and actual body respectively. `Alias` and `value` share that
+class type. The member `Item` and `field` share a different class type anchored
+at the actual `A` child within `Holder`. A separately proved earlier elaborated
+identifier may also be the canonical anchor. Completeness remains bounded
+by the real closing brace, not the earlier name boundary.
+
+Only an actual committed inline definition can discharge its pending class
+name, and the containing alias additionally needs its independently proved
+ordinary declarator, owner, role, and order. Typing uses the existing canonical
+class prefix and existing qualifier/modifier handling, not a synthetic type
+name. A conflicting union key or repeated body is diagnosed at the later
+actual name; the invalid canonical type is withheld. A written use can still
+refer to the independently proved lexical alias declaration without acquiring
+a class type. Ordinary unrelated
+declarations and earlier valid uses retain their facts.
+
+The private syntax-category classifier still has no inline producer: an
+ambiguous local `Alias* next;` remains unresolved, while an unambiguous
+declared use can be typed. Same-name typedef/value combinations, the member
+elaborated typedef introduction, macro-hidden or recovery syntax, and broader
+qualified/member lookup are not enabled. Selected products and readback use
+the same independent proof; no unrequested type, reference, or private
+syntax fact is published.

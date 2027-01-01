@@ -38,6 +38,9 @@ public final class AnalysisPipeline {
         "ordinary-declarations", Set.of(Relation.DECLARES), Set.of(Properties.DECLARATION_OFFSET, Properties.DECLARATION_KIND,
             Properties.IDENTIFIER_RESERVATION, Properties.STORAGE_CLASS, Properties.TYPEDEF, Properties.BASE_CONST, Properties.BASE_VOLATILE));
 
+    private static final AnalysisProduct INLINE_DECLARATIONS = new AnalysisProduct(
+        "inline-declarations", ORDINARY_DECLARATIONS.relations(), ORDINARY_DECLARATIONS.properties());
+
     private static final AnalysisProduct DECLARATIONS = new AnalysisProduct(
         "declarations", Set.of(Relation.DECLARES), Set.of(Properties.DECLARATION_OFFSET, Properties.DECLARATION_KIND,
             Properties.IDENTIFIER_RESERVATION, Properties.STORAGE_CLASS, Properties.TYPEDEF, Properties.BASE_CONST,
@@ -172,7 +175,8 @@ public final class AnalysisPipeline {
         final var scopes = new ScopedResult(SCOPES, graph.root());
         final var scopePass = new PassContract("build-lexical-scopes", List.of(), List.of(scopes), new ScopePass());
         final var declarations = new ScopedResult(DECLARATIONS, graph.root());
-        final boolean introduce = ClassOccurrenceReplay.hasPublicPotential(graph);
+        final boolean inline = NamedInlineDeclarationPass.hasPotential(graph);
+        final boolean introduce = inline || ClassOccurrenceReplay.hasPublicPotential(graph);
         final var ordinary = introduce ? new ScopedResult(ORDINARY_DECLARATIONS, graph.root()) : declarations;
         final var declarationPass = new PassContract("index-declarations", List.of(scopes), List.of(ordinary),
             new DeclarationPass(configuration.diagnosticLevel().accepts(Severity.ERROR), introduce));
@@ -185,7 +189,10 @@ public final class AnalysisPipeline {
             // The producer needs committed ordinary declaration edges and
             // roles. Its one ordered overlay is published as the same public
             // product that every downstream pass already consumes.
-            contracts.add(new PassContract("introduce-elaborated-class-names", List.of(ordinary), List.of(declarations),
+            final var indexed = inline ? new ScopedResult(INLINE_DECLARATIONS, graph.root()) : ordinary;
+            if (inline) contracts.add(new PassContract("index-named-inline-definitions", List.of(ordinary), List.of(indexed),
+                new NamedInlineDeclarationPass()));
+            contracts.add(new PassContract("introduce-elaborated-class-names", List.of(indexed), List.of(declarations),
                 new IntroducedClassDeclarationPass(configuration.diagnosticLevel().accepts(Severity.ERROR), true)));
         }
         final List<? extends Node> units = graph.root() instanceof Project project

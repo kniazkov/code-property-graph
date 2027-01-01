@@ -86,10 +86,14 @@ public final class PendingInlineClassNames {
     private boolean blocksOwner(final Node owner, final String name, final Node use) {
         return pending.getOrDefault(owner,Map.of()).getOrDefault(name,List.of()).stream()
             .anyMatch(site->{
-                // Only an independently verified actual imported class claim
-                // can discharge the class-name barrier. The alias remains pending.
+                // A committed actual definition discharges its class name; an
+                // alias additionally needs its own exact ordinary declaration.
+                // Canonical type computation is separate, not recursive replay here.
                 try {
-                    if (site.token()==site.clazz() && InlineClassWitness.committed(graph,site.clazz())!=null) return false;
+                    final var actual=InlineClassWitness.committed(graph,site.clazz());
+                    if (actual!=null && (site.token()==site.clazz()
+                        || site.token() instanceof com.kniazkov.cpg.tree.Declarator alias
+                            && InlineClassWitness.declared(graph,actual,alias))) return false;
                     return !later(site,use);
                 }
                 catch(final IllegalStateException malformed) { return true; }

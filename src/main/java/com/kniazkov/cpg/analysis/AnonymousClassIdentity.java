@@ -101,7 +101,8 @@ public final class AnonymousClassIdentity {
         return group;
     }
 
-    private static boolean actualDeclarator(final Graph graph, final Declaration group, final Declarator decl,
+    // Shared exact declarator geometry for actual named and unnamed class specifiers.
+    static boolean actualDeclarator(final Graph graph, final Declaration group, final Declarator decl,
                                            final Scope scope, final int previous, final int offset,
                                            final DeclarationKind kind) {
         final Fragment range=decl.fragment().orElse(null);
