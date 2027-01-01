@@ -87,7 +87,8 @@ public final class ClassNameIndex {
                                                 final ClassOccurrenceReplay replay) {
         final var syntax = graph.incoming(scope, Relation.HAS_SCOPE);
         if (syntax.size() != 1 || !(syntax.iterator().next() instanceof CppClass clazz)
-            || !syntaxInjectedName(graph.parent(clazz).orElse(null), clazz) || !valid(graph, clazz)
+            || !(PendingInlineClassNames.isInline(graph,clazz) ? InlineClassWitness.committed(graph,clazz)!=null
+                : syntaxInjectedName(graph.parent(clazz).orElse(null),clazz)) || !valid(graph, clazz)
             || !graph.treeNodes().contains(use) || use.property(Properties.TOKEN_ORDINAL).isEmpty()
             || !graph.property(use, Properties.TOKEN_ORDINAL).equals(use.property(Properties.TOKEN_ORDINAL))
             || use.property(Properties.TOKEN_ORDINAL).orElseThrow() <= clazz.property(Properties.DECLARATION_ORDER).orElseThrow()
@@ -138,7 +139,8 @@ public final class ClassNameIndex {
 
     /** The first compatible declaration visible from this actual occurrence (including itself). */
     static Node anchor(final Graph graph, final Node occurrence) {
-        if (occurrence instanceof CppClass inline && PendingInlineClassNames.isInline(graph,inline)) return null;
+        if (occurrence instanceof CppClass inline && PendingInlineClassNames.isInline(graph,inline)
+            && InlineClassWitness.committed(graph,inline)==null) return null;
         final var replay = replay(graph);
         if (occurrence instanceof Identifier name) return replay.accepted(name) ? name : null;
         if (!(occurrence instanceof CppClass clazz)) return null;
@@ -172,7 +174,7 @@ public final class ClassNameIndex {
         if (!(anchor instanceof CppClass clazz)) return Optional.empty();
         final Scope owner = owner(graph, clazz);
         if (owner == null || !canonicalExplicit(graph, clazz, owner)) return Optional.empty();
-        final var visible = scopeSyntax(graph, owner) instanceof Block
+        final var visible = scopeSyntax(graph, owner) instanceof Block && !inlineAffected(graph,scopeSyntax(graph,owner),clazz.name())
             ? completionPrefix(graph, clazz, use) : visible(graph, owner, clazz.name(), use, null);
         if (visible == null || visible.isEmpty()) return Optional.empty();
         final ComputedType base = AddressCompatibility.unqualified(graph, type);
@@ -180,7 +182,8 @@ public final class ClassNameIndex {
             || single(graph, anchor, Relation.HAS_TYPE) != base) return Optional.empty();
         return prefix(graph, owner, visible).filter(p -> p.anchor() == anchor)
             .map(Prefix::definition).filter(definition -> single(graph, definition, Relation.HAS_TYPE) == base
-                && bodyScope(graph, definition, owner));
+                && bodyScope(graph, definition, owner) && (!PendingInlineClassNames.isInline(graph,definition)
+                    || InlineClassWitness.completedAt(graph,definition,use)));
     }
 
     /** Completeness at a use is distinct from the identity of its named type. */
@@ -197,6 +200,16 @@ public final class ClassNameIndex {
             return proof == null ? Completeness.UNKNOWN : proof.definition() == null ? Completeness.INCOMPLETE : Completeness.COMPLETE;
         }
         if (!(anchor instanceof CppClass clazz) || !canonicalExplicit(graph, clazz, owner(graph, clazz))) return Completeness.UNKNOWN;
+        final Scope owner=owner(graph,clazz);
+        if (owner!=null && inlineAffected(graph,scopeSyntax(graph,owner),clazz.name())) {
+            final var prefix=inlineCompletion(graph,clazz,use);
+            if (prefix==null) return Completeness.UNKNOWN;
+            if (prefix.definition()==null) return Completeness.INCOMPLETE;
+            final CppClass definition=prefix.definition();
+            if(!PendingInlineClassNames.isInline(graph,definition) || InlineClassWitness.completedAt(graph,definition,use))
+                return Completeness.COMPLETE;
+            return directChild(graph,use,definition)!=null ? Completeness.INCOMPLETE : Completeness.UNKNOWN;
+        }
         final var visible = completionPrefix(graph, clazz, use);
         if (visible.isEmpty()) return Completeness.UNKNOWN;
         return visible.stream().anyMatch(CppClass::isDefinition) ? Completeness.COMPLETE : Completeness.INCOMPLETE;
@@ -282,7 +295,7 @@ public final class ClassNameIndex {
     }
 
     static boolean canonicalExplicit(final Graph graph, final CppClass clazz, final Scope owner) {
-        return !PendingInlineClassNames.isInline(graph,clazz)
+        return (!PendingInlineClassNames.isInline(graph,clazz) || InlineClassWitness.committed(graph,clazz)!=null)
             && !graph.blocksDeferredInlineName(owner,clazz.name(),clazz)
             && (owner == null || !ClassOccurrenceReplay.hasClaims(graph)
             || !replay(graph).affects(owner, clazz.name()) || anchor(graph, clazz) == clazz);
@@ -341,7 +354,10 @@ public final class ClassNameIndex {
         if (explicit == null || introduced == null) return null;
         final var sequence = sequence(owner);
         final int position = sequence.indexOf(active);
-        if (position < 0 || explicit.stream().anyMatch(clazz -> sequence.indexOf(clazz) >= position)) return null;
+        if (position < 0 || explicit.stream().anyMatch(clazz -> {
+            final int i=sequence.indexOf(InlineClassWitness.item(graph,clazz));
+            return i<0 || i>position || i==position && !InlineClassWitness.completedAt(graph,clazz,use);
+        })) return null;
         return mixedPrefix(graph, entry.owner(), explicit, introduced, replay, use, null).filter(p -> p.anchor() == anchor).orElse(null);
     }
 
@@ -350,6 +366,7 @@ public final class ClassNameIndex {
         final var proof = introducedCompletion(graph, anchor, use);
         final ComputedType base = AddressCompatibility.unqualified(graph, type);
         if (proof == null || proof.definition() == null || base == null
+            || PendingInlineClassNames.isInline(graph,proof.definition()) && !InlineClassWitness.completedAt(graph,proof.definition(),use)
             || single(graph, base, Relation.TYPE_DECLARATION) != anchor
             || single(graph, anchor, Relation.HAS_TYPE) != base
             || !committedIntroducedPrefix(graph, anchor, base, use)) return Optional.empty();
@@ -361,6 +378,12 @@ public final class ClassNameIndex {
         if (entry == null) return false;
         final var explicit = visible(graph, entry.owner(), entry.name(), use, null);
         return explicit != null && explicit.stream().allMatch(clazz -> single(graph, clazz, Relation.HAS_TYPE) == base);
+    }
+
+    private static Prefix inlineCompletion(final Graph graph, final CppClass anchor, final Node use) {
+        final Scope owner=owner(graph,anchor);
+        final var visible=visible(graph,owner,anchor.name(),use,null);
+        return visible==null?null:prefix(graph,owner,visible).filter(p->p.anchor()==anchor).orElse(null);
     }
 
     private static List<CppClass> completionPrefix(final Graph graph, final CppClass anchor, final Node use) {
@@ -461,6 +484,50 @@ public final class ClassNameIndex {
             .map(CppClass.class::cast).toList();
     }
 
+    /** Explicit-class-only inventory. The B3 introduction sequence above is unchanged. */
+    private static List<CppClass> explicitClasses(final Graph graph, final Node owner) {
+        final var result=new ArrayList<CppClass>();
+        for (final Node item:InlineClassWitness.explicitItems(owner)) {
+            if (item instanceof CppClass clazz && !(owner instanceof CppClass)) result.add(clazz);
+            else if (item instanceof Declaration group) group.namedClassSpecifier()
+                .filter(clazz->InlineClassWitness.committed(graph,clazz)!=null).ifPresent(result::add);
+        }
+        return result;
+    }
+
+    private static boolean inlineAffected(final Graph graph,final Node owner,final String name) {
+        return InlineClassWitness.explicitItems(owner).stream().anyMatch(item->item instanceof Declaration group
+            && group.namedClassSpecifier().filter(clazz->clazz.name().equals(name)
+                && InlineClassWitness.committed(graph,clazz)!=null).isPresent());
+    }
+
+    private static List<CppClass> inlineVisible(final Graph graph, final Scope owner, final Node syntax,
+                                                final String name, final Node use, final CppClass include) {
+        if (!exactLocalPath(graph,use,owner) || use.property(Properties.TOKEN_ORDINAL).isEmpty()
+            || !graph.property(use,Properties.TOKEN_ORDINAL).equals(use.property(Properties.TOKEN_ORDINAL))) return null;
+        final var items=InlineClassWitness.explicitItems(syntax);
+        final int position=items.indexOf(directChild(graph,use,syntax));
+        if(position<0 || items.subList(0,position).stream().anyMatch(SyntaxError.class::isInstance)) return null;
+        final var all=explicitClasses(graph,syntax).stream().filter(clazz->clazz.name().equals(name)).toList();
+        if(all.isEmpty() || ordered(graph,all).isEmpty()) return null;
+        for(final var edge:graph.edges(owner)) if(edge.relation()==Relation.DECLARES && edge.node() instanceof CppClass clazz
+            && clazz.name().equals(name) && !all.contains(clazz)) return null;
+        final var result=new ArrayList<CppClass>();
+        for(final CppClass clazz:all) {
+            final int actual=items.indexOf(InlineClassWitness.item(graph,clazz));
+            final var at=clazz==include?DeclarationVisibility.VISIBLE:DeclarationVisibility.at(graph,clazz,use,false);
+            if(actual<0 || owner(graph,clazz)!=owner || at==DeclarationVisibility.UNKNOWN
+                || actual<position && at!=DeclarationVisibility.VISIBLE || actual>position && at!=DeclarationVisibility.LATER
+                || !graph.property(clazz,Properties.TOKEN_ORDINAL).equals(clazz.property(Properties.TOKEN_ORDINAL))
+                || !graph.property(clazz,Properties.DECLARATION_ORDER).equals(clazz.property(Properties.DECLARATION_ORDER))) return null;
+            if(at==DeclarationVisibility.VISIBLE) {
+                if(!valid(graph,clazz) || clazz.isDefinition() && !bodyScope(graph,clazz,owner)) return null;
+                result.add(clazz);
+            }
+        }
+        return result;
+    }
+
     static Node directChild(final Graph graph, final Node use, final Node parent) {
         Node child = use;
         for (Node enclosing = graph.parent(child).orElse(null); enclosing != null;
@@ -502,6 +569,10 @@ public final class ClassNameIndex {
     }
 
     static Scope owner(final Graph graph, final CppClass clazz) {
+        if (PendingInlineClassNames.isInline(graph,clazz)) {
+            final var site=InlineClassWitness.committed(graph,clazz);
+            return site==null?null:site.scope();
+        }
         final var syntax = graph.parent(clazz).orElse(null);
         final Set<Node> scopes = graph.incoming(clazz, Relation.DECLARES);
         if (scopes.size() != 1 || !(scopes.iterator().next() instanceof Scope scope)) return null;
@@ -521,7 +592,9 @@ public final class ClassNameIndex {
     private static List<CppClass> visible(final Graph graph, final Scope owner, final String name,
                                           final Node use, final CppClass include) {
         if (graph.blocksDeferredInlineName(owner,name,use)) return null;
-        if (scopeSyntax(graph, owner) instanceof Block block) return localVisible(graph, owner, block, name, use, include);
+        final Node syntax=scopeSyntax(graph,owner);
+        if (inlineAffected(graph,syntax,name)) return inlineVisible(graph,owner,syntax,name,use,include);
+        if (syntax instanceof Block block) return localVisible(graph, owner, block, name, use, include);
         final TranslationUnit unit = unit(graph, owner);
         if (unit == null) return null;
         final var result = new ArrayList<CppClass>();
@@ -613,7 +686,7 @@ public final class ClassNameIndex {
         final int position = syntax.indexOf(ClassOccurrenceReplay.item(graph, (Identifier) first));
         CppClass definition = null;
         for (final CppClass clazz : explicit) {
-            if (owner(graph, clazz) != owner || !valid(graph, clazz) || syntax.indexOf(clazz) <= position
+            if (owner(graph, clazz) != owner || !valid(graph, clazz) || syntax.indexOf(InlineClassWitness.item(graph,clazz)) <= position
                 || clazz.property(Properties.TOKEN_ORDINAL).orElse(-1) <= ordinal
                 || (clazz.key() == CppClass.Key.UNION) != "union".equals(entry.key())) return Optional.empty();
             if (clazz.isDefinition()) {
@@ -633,10 +706,11 @@ public final class ClassNameIndex {
         if (sequence == null || active == null) return false;
         final int position = sequence.indexOf(active);
         if (position < 0 || sequence.subList(0, position).stream().anyMatch(SyntaxError.class::isInstance)) return false;
-        final var all = classes(syntax).stream().filter(clazz -> clazz.name().equals(name)).toList();
+        final var all = (inlineAffected(graph,syntax,name)?explicitClasses(graph,syntax):classes(syntax)).stream()
+            .filter(clazz -> clazz.name().equals(name)).toList();
         if (!all.isEmpty() && ordered(graph, all).isEmpty()) return false;
         for (final CppClass clazz : all) {
-            final int actual = sequence.indexOf(clazz);
+            final int actual = sequence.indexOf(InlineClassWitness.item(graph,clazz));
             final var at = clazz == include ? DeclarationVisibility.VISIBLE : DeclarationVisibility.at(graph, clazz, use, false);
             if (owner(graph, clazz) != owner || at == DeclarationVisibility.VISIBLE && !valid(graph, clazz)
                 || !graph.property(clazz, Properties.TOKEN_ORDINAL).equals(clazz.property(Properties.TOKEN_ORDINAL))
@@ -708,8 +782,13 @@ public final class ClassNameIndex {
     /** Sort only exact modern positions; historical mixed/unknown order is not a merge proof. */
     static List<CppClass> ordered(final Graph graph, final List<CppClass> declarations) {
         if (declarations.isEmpty()) return List.of();
-        final Node owner = graph.parent(declarations.getFirst()).orElse(null);
-        if (sequence(owner) == null || declarations.stream().anyMatch(clazz -> graph.parent(clazz).orElse(null) != owner)) return List.of();
+        final boolean inline=declarations.stream().anyMatch(clazz->PendingInlineClassNames.isInline(graph,clazz));
+        final Node owner = inline && PendingInlineClassNames.isInline(graph,declarations.getFirst())
+            ? InlineClassWitness.syntaxOwner(graph,declarations.getFirst()) : graph.parent(declarations.getFirst()).orElse(null);
+        if (inline ? InlineClassWitness.explicitItems(owner).isEmpty() || declarations.stream().anyMatch(clazz->
+                PendingInlineClassNames.isInline(graph,clazz)?InlineClassWitness.syntaxOwner(graph,clazz)!=owner
+                    || InlineClassWitness.committed(graph,clazz)==null:graph.parent(clazz).orElse(null)!=owner)
+            : sequence(owner) == null || declarations.stream().anyMatch(clazz -> graph.parent(clazz).orElse(null) != owner)) return List.of();
         if (declarations.stream().anyMatch(node -> node.property(Properties.TOKEN_ORDINAL).isEmpty()
             || node.property(Properties.DECLARATION_ORDER).isEmpty()
             || node.property(Properties.DECLARATION_ORDER).orElseThrow()
@@ -721,7 +800,7 @@ public final class ClassNameIndex {
                 result.get(i).property(Properties.TOKEN_ORDINAL))) return List.of();
         }
         // The persisted token order and structural declaration order must agree.
-        return classes(owner).stream().filter(declarations::contains).toList().equals(result) ? result : List.of();
+        return (inline?explicitClasses(graph,owner):classes(owner)).stream().filter(declarations::contains).toList().equals(result) ? result : List.of();
     }
 
     static boolean compatible(final CppClass first, final CppClass next) {
@@ -729,12 +808,14 @@ public final class ClassNameIndex {
     }
 
     static boolean valid(final Graph graph, final CppClass clazz) {
-        return !PendingInlineClassNames.isInline(graph,clazz) && graph.declarationKind(clazz).orElse(null) == (clazz.isDefinition()
+        if (PendingInlineClassNames.isInline(graph,clazz)) return InlineClassWitness.committed(graph,clazz)!=null;
+        return graph.declarationKind(clazz).orElse(null) == (clazz.isDefinition()
             ? DeclarationKind.TYPE_DEFINITION : DeclarationKind.TYPE_DECLARATION) && noRecovery(clazz);
     }
 
     private static boolean complete(final Graph graph, final CppClass clazz) {
-        if (!clazz.isDefinition() || PendingInlineClassNames.isInline(graph,clazz)) return false;
+        if (!clazz.isDefinition()) return false;
+        if (PendingInlineClassNames.isInline(graph,clazz)) return InlineClassWitness.committed(graph,clazz)!=null;
         if (valid(graph, clazz)) return true;
         // Legacy imported single-definition graphs may have no declaration kind.
         // Modern absence means unproved; even older trees must have no recovery.

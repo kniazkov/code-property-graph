@@ -70,6 +70,10 @@ final class MixedClassHiding {
                 for (int i=0;i<items.size();i++) {
                     final Node item=items.get(i);
                     if (item instanceof CppClass clazz) add(classes,clazz.name(),clazz,i);
+                    if (item instanceof Declaration group) {
+                        final CppClass inline=group.namedClassSpecifier().orElse(null);
+                        if(inline!=null && InlineClassWitness.committed(graph,inline)!=null) add(classes,inline.name(),inline,i);
+                    }
                     if (item instanceof Declaration group && !group.isTypedef()) {
                         for (final Declarator decl : group.declarators()) add(values,decl.name(),decl,i);
                         if (group.elaboratedClassKey().filter(key -> !"enum".equals(key)).isPresent()) {

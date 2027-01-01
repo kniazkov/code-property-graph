@@ -287,7 +287,12 @@ final class ElaboratedLookup {
             final boolean active = item == frame.child();
             if (active) after = true;
             if (!after && item instanceof SyntaxError) return null;
-            final List<? extends Node> declarations = item instanceof Declaration group ? group.declarators() : List.of(item);
+            final List<? extends Node> declarations;
+            if (item instanceof Declaration group && group.namedClassSpecifier().filter(clazz->
+                InlineClassWitness.committed(graph,clazz)!=null).isPresent()) {
+                final var actualGroup=new ArrayList<Node>();actualGroup.add(group.namedClassSpecifier().orElseThrow());
+                actualGroup.addAll(group.declarators());declarations=actualGroup;
+            } else declarations=item instanceof Declaration group?group.declarators():List.of(item);
             if (!after && item instanceof Declaration group && group.declarators().size() != group.initDeclarators().size()) return null;
             for (final Node candidate : declarations) {
                 final boolean matching = candidate.property(Properties.NAME).filter(name::equals).isPresent();
@@ -313,7 +318,7 @@ final class ElaboratedLookup {
                 if (visible == DeclarationVisibility.UNKNOWN
                     || !after && visible != DeclarationVisibility.VISIBLE
                     || after && !active && visible != DeclarationVisibility.LATER
-                    || active && item instanceof Declaration && visible != DeclarationVisibility.LATER) return null;
+                    || active && item instanceof Declaration && !(candidate instanceof CppClass) && visible != DeclarationVisibility.LATER) return null;
                 if (visible == DeclarationVisibility.VISIBLE) {
                     final var kind = graph.declarationKind(candidate).orElse(null);
                     if (kind == null || candidate instanceof CppClass clazz && !ClassNameIndex.valid(graph, clazz)

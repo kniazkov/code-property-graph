@@ -194,3 +194,43 @@ name cannot turn this marker into authority. Metadata-only readback verifies
 the stored role, order and spelling but cannot authenticate absent source
 bytes. The native conflicting `B*n` redeclaration and wrong-key cases are
 negative controls, not valid programs or newly diagnosed CPG behavior.
+
+## Independently verified imported named inline occurrences
+
+For the actual input
+`struct F; F* pre; typedef struct F {} Alias; F* post; struct Holder { typedef struct A {} Item; };`
+the ordinary parser still publishes the deferred, written inline syntax, not
+new inline declaration claims. In a controlled prepared graph, adding the
+real class child's declaration edge in its actual enclosing scope, its
+`TYPE_DEFINITION` kind and actual written name-end offset permits independent
+verification of that occurrence. No `HAS_TYPE` is required for the proof.
+The existing earlier forward remains the canonical type anchor; `pre` refers
+to the forward and `post` to the actual inline body. A real previously
+introduced elaborated identifier can likewise remain the earlier anchor.
+The name's declaration boundary is not the body's completion boundary:
+completeness is established only after the actual closing brace; the existing
+injected-name rule still admits a pointer to the own class inside the body
+and diagnoses a by-value self field as incomplete.
+
+The actual written key/name, explicit owner and body scope, stored specifier
+and body/field/declarator geometry, modern token order, and committed claim
+must agree. Only direct translation-unit, block, or direct member occurrences
+in an actual standalone class can qualify. Class and struct keys are compatible,
+not union; a duplicate body or incompatible prefix cannot prove an identity.
+Omitted, foreign, contradictory, macro-hidden and recovery claims remain
+pending, not guessed. Readback proves only what its retained syntax and
+metadata establish, and cannot authenticate absent original source bytes.
+The independently verified direct member classes in separate owners, and
+classes in separate blocks or translation units, retain distinct type identities.
+The explicit member-class inventory is separate from the existing unqualified
+elaborated introduction producer. No broader member/qualified lookup is added.
+
+This step intentionally does not publish normal parser inline claims, types
+for the containing alias/object declarators, or a private syntax-category
+choice. Same-name typedef/value conflicts stay pending. The next step will
+publish actual eligible claims and their declared types; the separate alias
+exception, local ambiguity and member elaborated typedef introduction are
+still deferred. Native GCC/Clang C++03 accept the original example and
+separate compatible, local and member cases; their conflicting key, duplicate,
+and incomplete object controls are independent negative observations, not a
+claim that the ordinary parser already supports those semantics.
