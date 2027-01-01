@@ -132,7 +132,7 @@ final class ElaboratedAlternativeClassifier {
             || declaration.declarators().size()!=declaration.initDeclarators().size()
             || graph.parent(declaration).orElse(null)!=choice || graph.parent(choice.expression()).orElse(null)!=choice) return null;
         final Identifier token=declaration.typeIdentifier().orElse(null);
-        if(token==null || graph.parent(token).orElse(null)!=declaration || !token.name().equals(declaration.typeName())) return null;
+        if(token==null || graph.parent(token).orElse(null)!=declaration || declaration.namedType().filter(token.name()::equals).isEmpty()) return null;
         Expression leading=choice.expression().expression().orElse(null);
         while(leading instanceof BinaryOperator binary) leading=binary.left();
         if(!(leading instanceof Variable variable) || !variable.name().equals(token.name())) return null;

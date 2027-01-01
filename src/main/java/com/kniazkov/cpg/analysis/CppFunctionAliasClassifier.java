@@ -94,7 +94,7 @@ public final class CppFunctionAliasClassifier {
                 final var initial = item.initializer().orElseThrow();
                 if (!completeInitializer(initial)) continue;
                 replacements.put(group, rejected(group, syntax.parent(group).orElse(null),
-                    DiagnosticCodes.FUNCTION_ALIAS_INITIALIZER, List.of(group.typeName(), item.name()),
+                    DiagnosticCodes.FUNCTION_ALIAS_INITIALIZER, List.of(group.namedType().orElseThrow(), item.name()),
                     new ErrorLocation(initial.fragment().orElseThrow()), null));
                 continue;
             }

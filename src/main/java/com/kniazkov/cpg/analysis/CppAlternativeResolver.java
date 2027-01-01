@@ -511,7 +511,7 @@ public final class CppAlternativeResolver {
     private Node select(final AmbiguousCondition choice, final Scope scope) {
         if (choice == null) return null;
         final Declaration declaration = choice.declaration();
-        return switch (scope.lookup(declaration.typeName())) {
+        return switch (declaration.namedType().map(scope::lookup).orElse(NameKind.UNKNOWN)) {
             case TYPE -> {
                 visit(declaration, scope);
                 yield rebuilt(declaration);
@@ -543,12 +543,12 @@ public final class CppAlternativeResolver {
         final Statement declaration = choice.declarationAlternative();
         // Both candidates begin with the same identifier. The actual base name,
         // not a computed callable result, selects the declaration interpretation.
-        final String base = declaration instanceof Declaration group ? group.typeName()
+        final String base = declaration instanceof Declaration group ? group.namedType().orElse(null)
             : ((Function) declaration).baseName().orElse("");
         final NameKind category;
-        final boolean headerAffected=protectElaborated && scope.headerAffected(base);
-        final boolean elaboratedAffected=protectElaborated && (scope.affected(base) || headerAffected);
-        final boolean mixedAffected=direct && !elaboratedAffected && scope.mixedAffected(base);
+        final boolean headerAffected=base!=null && protectElaborated && scope.headerAffected(base);
+        final boolean elaboratedAffected=base!=null && protectElaborated && (scope.affected(base) || headerAffected);
+        final boolean mixedAffected=base!=null && direct && !elaboratedAffected && scope.mixedAffected(base);
         if(elaboratedAffected || mixedAffected) {
             withheld.add(choice);
             if(headerAffected) headerWithheld.add(choice);
@@ -558,7 +558,7 @@ public final class CppAlternativeResolver {
                 case VALUE -> NameKind.VALUE;
                 case UNKNOWN -> NameKind.UNKNOWN;
             };
-        } else category=scope.lookup(base);
+        } else category=base==null ? NameKind.UNKNOWN : scope.lookup(base);
         switch (category) {
             case TYPE -> {
                 // Classification is final. Type validation is not a reason to retry the expression.

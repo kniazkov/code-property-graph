@@ -154,13 +154,18 @@ class CppDeclarationSpecifierTest {
     void descriptorBuilderKeepsOrderedDeclaratorsAndOptionalNamedBaseAndHistoricalSyntaxStillBuilds() {
         final var unit = CppParser.parse(CppLexer.lex(new StringSource("static int a,b;")));
         final var group = assertInstanceOf(Declaration.class, unit.declarations().getFirst());
-        assertEquals(2, group.type().children().size());
+        assertEquals(3, group.type().children().size());
         final var roles = List.copyOf(group.type().children());
         final var namedBase = roles.getFirst();
         assertEquals(com.kniazkov.cpg.tree.Identifiers.TYPE_IDENTIFIER, namedBase.tag());
         assertSame(com.kniazkov.cpg.tree.Identifier.TYPE, namedBase.type());
         assertEquals(com.kniazkov.cpg.tree.Cardinality.OPTIONAL, namedBase.cardinality());
         assertTrue(group.children(namedBase.tag()).isEmpty());
+        final var classSpecifier = roles.get(1);
+        assertEquals(com.kniazkov.cpg.tree.Identifiers.CLASS_SPECIFIER, classSpecifier.tag());
+        assertSame(com.kniazkov.cpg.tree.cpp.CppAnonymousClassSpecifier.TYPE, classSpecifier.type());
+        assertEquals(com.kniazkov.cpg.tree.Cardinality.OPTIONAL, classSpecifier.cardinality());
+        assertTrue(group.children(classSpecifier.tag()).isEmpty());
         final var descriptor = roles.getLast();
         assertEquals("declarator", descriptor.tag());
         assertSame(com.kniazkov.cpg.tree.InitDeclaratorOccurrenceType.INSTANCE, descriptor.type());

@@ -20,6 +20,7 @@ import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.NamedCall;
 import com.kniazkov.cpg.tree.Call;
 import com.kniazkov.cpg.tree.cpp.CppClass;
+import com.kniazkov.cpg.tree.cpp.CppAnonymousClassSpecifier;
 import com.kniazkov.cpg.tree.CvQualifiers;
 import com.kniazkov.cpg.tree.FunctionTypeParameter;
 import com.kniazkov.cpg.tree.Parameter;
@@ -928,6 +929,11 @@ public final class Graph {
             Objects.requireNonNull(node, "node");
             Objects.requireNonNull(key, "key");
             Objects.requireNonNull(value, "value");
+            if (node instanceof CppAnonymousClassSpecifier && (key.equals(Properties.NAME)
+                || key.equals(Properties.TYPE_NAME) || key.equals(Properties.ELABORATED_CLASS_KEY))
+                || node instanceof Declaration declaration && declaration.classSpecifier().isPresent() && key.equals(Properties.NAME)) {
+                throw new IllegalArgumentException("An unnamed class-specifier cannot acquire a name property");
+            }
             if (node.type().properties().stream().anyMatch(own -> own.name().equals(key.name()))) {
                 throw new IllegalArgumentException("property belongs to the node type: " + key.name());
             }
