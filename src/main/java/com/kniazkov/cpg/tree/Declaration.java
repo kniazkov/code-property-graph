@@ -7,6 +7,8 @@
 package com.kniazkov.cpg.tree;
 
 import com.kniazkov.cpg.tree.cpp.CppAnonymousClassSpecifier;
+import com.kniazkov.cpg.tree.cpp.CppClass;
+import com.kniazkov.cpg.tree.cpp.CppClassSpecifierType;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -108,11 +110,20 @@ public final class Declaration implements Statement {
             declSpecifierSpelling,null,null,Objects.requireNonNull(specifier,"specifier"));
     }
 
+    /** Creates a declaration whose base is the actual named inline body, without its own semicolon. */
+    public static Declaration withNamedClassSpecifier(final Fragment fragment, final CppClass specifier,
+                       final String typeSpelling, final boolean constQualified, final boolean volatileQualified,
+                       final boolean typedef, final List<? extends Node> declarators, final StorageClass storage,
+                       final String declSpecifierSpelling) {
+        return new Declaration(fragment,null,typeSpelling,constQualified,volatileQualified,typedef,declarators,storage,
+            declSpecifierSpelling,null,null,Objects.requireNonNull(specifier,"specifier"));
+    }
+
     private Declaration(final Fragment fragment, final String typeName, final String typeSpelling,
                         final boolean constQualified, final boolean volatileQualified, final boolean typedef,
                         final List<? extends Node> declarators, final StorageClass storage,
                         final String declSpecifierSpelling, final Identifier typeIdentifier, final String elaboratedClassKey,
-                        final CppAnonymousClassSpecifier specifier) {
+                        final Node specifier) {
         if ((typeName==null)==(specifier==null) || specifier!=null && (typeIdentifier!=null || elaboratedClassKey!=null)) {
             throw new IllegalArgumentException("Declaration requires exactly one written base");
         }
@@ -125,7 +136,9 @@ public final class Declaration implements Statement {
         this.fragment = fragment;
         this.typeName = typeName;
         this.typeSpelling = Objects.requireNonNull(typeSpelling, "typeSpelling");
-        if (specifier!=null && typeSpelling.isBlank()) throw new IllegalArgumentException("Unnamed class-specifier requires its written spelling");
+        if (specifier!=null && (typeSpelling.isBlank() || !validClassSpecifier(specifier))) {
+            throw new IllegalArgumentException("Inline class-specifier requires a supported written definition and spelling");
+        }
         if (typeIdentifier != null && !typeName.equals(typeIdentifier.name())) {
             throw new IllegalArgumentException("Type identifier does not match the canonical type name");
         }
@@ -169,7 +182,7 @@ public final class Declaration implements Statement {
     }
 
     /**
-     * Returns the historical named-base spelling, or null for an unnamed class-specifier.
+     * Returns the historical named-base spelling, or null for an inline class-specifier.
      * Prefer namedType() when consuming declarations of both forms.
      *
      * @return the declared type name, if one was written
@@ -178,14 +191,25 @@ public final class Declaration implements Statement {
         return typeName;
     }
 
-    /** The old named base, absent for a written unnamed class-specifier. */
+    /** The old named base, absent for a written inline class-specifier. */
     public Optional<String> namedType() {
         return Optional.ofNullable(typeName);
     }
 
-    /** The single actual inline base; never a fabricated type-name occurrence. */
+    /** The historical typed accessor for the actual unnamed inline base. */
     public Optional<CppAnonymousClassSpecifier> classSpecifier() {
-        return classSpecifierNodes.isEmpty()?Optional.empty():Optional.of((CppAnonymousClassSpecifier)classSpecifierNodes.getFirst());
+        return inlineClassSpecifier().filter(CppAnonymousClassSpecifier.class::isInstance)
+            .map(CppAnonymousClassSpecifier.class::cast);
+    }
+
+    /** The actual named inline body, not an extra identifier for its class name. */
+    public Optional<CppClass> namedClassSpecifier() {
+        return inlineClassSpecifier().filter(CppClass.class::isInstance).map(CppClass.class::cast);
+    }
+
+    /** Both actual inline alternatives occupy the same single syntax role. */
+    public Optional<Node> inlineClassSpecifier() {
+        return classSpecifierNodes.isEmpty()?Optional.empty():Optional.of(classSpecifierNodes.getFirst());
     }
 
     /** Exact named-base syntax; fundamental names and historical nodes have no such child. */
@@ -196,6 +220,12 @@ public final class Declaration implements Statement {
     /** The written key, present only in the supported elaborated object declaration form. */
     public Optional<String> elaboratedClassKey() {
         return property(Properties.ELABORATED_CLASS_KEY);
+    }
+
+    private static boolean validClassSpecifier(final Node node) {
+        return node instanceof CppAnonymousClassSpecifier
+            || node instanceof CppClass clazz && clazz.isDefinition()
+                && clazz.members().stream().allMatch(CppAnonymousClassSpecifier::supportedMember);
     }
 
     private static boolean ordinaryClassSpecifierDeclarators(final List<? extends Node> nodes,final boolean typedef) {
@@ -292,7 +322,7 @@ public final class Declaration implements Statement {
 
         private static final Set<ChildDescriptor> CHILDREN = ChildDescriptor.builder()
             .optional(Identifier.TYPE, Identifiers.TYPE_IDENTIFIER)
-            .optional(CppAnonymousClassSpecifier.TYPE,Identifiers.CLASS_SPECIFIER)
+            .optional(CppClassSpecifierType.INSTANCE,Identifiers.CLASS_SPECIFIER)
             .list(InitDeclaratorOccurrenceType.INSTANCE, Identifiers.DECLARATOR)
             .create();
 
@@ -343,7 +373,7 @@ public final class Declaration implements Statement {
         private List<Node> declarators;
         private Identifier typeIdentifier;
         private String elaboratedClassKey;
-        private CppAnonymousClassSpecifier classSpecifier;
+        private Node classSpecifier;
 
         /**
          * Sets the declared type name.
@@ -420,8 +450,8 @@ public final class Declaration implements Statement {
             }
             if (Identifiers.CLASS_SPECIFIER.equals(tag)) {
                 if(nodes.isEmpty()) {classSpecifier=null;return true;}
-                if(nodes.size()==1 && nodes.getFirst() instanceof CppAnonymousClassSpecifier actual) {
-                    classSpecifier=actual;return true;
+                if(nodes.size()==1 && validClassSpecifier(nodes.getFirst())) {
+                    classSpecifier=nodes.getFirst();return true;
                 }
                 return false;
             }
@@ -441,7 +471,7 @@ public final class Declaration implements Statement {
                 && (classSpecifier==null ? typeName!=null && (typeIdentifier==null || typeName.equals(typeIdentifier.name()))
                     && (elaboratedClassKey==null || typeIdentifier!=null && !typedef && ordinaryElaboratedDeclarators(declarators))
                     : typeName==null && typeSpelling!=null && !typeSpelling.isBlank() && typeIdentifier==null && elaboratedClassKey==null
-                        && ordinaryClassSpecifierDeclarators(declarators,typedef));
+                        && validClassSpecifier(classSpecifier) && ordinaryClassSpecifierDeclarators(declarators,typedef));
         }
 
         @Override

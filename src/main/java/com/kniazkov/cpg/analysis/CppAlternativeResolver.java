@@ -201,12 +201,14 @@ public final class CppAlternativeResolver {
             switch (member) {
                 case Declaration declaration when declaration.isTypedef() -> declaration(declaration, scope);
                 case Declaration declaration -> {
+                    declaration.namedClassSpecifier().ifPresent(actual->scope.deferInline(actual.name()));
                     // Complete-class value lookup has one exception: an
                     // object's own array suffix precedes its declaration.
                     for (final Declarator item : declaration.declarators()) {
                         final var before = new Scope(scope.parent);
                         before.names.putAll(scope.names);
                         before.pendingTypes.addAll(scope.pendingTypes);
+                        before.deferredInlineNames.addAll(scope.deferredInlineNames);
                         if (memberCounts.getOrDefault(item.name(), 0) == 1) {
                             before.names.remove(item.name());
                         } else {
@@ -334,12 +336,15 @@ public final class CppAlternativeResolver {
     }
 
     private void declaration(final Declaration declaration, final Scope scope) {
+        final boolean inline=declaration.namedClassSpecifier().isPresent();
+        if (inline) declaration.namedClassSpecifier().ifPresent(actual->scope.deferInline(actual.name()));
         final NameKind kind = declaration.isTypedef() ? NameKind.TYPE : NameKind.VALUE;
         for (final Declarator item : declaration.declarators()) {
             // Each array bound precedes its complete declarator boundary;
             // the initializer instead sees the newly introduced name.
             declaratorShape(item, scope);
-            scope.declare(item.name(), kind);
+            if (inline && declaration.isTypedef()) scope.deferInline(item.name());
+            else scope.declare(item.name(), kind);
             item.initializer().ifPresent(value -> inspect(value, scope));
         }
     }
@@ -546,10 +551,15 @@ public final class CppAlternativeResolver {
         final String base = declaration instanceof Declaration group ? group.namedType().orElse(null)
             : ((Function) declaration).baseName().orElse("");
         final NameKind category;
+        final boolean inlineAffected=base!=null && scope.deferredInlineAffected(base);
         final boolean headerAffected=base!=null && protectElaborated && scope.headerAffected(base);
         final boolean elaboratedAffected=base!=null && protectElaborated && (scope.affected(base) || headerAffected);
         final boolean mixedAffected=base!=null && direct && !elaboratedAffected && scope.mixedAffected(base);
-        if(elaboratedAffected || mixedAffected) {
+        if(inlineAffected) {
+            // The actual inline name is pending, not evidence for either
+            // syntax alternative. No preliminary replay may settle it yet.
+            category=NameKind.UNKNOWN;
+        } else if(elaboratedAffected || mixedAffected) {
             withheld.add(choice);
             if(headerAffected) headerWithheld.add(choice);
             if(mixedAffected) mixedWithheld.add(choice);
@@ -596,6 +606,7 @@ public final class CppAlternativeResolver {
         private final Set<String> directNonTypes = new HashSet<>();
         private final Map<String, NameKind> names = new HashMap<>();
         private final Set<String> pendingTypes = new HashSet<>();
+        private final Set<String> deferredInlineNames = new HashSet<>();
         private final Set<String> elaborated = new HashSet<>();
         private final Set<String> headerElaborated = new HashSet<>();
 
@@ -623,6 +634,19 @@ public final class CppAlternativeResolver {
             // Repeated names of one known syntactic category prove only the
             // category, never a unique binding or equivalent computed type.
             names.merge(name, kind, (old, next) -> old == next ? old : NameKind.UNKNOWN);
+        }
+
+        void deferInline(final String name) {
+            deferredInlineNames.add(name);
+            declare(name,NameKind.UNKNOWN);
+        }
+
+        boolean deferredInlineAffected(final String name) {
+            for (Scope current=this;current!=null;current=current.parent) {
+                if(current.deferredInlineNames.contains(name)) return true;
+                if(current.names.containsKey(name)) return false;
+            }
+            return false;
         }
 
         void markClass(final CppClass clazz) {
@@ -672,6 +696,7 @@ public final class CppAlternativeResolver {
 
         private NameKind lookup(final String name, final NameKind absent) {
             for (Scope current = this; current != null; current = current.parent) {
+                if (current.deferredInlineNames.contains(name)) return NameKind.UNKNOWN;
                 final NameKind kind = current.names.get(name);
                 if (current.pendingTypes.contains(name) && kind != NameKind.TYPE) {
                     return NameKind.UNKNOWN;

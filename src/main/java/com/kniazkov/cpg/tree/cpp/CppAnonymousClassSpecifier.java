@@ -55,7 +55,7 @@ public final class CppAnonymousClassSpecifier implements Node {
     public static boolean supportedMember(final Node node) {
         if (node instanceof AccessLabel) return true;
         if (!(node instanceof Declaration group) || group.isTypedef() || group.storageClass().isPresent()
-            || group.classSpecifier().isPresent() || group.initDeclarators().size()!=group.declarators().size()
+            || group.inlineClassSpecifier().isPresent() || group.initDeclarators().size()!=group.declarators().size()
             || group.declarators().isEmpty()) return false;
         return group.declarators().stream().allMatch(item->item.initializer().isEmpty()
             && item.modifiers().stream().noneMatch(FunctionSuffix.class::isInstance));
@@ -72,7 +72,7 @@ public final class CppAnonymousClassSpecifier implements Node {
     }
 
     private static final class Descriptor implements Type {
-        private static final Set<AbstractType> PARENTS=Set.of(NodeType.INSTANCE);
+        private static final Set<AbstractType> PARENTS=Set.of(CppClassSpecifierType.INSTANCE);
         private static final Set<Property<?>> KEYS=Set.of(Properties.CLASS_KEY);
         private static final Set<ChildDescriptor> CHILDREN=ChildDescriptor.builder()
             .list(NodeType.INSTANCE,Identifiers.MEMBER).create();

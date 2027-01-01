@@ -244,7 +244,7 @@ public final class CppParser {
                     declarations.add(asmDeclaration());
                 } else if (anonymousUnionWithoutDeclarator() != null) {
                     declarations.add(anonymousUnionDeclaration());
-                } else if ((anonymous=anonymousClassDeclaration(false))!=null) {
+                } else if ((anonymous=inlineClassDeclaration(false))!=null) {
                     declarations.add(anonymous);
                 } else if (elaboratedObjectStart()) {
                     declarations.add(topLevelDeclaration(true));
@@ -525,27 +525,28 @@ public final class CppParser {
         return new CppAnonymousUnion(span(first.fragment(), end.fragment()), members);
     }
 
-    /** An exclusive anonymous inline base starts with the actual written key/open brace. */
-    private boolean potentialAnonymousClassSpecifier() {
+    /** An exclusive inline base starts with the actual written key, optional name and opening brace. */
+    private boolean potentialInlineClassSpecifier() {
         final var look=tokens.fork();
         while(isQualifier(look.peek().kind()) || isDeclarationSpecifier(look.peek().kind()) || isBuiltinType(look.peek().kind())) {
             look.advance();
         }
-        return isClassKey(look.peek().kind()) && look.peek(1).kind()==Kind.LEFT_BRACE;
+        return isClassKey(look.peek().kind()) && (look.peek(1).kind()==Kind.LEFT_BRACE
+            || look.peek(1).kind()==Kind.IDENTIFIER && look.peek(2).kind()==Kind.LEFT_BRACE);
     }
 
-    private record AnonymousDeclaration(Declaration declaration, Fragment extent, SyntaxException error) { }
+    private record InlineDeclaration(Declaration declaration, Fragment extent, SyntaxException error) { }
 
     /**
      * Only a complete direct declaration can commit this new grammar. The
      * separate old bare-union and forbidden-header gates still own their forms.
      */
-    private Node anonymousClassDeclaration(final boolean block) {
-        if(!potentialAnonymousClassSpecifier()) return null;
+    private Node inlineClassDeclaration(final boolean block) {
+        if(!potentialInlineClassSpecifier()) return null;
         final var trial=new CppParser(tokens.fork(),false,syntaxInput,false,physicalCommentReports,dataModel);
-        final AnonymousDeclaration parsed;
+        final InlineDeclaration parsed;
         try {
-            parsed=trial.parsedAnonymousClassDeclaration();
+            parsed=trial.parsedInlineClassDeclaration();
         } catch(final SyntaxException rejected) {
             return null;
         }
@@ -560,7 +561,7 @@ public final class CppParser {
     }
 
     /** Accumulate the same written qualifier and declaration specifiers as the ordinary base path. */
-    private static final class AnonymousSpecifiers {
+    private static final class InlineSpecifiers {
         private final List<CppToken> base=new ArrayList<>();
         private final List<CppToken> excluded=new ArrayList<>();
         private boolean constQualified,volatileQualified,typedef,repeatedQualifier;
@@ -590,10 +591,10 @@ public final class CppParser {
         }
     }
 
-    private AnonymousDeclaration parsedAnonymousClassDeclaration() {
+    private InlineDeclaration parsedInlineClassDeclaration() {
         final int firstIndex=tokens.position();
         final CppToken first=tokens.peek();
-        final var specifiers=new AnonymousSpecifiers();
+        final var specifiers=new InlineSpecifiers();
         while(isQualifier(tokens.peek().kind()) || isDeclarationSpecifier(tokens.peek().kind()) || isBuiltinType(tokens.peek().kind())) {
             specifiers.add(tokens.advance());
         }
@@ -606,6 +607,9 @@ public final class CppParser {
             case UNION -> CppClass.Key.UNION;
             default -> throw unexpected("class-key");
         };
+        final int nameOrdinal=tokens.position();
+        final CppToken name=tokens.peek().kind()==Kind.IDENTIFIER?tokens.advance():null;
+        final int nameBoundary=tokens.position();
         require(Kind.LEFT_BRACE);
         final var members=new ArrayList<Node>();
         while(tokens.peek().kind()!=Kind.RIGHT_BRACE) {
@@ -622,7 +626,7 @@ public final class CppParser {
                 members.add(new AccessLabel(span(start.fragment(),colon.fragment()),visibility));
             } else {
                 final Declaration item=declaration();
-                if(!CppAnonymousClassSpecifier.supportedMember(item)) throw unexpected("unnamed class data member").withPreciseLocation();
+                if(!CppAnonymousClassSpecifier.supportedMember(item)) throw unexpected(name==null?"unnamed class data member":"named inline class data member").withPreciseLocation();
                 members.add(item);
             }
         }
@@ -650,21 +654,30 @@ public final class CppParser {
         if(extent==null)throw unexpected("complete written class declaration");
         if(specifiers.foreignBase!=null) {
             final Fragment location=foreignBefore?keyToken.fragment():specifiers.foreignBase.fragment();
-            return new AnonymousDeclaration(null,extent,new SyntaxException("Invalid C++03 base type specifiers",location,
+            return new InlineDeclaration(null,extent,new SyntaxException("Invalid C++03 base type specifiers",location,
                 com.kniazkov.cpg.analysis.DiagnosticCodes.INVALID_TYPE_SPECIFIERS,
                 List.of(spelling,"incompatibleTypeSpecifiers")).withPreciseLocation());
         }
         if(specifiers.invalidDeclaration!=null) {
-            return new AnonymousDeclaration(null,extent,invalidDeclarationSpecifiers(baseRange,raw,specifiers.invalidDeclaration));
+            return new InlineDeclaration(null,extent,invalidDeclarationSpecifiers(baseRange,raw,specifiers.invalidDeclaration));
         }
         if(specifiers.repeatedQualifier) {
-            return new AnonymousDeclaration(null,extent,new SyntaxException("Invalid C++03 base type specifiers",baseRange,
+            return new InlineDeclaration(null,extent,new SyntaxException("Invalid C++03 base type specifiers",baseRange,
                 com.kniazkov.cpg.analysis.DiagnosticCodes.INVALID_TYPE_SPECIFIERS,List.of(spelling,"duplicateQualifier")).withPreciseLocation());
         }
-        final var specifier=new CppAnonymousClassSpecifier(body,key,members);
-        return new AnonymousDeclaration(Declaration.withClassSpecifier(extent,specifier,spelling,
-            specifiers.constQualified,specifiers.volatileQualified,specifiers.typedef,declarators,specifiers.storage,
-            specifiers.typedef || specifiers.storage!=null ? raw : null),extent,null);
+        final String metadata=specifiers.typedef || specifiers.storage!=null ? raw : null;
+        final Declaration declaration;
+        if(name==null) {
+            declaration=Declaration.withClassSpecifier(extent,new CppAnonymousClassSpecifier(body,key,members),spelling,
+                specifiers.constQualified,specifiers.volatileQualified,specifiers.typedef,declarators,specifiers.storage,metadata);
+        } else {
+            // This child stops at the actual closing brace. The enclosing
+            // declaration owns the declarator sequence and its semicolon.
+            final var specifier=new CppClass(body,name.nameSpelling(),members,new NameOrder(nameOrdinal,nameBoundary),key,true);
+            declaration=Declaration.withNamedClassSpecifier(extent,specifier,spelling,
+                specifiers.constQualified,specifiers.volatileQualified,specifiers.typedef,declarators,specifiers.storage,metadata);
+        }
+        return new InlineDeclaration(declaration,extent,null);
     }
 
     private CppClass classDeclaration() {
@@ -720,7 +733,7 @@ public final class CppParser {
     /** The direct local class body intentionally supports actual data members only. */
     private Node localClassMember(final String className) {
         rejectReturnDefinition(true);
-        final Node anonymous=anonymousClassDeclaration(false);
+        final Node anonymous=inlineClassDeclaration(false);
         if (anonymous!=null) return anonymous;
         if (elaboratedObjectStart(className)) return declaration(false, true);
         final CppToken first = tokens.peek();
@@ -744,7 +757,7 @@ public final class CppParser {
 
     private Node classMember(final String className) {
         rejectReturnDefinition(true);
-        final Node anonymous=anonymousClassDeclaration(false);
+        final Node anonymous=inlineClassDeclaration(false);
         if (anonymous!=null) return anonymous;
         if (elaboratedObjectStart(className)) return declaration(false, true);
         final CppToken first = tokens.peek();
@@ -1885,7 +1898,7 @@ public final class CppParser {
     private Statement declarationOrExpression(final boolean elaborated) {
         rejectReturnDefinition(false);
         if (elaborated) {
-            final Node anonymous=anonymousClassDeclaration(true);
+            final Node anonymous=inlineClassDeclaration(true);
             if (anonymous!=null) return (Statement)anonymous;
         }
         if (elaborated && localNamedClassStart()) return classDeclaration(true);

@@ -134,6 +134,7 @@ final class UnresolvedNameShadows {
     }
 
     boolean blocks(final Scope scope, final String name, final Node use) {
+        if (graph.blocksDeferredInlineName(scope,name,use)) return true;
         // Keep possible declarations outside the actual DECLARES index.
         // A candidate whose position cannot be compared also cannot prove
         // that the outer name is visible at this occurrence.

@@ -359,7 +359,7 @@ final class ClassOccurrenceReplay {
 
     private List<Node> visibleAt(final Scope scope, final String name, final Node use, final Node include,
                                  final Node structural, final Node actualPath) {
-        if (blocks(scope, name, use)) return null;
+        if (graph.blocksDeferredInlineName(scope,name,use) || blocks(scope, name, use)) return null;
         final var records = new ArrayList<Node>();
         final ClassOccurrence occurrence = introduced(scope, name);
         if (occurrence != null) {

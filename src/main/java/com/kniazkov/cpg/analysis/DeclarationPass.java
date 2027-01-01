@@ -100,7 +100,10 @@ public final class DeclarationPass implements Pass {
                     }
                 });
             }
-            final Optional<String> name = name(node);
+            // An inline class child is actual syntax and opens a body scope,
+            // but this stage does not give it a named declaration claim.
+            final Optional<String> name = node instanceof CppClass clazz && PendingInlineClassNames.isInline(input,clazz)
+                ? Optional.empty() : name(node);
             if (name.isPresent()) {
                 occurrences.add(node);
                 final IdentifierReservation reservation = reservation(name.orElseThrow(), declarationContext(input, node));

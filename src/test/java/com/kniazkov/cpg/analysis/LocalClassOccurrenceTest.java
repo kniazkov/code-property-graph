@@ -194,9 +194,46 @@ class LocalClassOccurrenceTest {
             assertTrue(header.treeNodes().stream().noneMatch(CppClass.class::isInstance));
             assertEquals(ComputedType.Kind.INT,type(header,object(header,"tail")).kind());
             assertTrue(DiagnosticCollector.collect(header).stream().anyMatch(d -> d.code().equals("syntax.typeDefinitionInFunctionHeader")));
-            final var combined = parser.parse("void f(){struct C {int x;} object; int tail;}");
-            assertTrue(combined.treeNodes().stream().noneMatch(CppClass.class::isInstance));
-            assertEquals(ComputedType.Kind.INT,type(combined,object(combined,"tail")).kind());
+            final String source = "void f(){struct C {int x;} object; int tail;}";
+            for (final var combined : variants(parser.parse(source))) {
+                final var unit = assertInstanceOf(TranslationUnit.class, combined.root());
+                final var f = unit.functions().getFirst();
+                final var block = f.bodyOptional().orElseThrow();
+                final var group = assertInstanceOf(Declaration.class, block.statements().getFirst());
+                final var clazz = group.namedClassSpecifier().orElseThrow();
+                final var field = object(combined, "x");
+                final var actual = object(combined, "object");
+                final var tail = object(combined, "tail");
+                assertEquals("struct C {int x;} object;", written(source, group));
+                assertEquals("struct C {int x;}", written(source, clazz));
+                assertEquals("C", clazz.name());
+                assertEquals(6, clazz.property(Properties.TOKEN_ORDINAL).orElseThrow());
+                assertEquals(7, clazz.property(Properties.DECLARATION_ORDER).orElseThrow());
+                assertSame(group, combined.parent(clazz).orElseThrow());
+                assertSame(actual, group.declarators().getFirst());
+                assertEquals("object", written(source, actual));
+                assertEquals(12, actual.property(Properties.TOKEN_ORDINAL).orElseThrow());
+                assertEquals(13, actual.property(Properties.DECLARATION_ORDER).orElseThrow());
+                assertEquals(Set.of(combined.scope(clazz).orElseThrow()), combined.incoming(field, Relation.DECLARES));
+                assertEquals(ComputedType.Kind.INT, type(combined, field).kind());
+                assertEquals(Set.of(combined.scope(block).orElseThrow()), combined.incoming(actual, Relation.DECLARES));
+                assertEquals(DeclarationKind.DEFINITION, combined.declarationKind(actual).orElseThrow());
+                assertTrue(combined.incoming(clazz, Relation.DECLARES).isEmpty());
+                assertTrue(combined.incoming(clazz, Relation.TYPE_DECLARATION).isEmpty());
+                assertTrue(combined.declarationKind(clazz).isEmpty());
+                assertTrue(targets(combined, clazz, Relation.HAS_TYPE).isEmpty());
+                assertTrue(targets(combined, actual, Relation.HAS_TYPE).isEmpty());
+                assertEquals(ComputedType.Kind.INT, type(combined, tail).kind());
+                assertEquals("tail", written(source, tail));
+                assertEquals("COMPLETE", combined.property(f, Properties.DEFAULT_ARGUMENT_STATUS).orElseThrow());
+                assertSame(f, combined.entityDefinition(combined.declarationEntity(f).orElseThrow()).orElseThrow());
+                final var entry = targets(combined, f, Relation.HAS_ENTRY).getFirst();
+                final var exit = targets(combined, f, Relation.HAS_EXIT).getFirst();
+                assertEquals(List.of(actual), targets(combined, entry, Relation.CFG_NEXT));
+                assertEquals(List.of(tail), targets(combined, actual, Relation.CFG_NEXT));
+                assertEquals(List.of(exit), targets(combined, tail, Relation.CFG_NEXT));
+                assertTrue(DiagnosticCollector.collect(combined).isEmpty());
+            }
         }
     }
 
