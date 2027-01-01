@@ -1886,3 +1886,16 @@ or extend ordinary use lookup. Malformed or incomplete imported
 membership and type edges cannot establish this entity. Inspect the
 written HAS_TYPE, HAS_ENTITY, ENTITY_TYPE and ENTITY_DEFINITION separately.
 Coverage annotation remains unchanged in this implementation step.
+
+### Optional elaborated-header wire metadata (#742)
+
+The model can retain an optional `elaboratedClassKey` (`class`, `struct`, or
+`union`) on a prepared direct `Function` result or an actual `Parameter`.
+It retains the same single `typeIdentifier`, source range, token ordinal,
+qualifiers and named/unnamed slot. A present key requires a compatible
+written shape and actual token coordinates; legacy constructors and JSON
+without the optional key are unchanged. This property is **syntax metadata
+only**, not authority for name introduction, scope, lookup, type, or calls.
+The public parser still recovers `void f(class P*);` by its previous grammar;
+actual narrow direct global header parsing and semantic proof are separate
+follow-up steps. Existing ordinary syntax and semantic products are unchanged.
