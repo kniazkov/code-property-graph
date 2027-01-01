@@ -1923,3 +1923,22 @@ independent body execution remain available; an unresolved statement alternative
 is not an executed branch. GCC and Clang independently accept the direct
 namespace/global prototype and definition scope examples and reject earlier
 uses; this is not evidence that CPG already implements that scope rule.
+
+### Proved existing elaborated global header types (#746)
+
+The direct global header subset can now use an actual prior compatible class
+(`class` and `struct` agree; `union` remains distinct), including an earlier
+actual introduced object-declaration Identifier. The exact result and parameter
+base tokens precede their corresponding written boundaries in the actual
+name-adjacent clause. Earlier actual named parameter values are skipped only
+for elaborated lookup; ordinary type/name lookup is unchanged. A prior typedef
+or incompatible class-key reports its existing semantic diagnostic at the
+written token. No header class name is introduced here. In particular, an
+unresolved possible earlier marked introduction prevents a later marked
+canonical binding or later object-declaration class introduction from guessing
+that missing occurrence. Unknown contexts, prior header claims not yet
+independently supported, and macro-hidden written keys remain unresolved.
+Metadata-only source readback checks persisted spelling and coordinates, not
+unavailable original bytes. Ordinary callable typing uses only the established
+proof. Actual header registration, same-header introduced identities and
+statement-category selection remain later steps.

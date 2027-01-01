@@ -13,10 +13,12 @@ import com.kniazkov.cpg.tree.Block;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.If;
+import com.kniazkov.cpg.tree.Identifier;
 import com.kniazkov.cpg.tree.For;
 import com.kniazkov.cpg.tree.While;
 import com.kniazkov.cpg.tree.Switch;
 import com.kniazkov.cpg.tree.Statement;
+import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.Variable;
@@ -27,6 +29,7 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /** A possible declaration can hide a name without being a committed binding. */
 final class UnresolvedNameShadows {
@@ -35,10 +38,18 @@ final class UnresolvedNameShadows {
     private final Map<Scope, Map<String, List<Node>>> possible = new IdentityHashMap<>();
 
     private final Map<Scope, List<ConditionShadow>> conditions = new IdentityHashMap<>();
+    private final Map<TranslationUnit, Map<String, List<ElaboratedHeaderWitness.Marked>>> markedHeaders = new IdentityHashMap<>();
+    private final Map<Identifier, Optional<ElaboratedHeaderWitness.Site>> headerSites = new IdentityHashMap<>();
 
     UnresolvedNameShadows(final Graph graph) {
         this.graph = graph;
         for (final Node node : graph.treeNodes()) {
+            if (node instanceof Function function && graph.parent(function).orElse(null) instanceof TranslationUnit unit) {
+                for (final var mark : ElaboratedHeaderWitness.marked(function)) {
+                    markedHeaders.computeIfAbsent(unit,unused -> new HashMap<>())
+                        .computeIfAbsent(mark.token().name(),unused -> new ArrayList<>()).add(mark);
+                }
+            }
             if (node instanceof AmbiguousParameter choice) {
                 graph.scope(choice).ifPresent(scope -> possible.computeIfAbsent(scope, unused -> new HashMap<>())
                     .computeIfAbsent(choice.ambiguousName(), unused -> new ArrayList<>()).add(choice.nameAlternative()));
@@ -108,6 +119,14 @@ final class UnresolvedNameShadows {
     }
 
     private record ConditionShadow(Node owner, Declarator candidate) { }
+
+    List<ElaboratedHeaderWitness.Marked> markedHeaders(final TranslationUnit unit, final String name) {
+        return markedHeaders.getOrDefault(unit,Map.of()).getOrDefault(name,List.of());
+    }
+
+    ElaboratedHeaderWitness.Site headerSite(final Identifier token) {
+        return headerSites.computeIfAbsent(token,key -> Optional.ofNullable(ElaboratedHeaderWitness.actual(graph,key))).orElse(null);
+    }
 
     ClassOccurrenceReplay occurrences() {
         if (occurrences == null) occurrences = new ClassOccurrenceReplay(graph, this);

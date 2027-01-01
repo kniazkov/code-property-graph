@@ -73,9 +73,19 @@ final class ElaboratedLookup {
 
     static Proof prove(final Graph graph, final Identifier use, final UnresolvedNameShadows shadows,
                        final ClassOccurrenceReplay occurrences) {
+        return prove(graph,use,shadows,occurrences,true);
+    }
+
+    private static Proof prove(final Graph graph, final Identifier use, final UnresolvedNameShadows shadows,
+                               final ClassOccurrenceReplay occurrences, final boolean priorHeaderBarrier) {
         final String key = TypeNameLookup.elaboratedKey(graph, use).orElse(null);
-        if (key == null || !modern(graph, use, false)
-            || !(graph.parent(use).orElse(null) instanceof Declaration group)
+        if (key == null || !modern(graph, use, false)) return UNKNOWN;
+        if (ElaboratedHeaderWitness.key(graph,use).isPresent()) {
+            final var header=shadows.headerSite(use);
+            if (header==null || ClassOccurrenceReplay.claimed(graph,use)) return UNKNOWN;
+            return provePath(graph,use,shadows,occurrences,key,header.unit(),List.of(new Frame(header.unit(),header.function(),header.owner())),header,priorHeaderBarrier);
+        }
+        if (!(graph.parent(use).orElse(null) instanceof Declaration group)
             || group.declarators().isEmpty() || group.declarators().size() != group.initDeclarators().size()
             || !graph.edges(use).stream().filter(edge -> edge.relation() == Relation.HAS_SCOPE).toList().isEmpty()
             || !graph.edges(group).stream().filter(edge -> edge.relation() == Relation.HAS_SCOPE).toList().isEmpty()) return UNKNOWN;
@@ -83,9 +93,21 @@ final class ElaboratedLookup {
         if (!(owner instanceof TranslationUnit || owner instanceof Block || owner instanceof CppClass)) return UNKNOWN;
         final var path = actualPath(graph, owner, group);
         if (path.isEmpty() || !actualObjectUse(graph, group, use, path.getFirst().scope())) return UNKNOWN;
+        return provePath(graph,use,shadows,occurrences,key,owner,path,null,priorHeaderBarrier);
+    }
+
+    private static Proof provePath(final Graph graph, final Identifier use, final UnresolvedNameShadows shadows,
+                                   final ClassOccurrenceReplay occurrences, final String key, final Node owner,
+                                   final List<Frame> path, final ElaboratedHeaderWitness.Site header,
+                                   final boolean priorHeaderBarrier) {
         final var ordinals = new HashSet<Integer>();
         ordinals.add(use.property(Properties.TOKEN_ORDINAL).orElseThrow());
         for (final Frame frame : path) {
+            // The earliest actual header might introduce a class, but this
+            // stage has no producer. Never infer a later canonical occurrence
+            // until that earlier possibility is independently settled.
+            if (priorHeaderBarrier && frame.owner() instanceof TranslationUnit unit
+                && priorHeaderRisk(graph,use,shadows,occurrences,unit,frame.child(),header)) return UNKNOWN;
             final var candidates = candidates(graph, frame, use, ordinals, occurrences);
             if (candidates == null || shadows.blocks(frame.scope(), use.name(), use)) return UNKNOWN;
             final var classes = candidates.stream().filter(node -> node instanceof CppClass || occurrences.accepted(node)).toList();
@@ -117,6 +139,44 @@ final class ElaboratedLookup {
             }
         }
         return ABSENT;
+    }
+
+    /** Nonrecursive prior-prefix barrier. The nested proof deliberately excludes this scan;
+     * every preceding relevant header is checked independently against its own visible prefix. */
+    private static boolean priorHeaderRisk(final Graph graph, final Identifier use, final UnresolvedNameShadows shadows,
+                                           final ClassOccurrenceReplay occurrences, final TranslationUnit unit,
+                                           final Node active, final ElaboratedHeaderWitness.Site header) {
+        final var marked=shadows.markedHeaders(unit,use.name());
+        if (marked.isEmpty()) return false;
+        final int position=unit.declarations().indexOf(active);
+        if (position<0) return true;
+        final int useOrdinal=use.property(Properties.TOKEN_ORDINAL).orElseThrow();
+        for (final var mark : marked) {
+            if (mark.token()==use) continue;
+            final int candidate=unit.declarations().indexOf(mark.function());
+            if (candidate<0) return true;
+            boolean earlier=candidate<position;
+            if (candidate==position) {
+                if (header!=null && header.function()==mark.function()) {
+                    if (header.slot()==mark.slot()) return true;
+                    earlier=mark.slot()<header.slot();
+                } else if (mark.function().bodyOptional().isPresent()
+                    && ClassNameIndex.directChild(graph,use,mark.function())==mark.function().bodyOptional().orElseThrow()) {
+                    earlier=true;
+                } else return true;
+            }
+            final int ordinal=mark.token().property(Properties.TOKEN_ORDINAL).orElse(-1);
+            if (!graph.property(mark.token(),Properties.TOKEN_ORDINAL).equals(mark.token().property(Properties.TOKEN_ORDINAL))
+                || ordinal<0 || earlier && ordinal>=useOrdinal || !earlier && ordinal<=useOrdinal) return true;
+            // A structurally and temporally later slot is not a possible
+            // earlier introduction, even when its own spelling is unproved.
+            if (!earlier) continue;
+            if (shadows.headerSite(mark.token())==null) return true;
+            if (ClassOccurrenceReplay.claimed(graph,mark.token())) return true;
+            final var prior=prove(graph,mark.token(),shadows,occurrences,false);
+            if (prior.state()==State.ABSENT || prior.state()==State.UNKNOWN) return true;
+        }
+        return false;
     }
 
     /** The written base belongs to real, modern object declarators in this scope. */

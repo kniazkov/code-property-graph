@@ -137,28 +137,42 @@ class ElaboratedHeaderMetadataTest {
     }
 
     @Test
-    void existingClassAliasWrongKindAndMissingNeverBindMarkedHeaderSlots() throws Exception {
+    void onlyProvedExistingClassBindsWhileAliasWrongKindAndMissingStayUnresolved() throws Exception {
         final String source="class C {}; typedef int I; union U; class C* known(struct C*p); void alias(class I*p); "
             + "void wrong(class U*p); void missing(class M*); int run(){known(0);alias(0);wrong(0);missing(0);return 0;}";
         try(var parser=new Parser(Language.CPP03)) {
             final Graph graph=parser.parse(source);
             assertEquals(5,metadata(graph).size());assertTrue(graph.identifierDeclarationClaims().isEmpty());
+            final var unit=(TranslationUnit)graph.root();final var clazz=unit.classes().getFirst();
+            final Function known=unit.functions().getFirst();final var p=known.parameters().getFirst();
+            final var pointer=graph.edges(known).stream().filter(e->e.relation()==Relation.HAS_TYPE).findFirst().orElseThrow().node();
+            assertSame(pointer,graph.edges(p).stream().filter(e->e.relation()==Relation.HAS_TYPE).findFirst().orElseThrow().node());
+            assertEquals(List.of(clazz),graph.edges(known.typeIdentifier().orElseThrow()).stream().filter(e->e.relation()==Relation.REFERS_TO).map(e->e.node()).toList());
+            assertEquals(List.of(clazz),graph.edges(p.typeIdentifier().orElseThrow()).stream().filter(e->e.relation()==Relation.REFERS_TO).map(e->e.node()).toList());
+            assertTrue(graph.functionType(known).isPresent());assertTrue(graph.edges(known).stream().anyMatch(e->e.relation()==Relation.HAS_ENTITY));
             for(final Node holder:metadata(graph)) {
                 final Node token=holder.children(Identifiers.TYPE_IDENTIFIER).getFirst();
                 assertTrue(graph.incoming(token,Relation.DECLARES).isEmpty());
+                if(holder==known||holder==p) continue;
                 assertTrue(graph.edges(token).stream().noneMatch(edge->edge.relation()==Relation.REFERS_TO || edge.relation()==Relation.HAS_TYPE));
                 assertTrue(graph.edges(holder).stream().noneMatch(edge->edge.relation()==Relation.HAS_TYPE || edge.relation()==Relation.HAS_WRITTEN_TYPE));
             }
-            for(final Function function:((TranslationUnit)graph.root()).functions()) {
-                if(!function.name().equals("run")) {
+            for(final Function function:unit.functions()) {
+                if(!function.name().equals("run") && function!=known) {
                     assertTrue(graph.edges(function).stream().noneMatch(edge->edge.relation()==Relation.HAS_FUNCTION_TYPE || edge.relation()==Relation.HAS_ENTITY));
+                    assertEquals(com.kniazkov.cpg.tree.ComputedType.Kind.VOID,((com.kniazkov.cpg.tree.ComputedType)graph.edges(function).stream().filter(e->e.relation()==Relation.HAS_TYPE).findFirst().orElseThrow().node()).kind());
                 }
             }
             for(final Node call:graph.treeNodes().stream().filter(NamedCall.class::isInstance).toList()) {
                 assertTrue(graph.edges(call).stream().noneMatch(edge->edge.relation()==Relation.CALLS || edge.relation()==Relation.EFFECTIVE_TARGET));
             }
             assertTrue(graph.nodes().stream().noneMatch(node->graph.edges(node).stream().anyMatch(edge->edge.relation()==Relation.DFG_ARGUMENT || edge.relation()==Relation.DFG_RETURN)));
-            assertTrue(DiagnosticCollector.collect(graph).isEmpty(),"new class-specific diagnostics are deferred to C2");
+            final var diagnostics=DiagnosticCollector.collect(graph);assertEquals(2,diagnostics.size());
+            for(final var entry:java.util.Map.of("alias",DiagnosticCodes.INVALID_ELABORATED_ALIAS,"wrong",DiagnosticCodes.CONFLICTING_ELABORATED_CLASS_KEY).entrySet()) {
+                final var actual=unit.functions().stream().filter(fn->fn.name().equals(entry.getKey())).findFirst().orElseThrow().parameters().getFirst().typeIdentifier().orElseThrow();
+                final var diagnostic=diagnostics.stream().filter(d->d.code().equals(entry.getValue())).findFirst().orElseThrow();
+                assertEquals(actual.fragment().orElseThrow().begin(),diagnostic.fragment().orElseThrow().begin());
+            }
         }
     }
 
