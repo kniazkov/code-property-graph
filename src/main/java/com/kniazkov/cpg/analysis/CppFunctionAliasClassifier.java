@@ -68,7 +68,11 @@ public final class CppFunctionAliasClassifier {
         final Graph indexed;
         try {
             final var scoped = GraphPassGroup.run(syntax, List.of(new ScopePass()), workers);
-            indexed = GraphPassGroup.run(scoped, List.of(new DeclarationPass(false)), workers);
+            final var ordinary = GraphPassGroup.run(scoped, List.of(new DeclarationPass(false)), workers);
+            // The private classifier must not mistake an introduced class
+            // for a callable alias. The final graph is still rebuilt from syntax.
+            indexed = ClassOccurrenceReplay.hasPotential(ordinary)
+                ? GraphPassGroup.run(ordinary,List.of(new IntroducedClassDeclarationPass(false)),workers) : ordinary;
         } catch (final ExecutionException failure) {
             throw new IllegalStateException("Function alias declaration proof failed", failure.getCause());
         }

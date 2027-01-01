@@ -19,7 +19,6 @@ import com.kniazkov.cpg.parser.ParserConfiguration;
 import com.kniazkov.cpg.tree.ComputedType;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
-import com.kniazkov.cpg.tree.ExpressionStatement;
 import com.kniazkov.cpg.tree.Variable;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import com.kniazkov.cpg.tree.Diagnostic;
@@ -28,7 +27,6 @@ import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.StringSource;
 import java.util.concurrent.Executors;
-import com.kniazkov.cpg.tree.cpp.AmbiguousStatement;
 import com.kniazkov.cpg.tree.cpp.CppClass;
 import java.util.List;
 import java.util.Set;
@@ -76,7 +74,7 @@ class ElaboratedClassProducerTest {
     }
 
     @Test
-    void earlierAndSiblingUsesAreDistinctAndAmbiguousLocalPointerIsStillUncommitted() throws Exception {
+    void earlierAndSiblingUsesAreDistinctAndLocalPointerCommitsOnlyAfterProof() throws Exception {
         final String source="void f(){Local before; struct Local* first; Local* ambiguous; Local early; "
             + "struct Local{}; Local late; {struct Other* a;} {struct Other* b;} }"
             + "void g(){struct Local* outside;} Local noLeak;";
@@ -89,9 +87,10 @@ class ElaboratedClassProducerTest {
             assertSame(type(graph,anchor),type(graph,object(graph,"late")));
             assertNotSame(type(graph,base(graph,"a")),type(graph,base(graph,"b")));
             assertNotSame(type(graph,anchor),type(graph,base(graph,"outside")));
-            assertTrue(graph.treeNodes().stream().anyMatch(AmbiguousStatement.class::isInstance));
-            assertTrue(graph.treeNodes().stream().filter(Declarator.class::isInstance).map(Declarator.class::cast)
-                .filter(decl->decl.name().equals("ambiguous")).allMatch(decl->targets(graph,decl,Relation.HAS_TYPE).isEmpty()));
+            assertInstanceOf(Declaration.class,((TranslationUnit)graph.root()).functions().getFirst()
+                .bodyOptional().orElseThrow().statements().get(2));
+            assertEquals(List.of(anchor),targets(graph,base(graph,"ambiguous"),Relation.REFERS_TO));
+            assertSame(type(graph,object(graph,"first")),type(graph,object(graph,"ambiguous")));
         }
     }
 
@@ -183,33 +182,30 @@ class ElaboratedClassProducerTest {
     }
 
     @Test
-    void existingOuterValueSyntaxDecisionIsADeferredB4LimitationNotAProducedBinding() throws Exception {
+    void outerValueSyntaxDecisionIsReplacedByActualProvedClassDeclaration() throws Exception {
         final String source="int V; void f(){ struct V* p; V* ambiguous; }";
         try(var beforeParser=new Parser(ParserConfiguration.builder(Language.CPP03).analysis(AnalysisResult.CFG).build());
             var afterParser=new Parser(Language.CPP03)) {
             final var before=beforeParser.parse(source);
             final var after=afterParser.parse(source);
-            // The old syntactic inventory chose the outer value expression;
-            // B3 does not reinterpret it. B4 must handle this actual case.
             for(final Graph graph:List.of(before,after)) {
                 final var block=((TranslationUnit)graph.root()).functions().getFirst().bodyOptional().orElseThrow();
-                assertInstanceOf(ExpressionStatement.class,block.statements().getLast());
+                final var actual=assertInstanceOf(Declaration.class,block.statements().getLast());
+                assertEquals("V",actual.typeIdentifier().orElseThrow().name());
+                assertEquals(source.indexOf("V* ambiguous"),actual.typeIdentifier().orElseThrow().fragment().orElseThrow().begin().offset());
+                assertEquals(List.of(object(graph,"ambiguous")),targets(graph,object(graph,"p"),Relation.CFG_NEXT));
+                assertTrue(graph.treeNodes().stream().noneMatch(Variable.class::isInstance));
             }
             assertEquals(GraphSerializer.serialize(Graph.builder().setRoot(before.root()).create()),
                 GraphSerializer.serialize(Graph.builder().setRoot(after.root()).create()));
             assertEquals(List.of(base(after,"p")),after.identifierDeclarationClaims());
             assertTrue(before.identifierDeclarationClaims().isEmpty());
+            assertTrue(before.nodes().stream().noneMatch(node->before.edges(node).stream().anyMatch(edge->
+                edge.relation()==Relation.HAS_SCOPE || edge.relation()==Relation.DECLARES || edge.relation()==Relation.HAS_TYPE
+                    || edge.relation()==Relation.REFERS_TO)));
             assertEquals(cfgFacts(before),cfgFacts(after));
-            final var variables=after.treeNodes().stream().filter(Variable.class::isInstance).map(Variable.class::cast)
-                .filter(node->node.fragment().orElseThrow().begin().offset()>=source.indexOf("V* ambiguous")).toList();
-            assertEquals(2,variables.size());
-            for(final var variable:variables) {
-                assertTrue(targets(after,variable,Relation.REFERS_TO).isEmpty());
-                assertTrue(targets(after,variable,Relation.HAS_TYPE).isEmpty());
-                assertTrue(after.edges(variable).stream().noneMatch(edge->edge.relation().name().startsWith("DFG_")));
-                assertTrue(after.nodes().stream().noneMatch(node->after.edges(node).stream().anyMatch(
-                    edge->edge.node()==variable && edge.relation().name().startsWith("DFG_"))));
-            }
+            assertEquals(List.of(base(after,"p")),targets(after,base(after,"ambiguous"),Relation.REFERS_TO));
+            assertSame(type(after,object(after,"p")),type(after,object(after,"ambiguous")));
         }
     }
 

@@ -47,24 +47,48 @@ import java.util.Set;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Collections;
+import java.util.concurrent.ExecutorService;
 
 /** Commits supported C++03 name-dependent syntax alternatives before downstream passes run. */
 public final class CppAlternativeResolver {
 
     private final Map<Node, Node> replacements = new IdentityHashMap<>();
+    private final boolean protectElaborated;
+    private final Map<AmbiguousStatement, ElaboratedAlternativeClassifier.Category> proved;
+    private final Set<AmbiguousStatement> withheld = Collections.newSetFromMap(new IdentityHashMap<>());
 
     private CppAlternativeResolver() {
+        this(false,Map.of());
+    }
+
+    private CppAlternativeResolver(final boolean protectElaborated,
+                                   final Map<AmbiguousStatement, ElaboratedAlternativeClassifier.Category> proved) {
+        this.protectElaborated=protectElaborated;
+        this.proved=proved;
     }
 
     /** Resolves supported local alternatives on a prepared graph without running other passes. */
     public static Graph resolve(final Graph graph) {
-        final var resolver = new CppAlternativeResolver();
-        resolver.visitBodies(graph.root());
-        if (resolver.replacements.isEmpty()) {
-            return graph;
-        }
-        // Rebuild structural parents and discard analysis from the previous, speculative tree.
-        return GraphTreeReplacer.replace(graph, resolver.replacements).orElseThrow();
+        return new CppAlternativeResolver().run(graph);
+    }
+
+    /** Affected statement choices receive private exact category proof before commitment. */
+    public static Graph resolve(final Graph syntax, final ExecutorService workers) throws InterruptedException {
+        if (!ClassOccurrenceReplay.hasPotential(syntax)) return resolve(syntax);
+        final var first=new CppAlternativeResolver(true,Map.of());
+        final Graph preliminary=first.run(syntax);
+        if(first.withheld.isEmpty()) return preliminary;
+        final var categories=ElaboratedAlternativeClassifier.classify(preliminary,first.withheld,workers);
+        if(categories.values().stream().allMatch(category->category==ElaboratedAlternativeClassifier.Category.UNKNOWN)) return preliminary;
+        // Deliberately run on the syntax snapshot, not the private proof graph.
+        // Even an unchanged root would otherwise carry private derived facts.
+        return new CppAlternativeResolver(true,categories).run(preliminary);
+    }
+
+    private Graph run(final Graph graph) {
+        visitBodies(graph.root());
+        return replacements.isEmpty() ? graph : GraphTreeReplacer.replace(graph,replacements).orElseThrow();
     }
 
     private void visitBodies(final Node node) {
@@ -87,7 +111,10 @@ public final class CppAlternativeResolver {
         for (final Node occurrence : unit.declarations()) {
             final Scope visible = unit.declarationSequenceKnown() ? global : new Scope(null);
             switch (occurrence) {
-                case Declaration declaration -> declaration(declaration, visible);
+                case Declaration declaration -> {
+                    deferElaborated(declaration,visible);
+                    declaration(declaration,visible);
+                }
                 case Function function -> body(function, visible, true);
                 case CppAnonymousUnion union -> {
                     // Possible injected names prevent guessing an outer meaning;
@@ -247,8 +274,16 @@ public final class CppAlternativeResolver {
                 scope.declare(clazz.name(), NameKind.TYPE);
                 classBodies(clazz, scope, ClassNameIndex.syntaxInjectedName(block, clazz));
             } else {
+                if(statement instanceof Declaration declaration) deferElaborated(declaration,scope);
                 visit(statement, scope);
             }
+        }
+    }
+
+    private void deferElaborated(final Declaration declaration, final Scope scope) {
+        if(protectElaborated && !declaration.isTypedef()
+            && declaration.elaboratedClassKey().filter(key->!"enum".equals(key)).isPresent()) {
+            declaration.typeIdentifier().ifPresent(name->scope.elaborated.add(name.name()));
         }
     }
 
@@ -464,7 +499,16 @@ public final class CppAlternativeResolver {
         // not a computed callable result, selects the declaration interpretation.
         final String base = declaration instanceof Declaration group ? group.typeName()
             : ((Function) declaration).baseName().orElse("");
-        switch (scope.lookup(base)) {
+        final NameKind category;
+        if(protectElaborated && scope.affected(base)) {
+            withheld.add(choice);
+            category=switch(proved.getOrDefault(choice,ElaboratedAlternativeClassifier.Category.UNKNOWN)) {
+                case TYPE -> NameKind.TYPE;
+                case VALUE -> NameKind.VALUE;
+                case UNKNOWN -> NameKind.UNKNOWN;
+            };
+        } else category=scope.lookup(base);
+        switch (category) {
             case TYPE -> {
                 // Classification is final. Type validation is not a reason to retry the expression.
                 visit(declaration, scope);
@@ -496,6 +540,7 @@ public final class CppAlternativeResolver {
         private final boolean complete;
         private final Map<String, NameKind> names = new HashMap<>();
         private final Set<String> pendingTypes = new HashSet<>();
+        private final Set<String> elaborated = new HashSet<>();
 
         Scope(final Scope parent) {
             this(parent, parent != null && parent.complete);
@@ -510,6 +555,13 @@ public final class CppAlternativeResolver {
             // Repeated names of one known syntactic category prove only the
             // category, never a unique binding or equivalent computed type.
             names.merge(name, kind, (old, next) -> old == next ? old : NameKind.UNKNOWN);
+        }
+
+        boolean affected(final String name) {
+            for(Scope current=this;current!=null;current=current.parent) {
+                if(current.elaborated.contains(name)) return true;
+            }
+            return false;
         }
 
         NameKind lookup(final String name) {
