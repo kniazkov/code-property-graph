@@ -176,9 +176,22 @@ class CppHeaderTypeDefinitionTest {
                 assertTrue(graph.functionType(function(graph,"use")).isPresent());
                 assertTrue(graph.functionType(function(graph,"tail")).isPresent());
                 final var errors = DiagnosticCollector.collect(graph);
-                assertFalse(errors.isEmpty());
+                assertTrue(errors.isEmpty());
                 assertTrue(errors.stream().noneMatch(d -> d.code().equals(CODE)));
-                assertTrue(unit.functions().stream().noneMatch(f -> f.name().equals("old")));
+                final var old = function(graph,"old");
+                final var parameter = old.parameters().getFirst();
+                final var token = parameter.typeIdentifier().orElseThrow();
+                assertEquals("class",parameter.elaboratedClassKey().orElseThrow());
+                assertEquals("Known",token.name());
+                assertEquals(source.lastIndexOf("Known"),token.fragment().orElseThrow().begin().offset());
+                assertEquals("Known",text(source,token));
+                assertEquals(16,token.property(Properties.TOKEN_ORDINAL).orElseThrow());
+                assertTrue(targets(graph,token,Relation.REFERS_TO).isEmpty());
+                assertTrue(targets(graph,token,Relation.HAS_TYPE).isEmpty());
+                assertTrue(targets(graph,parameter,Relation.HAS_TYPE).isEmpty());
+                assertTrue(graph.functionType(old).isEmpty());
+                assertEquals(ComputedType.Kind.VOID,type(graph,old).kind());
+                assertTrue(graph.identifierDeclarationClaims().isEmpty());
             }
         }
         for (final String header : List.of("void bad(class Local {} x)","class R {int x;} bad()")) {

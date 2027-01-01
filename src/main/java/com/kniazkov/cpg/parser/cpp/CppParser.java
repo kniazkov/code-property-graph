@@ -22,6 +22,8 @@ import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.DeclaratorOperator;
 import com.kniazkov.cpg.tree.DeclaratorSuffix;
 import com.kniazkov.cpg.tree.ErrorExpression;
+import com.kniazkov.cpg.tree.ElaboratedHeader;
+import com.kniazkov.cpg.tree.SyntaxError;
 import com.kniazkov.cpg.tree.ErrorDeclaration;
 import com.kniazkov.cpg.tree.RejectedAliasHeader;
 import com.kniazkov.cpg.tree.ErrorDeclarator;
@@ -120,6 +122,8 @@ public final class CppParser {
     private final List<DefaultTokens> defaultTokens = new ArrayList<>();
     private boolean reportedEndOfInput;
     private int switchDepth;
+    // Non-null only while the strict direct-TU header candidate is being read.
+    private Map<Parameter, String> writtenHeaderKeys;
 
     CppParser(final TokenCursor<CppToken> tokens) {
         this(tokens, false);
@@ -225,8 +229,10 @@ public final class CppParser {
 
     private TranslationUnit translationUnit() {
         final var declarations = new ArrayList<Node>();
+        boolean exactUnitPrefix = true;
         while (tokens.peek().kind() != Kind.EOF) {
             final int start = tokens.position();
+            final Candidate<Function> header;
             try {
                 rejectReturnDefinition(false);
                 if (physicalCommentReports && commentMarker(tokens.peek())) {
@@ -238,6 +244,12 @@ public final class CppParser {
                     declarations.add(anonymousUnionDeclaration());
                 } else if (elaboratedObjectStart()) {
                     declarations.add(topLevelDeclaration(true));
+                } else if (exactUnitPrefix && potentialElaboratedHeader()
+                    && (header = probe(CppParser::directElaboratedFunction)) != null) {
+                    // Publish the strict candidate itself; neither an alternative
+                    // nor a re-parsed synthetic header can supply a written token.
+                    declarations.add(header.node());
+                    tokens.restore(header.end());
                 } else if (namedClassOccurrence()) {
                     declarations.add(classDeclaration());
                 } else if (functionStart(false)) {
@@ -245,8 +257,11 @@ public final class CppParser {
                 } else {
                     final var rejected = rejectedAliasHeader();
                     declarations.add(rejected == null ? topLevelDeclaration() : rejectedDeclaration(rejected, true));
+                    if (rejected != null) exactUnitPrefix = false;
                 }
+                if (!declarations.isEmpty() && declarations.getLast() instanceof SyntaxError) exactUnitPrefix = false;
             } catch (final SyntaxException failure) {
+                exactUnitPrefix = false;
                 if (!recovering || commentFailure(failure) && !physicalCommentReports) {
                     throw failure;
                 }
@@ -386,6 +401,20 @@ public final class CppParser {
             case LEFT_BRACE -> true;
             default -> !typedef;
         };
+    }
+
+    /** Cheap header-only gate: no search through a function body or beyond its terminator. */
+    private boolean potentialElaboratedHeader() {
+        final var look = tokens.fork();
+        int parentheses = 0;
+        while (look.peek().kind() != Kind.EOF) {
+            final Kind kind = look.advance().kind();
+            if (isClassKey(kind)) return true;
+            if (parentheses == 0 && (kind == Kind.SEMICOLON || kind == Kind.LEFT_BRACE || kind == Kind.RIGHT_BRACE)) return false;
+            if (kind == Kind.LEFT_PAREN) parentheses++;
+            else if (kind == Kind.RIGHT_PAREN && --parentheses < 0) return false;
+        }
+        return false;
     }
 
     private boolean functionStart(final boolean member) {
@@ -629,18 +658,100 @@ public final class CppParser {
             header.returnType() == null ? parsed.baseQualifiers() : null);
     }
 
+    /** Called only on a strict independent TU candidate, never in ordinary header parsing. */
+    private Function directElaboratedFunction() {
+        final Fragment start = tokens.peek().fragment();
+        final Map<Parameter, String> captured = new IdentityHashMap<>();
+        final ParsedHeader parsed;
+        writtenHeaderKeys = captured;
+        try {
+            parsed = parsedHeader(false);
+        } finally {
+            writtenHeaderKeys = null;
+        }
+        final var header = parsed.header();
+        final var shape = parsed.shape();
+        final String key = parsed.elaboratedKey();
+        if (!ElaboratedHeader.directFunction(shape, header.methodConst())
+            || key != null && !ElaboratedHeader.validKey(key)
+            || key == null && captured.isEmpty()
+            || containsHeaderDamage(shape)) throw unexpected("supported direct elaborated function header");
+        final FunctionSuffix suffix = (FunctionSuffix) shape.suffixes().getFirst();
+        // Every encountered elaborated parameter must belong to this exact
+        // name-adjacent suffix. A nested, ambiguous or otherwise unsupported
+        // token invalidates the whole candidate, rather than silently losing it.
+        for (final var entry : captured.entrySet()) {
+            final var parameter = entry.getKey();
+            if (!ElaboratedHeader.validKey(entry.getValue())
+                || suffix.parameters().stream().noneMatch(slot -> slot == parameter)
+                || !ElaboratedHeader.directParameter(parameter.declarator().orElse(null))) {
+                throw unexpected("supported direct elaborated parameter slot");
+            }
+        }
+        final int boundary = tokens.position();
+        final Block body;
+        final Fragment end;
+        if (tokens.peek().kind() == Kind.SEMICOLON) {
+            body = null;
+            end = tokens.advance().fragment();
+        } else {
+            body = block();
+            end = lastTokenFragment();
+            if (containsRecovery(body)) throw unexpected("unrecovered direct elaborated function body");
+        }
+        final ParameterDeclarator actual;
+        if (captured.isEmpty()) actual = shape;
+        else {
+            final var parameters = suffix.parameters().stream().map(parameter -> captured.containsKey(parameter)
+                ? parameter.withElaboratedClassKey(captured.get(parameter)) : parameter).toList();
+            final var written = new FunctionSuffix(suffix.fragment().orElse(null), parameters,
+                suffix.writtenVoid().orElse(null), suffix.ellipsis().orElse(null));
+            actual = new ParameterDeclarator(shape.fragment().orElse(null), shape.operators(), null, List.of(written));
+        }
+        return new Function(span(start, end), header.name(), header.returnType(), actual,
+            parsed.baseName(), parsed.baseSpelling(), header.methodConst(), body, new NameOrder(parsed.ordinal(), boundary),
+            header.normalizedReturnType(), header.storage(), header.declSpecifierSpelling(), parsed.typeIdentifier(),
+            header.returnType() == null ? parsed.baseQualifiers() : null, key);
+    }
+
+    private static boolean containsHeaderDamage(final Node root) {
+        return contains(root, node -> node instanceof SyntaxError || node instanceof AmbiguousParameter);
+    }
+
+    private static boolean containsRecovery(final Node root) {
+        return contains(root, SyntaxError.class::isInstance);
+    }
+
+    private static boolean contains(final Node root, final java.util.function.Predicate<Node> predicate) {
+        final var pending = new java.util.ArrayDeque<Node>();
+        pending.push(root);
+        while (!pending.isEmpty()) {
+            final Node node = pending.pop();
+            if (predicate.test(node)) return true;
+            for (final var role : node.type().children()) pending.addAll(node.children(role.tag()));
+        }
+        return false;
+    }
+
+    private Parameter captureHeaderKey(final Parameter parameter, final WrittenType type) {
+        if (writtenHeaderKeys != null && type.base().elaboratedKey() != null) {
+            writtenHeaderKeys.put(parameter, type.base().elaboratedKey());
+        }
+        return parameter;
+    }
+
     /** Shared by top-level functions and member declarations. Does not consume the body or semicolon. */
     FunctionHeader functionHeader(final boolean member) {
         return parsedHeader(member).header();
     }
 
-    private record ParsedHeader(FunctionHeader header, int ordinal, ParameterDeclarator shape, String baseName, String baseSpelling, Identifier typeIdentifier, CvQualifiers baseQualifiers) {
+    private record ParsedHeader(FunctionHeader header, int ordinal, ParameterDeclarator shape, String baseName, String baseSpelling, Identifier typeIdentifier, CvQualifiers baseQualifiers, String elaboratedKey) {
     }
 
     private ParsedHeader parsedHeader(final boolean member) {
         rejectReturnDefinition(member);
         final Fragment start = tokens.peek().fragment();
-        final WrittenType result = writtenType();
+        final WrittenType result = writtenType(writtenHeaderKeys != null);
         if (result.base().typedef()) {
             throw unexpected("supported typedef declarator");
         }
@@ -671,7 +782,7 @@ public final class CppParser {
             simple ? result.spelling() : null, suffix.parameters(), methodConst,
             simple ? result.normalized() : null, result.base().storage(), result.base().metadataSpelling(), suffix),
             direct.ordinal(), shape, result.base().name(), result.base().spelling(), result.base().typeIdentifier(),
-            CvQualifiers.of(result.base().constQualified(), result.base().volatileQualified()));
+            CvQualifiers.of(result.base().constQualified(), result.base().volatileQualified()), result.base().elaboratedKey());
     }
 
     /** C++03 permits an ellipsis with a comma, without a comma, or alone. */
@@ -755,7 +866,7 @@ public final class CppParser {
             tokens.restore(definition.end());
             throw forbiddenTypeDefinition(definition, "PARAMETER");
         }
-        final WrittenType type = writtenType();
+        final WrittenType type = writtenType(writtenHeaderKeys != null);
         if (type.base().typedef()) {
             throw invalidDeclarationSpecifiers(type.base().fragment(), type.base().declSpecifierSpelling(), "typedefParameter");
         }
@@ -783,9 +894,9 @@ public final class CppParser {
             final Fragment range = argument == null ? declared : span(type.fragment(), coordinates.last(argument));
             // The point of declaration is before the initializer, while the
             // whole source occurrence includes its written expression.
-            return new Parameter(range, type.name(), type.spelling(), name == null ? null : name.nameSpelling(),
+            return captureHeaderKey(new Parameter(range, type.name(), type.spelling(), name == null ? null : name.nameSpelling(),
                 name == null ? NameOrder.ABSENT : new NameOrder(direct.ordinal(), declarationBoundary), type.normalized(),
-                type.base().storage(), type.base().metadataSpelling(), null, CvQualifiers.NONE, type.base().typeIdentifier(), argument);
+                type.base().storage(), type.base().metadataSpelling(), null, CvQualifiers.NONE, type.base().typeIdentifier(), argument), type);
         }
         final Fragment end = lastTokenFragment();
         final Fragment declared = span(type.fragment(), end);
@@ -823,7 +934,7 @@ public final class CppParser {
             name == null ? NameOrder.ABSENT : new NameOrder(direct.ordinal(), declarationBoundary), normalized.toString(),
             type.base().storage(), type.base().metadataSpelling(), shape,
             CvQualifiers.of(type.base().constQualified(), type.base().volatileQualified()), type.base().typeIdentifier(), argument);
-        return parameterAlternative(start, direct, parsed);
+        return captureHeaderKey(parameterAlternative(start, direct, parsed), type);
     }
 
     private record DefaultTokens(int begin, int end) { }
@@ -1102,9 +1213,13 @@ public final class CppParser {
     }
 
     private WrittenType writtenType() {
+        return writtenType(false);
+    }
+
+    private WrittenType writtenType(final boolean elaboratedHeader) {
         final int firstIndex = tokens.position();
         final CppToken first = tokens.peek();
-        final BaseType base = baseType();
+        final BaseType base = baseType(elaboratedHeader);
         final int afterBase = tokens.position();
         final var normalized = new StringBuilder(base.name());
         if (base.constQualified()) {
