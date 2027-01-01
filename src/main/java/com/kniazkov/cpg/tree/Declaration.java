@@ -98,7 +98,7 @@ public final class Declaration implements Statement {
                        final List<? extends Node> declarators, final StorageClass storage,
                        final String declSpecifierSpelling, final Identifier typeIdentifier, final String elaboratedClassKey) {
         this(fragment,Objects.requireNonNull(typeName,"typeName"),typeSpelling,constQualified,volatileQualified,typedef,declarators,storage,
-            declSpecifierSpelling,typeIdentifier,elaboratedClassKey,null);
+            declSpecifierSpelling,typeIdentifier,elaboratedClassKey,null,null);
     }
 
     /** Creates a declaration whose single base is an actual written unnamed class-specifier. */
@@ -107,7 +107,7 @@ public final class Declaration implements Statement {
                        final boolean typedef, final List<? extends Node> declarators, final StorageClass storage,
                        final String declSpecifierSpelling) {
         return new Declaration(fragment,null,typeSpelling,constQualified,volatileQualified,typedef,declarators,storage,
-            declSpecifierSpelling,null,null,Objects.requireNonNull(specifier,"specifier"));
+            declSpecifierSpelling,null,null,Objects.requireNonNull(specifier,"specifier"),null);
     }
 
     /** Creates a declaration whose base is the actual named inline body, without its own semicolon. */
@@ -116,19 +116,32 @@ public final class Declaration implements Statement {
                        final boolean typedef, final List<? extends Node> declarators, final StorageClass storage,
                        final String declSpecifierSpelling) {
         return new Declaration(fragment,null,typeSpelling,constQualified,volatileQualified,typedef,declarators,storage,
-            declSpecifierSpelling,null,null,Objects.requireNonNull(specifier,"specifier"));
+            declSpecifierSpelling,null,null,Objects.requireNonNull(specifier,"specifier"),null);
+    }
+
+    /** A written direct member elaborated typedef, with semantic introduction deferred. */
+    public static Declaration withMemberElaboratedTypedef(final Fragment fragment, final String typeName,
+                       final String typeSpelling, final boolean constQualified, final boolean volatileQualified,
+                       final Declarator alias, final String declSpecifierSpelling, final Identifier typeIdentifier,
+                       final String memberKey) {
+        return new Declaration(fragment,Objects.requireNonNull(typeName,"typeName"),typeSpelling,constQualified,
+            volatileQualified,true,List.of(alias),null,declSpecifierSpelling,typeIdentifier,null,null,memberKey);
     }
 
     private Declaration(final Fragment fragment, final String typeName, final String typeSpelling,
                         final boolean constQualified, final boolean volatileQualified, final boolean typedef,
                         final List<? extends Node> declarators, final StorageClass storage,
                         final String declSpecifierSpelling, final Identifier typeIdentifier, final String elaboratedClassKey,
-                        final Node specifier) {
-        if ((typeName==null)==(specifier==null) || specifier!=null && (typeIdentifier!=null || elaboratedClassKey!=null)) {
+                        final Node specifier, final String memberKey) {
+        if ((typeName==null)==(specifier==null) || specifier!=null && (typeIdentifier!=null || elaboratedClassKey!=null || memberKey!=null)) {
             throw new IllegalArgumentException("Declaration requires exactly one written base");
         }
         if (elaboratedClassKey != null && (!validElaboratedKey(elaboratedClassKey) || typeIdentifier == null || typedef)) {
             throw new IllegalArgumentException("An elaborated object declaration requires a key and named base");
+        }
+        if (memberKey!=null && (!validMemberElaboratedKey(memberKey) || !typedef || typeIdentifier==null
+            || elaboratedClassKey!=null || !directMemberAlias(declarators))) {
+            throw new IllegalArgumentException("A member elaborated typedef requires one direct alias and written class key");
         }
         if (typedef && storage != null) {
             throw new IllegalArgumentException("Typedef has no storage class");
@@ -163,6 +176,7 @@ public final class Declaration implements Statement {
         if (elaboratedClassKey != null) {
             values.put(Properties.ELABORATED_CLASS_KEY, elaboratedClassKey);
         }
+        if (memberKey!=null) values.put(Properties.MEMBER_ELABORATED_TYPEDEF_KEY,memberKey);
         if (constQualified) {
             values.put(Properties.CONST, true);
         }
@@ -220,6 +234,20 @@ public final class Declaration implements Statement {
     /** The written key, present only in the supported elaborated object declaration form. */
     public Optional<String> elaboratedClassKey() {
         return property(Properties.ELABORATED_CLASS_KEY);
+    }
+
+    /** This syntax marker does not establish a class or typedef type. */
+    public Optional<String> memberElaboratedTypedefKey() {
+        return property(Properties.MEMBER_ELABORATED_TYPEDEF_KEY);
+    }
+
+    private static boolean validMemberElaboratedKey(final String key) {
+        return "class".equals(key) || "struct".equals(key) || "union".equals(key);
+    }
+
+    private static boolean directMemberAlias(final List<? extends Node> nodes) {
+        return nodes.size()==1 && nodes.getFirst() instanceof Declarator alias && alias.group().isEmpty()
+            && alias.modifiers().isEmpty() && alias.suffixes().isEmpty() && alias.initializer().isEmpty();
     }
 
     private static boolean validClassSpecifier(final Node node) {
@@ -329,7 +357,8 @@ public final class Declaration implements Statement {
         private static final Set<AbstractType> PARENTS = Set.of(StatementType.INSTANCE, DeclarationOccurrenceType.INSTANCE);
         private static final Set<Property<?>> PROPERTIES = Set.of(
             Properties.TYPE_NAME, Properties.TYPE_SPELLING, Properties.CONST, Properties.VOLATILE, Properties.TYPEDEF,
-            Properties.STORAGE_CLASS, Properties.DECL_SPECIFIER_SPELLING, Properties.ELABORATED_CLASS_KEY);
+            Properties.STORAGE_CLASS, Properties.DECL_SPECIFIER_SPELLING, Properties.ELABORATED_CLASS_KEY,
+            Properties.MEMBER_ELABORATED_TYPEDEF_KEY);
 
         @Override
         public String name() {
@@ -373,6 +402,7 @@ public final class Declaration implements Statement {
         private List<Node> declarators;
         private Identifier typeIdentifier;
         private String elaboratedClassKey;
+        private String memberKey;
         private Node classSpecifier;
 
         /**
@@ -415,6 +445,9 @@ public final class Declaration implements Statement {
                 this.typeName = name;
             } else if (Properties.TYPE_SPELLING.equals(key) && value instanceof String spelling) {
                 this.typeSpelling = spelling;
+            } else if (Properties.MEMBER_ELABORATED_TYPEDEF_KEY.equals(key) && value instanceof String written) {
+                if (!validMemberElaboratedKey(written)) return false;
+                memberKey=written;
             } else if (Properties.ELABORATED_CLASS_KEY.equals(key) && value instanceof String written) {
                 if (!validElaboratedKey(written)) return false;
                 elaboratedClassKey = written;
@@ -470,7 +503,8 @@ public final class Declaration implements Statement {
             return declarators != null && !(typedef && storage != null)
                 && (classSpecifier==null ? typeName!=null && (typeIdentifier==null || typeName.equals(typeIdentifier.name()))
                     && (elaboratedClassKey==null || typeIdentifier!=null && !typedef && ordinaryElaboratedDeclarators(declarators))
-                    : typeName==null && typeSpelling!=null && !typeSpelling.isBlank() && typeIdentifier==null && elaboratedClassKey==null
+                    && (memberKey==null || typeIdentifier!=null && typedef && elaboratedClassKey==null && directMemberAlias(declarators))
+                    : typeName==null && typeSpelling!=null && !typeSpelling.isBlank() && typeIdentifier==null && elaboratedClassKey==null && memberKey==null
                         && validClassSpecifier(classSpecifier) && ordinaryClassSpecifierDeclarators(declarators,typedef));
         }
 
@@ -483,7 +517,7 @@ public final class Declaration implements Statement {
             }
             return new Declaration(fragment, typeName,
                 typeSpelling == null ? typeName : typeSpelling, constQualified, volatileQualified, typedef, declarators,
-                storage, declSpecifierSpelling, typeIdentifier, elaboratedClassKey,classSpecifier);
+                storage, declSpecifierSpelling, typeIdentifier, elaboratedClassKey,classSpecifier,memberKey);
         }
     }
 }

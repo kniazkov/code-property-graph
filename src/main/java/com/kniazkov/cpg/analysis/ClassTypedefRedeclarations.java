@@ -82,7 +82,8 @@ final class ClassTypedefRedeclarations {
                         || !claimCompatible(graph,alias,scope,group.isTypedef()?DeclarationKind.TYPE_ALIAS:null)) return;
                     boundary=alias.property(Properties.DECLARATION_ORDER).orElseThrow();
                     actualDeclarations.add(alias);
-                    if (group.isTypedef()) sites.add(new Site(alias,writtenName(graph,clazz,group,alias,tokens)));
+                    if (group.isTypedef()) sites.add(new Site(alias,group.memberElaboratedTypedefKey().isPresent()
+                        ? null : writtenName(graph,clazz,group,alias,tokens)));
                 }
             } else if (member instanceof Function || member instanceof Constructor) {
                 if (!ordered(graph,member,boundary)

@@ -74,6 +74,7 @@ public final class Identifiers {
     public static final String CPP_ANONYMOUS_UNION = "cpp.anonymousUnion";
     public static final String CLASS_KEY = "classKey";
     public static final String ELABORATED_CLASS_KEY = "elaboratedClassKey";
+    public static final String MEMBER_ELABORATED_TYPEDEF_KEY = "memberElaboratedTypedefKey";
     public static final String FORWARD_DECLARATION = "forwardDeclaration";
     public static final String IDENTIFIER_RESERVATION = "identifierReservation";
     public static final String DECLARATION_KIND = "declarationKind";

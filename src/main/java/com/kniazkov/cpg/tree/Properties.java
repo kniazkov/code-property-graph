@@ -114,6 +114,8 @@ public final class Properties {
     /** Explicit class key of a named base specifier on an ordinary declaration. */
     public static final Property<String> ELABORATED_CLASS_KEY =
         new Property<>(Identifiers.ELABORATED_CLASS_KEY, String.class);
+    public static final Property<String> MEMBER_ELABORATED_TYPEDEF_KEY =
+        new Property<>(Identifiers.MEMBER_ELABORATED_TYPEDEF_KEY, String.class);
     /** True for a named declaration without braces, distinct from an empty definition. */
     public static final Property<Boolean> FORWARD_DECLARATION =
         new Property<>(Identifiers.FORWARD_DECLARATION, Boolean.class);

@@ -121,7 +121,9 @@ public final class ClassNameIndex {
         final int actual = sequence.indexOf(clazz);
         if (actual < 0 || sequence.subList(0, actual).stream().anyMatch(node ->
             node instanceof Declaration group && (group.namedClassSpecifier().filter(inline -> inline.name().equals(clazz.name())).isPresent()
-                || group.isTypedef() && group.declarators().stream().anyMatch(alias -> alias.name().equals(clazz.name()))))) return false;
+                || group.isTypedef() && group.declarators().stream().anyMatch(alias -> alias.name().equals(clazz.name())))
+                || node instanceof CppClass earlier && earlier.members().stream().anyMatch(member -> member instanceof Declaration marked
+                    && marked.memberElaboratedTypedefKey().isPresent() && marked.typeIdentifier().filter(name->name.name().equals(clazz.name())).isPresent()))) return false;
         int previous = -1;
         for (final Node node : sequence.subList(0, actual + 1)) {
             if (!(node instanceof CppClass occurrence) || !occurrence.name().equals(clazz.name())) continue;

@@ -29,6 +29,9 @@ final class TypeNameLookup {
     static Optional<Node> target(final Graph graph, final Identifier use,
                                  final Function<List<Declarator>, Optional<Declarator>> equivalentAliases,
                                  final UnresolvedNameShadows shadows) {
+        if (graph.parent(use).filter(Declaration.class::isInstance).map(Declaration.class::cast)
+            .filter(group->group.typeIdentifier().orElse(null)==use && group.memberElaboratedTypedefKey().isPresent()).isPresent())
+            return Optional.empty();
         if (ClassOccurrenceReplay.claimed(graph, use)) return Optional.empty();
         final var key = elaboratedKey(graph, use);
         if (key.isEmpty()) return ordinaryTarget(graph, use, equivalentAliases, shadows);

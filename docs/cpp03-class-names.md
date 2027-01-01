@@ -158,3 +158,39 @@ constructors, methods, or general class definitions in callable headers.
 The separately recognized anonymous cases above keep their existing
 semantic support. Named inline identity and the distinct member elaborated
 typedef introduction are subsequent work.
+
+## Written member elaborated typedefs (deferred nonlocal introduction)
+
+The direct standalone class example
+`struct S { typedef struct A {} A; typedef struct B B; }; int tail;`
+now retains both actual member declarations. The `B` base has its written
+`Identifier`, a separate actual `B` typedef declarator, and the optional
+`memberElaboratedTypedefKey` on that declaration. This is distinct from
+the earlier elaborated object key; it creates neither a class occurrence
+nor a type or reference for the marked base/alias. The existing `S` and
+`tail` facts and the preceding named inline `A` syntax are preserved.
+The supported form is a single direct unqualified class/struct/union typedef
+in a standalone class directly in a translation unit or block, including the
+checked written cv qualifiers, without a grouped, pointer, function, array,
+initialized or multiple declarator, or an enum/qualified/header form.
+
+`struct S { typedef struct B B; }; B* p;` is accepted by both native C++03
+compilers. With a different alias (`typedef struct B Alias;`), the independent
+native controls confirm that `B` is visible in the enclosing scope, while
+`S::Alias` is the member name and `S::B` is not. The equivalent direct local
+class can introduce `B` in its surrounding block. CPG does not yet establish
+that introduction. It conservatively withholds later relevant name lookup,
+elaborated registration, callable fallback and syntax category in the actual
+nearest enclosing translation unit/block; the alias category is pending in
+its actual class. Earlier independently proved uses, unrelated names, and
+closer/sibling scopes keep their original path. Even an earlier known `B`
+retains its existing identity while the later relevant fallback can be
+withheld until the marked base is proved. A new class or alias type, qualified
+lookup, repeated elaborated typedef diagnosis, and the later introduction
+producer are not inferred.
+
+Contradictory order, omitted/forged graph claims, or a macro-obscured written
+name cannot turn this marker into authority. Metadata-only readback verifies
+the stored role, order and spelling but cannot authenticate absent source
+bytes. The native conflicting `B*n` redeclaration and wrong-key cases are
+negative controls, not valid programs or newly diagnosed CPG behavior.
