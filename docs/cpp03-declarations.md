@@ -954,3 +954,48 @@ one canonical pointer type; the type-name reference of `r` reaches
 the actual introducing token in `q`'s declaration. CFG sequences the
 actual objects without executing the discarded expression branch.
 The earlier/outside uses and foreign units cannot see this introduction.
+
+### Elaborated class specifier coverage boundary (#728)
+
+Direct translation-unit function headers may introduce a class at the actual
+written return or parameter type identifier. For example:
+
+```cpp
+class A* h(A*, class B* p, B* other) {
+    A* a;
+    B* b;
+    return 0;
+}
+A* after;
+B* later;
+struct A {};
+struct B {};
+```
+
+The written return `A` and named parameter base `B` are the respective
+translation-unit class anchors; the later unnamed/named slots, body
+declarations and later translation-unit uses use the same canonical pointer
+types. Actual compatible definitions complete those identities. An earlier
+slot cannot see a later introduction. These are the narrow direct-header
+proofs of #743/#746/#747/#740 and category proof of #741 (see
+[functions](cpp03-functions.md) and [lookup](cpp03-lookup.md)); they do not
+implement general prototype, namespace, member or dependent lookup. Neither
+a proved wrong key nor a typedef-name introduces another class. An unknown
+prefix cannot produce a new class name or a guessed syntax choice.
+
+Coverage for C++03 §3.3.1/5, §3.4.4/2 and §7.1.5.3/2 is **PARTIAL**.
+The original corpus file `tests/3.3.1-5/t_3_3_1_5_001.cpp` is retained
+verbatim: the public graph recovers at `namespace geom` and `(void)p;`.
+Its actual `Shape` reference is proved, but the original `Local` and `Temp`
+introductions and assertion execution are not. Separate direct block and
+header witnesses prove only their own source. The exact Node original
+(`tests/3.4.4-2/t_3_4_4_2_001.cpp`) and separate positive Markdown S from
+`statements/7.1.5.3-2.md` prove canonical class/object (and Node pointer)
+identity, not member-access typing, assignment or assertion execution.
+The original negative `enum Missing` and `struct I` (where `I` is a typedef)
+have diagnostics on the written names and no invented class identity.
+Other enum, named namespace, nested/member, qualified, friend and template
+contexts remain unproved. Native C++03 checks use the real `<cassert>`
+header and execute the real positive examples independently; the CPG
+fixtures use a declaration-only in-memory header. Native success does not
+claim CPG execution or coverage of the unsupported operations.
