@@ -158,8 +158,14 @@ class MixedClassHidingTest {
             final var call=callable.treeNodes().stream().filter(NamedCall.class::isInstance).map(NamedCall.class::cast)
                 .findFirst().orElseThrow();
             assertTrue(targets(callable,call,Relation.REFERS_TO).isEmpty());
-            assertTrue(targets(callable,call,Relation.CALL_CANDIDATE).isEmpty());
-            assertTrue(targets(callable,call,Relation.CALLS).isEmpty());
+            final var actual=((TranslationUnit)callable.root()).functions().getFirst();
+            assertEquals("Tag",actual.name());
+            assertEquals(List.of(actual),callable.callLookup(call).orElseThrow().candidates());
+            assertEquals(List.of(actual),targets(callable,call,Relation.CALL_CANDIDATE));
+            assertEquals(List.of(actual),targets(callable,call,Relation.CALLS));
+            assertSame(type(callable,actual),type(callable,call));
+            assertTrue(callable.nodes().stream().flatMap(node->callable.edges(node).stream())
+                .noneMatch(edge->edge.relation().isDataFlow()));
         }
     }
 

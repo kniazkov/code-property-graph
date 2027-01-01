@@ -11,6 +11,7 @@ import com.kniazkov.cpg.graph.Graph;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.tree.Function;
 import com.kniazkov.cpg.tree.NamedCall;
+import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Properties;
 import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.cpp.CppClass;
@@ -24,10 +25,12 @@ import java.util.Optional;
 final class CalledNameLookup {
     private final Graph graph;
     private final UnresolvedNameShadows shadows;
+    private final MixedClassHiding.Potential mixed;
 
     CalledNameLookup(final Graph graph) {
         this.graph = graph;
         this.shadows = new UnresolvedNameShadows(graph);
+        this.mixed = new MixedClassHiding.Potential(graph);
     }
 
     CallLookupResult find(final NamedCall call) {
@@ -39,6 +42,7 @@ final class CalledNameLookup {
             // but cannot itself prove an ordinary lookup result.
             if (shadows.blocks(scope, call.name(), call) || shadows.occurrences().visible(scope, call.name(), call, null) == null) return stopped(Status.UNPROVEN, scope);
             final var candidates = new ArrayList<Function>();
+            final var visible = new ArrayList<Node>();
             final boolean classScope = graph.incoming(scope, Relation.HAS_SCOPE).stream()
                 .anyMatch(CppClass.class::isInstance);
             boolean hidden = false;
@@ -55,6 +59,7 @@ final class CalledNameLookup {
                     }
                     if (visibility == DeclarationVisibility.LATER) continue;
                 }
+                visible.add(edge.node());
                 if (!(edge.node() instanceof Function function)) {
                     hidden = true;
                     continue;
@@ -68,6 +73,20 @@ final class CalledNameLookup {
             // A partially known bucket never leaks a candidate. If both a
             // nonfunction and an unknown entry occur, proof is incomplete.
             if (unknown) return stopped(Status.UNPROVEN, scope);
+            final var replay=shadows.occurrences();
+            if (!classScope && hidden && !candidates.isEmpty() && visible.stream().allMatch(node ->
+                node instanceof Function || node instanceof CppClass || replay.accepted(node))) {
+                // Remove only a compatible, independently verified hidden
+                // class. All ordinary function occurrences still compete.
+                final var proof=MixedClassHiding.prove(graph,scope,call,call.name(),visible,shadows);
+                if (proof.isEmpty() || proof.orElseThrow().nonTypes().size()!=candidates.size()
+                    || !proof.orElseThrow().nonTypes().containsAll(candidates)) return stopped(Status.UNPROVEN,scope);
+                hidden=false;
+            } else if (!MixedClassHiding.possible(visible,replay) && mixed.at(scope,call.name(),call,shadows)) {
+                // An omitted actual mixed declaration cannot leave a
+                // fabricated single visible callable or reveal an outer one.
+                return stopped(Status.UNPROVEN,scope);
+            }
             if (hidden) return stopped(Status.HIDDEN, scope);
             if (!candidates.isEmpty()) {
                 return new CallLookupResult(Status.FOUND, Optional.of(scope),

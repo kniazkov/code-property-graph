@@ -978,3 +978,38 @@ separate tasks #754 and #755. Enumeration declarations and enumerators
 (#422/#424), broader class-member, namespace, qualified and dependent
 lookup remain outside this proof. Inspect the actual source with
 `java -jar target/cpg-0.0.1.jar --language cpp03 input.cpp --json graph.json`.
+
+#### Ordinary called-name lookup in the mixed bucket (#754)
+
+```cpp
+struct Tag {};
+int Tag(int);
+struct Tag *p;
+int f(){return Tag(3);}
+```
+
+The elaborated type of `p` still reaches the actual canonical class.
+For the actual named call `Tag(3)`, ordinary lookup instead publishes the
+visible function occurrence as a `CALL_CANDIDATE`. The existing exact
+call-selection path can select it and supply the existing result type.
+A declaration-only prototype does not supply an executable body or
+invent data flow. A single eligible definition uses the existing
+argument/return data-flow proof.
+
+Only a compatible class whose actual modern prefix was independently
+verified can be filtered from a visible mixed class/function bucket. All
+visible function occurrences remain candidates. A repeated prototype and
+definition without independent same-entity proof remain competing
+occurrences; this task does not add declaration-entity deduplication,
+overload ranking, conversions, defaults, ADL or broader member or qualified
+lookup. A closer object or alias, unproved class prefix or omitted mixed
+declaration cannot expose an outer function. The genuine named-object call
+keeps its existing separate lexical role.
+
+A JSON `FOUND` result is checked against the same independent actual
+syntax/index proof, including omitted closer syntax and exact visible
+candidate identities, rather than trusting the persisted candidate count
+or status. The immutable syntax index is private, not a graph fact.
+Historical no-mixed validation and recorded `HIDDEN` results are unchanged.
+`CALL_LOOKUP`-only analysis does not produce types, selected calls, control
+or data flow.
