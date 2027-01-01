@@ -46,17 +46,23 @@ final class MixedClassHiding {
      * This is a fail-closed trigger, not a declaration or visibility proof. */
     static final class Potential {
         private record Sites(List<Site> classes, List<Site> values) { }
-        private final Map<Scope,Map<String,Sites>> mixed = new IdentityHashMap<>();
+        private final Map<Node,Map<String,Sites>> mixed = new IdentityHashMap<>();
         private final Graph graph;
-        private final UnresolvedNameShadows shadows;
-
-        Potential(final Graph graph, final UnresolvedNameShadows shadows) {
+        Potential(final Graph graph) {
             this.graph=graph;
-            this.shadows=shadows;
+            // Build solely from actual syntax, not DECLARES or recorded call
+            // results. Keep detached owners reached by the old scope path too.
+            final var owners=java.util.Collections.newSetFromMap(new IdentityHashMap<Node,Boolean>());
+            for (final Node node : graph.treeNodes()) {
+                if (node instanceof TranslationUnit || node instanceof Block) owners.add(node);
+            }
             for (final Node node : graph.nodes()) {
-                if (!(node instanceof Scope scope)) continue;
-                final Node owner=ClassNameIndex.scopeSyntax(graph,scope);
-                if (!(owner instanceof TranslationUnit || owner instanceof Block)) continue;
+                if (node instanceof Scope scope) {
+                    final Node owner=ClassNameIndex.scopeSyntax(graph,scope);
+                    if (owner instanceof TranslationUnit || owner instanceof Block) owners.add(owner);
+                }
+            }
+            for (final Node owner : owners) {
                 final var items=owner instanceof TranslationUnit unit ? unit.declarations() : ClassNameIndex.sequence(owner);
                 if (items==null) continue;
                 final Map<String,List<Site>> classes=new HashMap<>();
@@ -81,7 +87,7 @@ final class MixedClassHiding {
                     }
                 }
                 classes.forEach((name,entries) -> {
-                    if (values.containsKey(name)) mixed.computeIfAbsent(scope,unused -> new HashMap<>())
+                    if (values.containsKey(name)) mixed.computeIfAbsent(owner,unused -> new HashMap<>())
                         .put(name,new Sites(entries,values.get(name)));
                 });
             }
@@ -92,10 +98,17 @@ final class MixedClassHiding {
             names.computeIfAbsent(name,unused -> new ArrayList<>()).add(new Site(occurrence,index));
         }
 
-        boolean at(final Scope scope,final String name,final Node use) {
-            final Sites sites=mixed.getOrDefault(scope,Map.of()).get(name);
+        boolean at(final Scope scope,final String name,final Node use,final UnresolvedNameShadows shadows) {
+            return atOwner(ClassNameIndex.scopeSyntax(graph,scope),name,use,shadows);
+        }
+
+        boolean contains(final Node owner,final String name) {
+            return mixed.getOrDefault(owner,Map.of()).containsKey(name);
+        }
+
+        boolean atOwner(final Node owner,final String name,final Node use,final UnresolvedNameShadows shadows) {
+            final Sites sites=mixed.getOrDefault(owner,Map.of()).get(name);
             if (sites==null) return false;
-            final Node owner=ClassNameIndex.scopeSyntax(graph,scope);
             final var sequence=ClassNameIndex.sequence(owner);
             // Old unordered syntax can trigger a stop, never prove a prefix.
             if (sequence==null) return true;

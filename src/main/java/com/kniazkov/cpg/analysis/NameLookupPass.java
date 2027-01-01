@@ -112,7 +112,7 @@ public final class NameLookupPass implements Pass {
         Lookup(final Graph graph) {
             this.graph = graph;
             shadows = new UnresolvedNameShadows(graph);
-            mixed = new MixedClassHiding.Potential(graph,shadows);
+            mixed = new MixedClassHiding.Potential(graph);
             for (final Node node : graph.nodes()) {
                 if (node instanceof Scope scope) {
                     final Map<String, List<Node>> table = new HashMap<>();
@@ -200,7 +200,7 @@ public final class NameLookupPass implements Pass {
                         competing.add(candidate);
                     }
                 }
-                if (competing == null && mixed.at(scope,name,use)) {
+                if (competing == null && mixed.at(scope,name,use,shadows)) {
                     // The actual mixed syntax may not be omitted from an
                     // imported index to manufacture a single visible binding.
                     return Optional.empty();

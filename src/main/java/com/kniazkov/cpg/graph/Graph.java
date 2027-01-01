@@ -7,6 +7,7 @@
 package com.kniazkov.cpg.graph;
 
 import com.kniazkov.cpg.analysis.ClassNameIndex;
+import com.kniazkov.cpg.analysis.MixedClassCallValidation;
 import com.kniazkov.cpg.tree.Identifier;
 
 import com.kniazkov.cpg.tree.ChildDescriptor;
@@ -65,6 +66,8 @@ public final class Graph {
     private final Map<Node, Map<Property<?>, Object>> properties;
     private final Set<Node> nodes;
     private final List<Identifier> identifierDeclarationClaims;
+    // Immutable syntax inventory, lazily built only for readback of FOUND.
+    private volatile MixedClassCallValidation mixedClassCallValidation;
 
     private Graph(
         final Node root,
@@ -449,7 +452,23 @@ public final class Graph {
         return false;
     }
 
+    private MixedClassCallValidation mixedClassCallValidation() {
+        var validation=mixedClassCallValidation;
+        if (validation==null) {
+            synchronized (this) {
+                validation=mixedClassCallValidation;
+                if (validation==null) {
+                    validation=new MixedClassCallValidation(this);
+                    mixedClassCallValidation=validation;
+                }
+            }
+        }
+        return validation;
+    }
+
     private boolean completeCallCandidates(final NamedCall call, final Scope chosen, final List<Function> candidates) {
+        final var mixed=mixedClassCallValidation().validate(call,chosen,candidates);
+        if (mixed.isPresent()) return mixed.orElseThrow();
         // Count detects missing edges; a structural cross-check also prevents
         // a self-consistent but partial imported bucket, or an imported
         // outer-scope result that ignored a closer declared name.
