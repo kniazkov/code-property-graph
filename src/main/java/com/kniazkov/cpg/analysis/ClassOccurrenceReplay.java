@@ -16,12 +16,14 @@ import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Identifier;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Properties;
+import com.kniazkov.cpg.tree.Project;
 import com.kniazkov.cpg.tree.Scope;
 import com.kniazkov.cpg.tree.TranslationUnit;
 import java.util.ArrayList;
 import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,10 +33,15 @@ import java.util.Set;
 final class ClassOccurrenceReplay {
     private final Graph graph;
     private final Map<Identifier, ClassOccurrence> accepted = new IdentityHashMap<>();
-    private final Map<Scope, List<Identifier>> rejected = new IdentityHashMap<>();
+    private final Map<Scope, Map<String, ClassOccurrence>> byScope = new IdentityHashMap<>();
+    private final Map<Scope, Map<String, List<Identifier>>> rejected = new IdentityHashMap<>();
+
+    private ClassOccurrenceReplay(final Graph graph) {
+        this.graph = graph;
+    }
 
     ClassOccurrenceReplay(final Graph graph, final UnresolvedNameShadows shadows) {
-        this.graph = graph;
+        this(graph);
         final var claims = graph.identifierDeclarationClaims();
         if (claims.isEmpty()) return;
         final Set<String> names = new HashSet<>();
@@ -60,11 +67,92 @@ final class ClassOccurrenceReplay {
             }
             final var proof = ElaboratedLookup.prove(graph, name, shadows, this);
             if (proof.state() == ElaboratedLookup.State.ABSENT) {
-                if (metadata) accepted.put(name, new ClassOccurrence(name, owner,
-                    TypeNameLookup.elaboratedKey(graph, name).orElseThrow(), name.name()));
+                if (metadata) accept(name, owner);
                 else reject(name); // An omitted earlier eligible introduction cannot justify a later claim.
             } else if (claimed || proof.state() == ElaboratedLookup.State.UNKNOWN) reject(name);
         }
+    }
+
+    /**
+     * Cheap structural gate for the public pipeline. It knows nothing about
+     * visibility or the eventual declaration role.
+     */
+    static boolean hasPotential(final Graph graph) {
+        return graph.treeNodes().stream().anyMatch(node -> node instanceof Identifier name && potential(graph, name));
+    }
+
+    private static boolean potential(final Graph graph, final Identifier name) {
+        if (TypeNameLookup.elaboratedKey(graph, name).filter(key -> !"enum".equals(key)).isEmpty()
+            || !(graph.parent(name).orElse(null) instanceof Declaration group) || group.isTypedef()) return false;
+        final Node syntax = graph.parent(group).orElse(null);
+        return syntax instanceof Block block && block.statements().contains(group)
+            || syntax instanceof TranslationUnit unit && unit.declarationSequenceKnown() && unit.declarations().contains(group);
+    }
+
+    /** Produce only from ordinary committed declarations; no graph writes are read back here. */
+    static ClassOccurrenceReplay produce(final Graph graph, final Writer writer) {
+        final var replay = new ClassOccurrenceReplay(graph);
+        final var shadows = new UnresolvedNameShadows(graph);
+        // An imported graph must use the independent replay contract, never
+        // repair or add declarations to an already claimed prefix.
+        if (hasClaims(graph)) return new ClassOccurrenceReplay(graph, shadows);
+        final List<? extends Node> units = graph.root() instanceof Project project
+            ? project.translationUnits() : List.of(graph.root());
+        for (final Node unit : units) {
+            final var candidates = new ArrayList<Identifier>();
+            final var pending = new ArrayDeque<Node>();
+            pending.push(unit);
+            while (!pending.isEmpty()) {
+                final Node node = pending.pop();
+                if (node instanceof Identifier name && potential(graph, name)) candidates.add(name);
+                final List<? extends Node> rejected = node instanceof AlternativeNode choice ? choice.alternatives() : List.of();
+                for (final var role : new ArrayList<>(node.type().children()).reversed()) {
+                    for (final Node child : node.children(role.tag()).reversed()) {
+                        if (rejected.stream().noneMatch(candidate -> candidate == child)) pending.push(child);
+                    }
+                }
+            }
+            // Logical token ordinals order active occurrences within a TU.
+            // A still verifies actual sibling order and every scope boundary;
+            // sorting alone never establishes a declaration.
+            candidates.sort(Comparator.comparingInt(name -> name.property(Properties.TOKEN_ORDINAL).orElse(-1)));
+            for (final Identifier name : candidates) {
+                final Scope owner = actualOwner(graph, name);
+                if (!validCandidate(graph, name, owner)) {
+                    replay.reject(name);
+                    continue;
+                }
+                final var proof = ElaboratedLookup.prove(graph, name, shadows, replay);
+                if (proof.state() == ElaboratedLookup.State.ABSENT) {
+                    final ClassOccurrence introduced = replay.accept(name, owner);
+                    if (introduced != null) {
+                        writer.addEdge(owner, name, Relation.DECLARES);
+                        writer.addProperty(name, Properties.DECLARATION_KIND, DeclarationKind.TYPE_DECLARATION.name());
+                        writer.addProperty(name, Properties.DECLARATION_ORDER, introduced.boundary());
+                    }
+                } else if (proof.state() == ElaboratedLookup.State.UNKNOWN) {
+                    replay.reject(name);
+                }
+            }
+        }
+        return replay;
+    }
+
+    private ClassOccurrence accept(final Identifier name, final Scope owner) {
+        final var names = byScope.computeIfAbsent(owner, unused -> new HashMap<>());
+        if (names.containsKey(name.name())) {
+            reject(name);
+            return null;
+        }
+        final var occurrence = new ClassOccurrence(name, owner, TypeNameLookup.elaboratedKey(graph, name).orElseThrow(),
+            name.name(), name.property(Properties.TOKEN_ORDINAL).orElseThrow() + 1);
+        accepted.put(name, occurrence);
+        names.put(name.name(), occurrence);
+        return occurrence;
+    }
+
+    ClassOccurrence introduced(final Scope scope, final String name) {
+        return byScope.getOrDefault(scope, Map.of()).get(name);
     }
 
     private boolean earlierRelevant(final Identifier name, final Identifier claim) {
@@ -90,10 +178,7 @@ final class ClassOccurrenceReplay {
     }
 
     private static boolean eligible(final Graph graph, final Identifier name) {
-        return TypeNameLookup.elaboratedKey(graph, name).filter(key -> !"enum".equals(key)).isPresent()
-            && graph.parent(name).filter(Declaration.class::isInstance).map(Declaration.class::cast)
-                .filter(group -> !group.isTypedef()).isPresent()
-            && actualOwner(graph, name) != null;
+        return potential(graph, name) && actualOwner(graph, name) != null;
     }
 
     private static Scope actualOwner(final Graph graph, final Identifier name) {
@@ -107,11 +192,16 @@ final class ClassOccurrenceReplay {
 
     private static boolean validMetadata(final Graph graph, final Identifier name, final Scope owner) {
         final int ordinal = name.property(Properties.TOKEN_ORDINAL).orElse(-1);
-        return owner != null && ordinal >= 0 && ordinal < Integer.MAX_VALUE
-            && graph.property(name, Properties.TOKEN_ORDINAL).equals(name.property(Properties.TOKEN_ORDINAL))
+        return validCandidate(graph, name, owner)
             && graph.property(name, Properties.DECLARATION_ORDER).orElse(-1) == ordinal + 1
             && graph.property(name, Properties.DECLARATION_KIND).filter(DeclarationKind.TYPE_DECLARATION.name()::equals).isPresent()
-            && graph.incoming(name, Relation.DECLARES).equals(Set.of(owner))
+            && graph.incoming(name, Relation.DECLARES).equals(Set.of(owner));
+    }
+
+    private static boolean validCandidate(final Graph graph, final Identifier name, final Scope owner) {
+        final int ordinal = name.property(Properties.TOKEN_ORDINAL).orElse(-1);
+        return owner != null && ordinal >= 0 && ordinal < Integer.MAX_VALUE
+            && graph.property(name, Properties.TOKEN_ORDINAL).equals(name.property(Properties.TOKEN_ORDINAL))
             && graph.edges(name).stream().noneMatch(edge -> edge.relation() == Relation.REFERS_TO)
             && graph.parent(name).filter(Declaration.class::isInstance).map(Declaration.class::cast)
                 .filter(group -> ElaboratedLookup.actualObjectUse(graph, group, name, owner) && noRecovery(group)).isPresent();
@@ -145,12 +235,12 @@ final class ClassOccurrenceReplay {
     }
 
     private void addRejected(final Scope scope, final Identifier name) {
-        rejected.computeIfAbsent(scope, unused -> new ArrayList<>()).add(name);
+        rejected.computeIfAbsent(scope, unused -> new HashMap<>())
+            .computeIfAbsent(name.name(), unused -> new ArrayList<>()).add(name);
     }
 
     boolean affects(final Scope scope, final String name) {
-        return accepted.values().stream().anyMatch(item -> item.owner() == scope && item.name().equals(name))
-            || rejected.getOrDefault(scope, List.of()).stream().anyMatch(item -> item.name().equals(name));
+        return introduced(scope, name) != null || rejected.getOrDefault(scope, Map.of()).containsKey(name);
     }
 
     boolean accepted(final Node node) {
@@ -162,8 +252,8 @@ final class ClassOccurrenceReplay {
     }
 
     boolean blocks(final Scope scope, final String name, final Node use) {
-        return rejected.getOrDefault(scope, List.of()).stream().anyMatch(candidate -> candidate != use
-            && candidate.name().equals(name) && !strictlyLater(scope, candidate, use));
+        return rejected.getOrDefault(scope, Map.of()).getOrDefault(name, List.of()).stream().anyMatch(candidate ->
+            candidate != use && !strictlyLater(scope, candidate, use));
     }
 
     private boolean strictlyLater(final Scope scope, final Identifier candidate, final Node use) {
@@ -185,8 +275,8 @@ final class ClassOccurrenceReplay {
     List<Node> visible(final Scope scope, final String name, final Node use, final Node include) {
         if (blocks(scope, name, use)) return null;
         final var records = new ArrayList<Node>();
-        for (final var occurrence : accepted.values()) {
-            if (occurrence.owner() != scope || !occurrence.name().equals(name)) continue;
+        final ClassOccurrence occurrence = introduced(scope, name);
+        if (occurrence != null) {
             final Node syntax = ClassNameIndex.scopeSyntax(graph, scope);
             final var sequence = ClassNameIndex.sequence(syntax);
             final Node candidate = occurrence.syntax();
@@ -195,7 +285,13 @@ final class ClassOccurrenceReplay {
             final int index = sequence.indexOf(graph.parent(candidate).orElseThrow());
             final int position = sequence.indexOf(active);
             if (index < 0 || position < 0 || !ClassNameIndex.exactLocalPath(graph, use, scope)) return null;
-            final var at = candidate == include ? DeclarationVisibility.VISIBLE : DeclarationVisibility.at(graph, candidate, use, false);
+            // In a construction-local overlay the verified boundary is not
+            // yet a graph property. Imported records independently proved
+            // that its persisted value equals this same boundary.
+            final var positionOrdinal = graph.property(use, Properties.TOKEN_ORDINAL);
+            final var at = candidate == include ? DeclarationVisibility.VISIBLE
+                : positionOrdinal.isEmpty() ? DeclarationVisibility.UNKNOWN
+                : occurrence.boundary() <= positionOrdinal.orElseThrow() ? DeclarationVisibility.VISIBLE : DeclarationVisibility.LATER;
             if (at == DeclarationVisibility.UNKNOWN || index < position && at != DeclarationVisibility.VISIBLE
                 || index > position && at != DeclarationVisibility.LATER) return null;
             if (at == DeclarationVisibility.VISIBLE) records.add(candidate);

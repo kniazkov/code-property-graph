@@ -827,8 +827,8 @@ The written elaborated base uses a separate, position-sensitive proof; ordinary
 name lookup is unchanged. A compatible actual visible class prefix supplies the
 lexical `REFERS_TO` and canonical `TYPE_DECLARATION`. A genuine non-type declaration
 does not hide that prefix. The nearest proved typedef or incompatible class key
-is invalid on the actual identifier (no fallback). An absent class still has
-no type or new declaration until #726. Only a complete modern chain can prove
+is invalid on the actual identifier (no fallback). The existing-name proof alone does not introduce an absent class; #732
+uses its exact ABSENT result separately. Only a complete modern chain can prove
 absence; unknown order, recovery, an ambiguous shadow, a foreign or duplicate
 scope or unsupported enumeration remains unknown, never a negative proof.
 A proved absent enum gives `type.missingElaboratedEnum`; no enum type is created.
@@ -863,5 +863,35 @@ wrong role, scope, key, boundary, damaged syntax, uncertainty or a duplicate
 claim cannot establish a new identity. A relevant malformed claim prevents
 falling back to an outer value, type or callable. The raw graph is never
 modified by this proof. Normal graphs without registrations preserve their
-existing explicit-class lookup; producing registrations is #732, not this
-step.
+existing explicit-class lookup; #732 supplies the separate producer.
+
+### Ordered declaration producer (#732)
+
+The public declarations product first commits the ordinary declaration
+index. If the syntax has a potential direct elaborated class introduction,
+a single ordered producer traverses actual candidates within each translation
+unit. The four-state lookup sees the immutable ordinary index and only the
+earlier verified records in a private scope/name overlay. Pending registrations
+are not read through the graph or obtained from a later explicit class;
+their exact written boundaries are part of the overlay. Relevant unknown
+prefixes cannot establish absence for a later candidate. Only proven
+`ABSENT` registers the actual token; the final graph is independently
+replayed by #731 before lookup or typing trusts that record.
+
+Graphs without potential introductions retain the ordinary one-pass index.
+The producer has no independent public product and does not add
+prerequisites to SCOPES, CFG-only, syntax-only or literal-only constant folding.
+It does not run for a diagnostic-only selection; when semantic declaration
+products are selected, turning diagnostics OFF suppresses reports, not the
+proved registration. Explicit-only class-group diagnostics keep their old
+rule and range; a mixed group checks the actual first introduced key before
+reporting a later incompatible explicit name. Syntax-category resolution
+of ambiguous statements is unchanged (#733).
+
+Known boundary before #733: in `int V; void f(){ struct V* p; V* ambiguous; }`,
+the existing syntax inventory can select the outer-value multiplication
+branch before semantic declaration production. #732 registers the actual
+local class token but does not reclassify that earlier syntax decision;
+it creates no new value binding or CFG fact for that branch. This example
+is not a completed syntax-classification case. #733 must retain the
+uncertainty and select the actual declaration category independently.

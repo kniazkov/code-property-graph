@@ -34,8 +34,14 @@ public final class AnalysisPipeline {
     private static final AnalysisProduct SCOPES =
         new AnalysisProduct("scopes", Set.of(Relation.HAS_SCOPE, Relation.PARENT_SCOPE), Set.of());
 
+    private static final AnalysisProduct ORDINARY_DECLARATIONS = new AnalysisProduct(
+        "ordinary-declarations", Set.of(Relation.DECLARES), Set.of(Properties.DECLARATION_OFFSET, Properties.DECLARATION_KIND,
+            Properties.IDENTIFIER_RESERVATION, Properties.STORAGE_CLASS, Properties.TYPEDEF, Properties.BASE_CONST, Properties.BASE_VOLATILE));
+
     private static final AnalysisProduct DECLARATIONS = new AnalysisProduct(
-        "declarations", Set.of(Relation.DECLARES), Set.of(Properties.DECLARATION_OFFSET, Properties.DECLARATION_KIND, Properties.IDENTIFIER_RESERVATION, Properties.STORAGE_CLASS, Properties.TYPEDEF, Properties.BASE_CONST, Properties.BASE_VOLATILE));
+        "declarations", Set.of(Relation.DECLARES), Set.of(Properties.DECLARATION_OFFSET, Properties.DECLARATION_KIND,
+            Properties.IDENTIFIER_RESERVATION, Properties.STORAGE_CLASS, Properties.TYPEDEF, Properties.BASE_CONST,
+            Properties.BASE_VOLATILE, Properties.DECLARATION_ORDER));
 
     private static final AnalysisProduct DECLARATION_ENTITIES = new AnalysisProduct("declaration-entities",
         Set.of(Relation.HAS_ENTITY, Relation.ENTITY_SCOPE, Relation.ENTITY_TYPE, Relation.ENTITY_DEFINITION,
@@ -166,13 +172,22 @@ public final class AnalysisPipeline {
         final var scopes = new ScopedResult(SCOPES, graph.root());
         final var scopePass = new PassContract("build-lexical-scopes", List.of(), List.of(scopes), new ScopePass());
         final var declarations = new ScopedResult(DECLARATIONS, graph.root());
-        final var declarationPass = new PassContract("index-declarations", List.of(scopes), List.of(declarations),
-            new DeclarationPass(configuration.diagnosticLevel().accepts(Severity.ERROR)));
+        final boolean introduce = ClassOccurrenceReplay.hasPotential(graph);
+        final var ordinary = introduce ? new ScopedResult(ORDINARY_DECLARATIONS, graph.root()) : declarations;
+        final var declarationPass = new PassContract("index-declarations", List.of(scopes), List.of(ordinary),
+            new DeclarationPass(configuration.diagnosticLevel().accepts(Severity.ERROR), introduce));
         final var references = new ScopedResult(REFERENCES, graph.root());
         final var lookupPass = new PassContract("resolve-simple-names", List.of(declarations), List.of(references),
             new NameLookupPass(configuration.diagnosticLevel().accepts(Severity.ERROR)));
         // Each unit is a parallel job; the pool belongs to this catalog/run, never to the Parser.
         final var contracts = new ArrayList<>(List.of(pass, scopePass, declarationPass, lookupPass));
+        if (introduce) {
+            // The producer needs committed ordinary declaration edges and
+            // roles. Its one ordered overlay is published as the same public
+            // product that every downstream pass already consumes.
+            contracts.add(new PassContract("introduce-elaborated-class-names", List.of(ordinary), List.of(declarations),
+                new IntroducedClassDeclarationPass(configuration.diagnosticLevel().accepts(Severity.ERROR))));
+        }
         final List<? extends Node> units = graph.root() instanceof Project project
             ? project.translationUnits() : List.of(graph.root());
         final var typed = new ArrayList<ScopedResult>();

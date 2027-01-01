@@ -95,7 +95,7 @@ class LocalClassOccurrenceTest {
     }
 
     @Test
-    void localVisibilityShadowsOuterTypesOnlyInActualBlocksAndNoAbsentElaboratedIntroduction() throws Exception {
+    void localVisibilityShadowsOuterTypesOnlyInActualBlocksAndIntroducesProvedAbsentName() throws Exception {
         final String source = "struct T {int global;}; void f(){ struct T; T* outer;"
             + " {class T {int inner;}; T innerObject;} T* after; }"
             + " void g(){struct T {int other;}; T another;} T outside;"
@@ -118,10 +118,19 @@ class LocalClassOccurrenceTest {
                 assertSame(types.get(3), type(graph, object(graph, "another")));
                 assertSame(types.getFirst(), type(graph, object(graph, "outside")));
                 assertEquals(List.of(local), targets(graph, base(graph, object(graph, "known")), Relation.REFERS_TO));
-                for (final String name : List.of("prior", "unresolved", "afterH")) {
+                for (final String name : List.of("prior", "afterH")) {
                     assertTrue(targets(graph, object(graph, name), Relation.HAS_TYPE).isEmpty());
                     assertTrue(targets(graph, base(graph, object(graph, name)), Relation.REFERS_TO).isEmpty());
                 }
+                final var introduced = base(graph, object(graph, "unresolved"));
+                assertEquals(List.of(introduced),graph.identifierDeclarationClaims());
+                assertEquals(Set.of(graph.scope(introduced).orElseThrow()),graph.incoming(introduced,Relation.DECLARES));
+                assertEquals(DeclarationKind.TYPE_DECLARATION,graph.declarationKind(introduced).orElseThrow());
+                assertEquals(introduced.property(Properties.TOKEN_ORDINAL).orElseThrow()+1,
+                    graph.property(introduced,Properties.DECLARATION_ORDER).orElseThrow());
+                assertTrue(targets(graph,introduced,Relation.REFERS_TO).isEmpty());
+                assertEquals(List.of(introduced),targets(graph,type(graph,introduced),Relation.TYPE_DECLARATION));
+                assertEquals(List.of(type(graph,introduced)),targets(graph,type(graph,object(graph,"unresolved")),Relation.TYPE_ELEMENT));
                 assertTrue(graph.treeNodes().stream().filter(CppClass.class::isInstance).map(CppClass.class::cast)
                     .noneMatch(clazz -> clazz.name().equals("Absent")));
                 assertTrue(DiagnosticCollector.collect(graph).isEmpty());

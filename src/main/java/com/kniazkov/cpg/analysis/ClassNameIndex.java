@@ -612,7 +612,7 @@ public final class ClassNameIndex {
         return Optional.of(new Prefix(first, latest, definition));
     }
 
-    private static boolean strictMixedOrder(final Graph graph, final Scope owner, final String name, final Node use,
+    static boolean strictMixedOrder(final Graph graph, final Scope owner, final String name, final Node use,
                                             final CppClass include) {
         final Node syntax = scopeSyntax(graph, owner);
         final var sequence = sequence(syntax);

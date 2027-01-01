@@ -44,13 +44,19 @@ import java.util.Optional;
 public final class DeclarationPass implements Pass {
 
     private final boolean diagnose;
+    private final boolean deferClassDiagnostics;
 
     public DeclarationPass() {
         this(true);
     }
 
     DeclarationPass(final boolean diagnose) {
+        this(diagnose, false);
+    }
+
+    DeclarationPass(final boolean diagnose, final boolean deferClassDiagnostics) {
         this.diagnose = diagnose;
+        this.deferClassDiagnostics = deferClassDiagnostics;
     }
 
     @Override
@@ -111,7 +117,7 @@ public final class DeclarationPass implements Pass {
                     : input.parent(node).flatMap(input::scope);
                 declarationScope.ifPresent(owner -> {
                     writer.addEdge(owner, node, Relation.DECLARES);
-                    if (diagnose && node instanceof CppClass clazz) {
+                    if (diagnose && !deferClassDiagnostics && node instanceof CppClass clazz) {
                         classGroups.computeIfAbsent(owner, ignored -> new java.util.HashMap<>())
                             .computeIfAbsent(clazz.name(), ignored -> new ArrayList<>()).add(clazz);
                     }
@@ -138,13 +144,13 @@ public final class DeclarationPass implements Pass {
                 writer.addProperty(occurrence, Properties.DECLARATION_KIND, kind.name());
             }
         }
-        if (diagnose) {
+        if (diagnose && !deferClassDiagnostics) {
             classGroups.values().forEach(names -> names.values().forEach(group ->
                 diagnoseClassGroup(input, writer, group, damaged, tokens)));
         }
     }
 
-    private static void diagnoseClassGroup(final Graph graph, final Writer writer, final List<CppClass> group,
+    static void diagnoseClassGroup(final Graph graph, final Writer writer, final List<CppClass> group,
                                             final Set<Node> damaged,
                                             final Map<StringSource, List<CppToken>> tokens) {
         if (group.size() < 2) return;
@@ -170,7 +176,7 @@ public final class DeclarationPass implements Pass {
         }
     }
 
-    private static Fragment classNameFragment(final CppClass occurrence,
+    static Fragment classNameFragment(final CppClass occurrence,
                                                final Map<StringSource, List<CppToken>> tokens) {
         final Fragment range = occurrence.fragment().orElse(null);
         if (range == null || !(range.source() instanceof StringSource source)) return range;

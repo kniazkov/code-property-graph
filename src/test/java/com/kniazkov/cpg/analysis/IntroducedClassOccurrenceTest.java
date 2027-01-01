@@ -140,8 +140,10 @@ class IntroducedClassOccurrenceTest {
             assertEquals(List.of(object(analyzed,"T")), targets(analyzed,before,Relation.REFERS_TO));
             assertTrue(targets(analyzed, after, Relation.REFERS_TO).isEmpty());
         }
-        try (var parser = new Parser(Language.CPP03)) {
-            final var graph = parser.parse("int T(); void f(){T(); struct T *q; T();}");
+        try (var workers = Executors.newSingleThreadExecutor()) {
+            // Preserve B2's prepared ordinary call result, before any public producer.
+            final var graph = GraphPassGroup.run(indexed("int T(); void f(){T(); struct T *q; T();}"),
+                List.of(new CallLookupPass()), workers);
             final var calls = graph.treeNodes().stream().filter(NamedCall.class::isInstance).map(NamedCall.class::cast)
                 .sorted(java.util.Comparator.comparingInt(call -> call.property(Properties.TOKEN_ORDINAL).orElseThrow())).toList();
             assertEquals(2,calls.size());

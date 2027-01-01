@@ -16,6 +16,7 @@ import com.kniazkov.cpg.analysis.AnalysisResult;
 import com.kniazkov.cpg.analysis.DiagnosticCodes;
 import com.kniazkov.cpg.analysis.DiagnosticCollector;
 import com.kniazkov.cpg.graph.Graph;
+import com.kniazkov.cpg.graph.DeclarationKind;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.*;
 import com.kniazkov.cpg.tree.*;
@@ -24,6 +25,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class CppElaboratedObjectDeclarationTest {
@@ -122,7 +124,7 @@ class CppElaboratedObjectDeclarationTest {
     }
 
     @Test
-    void unknownOrHiddenAndAliasNamesAreNotIntroducedOrGuessed() throws Exception {
+    void exactAbsentNameIsIntroducedButHiddenAndAliasNamesAreNotGuessed() throws Exception {
         final String source = "struct S {}; typedef S Alias; class Alias* a; struct Missing* b;"
             + " void f(){int S; struct S* c; int tail;} struct S* after;";
         try (var parser = new Parser(Language.CPP03)) {
@@ -130,13 +132,11 @@ class CppElaboratedObjectDeclarationTest {
                 final var unit = (TranslationUnit) graph.root();
                 final var clazz = unit.classes().getFirst();
                 assertEquals(List.of(clazz), unit.classes());
-                for (final String unresolved : List.of("a", "b")) {
-                    final var item = object(graph, unresolved);
-                    final var group = declaration(graph, item);
-                    assertTrue(group.elaboratedClassKey().isPresent());
-                    assertTrue(targets(graph, item, Relation.HAS_TYPE).isEmpty());
-                    assertTrue(targets(graph, group.typeIdentifier().orElseThrow(), Relation.REFERS_TO).isEmpty());
-                }
+                final var alias = object(graph, "a");
+                assertTrue(declaration(graph, alias).elaboratedClassKey().isPresent());
+                assertTrue(targets(graph, alias, Relation.HAS_TYPE).isEmpty());
+                assertTrue(targets(graph, declaration(graph, alias).typeIdentifier().orElseThrow(), Relation.REFERS_TO).isEmpty());
+                assertIntroduced(graph, object(graph, "b"));
                 assertSame(type(graph, clazz), element(graph, type(graph, object(graph, "after"))));
                 assertReference(graph, object(graph, "after"), clazz);
                 assertEquals(ComputedType.Kind.INT, type(graph, object(graph, "tail")).kind());
@@ -285,7 +285,7 @@ class CppElaboratedObjectDeclarationTest {
     }
 
     @Test
-    void includePrefixAndLaterDeclarationDoNotIntroduceOrRetargetUnknownNames() throws Exception {
+    void includePrefixAndLaterDeclarationRetainIntroducedFirstAnchor() throws Exception {
         final String source = "#include \"header.hpp\"\nconst struct C* before; class C {}; struct C after; "
             + "class Later* unproved; class Later {}; class Later* proved;";
         final var config = ParserConfiguration.builder(Language.CPP03)
@@ -305,10 +305,9 @@ class CppElaboratedObjectDeclarationTest {
                 assertSame(forward, target(graph, cv, Relation.TYPE_DECLARATION));
                 assertReference(graph, object(graph, "after"), c);
                 assertSame(type(graph, forward), type(graph, object(graph, "after")));
-                final var unresolved = object(graph, "unproved");
-                assertTrue(targets(graph, unresolved, Relation.HAS_TYPE).isEmpty());
-                assertTrue(targets(graph, declaration(graph, unresolved).typeIdentifier().orElseThrow(), Relation.REFERS_TO).isEmpty());
+                final var introduced = assertIntroduced(graph, object(graph, "unproved"));
                 assertReference(graph, object(graph, "proved"), later);
+                assertSame(type(graph,introduced),type(graph,later));
                 assertSame(type(graph, later), element(graph, type(graph, object(graph, "proved"))));
                 assertTrue(DiagnosticCollector.collect(graph).isEmpty());
             }
@@ -330,6 +329,20 @@ class CppElaboratedObjectDeclarationTest {
         assertTrue(assertInstanceOf(Declaration.class, builder.create()).elaboratedClassKey().isPresent());
         assertTrue(builder.setProperty(Properties.TYPEDEF, true));
         assertFalse(builder.valid());
+    }
+
+    /** A class introduction is the actual written token, never a replacement CppClass. */
+    static Identifier assertIntroduced(final Graph graph, final Declarator object) {
+        final var introduced = declaration(graph, object).typeIdentifier().orElseThrow();
+        assertTrue(graph.identifierDeclarationClaims().contains(introduced));
+        assertEquals(Set.of(graph.scope(introduced).orElseThrow()),graph.incoming(introduced,Relation.DECLARES));
+        assertEquals(DeclarationKind.TYPE_DECLARATION,graph.declarationKind(introduced).orElseThrow());
+        assertEquals(introduced.property(Properties.TOKEN_ORDINAL).orElseThrow()+1,
+            graph.property(introduced,Properties.DECLARATION_ORDER).orElseThrow());
+        assertTrue(targets(graph,introduced,Relation.REFERS_TO).isEmpty());
+        assertEquals(List.of(introduced),targets(graph,type(graph,introduced),Relation.TYPE_DECLARATION));
+        assertSame(type(graph,introduced),element(graph,type(graph,object)));
+        return introduced;
     }
 
     private static List<Graph> variants(final Graph graph) throws Exception {

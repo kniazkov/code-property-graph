@@ -34,7 +34,7 @@ class CppElaboratedTypeSpecifierKindStatementTest {
     void selectedProductsAndUnprovedNameBoundariesDoNotInventBindings() throws Exception {
         final var test = new CppElaboratedObjectDeclarationTest();
         test.syntaxRoundTripSelectedProductsAndDiagnosticSuppressionRetainExactMismatchBoundary();
-        test.unknownOrHiddenAndAliasNamesAreNotIntroducedOrGuessed();
-        test.includePrefixAndLaterDeclarationDoNotIntroduceOrRetargetUnknownNames();
+        test.exactAbsentNameIsIntroducedButHiddenAndAliasNamesAreNotGuessed();
+        test.includePrefixAndLaterDeclarationRetainIntroducedFirstAnchor();
     }
 }

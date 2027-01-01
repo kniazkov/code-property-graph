@@ -14,6 +14,8 @@ import com.kniazkov.cpg.graph.DeclarationKind;
 import com.kniazkov.cpg.graph.Relation;
 import com.kniazkov.cpg.parser.Language;
 import com.kniazkov.cpg.parser.Parser;
+import com.kniazkov.cpg.parser.ParserConfiguration;
+import java.util.concurrent.Executors;
 import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Identifier;
 import com.kniazkov.cpg.tree.NameOrder;
@@ -27,19 +29,19 @@ import org.junit.jupiter.api.Test;
 class ElaboratedLookupProofTest {
     @Test
     void absenceIsDifferentFromRecoveryAndUnsupportedEnumeration() throws Exception {
-        try (var parser = new Parser(Language.CPP03)) {
-            assertState(parser.parse("struct Missing* p;"), "p", ElaboratedLookup.State.ABSENT);
-            assertState(parser.parse("enum Missing* p;"), "p", ElaboratedLookup.State.ABSENT);
-            assertState(parser.parse("enum E { v }; enum E* p;"), "p", ElaboratedLookup.State.UNKNOWN);
-            assertState(parser.parse("struct Broken : Base {}; struct Missing* p;"), "p", ElaboratedLookup.State.UNKNOWN);
-            assertState(parser.parse("struct C; void f(){Unknown*C; struct C* p;}"), "p", ElaboratedLookup.State.UNKNOWN);
+        try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03).syntaxOnly().build())) {
+            assertState(ordinary(parser, "struct Missing* p;"), "p", ElaboratedLookup.State.ABSENT);
+            assertState(ordinary(parser, "enum Missing* p;"), "p", ElaboratedLookup.State.ABSENT);
+            assertState(ordinary(parser, "enum E { v }; enum E* p;"), "p", ElaboratedLookup.State.UNKNOWN);
+            assertState(ordinary(parser, "struct Broken : Base {}; struct Missing* p;"), "p", ElaboratedLookup.State.UNKNOWN);
+            assertState(ordinary(parser, "struct C; void f(){Unknown*C; struct C* p;}"), "p", ElaboratedLookup.State.UNKNOWN);
         }
     }
 
     @Test
     void damagedImportedScopesCandidateOrderAndMissingOwnersCannotProveAClassOrAbsence() throws Exception {
-        try (var parser = new Parser(Language.CPP03)) {
-            final var actual = parser.parse("class C; class C* p; struct Missing* m;");
+        try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03).syntaxOnly().build())) {
+            final var actual = ordinary(parser, "class C; class C* p; struct Missing* m;");
             final var unit = (TranslationUnit) actual.root();
             final var clazz = unit.classes().getFirst();
             final var use = base(actual, "p");
@@ -82,8 +84,8 @@ class ElaboratedLookupProofTest {
 
     @Test
     void structurallyLaterClassCannotForgeEarlierVisibleBoundary() throws Exception {
-        try (var parser = new Parser(Language.CPP03)) {
-            final var actual = parser.parse("int prefix; struct Missing* p; class Missing;");
+        try (var parser = new Parser(ParserConfiguration.builder(Language.CPP03).syntaxOnly().build())) {
+            final var actual = ordinary(parser, "int prefix; struct Missing* p; class Missing;");
             assertState(actual, "p", ElaboratedLookup.State.ABSENT);
             final var unit = (TranslationUnit) actual.root();
             final var use = base(actual, "p");
@@ -103,6 +105,14 @@ class ElaboratedLookupProofTest {
                 .addProperty(group.declarators().getFirst(), Properties.DECLARATION_KIND, DeclarationKind.DEFINITION.name())
                 .addProperty(forged, Properties.DECLARATION_KIND, DeclarationKind.TYPE_DECLARATION.name()).create();
             assertState(imported, "p", ElaboratedLookup.State.UNKNOWN);
+        }
+    }
+
+    /** A tests its original committed ordinary index, before B3 production. */
+    private static Graph ordinary(final Parser parser, final String source) throws Exception {
+        try (var workers = Executors.newSingleThreadExecutor()) {
+            final var scoped = GraphPassGroup.run(parser.parse(source), List.of(new ScopePass()), workers);
+            return GraphPassGroup.run(scoped, List.of(new DeclarationPass(false)), workers);
         }
     }
 
