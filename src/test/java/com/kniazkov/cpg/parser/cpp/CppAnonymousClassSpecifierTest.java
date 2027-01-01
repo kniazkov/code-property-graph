@@ -31,7 +31,7 @@ class CppAnonymousClassSpecifierTest {
     private static final String GOAT="typedef struct { int value; } Box; const struct { int n; } x; static union { int q; } u;\n";
 
     @Test
-    void exactGoatHasActualBodyButNoClassNameOrComputedAuthority() throws Exception {
+    void exactGoatHasActualBodyAndIdentityButNoClassName() throws Exception {
         try(var parser=new Parser(Language.CPP03)) {
             for(final Graph graph:variants(parser.parse(GOAT))) {
                 final var unit=(TranslationUnit)graph.root();
@@ -56,7 +56,7 @@ class CppAnonymousClassSpecifierTest {
     }
 
     @Test
-    void directBlockAndMemberContextsRetainActualScopeAndNoAliasType() throws Exception {
+    void directBlockAndMemberContextsRetainActualScopeAndAliasType() throws Exception {
         final String source="struct Holder { struct {int n;} item; typedef union {int q;} U; U* p; }; "
             +"void f(){typedef struct {int a;} Box; Box* b; static class {public: int z;} v; return;}";
         try(var parser=new Parser(Language.CPP03)) {
@@ -71,8 +71,8 @@ class CppAnonymousClassSpecifierTest {
                 final var specifier=group(graph,"v").classSpecifier().orElseThrow();
                 assertEquals(com.kniazkov.cpg.tree.cpp.AccessLabel.Visibility.PRIVATE,specifier.defaultVisibility());
                 assertTrue(specifier.members().getFirst() instanceof com.kniazkov.cpg.tree.cpp.AccessLabel);
-                assertTrue(targets(graph,object(graph,"p"),Relation.HAS_TYPE).isEmpty());
-                assertTrue(targets(graph,object(graph,"b"),Relation.HAS_TYPE).isEmpty());
+                assertEquals(List.of(type(graph,object(graph,"U"))),targets(graph,type(graph,object(graph,"p")),Relation.TYPE_ELEMENT));
+                assertEquals(List.of(type(graph,object(graph,"Box"))),targets(graph,type(graph,object(graph,"b")),Relation.TYPE_ELEMENT));
                 assertTrue(graph.identifierDeclarationClaims().isEmpty());
                 assertTrue(DiagnosticCollector.collect(graph).isEmpty());
                 assertTrue(targets(graph,object(graph,"z"),Relation.CFG_NEXT).isEmpty());
@@ -94,7 +94,7 @@ class CppAnonymousClassSpecifierTest {
                 assertEquals(Set.of(scope(graph,specifier)),graph.incoming(field,Relation.DECLARES));
                 assertEquals(Set.of(scope(graph,graph.root())),graph.incoming(global,Relation.DECLARES));
                 assertEquals(List.of(global),targets(graph,use,Relation.REFERS_TO));
-                assertTrue(targets(graph,object(graph,"u"),Relation.HAS_TYPE).isEmpty());
+                assertSame(type(graph,specifier),type(graph,object(graph,"u")));
                 assertTrue(DiagnosticCollector.collect(graph).isEmpty());
             }
         }
@@ -111,8 +111,9 @@ class CppAnonymousClassSpecifierTest {
                 assertEquals(1,object(graph,"P").pointers().size());
                 assertSame(group,group(graph,"Other"));assertSame(group,group(graph,"P"));
                 assertShape(graph,source,group,"struct {int n;}","Box","n",CppClass.Key.STRUCT,scope(graph,graph.root()));
-                assertTrue(targets(graph,object(graph,"P"),Relation.HAS_TYPE).isEmpty());
-                assertTrue(targets(graph,object(graph,"Other"),Relation.HAS_TYPE).isEmpty());
+                assertEquals(List.of(type(graph,object(graph,"Box"))),targets(graph,type(graph,object(graph,"P")),Relation.TYPE_ELEMENT));
+                assertSame(type(graph,object(graph,"Box")),type(graph,object(graph,"Other")));
+                assertSame(object(graph,"Box"),graph.linkageTypedef(group.classSpecifier().orElseThrow()).orElseThrow());
                 final var x=group(graph,"x");assertTrue(x.isConst());assertEquals(StorageClass.EXTERN,x.storageClass().orElseThrow());
                 final var p=group(graph,"p");assertTrue(p.isVolatile());assertEquals(StorageClass.STATIC,p.storageClass().orElseThrow());
                 assertSame(p,group(graph,"u"));assertEquals(1,object(graph,"p").pointers().size());
@@ -122,17 +123,19 @@ class CppAnonymousClassSpecifierTest {
     }
 
     @Test
-    void writtenAliasReferencesAreLexicalButNoAnonymousTypeAuthority() throws Exception {
+    void writtenAliasReferencesAndCanonicalAnonymousType() throws Exception {
         final String source="typedef struct {int v;} Box; struct Holder{typedef Box Item;Item field;}; struct Box* invalid; int tail;";
         try(var parser=new Parser(Language.CPP03)) {
             for(final Graph graph:variants(parser.parse(source))) {
                 final var box=object(graph,"Box");final var item=object(graph,"Item");final var field=object(graph,"field");
                 assertEquals(List.of(box),targets(graph,group(graph,"Item").typeIdentifier().orElseThrow(),Relation.REFERS_TO));
                 assertEquals(List.of(item),targets(graph,group(graph,"field").typeIdentifier().orElseThrow(),Relation.REFERS_TO));
-                for(final var name:List.of(box,item,field,object(graph,"invalid"))) assertTrue(targets(graph,name,Relation.HAS_TYPE).isEmpty());
+                assertTrue(targets(graph,object(graph,"invalid"),Relation.HAS_TYPE).isEmpty());
                 final var specifier=group(graph,"Box").classSpecifier().orElseThrow();
-                assertTrue(graph.incoming(specifier,Relation.TYPE_DECLARATION).isEmpty());
-                assertTrue(targets(graph,specifier,Relation.HAS_TYPE).isEmpty());
+                final var canonical=type(graph,specifier);
+                assertEquals(Set.of(canonical),graph.incoming(specifier,Relation.TYPE_DECLARATION));
+                for(final var alias:List.of(box,item,field)) assertSame(canonical,type(graph,alias));
+                assertSame(box,graph.linkageTypedef(specifier).orElseThrow());
                 assertTrue(graph.identifierDeclarationClaims().isEmpty());
                 final var errors=DiagnosticCollector.collect(graph);assertEquals(1,errors.size());
                 final var error=errors.getFirst();
@@ -227,15 +230,20 @@ class CppAnonymousClassSpecifierTest {
     }
 
     @Test
-    void selectedSyntaxScopeDeclarationTypeAndReadbackNeverPublishInlineAuthority() throws Exception {
+    void selectedSyntaxScopeDeclarationTypeAndReadbackKeepAnalysisBoundary() throws Exception {
         for(final AnalysisResult result:List.of(AnalysisResult.SCOPES,AnalysisResult.DECLARATIONS,AnalysisResult.HAS_TYPE,AnalysisResult.REFERS_TO,AnalysisResult.CFG,AnalysisResult.DIAGNOSTICS)) {
             try(var parser=new Parser(ParserConfiguration.builder(Language.CPP03).analysis(result).build())) {
                 for(final Graph graph:variants(parser.parse(GOAT))) {
                     for(final String name:List.of("Box","x","u")) {
                         final var item=object(graph,name);final var specifier=group(graph,name).classSpecifier().orElseThrow();
-                        assertTrue(targets(graph,item,Relation.HAS_TYPE).isEmpty());
-                        assertTrue(targets(graph,specifier,Relation.HAS_TYPE).isEmpty());
-                        assertTrue(graph.incoming(specifier,Relation.TYPE_DECLARATION).isEmpty());
+                        if(result==AnalysisResult.HAS_TYPE) {
+                            assertClassIdentity(graph,group(graph,name),item,specifier);
+                        } else {
+                            assertTrue(targets(graph,item,Relation.HAS_TYPE).isEmpty());
+                            assertTrue(targets(graph,specifier,Relation.HAS_TYPE).isEmpty());
+                            assertTrue(graph.incoming(specifier,Relation.TYPE_DECLARATION).isEmpty());
+                            assertTrue(graph.linkageTypedef(specifier).isEmpty());
+                        }
                         assertTrue(graph.incoming(specifier,Relation.DECLARES).isEmpty());
                     }
                     assertTrue(graph.identifierDeclarationClaims().isEmpty());
@@ -262,12 +270,31 @@ class CppAnonymousClassSpecifierTest {
         assertEquals(List.of(enclosing),targets(graph,own,Relation.PARENT_SCOPE));
         final var actualField=object(graph,field);assertEquals(Set.of(own),graph.incoming(actualField,Relation.DECLARES));
         assertEquals(ComputedType.Kind.INT,type(graph,actualField).kind());
-        assertTrue(targets(graph,item,Relation.HAS_TYPE).isEmpty());
-        assertTrue(targets(graph,specifier,Relation.HAS_TYPE).isEmpty());
+        assertClassIdentity(graph,declaration,item,specifier);
         assertTrue(graph.incoming(specifier,Relation.DECLARES).isEmpty());
-        assertTrue(graph.incoming(specifier,Relation.TYPE_DECLARATION).isEmpty());
         assertTrue(graph.identifierDeclarationClaims().isEmpty());
     }
+    private static void assertClassIdentity(final Graph graph, final Declaration group,
+                                            final Declarator item, final CppAnonymousClassSpecifier specifier) {
+        final var base=type(graph,specifier);
+        final var own=type(graph,item);
+        assertEquals(ComputedType.Kind.CLASS,base.kind());
+        assertEquals(CvQualifiers.NONE,base.qualifiers());
+        assertEquals(List.of(specifier),targets(graph,base,Relation.TYPE_DECLARATION));
+        assertEquals(List.of(specifier),targets(graph,own,Relation.TYPE_DECLARATION));
+        if(group.isConst() || group.isVolatile()) {
+            assertEquals(CvQualifiers.of(group.isConst(),group.isVolatile()),own.qualifiers());
+            assertEquals(List.of(base),targets(graph,own,Relation.TYPE_UNQUALIFIED));
+            assertEquals(Set.of(base,own),graph.incoming(specifier,Relation.TYPE_DECLARATION));
+        } else {
+            assertSame(base,own);
+            assertEquals(Set.of(base),graph.incoming(specifier,Relation.TYPE_DECLARATION));
+        }
+        if(group.isTypedef() && !group.isConst() && !group.isVolatile()) {
+            assertSame(item,graph.linkageTypedef(specifier).orElseThrow());
+        } else assertTrue(graph.linkageTypedef(specifier).isEmpty());
+    }
+
     private static Scope scope(final Graph graph,final Node node){return graph.scope(node).orElseThrow();}
     private static String text(final String source,final Node node) {
         final var range=node.fragment().orElseThrow();return source.substring(range.begin().offset(),range.end().offset());

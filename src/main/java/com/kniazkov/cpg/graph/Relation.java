@@ -139,6 +139,9 @@ public enum Relation {
     /** A class type points at the declaration that identifies it. */
     TYPE_DECLARATION,
 
+    /** An actual unnamed class-specifier to its first directly denoting typedef, for linkage only. */
+    LINKAGE_TYPEDEF,
+
     /** An application site points to the conversion used there. */
     HAS_CONVERSION,
 

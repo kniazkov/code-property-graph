@@ -7,6 +7,7 @@
 package com.kniazkov.cpg.graph;
 
 import com.kniazkov.cpg.analysis.ClassNameIndex;
+import com.kniazkov.cpg.analysis.AnonymousClassIdentity;
 import com.kniazkov.cpg.analysis.MixedClassCallValidation;
 import com.kniazkov.cpg.tree.Identifier;
 
@@ -771,6 +772,16 @@ public final class Graph {
             return extra == null ? Optional.empty()
                 : Optional.ofNullable(key.valueType().cast(extra.get(key)));
         });
+    }
+
+    /** The independently verified canonical type of an actual unnamed class, if present. */
+    public Optional<ComputedType> anonymousClassType(final CppAnonymousClassSpecifier specifier) {
+        return AnonymousClassIdentity.verifiedType(this,Objects.requireNonNull(specifier));
+    }
+
+    /** The independently verified linkage-only typedef of an actual unnamed class, if present. */
+    public Optional<Declarator> linkageTypedef(final CppAnonymousClassSpecifier specifier) {
+        return AnonymousClassIdentity.linkageTypedef(this,Objects.requireNonNull(specifier));
     }
 
     /**
