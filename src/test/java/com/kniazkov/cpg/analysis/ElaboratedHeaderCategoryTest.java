@@ -83,8 +83,15 @@ class ElaboratedHeaderCategoryTest {
                 final Variable value=graph.treeNodes().stream().filter(Variable.class::isInstance).map(Variable.class::cast)
                     .filter(v->v.name().equals("P")).findFirst().orElseThrow();
                 final var ref=targets(graph,value,Relation.REFERS_TO);
-                if(source.startsWith("int P;")) assertTrue(ref.isEmpty(),"same-scope category is not an invented value identity");
-                else {
+                if(source.startsWith("int P;")) {
+                    final var actual=graph.treeNodes().stream().filter(Declarator.class::isInstance).map(Declarator.class::cast)
+                        .filter(item->item.name().equals("P")).findFirst().orElseThrow();
+                    assertEquals(List.of(actual),ref);
+                    assertSame(type(graph,actual),type(graph,value));
+                    assertEquals(graph.incoming(graph.identifierDeclarationClaims().getFirst(),Relation.DECLARES),
+                        graph.incoming(actual,Relation.DECLARES));
+                    assertNotSame(type(graph,graph.identifierDeclarationClaims().getFirst()),type(graph,actual));
+                } else {
                     assertEquals(1,ref.size());assertEquals("P",ref.getFirst().property(Properties.NAME).orElseThrow());
                     assertTrue(ref.getFirst() instanceof Parameter || ref.getFirst() instanceof Declarator);
                 }
