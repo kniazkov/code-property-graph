@@ -134,7 +134,7 @@ class NamedInlineClassSpecifierTest {
     }
 
     @Test
-    void actualBlockChoiceBeforePendingClassStaysCommittedAndAfterStaysRaw() throws Exception {
+    void actualBlockChoiceBeforeAndAfterUseTheirOwnProvedInlineCategory() throws Exception {
         final String source="struct A {}; void f(){A* before; struct A{int x;} object; A* after; struct A* marked; {int A=1; int n=2; A*n;}}";
         try(var parser=new Parser(Language.CPP03)) {
             for(final Graph graph:variants(parser.parse(source))) {
@@ -145,23 +145,55 @@ class NamedInlineClassSpecifierTest {
                 assertEquals(Set.of(type(graph,prior)),targets(graph,type(graph,before),Relation.TYPE_ELEMENT));
                 final var inline=assertInstanceOf(Declaration.class,body.statements().get(1));
                 checkCommittedShape(graph,inline,inline.namedClassSpecifier().orElseThrow(),graph.scope(body).orElseThrow());
-                final var after=assertInstanceOf(AmbiguousStatement.class,body.statements().get(2));
-                final var possible=assertInstanceOf(Declaration.class,after.declarationAlternative()).declarators().getFirst();
-                assertTrue(targets(graph,possible,Relation.HAS_TYPE).isEmpty());
+                final var after=assertInstanceOf(Declaration.class,body.statements().get(2));
+                final var afterToken=after.typeIdentifier().orElseThrow();
+                final var afterDecl=after.declarators().getFirst();
+                assertEquals("A* after;",text(source,after));
+                assertEquals("A",text(source,afterToken));assertEquals(58,afterToken.fragment().orElseThrow().begin().offset());
+                assertEquals(23,afterToken.property(Properties.TOKEN_ORDINAL).orElseThrow());
+                assertEquals(25,afterDecl.property(Properties.TOKEN_ORDINAL).orElseThrow());
+                assertEquals(26,afterDecl.property(Properties.DECLARATION_ORDER).orElseThrow());
+                assertEquals(66,graph.property(afterDecl,Properties.DECLARATION_OFFSET).orElseThrow());
+                assertEquals(Set.of(graph.scope(body).orElseThrow()),graph.incoming(afterDecl,Relation.DECLARES));
+                assertEquals(DeclarationKind.DEFINITION,graph.declarationKind(afterDecl).orElseThrow());
                 final var marked=assertInstanceOf(Declaration.class,body.statements().get(3));
                 final var actual=inline.namedClassSpecifier().orElseThrow();
                 assertEquals(Set.of(actual),targets(graph,marked.typeIdentifier().orElseThrow(),Relation.REFERS_TO));
                 assertEquals(Set.of(type(graph,actual)),targets(graph,type(graph,marked.declarators().getFirst()),Relation.TYPE_ELEMENT));
                 assertNotSame(type(graph,prior),type(graph,actual));
+                assertEquals(Set.of(actual),targets(graph,afterToken,Relation.REFERS_TO));
+                final var markedDecl=marked.declarators().getFirst();
+                assertSame(type(graph,markedDecl),type(graph,afterDecl));assertNotSame(type(graph,before),type(graph,afterDecl));
                 assertTrue(graph.identifierDeclarationClaims().isEmpty());
                 final var inner=assertInstanceOf(Block.class,body.statements().getLast());
-                assertInstanceOf(ExpressionStatement.class,inner.statements().getLast());
+                final var expression=assertInstanceOf(ExpressionStatement.class,inner.statements().getLast());
+                final var multiply=assertInstanceOf(BinaryOperator.class,expression.expression().orElseThrow());
+                final var valueA=assertInstanceOf(Declaration.class,inner.statements().getFirst()).declarators().getFirst();
+                final var valueN=assertInstanceOf(Declaration.class,inner.statements().get(1)).declarators().getFirst();
+                final var initA=valueA.initializer().orElseThrow();final var initN=valueN.initializer().orElseThrow();
+                assertEquals(Set.of(afterDecl),targets(graph,inline.declarators().getFirst(),Relation.CFG_NEXT));
+                assertEquals(Set.of(markedDecl),targets(graph,afterDecl,Relation.CFG_NEXT));
+                assertEquals(Set.of(initA),targets(graph,markedDecl,Relation.CFG_NEXT));
+                assertEquals(Set.of(valueA),targets(graph,initA,Relation.CFG_NEXT));
+                assertEquals(Set.of(initN),targets(graph,valueA,Relation.CFG_NEXT));
+                assertEquals(Set.of(valueN),targets(graph,initN,Relation.CFG_NEXT));
+                final Node unordered=targets(graph,valueN,Relation.CFG_NEXT).iterator().next();
+                assertEquals(Set.of(multiply.left(),multiply.right()),targets(graph,unordered,Relation.CFG_EVALUATES));
+                assertEquals(Set.of(multiply),targets(graph,unordered,Relation.CFG_NEXT));
+                assertEquals(targets(graph,unit.functions().getFirst(),Relation.HAS_EXIT),targets(graph,multiply,Relation.CFG_NEXT));
+                assertEquals(Set.of(valueA),targets(graph,initA,Relation.DFG_INITIALIZES));
+                assertEquals(Set.of(valueN),targets(graph,initN,Relation.DFG_INITIALIZES));
+                assertEquals(Set.of(multiply.left()),targets(graph,valueA,Relation.DFG_READ));
+                assertEquals(Set.of(multiply.right()),targets(graph,valueN,Relation.DFG_READ));
+                assertTrue(graph.edges(afterDecl).stream().noneMatch(e->e.relation().name().startsWith("DFG_")));
+                assertTrue(graph.nodes().stream().filter(n->n!=initA && n!=initN && n!=valueA && n!=valueN)
+                    .allMatch(n->graph.edges(n).stream().noneMatch(e->e.relation().name().startsWith("DFG_"))));
             }
         }
     }
 
     @Test
-    void deferredAliasCategoryAndReferencesDoNotLeakFromPrivateProof() throws Exception {
+    void provedAliasCategoryUsesActualAliasAndPublicTypeOnly() throws Exception {
         final String source="void f(){typedef struct A{} Alias; Alias* next; struct A* p; int tail;}";
         try(var parser=new Parser(Language.CPP03)) {
             for(final Graph graph:variants(parser.parse(source))) {
@@ -170,17 +202,32 @@ class NamedInlineClassSpecifierTest {
                 final var alias=group.declarators().getFirst();
                 checkCommittedShape(graph,group,group.namedClassSpecifier().orElseThrow(),graph.scope(body).orElseThrow());
                 assertEquals(DeclarationKind.TYPE_ALIAS,graph.declarationKind(alias).orElseThrow());
-                final var choice=assertInstanceOf(AmbiguousStatement.class,body.statements().get(1));
-                final var possible=assertInstanceOf(Declaration.class,choice.declarationAlternative());
-                assertTrue(targets(graph,possible.typeIdentifier().orElseThrow(),Relation.REFERS_TO).isEmpty());
-                assertTrue(targets(graph,possible.declarators().getFirst(),Relation.HAS_TYPE).isEmpty());
+                final var choice=assertInstanceOf(Declaration.class,body.statements().get(1));
+                final var written=choice.typeIdentifier().orElseThrow();final var next=choice.declarators().getFirst();
+                assertEquals("Alias* next;",text(source,choice));assertEquals("Alias",text(source,written));
+                assertEquals(35,written.fragment().orElseThrow().begin().offset());
+                assertEquals(12,written.property(Properties.TOKEN_ORDINAL).orElseThrow());
+                assertEquals(14,next.property(Properties.TOKEN_ORDINAL).orElseThrow());
+                assertEquals(15,next.property(Properties.DECLARATION_ORDER).orElseThrow());
+                assertEquals(46,graph.property(next,Properties.DECLARATION_OFFSET).orElseThrow());
+                assertEquals(Set.of(graph.scope(body).orElseThrow()),graph.incoming(next,Relation.DECLARES));
+                assertEquals(DeclarationKind.DEFINITION,graph.declarationKind(next).orElseThrow());
+                assertEquals(Set.of(alias),targets(graph,written,Relation.REFERS_TO));
                 final var actual=group.namedClassSpecifier().orElseThrow();
                 assertSame(type(graph,actual),type(graph,alias));
                 final var p=find(graph,"p");
                 assertEquals(Set.of(actual),targets(graph,group(graph,p).typeIdentifier().orElseThrow(),Relation.REFERS_TO));
                 assertEquals(Set.of(type(graph,actual)),targets(graph,type(graph,p),Relation.TYPE_ELEMENT));
+                assertSame(type(graph,p),type(graph,next));
                 assertTrue(graph.identifierDeclarationClaims().isEmpty());
-                assertEquals(ComputedType.Kind.INT,type(graph,find(graph,"tail")).kind());
+                final var tail=find(graph,"tail");assertEquals(ComputedType.Kind.INT,type(graph,tail).kind());
+                final var f=((TranslationUnit)graph.root()).functions().getFirst();
+                final var entry=targets(graph,f,Relation.HAS_ENTRY).iterator().next();
+                assertEquals(Set.of(next),targets(graph,entry,Relation.CFG_NEXT));
+                assertEquals(Set.of(p),targets(graph,next,Relation.CFG_NEXT));
+                assertEquals(Set.of(tail),targets(graph,p,Relation.CFG_NEXT));
+                assertEquals(targets(graph,f,Relation.HAS_EXIT),targets(graph,tail,Relation.CFG_NEXT));
+                assertTrue(graph.nodes().stream().allMatch(n->graph.edges(n).stream().noneMatch(e->e.relation().name().startsWith("DFG_"))));
             }
         }
     }

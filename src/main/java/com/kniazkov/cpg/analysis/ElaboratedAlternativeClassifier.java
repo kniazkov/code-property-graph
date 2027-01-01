@@ -13,6 +13,8 @@ import com.kniazkov.cpg.tree.Declaration;
 import com.kniazkov.cpg.tree.Declarator;
 import com.kniazkov.cpg.tree.Expression;
 import com.kniazkov.cpg.tree.Function;
+import com.kniazkov.cpg.tree.Fragment;
+import com.kniazkov.cpg.tree.Project;
 import com.kniazkov.cpg.tree.Identifier;
 import com.kniazkov.cpg.tree.Node;
 import com.kniazkov.cpg.tree.Parameter;
@@ -43,6 +45,7 @@ final class ElaboratedAlternativeClassifier {
 
     static Map<AmbiguousStatement, Category> classify(final Graph syntax, final Set<AmbiguousStatement> withheld,
                                                        final Set<AmbiguousStatement> headerWithheld, final Set<AmbiguousStatement> mixedWithheld,
+                                                       final Set<AmbiguousStatement> inlineWithheld, final List<List<Fragment>> macroInvocations,
                                                        final ExecutorService workers) throws InterruptedException {
         if (withheld.isEmpty()) return Map.of();
         final Graph ordinary;
@@ -57,17 +60,42 @@ final class ElaboratedAlternativeClassifier {
         // speculative branch or to the final syntax snapshot.
         // Keep the established object-only proof for choices outside the
         // new direct-header barrier, even in a translation unit containing both.
-        final var replay=withheld.stream().anyMatch(choice -> !headerWithheld.contains(choice))
+        final var replay=withheld.stream().anyMatch(choice -> !headerWithheld.contains(choice) && !inlineWithheld.contains(choice))
             ? ClassOccurrenceReplay.produce(ordinary,DISCARD) : null;
         final var headers=headerWithheld.isEmpty() ? null : ClassOccurrenceReplay.produce(ordinary,DISCARD,true);
         final var shadows=new UnresolvedNameShadows(ordinary);
         final Map<AmbiguousStatement,Category> result=new IdentityHashMap<>();
         for(final AmbiguousStatement choice:withheld) {
-            if (ordinary.treeNodes().contains(choice)) {
+            if (ordinary.treeNodes().contains(choice) && !inlineWithheld.contains(choice)) {
                 result.put(choice,category(ordinary,choice,headerWithheld.contains(choice)?headers:replay,shadows,mixedWithheld.contains(choice)));
             }
         }
+        if (!inlineWithheld.isEmpty()) {
+            try {
+                // Local claims live in a separate private snapshot. Never
+                // publish them into the legacy B4/C4/mixed category path.
+                final var local=GraphPassGroup.run(ordinary,List.of(new NamedInlineDeclarationPass(true)),workers);
+                final var localReplay=ClassOccurrenceReplay.produce(local,DISCARD);
+                final var localShadows=new UnresolvedNameShadows(local);
+                for (final AmbiguousStatement choice:inlineWithheld) if (local.treeNodes().contains(choice))
+                    result.put(choice,LocalInlineAlternativeClassifier.category(local,choice,localReplay,localShadows,
+                        invocations(local,choice,macroInvocations)));
+            } catch (final ExecutionException failure) {
+                throw new IllegalStateException("Local inline syntax-category proof failed",failure.getCause());
+            }
+        }
         return result;
+    }
+
+    private static List<Fragment> invocations(final Graph graph, final Node choice, final List<List<Fragment>> invocations) {
+        if (invocations.isEmpty()) return List.of();
+        Node unit=choice;
+        while(unit!=null && !(unit instanceof TranslationUnit)) unit=graph.parent(unit).orElse(null);
+        final List<? extends Node> units=graph.root() instanceof Project project?project.translationUnits():List.of(graph.root());
+        final int index=units.indexOf(unit);
+        // The preliminary syntax preserves the actual translation-unit order.
+        if(index<0 || invocations.size()!=units.size()) throw new IllegalStateException("Missing actual preprocessing unit");
+        return invocations.get(index);
     }
 
     private static Category category(final Graph graph, final AmbiguousStatement choice,

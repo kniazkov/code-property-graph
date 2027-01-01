@@ -259,10 +259,44 @@ refer to the independently proved lexical alias declaration without acquiring
 a class type. Ordinary unrelated
 declarations and earlier valid uses retain their facts.
 
-The private syntax-category classifier still has no inline producer: an
-ambiguous local `Alias* next;` remains unresolved, while an unambiguous
-declared use can be typed. Same-name typedef/value combinations, the member
+At the public-producer step, the private syntax-category classifier had no inline
+producer: an ambiguous local `Alias* next;` remained unresolved, while an unambiguous
+declared use could be typed. The separate category step below handles that ambiguity. Same-name typedef/value combinations, the member
 elaborated typedef introduction, macro-hidden or recovery syntax, and broader
 qualified/member lookup are not enabled. Selected products and readback use
 the same independent proof; no unrequested type, reference, or private
 syntax fact is published.
+
+## Local inline class and distinct typedef syntax category
+
+For `void f(){ typedef struct F {} Alias; F* p; Alias* q; } int tail;`,
+the syntax-only product still preserves both written statement alternatives.
+In a public analysis selection, a direct local definition may now supply the
+type category of a following direct block statement. Both shared leading
+tokens, their actual spans and token order, the enclosing block sequence and
+nearest lexical scope must agree. The actual earlier local class and its
+distinct ordinary alias must independently satisfy the inline occurrence and
+declarator proof. A compatible earlier forward or elaborated declaration can
+remain the same canonical identity.
+
+The category pass uses a separate private scope/declaration snapshot, with
+only actual local inline claims eligible for the new proof. It does not type
+a speculative token, publish a declaration or reference, or alter the legacy
+elaborated/header/mixed category paths. After selecting the original written
+declaration alternative, the parser rebuilds from the preliminary syntax,
+not from the private graph. Public references and types are produced by the
+existing declaration and name/type passes: `p` uses the actual `F` body,
+`q` uses the actual `Alias` declaration, both have the same pointer type
+to the same class; their actual CFG is independent of private facts.
+Selecting CFG alone commits the syntax without exposing private scope,
+declaration, reference or type facts.
+
+Before-site, sibling/foreign, member or translation-unit inline category,
+same-name typedef, same-scope class/value collision, inconsistent prefix,
+recovery and unproved cases remain conservative. An independently known
+closer value keeps its existing expression category. An actual preprocessing
+expansion overlapping the written class/alias site, relevant prefix or
+choice vetoes the new proof, even if the expansion reproduces the same
+spelling; unrelated expansions do not suppress it. The earlier public
+identity contract, qualified/member lookup, and deferred member elaborated
+typedef introduction are unchanged.
