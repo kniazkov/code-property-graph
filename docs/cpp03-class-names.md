@@ -332,7 +332,7 @@ or foreign claims and a preceding competing non-class declaration do not
 establish this proof. The distinct-name local syntax choice above remains
 unchanged. The direct translation-unit elaborated lookup after the same-name
 alias is handled separately below (#783); differing-type collision diagnostics
-remain #784, and the nested elaborated form is conservative. Native GCC and Clang
+are handled separately in #784, and the nested elaborated form is conservative. Native GCC and Clang
 in C++03 mode independently accept the positive ordinary example.
 
 ## Direct translation-unit elaborated use after the same-name typedef (#783)
@@ -375,3 +375,44 @@ exception are not enabled. Macro-hidden spelling, unknown/malformed/foreign
 claims, derived or different-type aliases and unproved canonical prefixes
 remain conservative. Diagnostics for collisions between distinct types are
 a separate task (#784).
+
+
+## Unequal canonical class and ordinary typedef declarations (#784)
+
+```cpp
+struct F {};
+typedef int F;
+int tail;
+```
+
+```cpp
+typedef int F;
+struct F {};
+int tail;
+```
+
+Both orders retain their actual class and typedef declarations, with their
+distinct canonical computed types. The semantic error
+`type.conflictingClassTypedef` is attached to the later declaration and its
+physical range covers exactly the written identifier `F`, not the keyword,
+base type or declarator operators. The subsequent declaration of `tail`
+is still parsed and typed. A different actual class or a pointer type can
+also provide a proved incompatible alias. The pass does not select a
+conflicting ordinary name or merge identities.
+
+The matching direct class/typedef type is not an error:
+`typedef struct F {} F; F value;` still denotes its actual class through the
+ordinary alias; the previously supported direct elaborated use also remains
+unchanged. An equal repeated ordinary typedef outside class scope is still
+allowed. The existing repeated typedef diagnostic in class scope remains,
+as does the existing incompatible ordinary typedef diagnostic.
+
+This diagnostic is limited to direct declarations of the same translation
+unit, a fully proved actual scope inventory, a consistent ordered written
+prefix and known canonical types. A recovered, unknown, foreign or
+unproved imported occurrence supplies no new proof. A separate scope does
+not conflict. The ordinary alias-only elaborated `struct Box` is still
+invalid; the nested elaborated GCC/Clang divergence above remains separate.
+No qualified/member lookup rules or coverage status change here. The two
+orders and matching controls are independently checked with GCC and Clang
+in C++03 syntax-only mode.

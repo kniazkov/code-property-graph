@@ -98,6 +98,9 @@ public final class DiagnosticMessages {
             Map.entry(DiagnosticCodes.INVALID_PARAMETER_ELLIPSIS, russian ? "Недопустимый токен {0} после многоточия" : "Invalid token {0} after ellipsis"),
             Map.entry(DiagnosticCodes.BLOCK_FUNCTION_DEFINITION, russian ? "Определение функции внутри блока" : "Function definition inside a block"),
             Map.entry(DiagnosticCodes.CONFLICTING_TYPEDEF, typedefConflict),
+            Map.entry(DiagnosticCodes.CONFLICTING_CLASS_TYPEDEF, russian
+                ? "Несовместимые типы класса и typedef с именем {0}"
+                : "Conflicting class and typedef types with name {0}"),
             Map.entry(DiagnosticCodes.CONFLICTING_FUNCTION_RESULT, russian
                 ? "У повторного объявления функции {0} несовместимый тип результата"
                 : "Conflicting return type in redeclaration of function {0}"),

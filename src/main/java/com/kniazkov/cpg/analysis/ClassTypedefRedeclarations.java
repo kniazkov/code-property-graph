@@ -136,14 +136,14 @@ final class ClassTypedefRedeclarations {
             && (kind==null || graph.declarationKind(node).isEmpty() || graph.declarationKind(node).orElseThrow()==kind);
     }
 
-    private static Fragment writtenName(final Graph graph, final CppClass clazz, final Declaration group,
+    static Fragment writtenName(final Graph graph, final Node ownerSyntax, final Declaration group,
                                         final Declarator alias, final Map<StringSource,List<CppToken>> cache) {
         if (alias.initializer().isPresent()
-            || List.of(clazz,group,alias).stream().anyMatch(node->graph.edges(node).stream()
+            || List.of(ownerSyntax,group,alias).stream().anyMatch(node->graph.edges(node).stream()
                 .anyMatch(e->e.relation()==Relation.HAS_MACRO_EXPANSION))) return null;
         final Fragment range=alias.fragment().orElse(null);
         final Fragment enclosing=group.fragment().orElse(null);
-        final Fragment body=clazz.fragment().orElse(null);
+        final Fragment body=ownerSyntax.fragment().orElse(null);
         if (range==null || enclosing==null || body==null || !(range.source() instanceof StringSource source)
             || enclosing.source()!=source || body.source()!=source
             || range.begin().offset()<enclosing.begin().offset() || range.end().offset()>enclosing.end().offset()
