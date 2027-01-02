@@ -198,14 +198,39 @@ class ImportedInlineClassOccurrenceTest {
     }
 
     @Test
-    void sameNameTypedefAndMacroHiddenAreNotEligibleEvenWithForgedClaim() throws Exception {
+    void derivedSameNameTypedefAndMacroHiddenAreNotEligibleEvenWithForgedClaim() throws Exception {
         try(var workers=Executors.newSingleThreadExecutor()) {
-            for(final String source:List.of("typedef struct F{} F; F* p;","#define NAME F\nstruct NAME{} object; F* p;")) {
+            for(final String source:List.of("typedef struct F{} *F; F* p;","#define NAME F\nstruct NAME{} object; F* p;")) {
                 final var indexed=index(source,workers);final var clazz=inline(indexed).getFirst();assertNull(InlineClassWitness.actual(indexed,clazz));
                 final var prepared=claim(indexed,clazz,graphScope(indexed,clazz),clazz.fragment().orElseThrow().begin().offset()+8);
                 assertNull(InlineClassWitness.committed(prepared,clazz));assertNull(ClassNameIndex.anchor(prepared,clazz));
                 assertTrue(targets(analyze(prepared,workers),find(prepared,"p"),Relation.HAS_TYPE).isEmpty());
             }
+        }
+    }
+
+    @Test
+    void exactSameNameImportedClaimUsesOnlyActualClassAndAlias() throws Exception {
+        final String source="typedef struct F{} F; F value;";
+        try(var workers=Executors.newSingleThreadExecutor()) {
+            final var indexed=index(source,workers);final var actual=inline(indexed).getFirst();
+            assertNotNull(InlineClassWitness.actual(indexed,actual));
+            assertNull(InlineClassWitness.committed(indexed,actual));
+            final var prepared=claimAll(indexed,source);
+            for(final Graph graph:variants(prepared)) {
+                final var body=inline(graph).getFirst();
+                assertNotNull(InlineClassWitness.committed(graph,body));
+                assertSame(body,ClassNameIndex.anchor(graph,body));
+                final var typed=analyze(graph,workers);
+                final var alias=find(typed,"F");final var value=find(typed,"value");
+                assertSame(type(typed,inline(typed).getFirst()),type(typed,alias));
+                assertSame(type(typed,alias),type(typed,value));
+                assertEquals(Set.of(alias),targets(typed,base(typed,value),Relation.REFERS_TO));
+            }
+            final var forged=claim(indexed,actual,graphScope(indexed,actual),
+                actual.fragment().orElseThrow().begin().offset()+7);
+            assertNull(InlineClassWitness.committed(forged,actual));
+            assertTrue(targets(analyze(forged,workers),find(forged,"value"),Relation.HAS_TYPE).isEmpty());
         }
     }
 

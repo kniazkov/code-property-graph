@@ -73,6 +73,8 @@ final class TypeNameLookup {
                     final Node only = found.getFirst();
                     return isAlias(graph, only) ? Optional.of(only) : Optional.empty();
                 }
+                final var inlineAlias=SameNameInlineAlias.target(graph,scope,found,use,shadows.occurrences());
+                if (inlineAlias.isPresent()) return inlineAlias.map(node -> (Node) node);
                 // Repeated typedef names are permitted outside class scope only
                 // when their actual canonical types are proved equivalent.
                 if (!classScope(graph, scope) && found.stream().allMatch(candidate -> isAlias(graph, candidate))) {

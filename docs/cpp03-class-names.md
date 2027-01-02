@@ -300,3 +300,37 @@ choice vetoes the new proof, even if the expansion reproduces the same
 spelling; unrelated expansions do not suppress it. The earlier public
 identity contract, qualified/member lookup, and deferred member elaborated
 typedef introduction are unchanged.
+
+## Direct same-name inline class and typedef (#782)
+
+```cpp
+struct S { typedef struct A {} A; A field; };
+typedef struct F {} F;
+F value;
+```
+
+The class-specifier and its ordinary typedef are distinct actual tree
+occurrences, even though their written names coincide. The direct
+unqualified single typedef denotes precisely the actual class type; the
+ordinary `field` and `value` type names refer to the actual aliases, while
+each canonical computed type has one `TYPE_DECLARATION` anchor at its actual
+class. The two declaring scopes are independent. With a compatible earlier
+written forward, the class keeps that earlier canonical anchor; a use before
+the alias can refer to the forward or the injected name at the actual
+written class-id, and completion is proved only after the closing brace.
+
+The independent actual owner, alias declaration role, source and logical
+order, canonical class prefix and exact direct object/field lookup are all
+required. The same proof is replayed on structurally valid JSON readback.
+Selected products publish only their requested facts. No type name or alias
+is manufactured in the graph.
+
+This exception is limited to a direct translation-unit declaration or a
+direct member of its actual class definition. Local, derived or cv-qualified
+aliases, multiple declarators, unsupported qualified/member paths, malformed
+or foreign claims and a preceding competing non-class declaration do not
+establish this proof. The distinct-name local syntax choice above remains
+unchanged. Direct translation-unit elaborated lookup after the same-name
+alias and differing-type collision diagnostics are separate tasks (#783 and
+#784); the nested elaborated form remains conservative. Native GCC and Clang
+in C++03 mode independently accept the positive ordinary example.
