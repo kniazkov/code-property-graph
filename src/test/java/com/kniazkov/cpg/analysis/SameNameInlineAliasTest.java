@@ -120,7 +120,7 @@ class SameNameInlineAliasTest {
     }
 
     @Test
-    void unresolvedOrNonDirectAliasesAndLaterElaboratedUsesRemainConservative() throws Exception {
+    void unresolvedOrNonDirectAliasesAndNestedElaboratedUsesRemainConservative() throws Exception {
         try(var parser=new Parser(Language.CPP03)) {
             for(final String source:List.of("typedef const struct F{} F; F value; int tail;",
                 "typedef struct F{} *F; F value; int tail;",
@@ -136,9 +136,11 @@ class SameNameInlineAliasTest {
                 }
             }
             final var graph=parser.parse("typedef struct F{} F; struct F* marked; int tail;");
-            final var marked=find(graph,"marked");
-            assertTrue(targets(graph,base(graph,marked),Relation.REFERS_TO).isEmpty());
-            assertTrue(targets(graph,marked,Relation.HAS_TYPE).isEmpty());
+            final var marked=find(graph,"marked");final var alias=find(graph,"F");
+            final var actual=group(graph,alias).namedClassSpecifier().orElseThrow();
+            assertEquals(Set.of(actual),targets(graph,base(graph,marked),Relation.REFERS_TO));
+            assertEquals(Set.of(type(graph,actual)),targets(graph,type(graph,marked),Relation.TYPE_ELEMENT));
+            assertSame(type(graph,actual),type(graph,alias));
             assertEquals(ComputedType.Kind.INT,type(graph,find(graph,"tail")).kind());
             // The nested elaborated spelling remains outside the accepted member grammar.
             final var nested=parser.parse("struct S{typedef struct F{} F; struct F* marked;}; int tail;");
