@@ -53,10 +53,12 @@ final class InlineClassWitness {
         try {
             if (!(graph.parent(clazz).orElse(null) instanceof Declaration group)
                 || group.namedClassSpecifier().orElse(null)!=clazz || !clazz.isDefinition()
-                || group.declarators().isEmpty() || group.declarators().size()!=group.initDeclarators().size()
-                // Mixed names within one written group are a later independent rule.
-                || group.declarators().stream().anyMatch(d->d.name().equals(clazz.name()))) return null;
+                || group.declarators().isEmpty() || group.declarators().size()!=group.initDeclarators().size()) return null;
             final Node owner=graph.parent(group).orElse(null);
+            final boolean sameName=group.declarators().stream().anyMatch(d->d.name().equals(clazz.name()));
+            // Only the direct, unqualified, single same-name alias has the
+            // exact identity of this body. Other mixed declarations remain pending.
+            if (sameName && !SameNameInlineAlias.syntax(graph,group,clazz,owner)) return null;
             if (!explicitItems(owner).contains(group)) return null;
             if (owner instanceof CppClass enclosing) {
                 final Node parent=graph.parent(enclosing).orElse(null);
@@ -162,7 +164,8 @@ final class InlineClassWitness {
                         || start+raw.get(i).fragment().end().offset()>piece.end().offset()) return null;
                 }
             }
-            return new Site(group,clazz,owner,scope,nameEnd,closeOrdinal);
+            final Site site=new Site(group,clazz,owner,scope,nameEnd,closeOrdinal);
+            return !sameName || SameNameInlineAlias.declared(graph,site) ? site : null;
         } catch(final IllegalStateException | IllegalArgumentException malformed) {return null;}
     }
 

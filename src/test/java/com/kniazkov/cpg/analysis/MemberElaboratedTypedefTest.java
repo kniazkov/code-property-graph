@@ -51,7 +51,10 @@ class MemberElaboratedTypedefTest {
                 assertSame(s,graph.parent(group).orElseThrow());assertSame(group,graph.parent(base).orElseThrow());assertSame(group,graph.parent(alias).orElseThrow());
                 assertEquals(Set.of(graph.scope(s).orElseThrow()),graph.incoming(alias,Relation.DECLARES));
                 assertEquals(DeclarationKind.TYPE_ALIAS,graph.declarationKind(alias).orElseThrow());
-                assertWithheld(graph,group);assertTrue(targets(graph,a.namedClassSpecifier().orElseThrow(),Relation.HAS_TYPE).isEmpty());
+                assertWithheld(graph,group);
+                final var actual=a.namedClassSpecifier().orElseThrow();
+                assertEquals(Set.of(actual),targets(graph,type(graph,actual),Relation.TYPE_DECLARATION));
+                assertSame(type(graph,actual),type(graph,a.declarators().getFirst()));
                 assertEquals(ComputedType.Kind.CLASS,type(graph,s).kind());assertEquals(ComputedType.Kind.INT,type(graph,find(graph,"tail")).kind());
                 assertTrue(DiagnosticCollector.collect(graph).isEmpty());
             }
