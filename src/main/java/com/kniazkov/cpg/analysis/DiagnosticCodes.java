@@ -84,6 +84,7 @@ public final class DiagnosticCodes {
 
     public static final String CLASS_TYPEDEF_REDECLARATION = "scope.classTypedefRedeclaration";
 
+    public static final String CONFLICTING_CLASS_TYPEDEF = "type.conflictingClassTypedef";
     public static final String CONFLICTING_TYPEDEF = "type.conflictingTypedef";
     public static final String CONFLICTING_FUNCTION_RESULT = "type.conflictingFunctionResult";
 

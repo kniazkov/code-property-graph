@@ -357,6 +357,9 @@ public final class DeclarationTypePass implements Pass {
                 final var type = resolve(alias);
                 if (reportErrors && type != null) reportConflict(alias, type);
             }
+            if (reportErrors && root instanceof TranslationUnit unit) {
+                ClassTypedefConflicts.diagnose(graph,writer,types,unit,memo::get);
+            }
         }
 
         private boolean within(final Node node, final Node root) {
