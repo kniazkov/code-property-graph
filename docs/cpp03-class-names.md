@@ -330,7 +330,48 @@ direct member of its actual class definition. Local, derived or cv-qualified
 aliases, multiple declarators, unsupported qualified/member paths, malformed
 or foreign claims and a preceding competing non-class declaration do not
 establish this proof. The distinct-name local syntax choice above remains
-unchanged. Direct translation-unit elaborated lookup after the same-name
-alias and differing-type collision diagnostics are separate tasks (#783 and
-#784); the nested elaborated form remains conservative. Native GCC and Clang
+unchanged. The direct translation-unit elaborated lookup after the same-name
+alias is handled separately below (#783); differing-type collision diagnostics
+remain #784, and the nested elaborated form is conservative. Native GCC and Clang
 in C++03 mode independently accept the positive ordinary example.
+
+## Direct translation-unit elaborated use after the same-name typedef (#783)
+
+```cpp
+typedef struct F {} F;
+struct F *p;
+F value;
+struct S { typedef struct A {} A; struct A *q; };
+int tail;
+```
+
+For the direct translation-unit declaration of `p`, a compatible written
+class-key and actual name token can now refer to the proved class occurrence,
+not the ordinary typedef. `value` continues to refer to the actual alias,
+and both uses share the same class type, with the one previously established
+`TYPE_DECLARATION` anchor. A compatible preceding class/struct forward (or
+already verified introduced class-name occurrence) retains its canonical
+anchor. The lexical reference still selects the latest visible actual class
+occurrence. No new class or introduced identifier claim comes from this use.
+
+The existing elaborated lookup must first verify its ordered actual scope
+inventory and its prior-header and unresolved-name barriers. The shared
+same-name proof separately establishes the actual single direct typedef,
+its temporal prefix and canonical class identity. The elaborated consumer
+also verifies the actual written unqualified key and name, its stored
+specifier sequence and source range. The same structural checks apply
+after JSON readback; original source bytes are checked only when available.
+An independently proved mismatching union/enum key is invalid under the
+existing class-key diagnostic, not a valid type. The ordinary alias-only
+invalid elaborated spelling (for example `typedef struct {} Box; struct
+Box* p;`) remains invalid.
+
+The direct TU `F` example is accepted by GCC 14.2 and Clang 19.1 in C++03
+mode. They disagree on the nested `A` example: GCC rejects it, Clang accepts
+it. The current member grammar retains recovery there, including the
+remaining `tail` declaration; this is not a claim of FULL coverage. Local,
+qualified, member or function-header elaborated uses through this same-name
+exception are not enabled. Macro-hidden spelling, unknown/malformed/foreign
+claims, derived or different-type aliases and unproved canonical prefixes
+remain conservative. Diagnostics for collisions between distinct types are
+a separate task (#784).

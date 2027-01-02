@@ -113,6 +113,14 @@ final class ElaboratedLookup {
             final var classes = candidates.stream().filter(node -> node instanceof CppClass || occurrences.accepted(node)).toList();
             final var aliases = candidates.stream().filter(node -> TypeNameLookup.isAlias(graph, node)).toList();
             if (!aliases.isEmpty()) {
+                // A direct TU object can name the exact class behind a proved
+                // same-name inline typedef. The local/member/header branches
+                // must retain their previous conservative boundary.
+                if (header==null && owner==frame.owner() && owner instanceof TranslationUnit && !classes.isEmpty()) {
+                    final var actual=SameNameInlineAlias.elaboratedTarget(graph,frame.scope(),candidates,use,occurrences,key);
+                    if (actual.isPresent() && ClassNameIndex.valid(graph,actual.orElseThrow()))
+                        return classProof(key,actual.orElseThrow());
+                }
                 return aliases.size() == 1 && classes.isEmpty() && candidates.size() == 1
                     ? new Proof(State.INVALID, aliases.getFirst()) : UNKNOWN;
             }
