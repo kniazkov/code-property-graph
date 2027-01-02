@@ -450,3 +450,43 @@ and alias/outer consumers are the separate subsequent G2–G4 contracts.
 The native independent C++03 syntax-only controls accept `S::B` for the
 same-name alias, but reject `struct S::B`; qualified CPG lookup is still
 deferred to #398/#410.
+
+## Independent member typedef temporal proof and replay (#789, G2)
+
+```cpp
+struct B;
+struct S { typedef struct B B; B* field; };
+B* outside;
+struct B {};
+```
+
+The private witness now has an ordered-prefix proof. In the supported
+translation-unit or direct block context, an earlier actual compatible
+class declaration is the canonical `FOUND` anchor (the first written
+occurrence, not the later definition). Class and struct keys are compatible;
+a union key is distinct. A conflicting ordinary alias or class key is
+`INVALID`; contradictory, incomplete or unsupported evidence is `UNKNOWN`.
+`ABSENT` requires a verified empty type prefix along the actual supported
+lexical path, including enclosing block/function/TU frames for a local
+class. A structurally later declaration cannot become visible by importing
+a different ordinal. A sibling block never supplies a local anchor.
+
+The private imported replay authenticates only a complete, actual member
+base claim after its own independent `ABSENT` proof. It considers actual
+earlier marked sites even when their claims were omitted; an omitted or
+unproved earlier potential introduction cannot justify a later claim.
+A proved earlier imported occurrence can supply the canonical anchor to
+another private proof, while a forged, partial, contradictory or
+unrelated claim remains unaccepted. A prefix verdict about an existing
+class is not an introduction verdict for a contradictory claim. Physical
+ranges, modern boundaries and actual scope paths are checked separately
+from the imported edge; metadata-only readback does not invent source
+bytes. Unsupported earlier elaborated object/header or member lookup
+remains conservative.
+
+Neither the classifier nor the replay is wired into the public producer
+or consumers. No new `DECLARES`, type, reference, diagnostic or syntax
+fact is emitted, and the old pending barrier remains intact. Publication,
+ordinary alias use, outer use and later completion are deferred to G3/G4.
+Qualified native controls remain observations only: `S::B` is accepted,
+`struct S::B` is rejected, and qualified CPG support is deferred to #398/#410.
