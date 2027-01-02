@@ -416,3 +416,37 @@ invalid; the nested elaborated GCC/Clang divergence above remains separate.
 No qualified/member lookup rules or coverage status change here. The two
 orders and matching controls are independently checked with GCC and Clang
 in C++03 syntax-only mode.
+
+
+## Independent written member typedef site witness (#788, G1)
+
+```cpp
+struct S { typedef struct B B; B* field; };
+B* outside;
+struct B {};
+```
+
+An independent, read-only structural witness now identifies the actual
+`B` base token and the separate written typedef declarator, their actual
+declaration group and containing standalone class `S`. Its nearest outer
+translation-unit or direct block scope is derived from the actual syntax
+and verified scope path; the member alias belongs to the class scope.
+The stored specifier/key/name sequence, the physical token range and
+exclusive ordinal boundary, actual member and outer sibling positions,
+and the owner claims must agree. Original source bytes and coordinates
+are independently checked when available. Metadata-only JSON readback
+verifies the retained positions and written spelling, not absent source
+bytes. A missing, foreign, extra or contradictory claim, a malformed
+marker or path, macro-obscured name, or unproved ordering yields no
+witness. A structurally consistent prepared base claim does not itself
+prove an introduction.
+
+The witness is not connected to public declaration publication, lookup or
+type computation. The existing pending-name barrier and every previous
+public graph fact remain unchanged: no class declaration, type, merge,
+self-reference or newly selected syntax is created by G1. Whether the
+base is absent or already denotes a class, temporal replay, publication,
+and alias/outer consumers are the separate subsequent G2–G4 contracts.
+The native independent C++03 syntax-only controls accept `S::B` for the
+same-name alias, but reject `struct S::B`; qualified CPG lookup is still
+deferred to #398/#410.
